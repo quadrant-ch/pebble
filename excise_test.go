@@ -29,6 +29,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 func TestExcise(t *testing.T) {
@@ -896,4 +897,132 @@ func TestExciseBounds(t *testing.T) {
 
 		return buf.String()
 	})
+}
+
+// TestExciseReadError checks that a failed read of a table that an excise
+// splits fails the excise, instead of giving the remaining parts of the table
+// bounds that leave out its keys. The test fails each sstable read of an
+// ingestion with an excise in turn, each time in a fresh store that was
+// reopened with a cold cache, until the ingestion finishes without reaching the
+// failing read.
+//
+//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+func TestExciseReadError(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for _, format := range []FormatMajorVersion{FormatMinForSharedObjects, FormatNewest} {
+		//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+		t.Run(fmt.Sprintf("format=%d", format), func(t *testing.T) {
+			// A run without injected errors gives the contents after a successful
+			// ingestion.
+			var control exciseReadErrorResult
+			testExciseReadError(t, format, -1, &control)
+			require.False(t, control.injected)
+			wantIngested := control.after
+
+			const maxReads = 1000
+			failures := 0
+			for index := int32(0); ; index++ {
+				require.Less(t, index, int32(maxReads), "ingestion reads did not end")
+				var res exciseReadErrorResult
+				t.Run(fmt.Sprintf("read=%d", index), func(t *testing.T) {
+					testExciseReadError(t, format, index, &res)
+					want, when := wantIngested, "after the ingestion"
+					if res.failed {
+						want, when = res.before, "after the failed ingestion"
+					}
+					require.Equal(t, strings.Count(want, "="), strings.Count(res.after, "="), "point keys %s", when)
+					require.Equal(t, want, res.after, "contents %s", when)
+				})
+				if !res.injected {
+					t.Logf("%d of %d injected read errors failed the ingestion", failures, index)
+					break
+				}
+				if res.failed {
+					failures++
+				}
+			}
+			require.Positive(t, failures, "no injected read error failed an ingestion")
+		})
+	}
+}
+
+// exciseReadErrorResult describes the outcome of one case of
+// TestExciseReadError.
+type exciseReadErrorResult struct {
+	// injected is set if the ingestion reached the failing read.
+	injected bool
+	// failed is set if the ingestion returned an error.
+	failed bool
+	// before and after hold the store's contents before the ingestion and after
+	// reopening the store following it.
+	before, after string
+}
+
+// testExciseReadError runs one case of TestExciseReadError: it fails the
+// sstable read of the store with the given index, if not negative, during an
+// ingestion that excises the middle of a table. It records the outcome in res
+// as soon as it is known.
+func testExciseReadError(
+	t *testing.T, format FormatMajorVersion, index int32, res *exciseReadErrorResult,
+) {
+	const dir = "db"
+	const numKeys = 200
+	var injector errorfs.Injector = errorfs.InjectorFunc(func(errorfs.Op) error { return nil })
+	if index >= 0 {
+		injector = errorfs.ErrInjected.If(errorfs.And(
+			errorfs.OpKindIn("OpFileReadAt", errorfs.MakeOpKinds(errorfs.OpFileReadAt)),
+			errorfs.PathMatch(dir+"/*.sst"),
+			errorfs.OnIndex(index),
+		))
+	}
+	counter := &errorfs.Counter{Injector: injector}
+	toggle := &errorfs.Toggle{Injector: counter}
+	fs := errorfs.Wrap(vfs.NewMem(), toggle)
+	open := func() *DB {
+		d, err := Open(dir, readErrorTestOptions(t, fs, format))
+		require.NoError(t, err)
+		return d
+	}
+	key := func(i int) []byte { return fmt.Appendf(nil, "k%03d", i) }
+
+	// Write a table with point keys and a range key.
+	d := open()
+	for i := range numKeys {
+		require.NoError(t, d.Set(key(i), fmt.Appendf(nil, "v%03d", i), Sync))
+	}
+	require.NoError(t, d.RangeKeySet(key(0), key(numKeys), []byte("@1"), []byte("r"), Sync))
+	require.NoError(t, d.Flush())
+	res.before = dumpPointsAndRangeKeys(t, d)
+
+	// Write the table to ingest outside the store's directory.
+	const ingestPath = "ingest.sst"
+	f, err := fs.Create(ingestPath, vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := sstable.NewWriter(objstorageprovider.NewFileWritable(f), d.opts.MakeWriterOptions(0, d.TableFormat()))
+	require.NoError(t, w.Set(key(numKeys/2), []byte("ingested")))
+	require.NoError(t, w.Close())
+	require.NoError(t, d.Close())
+
+	// Reopen with a cold cache and excise the middle of the table, so that the
+	// excise has to read the table to find the bounds of its remaining parts.
+	d = open()
+	defer func() { require.NoError(t, d.Close()) }()
+	var shared []SharedSSTMeta
+	var external []ExternalFile
+	exciseSpan := KeyRange{Start: key(numKeys / 4), End: key(numKeys * 3 / 4)}
+	toggle.On()
+	_, err = d.IngestAndExcise(context.Background(), []string{ingestPath}, shared, external, exciseSpan)
+	toggle.Off()
+	res.injected = counter.Load() > 0
+	res.failed = err != nil
+	if !res.injected {
+		require.NoError(t, err)
+	} else if res.failed {
+		require.ErrorIs(t, err, counter.LastError())
+	}
+
+	require.NoError(t, d.Close())
+	d = open()
+	res.after = dumpPointsAndRangeKeys(t, d)
 }

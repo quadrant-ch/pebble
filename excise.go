@@ -326,6 +326,10 @@ func determineLeftTableBounds(
 		// This file will probably contain point keys.
 		if kv := iters.Point().SeekLT(exciseSpanStart, base.SeekLTFlagsNone); kv != nil {
 			leftTable.ExtendPointKeyBounds(cmp, originalTable.PointKeyBounds.Smallest(), kv.K.Clone())
+		} else if err := iters.Point().Error(); err != nil {
+			// The seek failed rather than finding no key; without the error, the
+			// left table would leave out the point keys before the excise span.
+			return errors.Wrap(err, "pebble: finding the last point key before an excise span")
 		}
 		rdel, err := iters.RangeDeletion().SeekLT(exciseSpanStart)
 		if err != nil {
@@ -384,6 +388,10 @@ func determineRightTableBounds(
 				return base.AssertionFailedf("cannot excise with an inclusive end key and data overlap at end key")
 			}
 			rightTable.ExtendPointKeyBounds(cmp, kv.K.Clone(), originalTable.PointKeyBounds.Largest())
+		} else if err := iters.Point().Error(); err != nil {
+			// The seek failed rather than finding no key; without the error, the
+			// right table would leave out the point keys after the excise span.
+			return errors.Wrap(err, "pebble: finding the first point key after an excise span")
 		}
 		rdel, err := iters.RangeDeletion().SeekGE(exciseSpanEnd.Key)
 		if err != nil {
