@@ -1,0 +1,24 @@
+name: Sync upstream master
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository == 'quadrant-ch/pebble' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fast-forward master from cockroachdb/pebble
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --bare mirror.git
+          cd mirror.git
+          git fetch --no-tags https://github.com/cockroachdb/pebble.git refs/heads/master:refs/heads/master
+          gh auth setup-git
+          git push "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/master:refs/heads/master

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "forkProcessing": "enabled",
+  "enabledManagers": ["gomod"],
+  "schedule": ["* 0-5 * * 1"],
+  "timezone": "Europe/Zurich",
+  "prConcurrentLimit": 3,
+  "postUpdateOptions": ["gomodTidy"]
+}

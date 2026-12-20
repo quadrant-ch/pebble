@@ -1,8 +1,6 @@
 name: Nightlies (crl-release-25.2)
 
 on:
-  schedule:
-    - cron: '30 10 * * * ' # 10:30am UTC daily
   workflow_dispatch:
 
 env:
@@ -25,7 +23,7 @@ jobs:
         id: get_sha
         run: |
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse origin/$BRANCH)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse "origin/$BRANCH")" >> "$GITHUB_OUTPUT"
 
   tests:
     needs: resolve-sha
