@@ -2456,3 +2456,131 @@ func TestDisableWAL(t *testing.T) {
 
 	require.NoError(t, d.Close())
 }
+
+// unregisterHookScheduler wraps a CompactionScheduler and runs a hook when the
+// DB unregisters, which happens once the DB starts to shut down.
+type unregisterHookScheduler struct {
+	CompactionScheduler
+
+	onUnregister func()
+}
+
+// Unregister runs the hook and then unregisters from the wrapped scheduler.
+func (s *unregisterHookScheduler) Unregister() {
+	s.onUnregister()
+	s.CompactionScheduler.Unregister()
+}
+
+// TestOpenErrorAfterRangeDelReplay checks that Open stops its background work
+// when it fails after replaying a WAL with a range deletion. The replayed
+// memtable is flushed during Open, and the range deletion in the flushed table
+// starts an asynchronous table statistics job that reads the table. The test
+// holds that job at its first read until Open starts to shut down, then fails
+// the creation of the next WAL. Open must wait for the job before it releases
+// the file cache, and a later Open must recover every synced write.
+//
+//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+func TestOpenErrorAfterRangeDelReplay(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+	t.Run("owned-file-cache", func(t *testing.T) {
+		testOpenErrorAfterRangeDelReplay(t, false)
+	})
+	//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+	t.Run("shared-file-cache", func(t *testing.T) {
+		testOpenErrorAfterRangeDelReplay(t, true)
+	})
+}
+
+func testOpenErrorAfterRangeDelReplay(t *testing.T, sharedFileCache bool) {
+	mem := vfs.NewMem()
+	newOpts := func(fs vfs.FS) *Options {
+		opts := new(Options)
+		opts.FS = fs
+		opts.Logger = testutils.Logger{T: t}
+		return opts
+	}
+	d, err := Open("db", newOpts(mem))
+	require.NoError(t, err)
+	for _, k := range []string{"a", "d", "foo", "z"} {
+		require.NoError(t, d.Set([]byte(k), []byte("v-"+k), Sync))
+	}
+	require.NoError(t, d.DeleteRange([]byte("c"), []byte("g"), Sync))
+	// Close leaves the writes in the WAL, so the next Open replays them.
+	require.NoError(t, d.Close())
+
+	statsFunc := runtime.FuncForPC(reflect.ValueOf((*DB).collectTableStats).Pointer()).Name()
+	inTableStats := func() bool {
+		buf := make([]byte, 1<<16)
+		return strings.Contains(string(buf[:runtime.Stack(buf, false)]), statsFunc+"(")
+	}
+	injectedErr := errors.New("injected WAL creation error")
+	var arrivedOnce sync.Once
+	arrived := make(chan struct{})
+	release := make(chan struct{})
+	errFS := errorfs.Wrap(mem, errorfs.InjectorFunc(func(op errorfs.Op) error {
+		if (op.Kind == errorfs.OpCreate || op.Kind == errorfs.OpReuseForWrite) &&
+			strings.HasSuffix(op.Path, ".log") {
+			return injectedErr
+		}
+		if inTableStats() {
+			arrivedOnce.Do(func() { close(arrived) })
+			<-release
+		}
+		return nil
+	}))
+
+	opts := newOpts(errFS)
+	var fc *FileCache
+	if sharedFileCache {
+		fc = NewFileCache(4, 100)
+		defer fc.Unref()
+		opts.FileCache = fc
+	}
+	opts.CompactionScheduler = func() CompactionScheduler {
+		return &unregisterHookScheduler{
+			CompactionScheduler: newConcurrencyLimitScheduler(defaultTimeSource{}),
+			onUnregister: func() {
+				// Open fails after the replayed memtable is flushed, so the
+				// statistics job for the flushed table is in flight.
+				<-arrived
+				// The caller and the DB's handle each hold a reference to a
+				// shared file cache until background work has stopped.
+				if fc != nil && fc.refs.Load() != 2 {
+					t.Errorf("file cache has %d references while table statistics are loading", fc.refs.Load())
+					return
+				}
+				close(release)
+			},
+		}
+	}
+	db, err := Open("db", opts)
+	require.ErrorIs(t, err, injectedErr)
+	require.Nil(t, db)
+	if sharedFileCache {
+		require.EqualValues(t, 1, fc.refs.Load(), "failed Open kept its file cache handle")
+	}
+
+	// The failed Open released its locks, so a retry with a healthy file system
+	// succeeds and contains all synced writes.
+	retryOpts := newOpts(mem)
+	if sharedFileCache {
+		retryOpts.FileCache = fc
+	}
+	d, err = Open("db", retryOpts)
+	require.NoError(t, err)
+	iter, err := d.NewIter(nil)
+	require.NoError(t, err)
+	var got []string
+	for valid := iter.First(); valid; valid = iter.Next() {
+		got = append(got, string(iter.Key())+"="+string(iter.Value()))
+	}
+	require.NoError(t, iter.Close())
+	require.Equal(t, []string{"a=v-a", "z=v-z"}, got)
+	for _, k := range []string{"d", "foo"} {
+		_, _, err := d.Get([]byte(k))
+		require.ErrorIs(t, err, ErrNotFound)
+	}
+	require.NoError(t, d.Close())
+}
