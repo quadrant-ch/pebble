@@ -38,7 +38,7 @@ fi
 tmpfile=$(mktemp --suffix -coverprofile)
 trap 'rm -f "${tmpfile}"' EXIT
 
-make testcoverage COVER_PROFILE="${tmpfile}" PKG="$paths"
+just COVER_PROFILE="${tmpfile}" PKG="$paths" testcoverage
 go run github.com/cockroachdb/code-cov-utils/gocover2json@v1.0.0 \
   --trim-prefix github.com/cockroachdb/pebble/ \
   "${tmpfile}" "${output_json_file}"

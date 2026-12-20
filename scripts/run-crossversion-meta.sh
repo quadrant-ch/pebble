@@ -1,57 +1,34 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-set -ex
-
-BRANCH=$(git symbolic-ref --short HEAD)
-
-TEMPDIR=(`mktemp -d -t crossversion-$(date +%Y-%m-%d-%H-%M-%S)-XXXXXXXXXX`)
-
-VERSIONS=""
-for branch in "$@"
-do
-    git checkout "$branch"
-    sha=`git rev-parse --short HEAD`
-
-    # If the branch name has a "-<suffix>", pull off the suffix. With the
-    # crl-release-{XX.X} release branch naming scheme, this will extract the
-    # {XX.X}.
-    version="$branch"
-    if [[ $branch == crl-release-* || $branch == origin/crl-release-* ]]; then
-      # Extract the xy.z version name from crl-release-xy.z.
-      version=`cut -d- -f3 <<< "$branch"`
-    fi
-
-    toolchain=
-    if [ "$version" == "24.1" ]; then
-      toolchain=go1.22.12
-    fi
-
-    echo "Building $version ($sha)"
-    GOTOOLCHAIN="$toolchain" go test -c -o "$TEMPDIR/meta.$version.$sha.test" ./internal/metamorphic
-    VERSIONS="$VERSIONS -version $version,$sha,$TEMPDIR/meta.$version.$sha.test"
+# Build committed snapshots without switching branches or touching local changes.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+if (( $# == 0 )); then
+  set -- master HEAD
+fi
+versions=()
+for ref in "$@"; do
+  sha=$(git rev-parse --verify --end-of-options "$ref^{commit}")
+  version=${ref##*/}
+  version=${version#crl-release-}
+  src="$tmp/src-${#versions[@]}"
+  mkdir "$src"
+  git archive "$sha" | tar -x -C "$src"
+  binary="$tmp/meta.$sha.test"
+  echo "Building $version ($sha)"
+  if [[ "$version" == "24.1" ]]; then
+    GOTOOLCHAIN=go1.22.12 "${GO:-go}" test -C "$src" -c -o "$binary" ./internal/metamorphic
+  else
+    "${GO:-go}" test -C "$src" -c -o "$binary" ./internal/metamorphic
+  fi
+  versions+=(-version "$version,$sha,$binary")
 done
 
-# Return to whence we came.
-git checkout $BRANCH
-
-if [[ -z "${STRESS}" ]]; then
-    go test ./internal/metamorphic/crossversion \
-      -test.v \
-      -test.timeout "${TIMEOUT:-30m}" \
-      -test.run 'TestMetaCrossVersion$' \
-      -seed ${SEED:-0} \
-      -factor ${FACTOR:-10} \
-      -artifacts ./artifacts \
-      $(echo $VERSIONS)
-else
-    stress -p 1 go test ./internal/metamorphic/crossversion \
-      -test.v \
-      -test.timeout "${TIMEOUT:-30m}" \
-      -test.run 'TestMetaCrossVersion$' \
-      -seed ${SEED:-0} \
-      -factor ${FACTOR:-10} \
-      -artifacts ./artifacts \
-      $(echo $VERSIONS)
+runner=()
+if [[ -n "${STRESS:-}" ]]; then
+  runner=(stress -p 1)
 fi
-
-rm -rf $TEMPDIR
+"${runner[@]}" "${GO:-go}" test ./internal/metamorphic/crossversion \
+  -test.v -test.timeout "${TIMEOUT:-30m}" -test.run 'TestMetaCrossVersion$' \
+  -args -seed "${SEED:-0}" -factor "${FACTOR:-10}" -artifacts ./artifacts "${versions[@]}"

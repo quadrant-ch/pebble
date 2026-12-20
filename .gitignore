@@ -8,7 +8,7 @@ coverprofile.out
 # Testing artifacts
 meta.*.test
 
-# Bazel files, generated with 'make gen-bazel'.
+# Bazel files, generated with 'just gen-bazel'.
 /WORKSPACE
 BUILD.bazel
 

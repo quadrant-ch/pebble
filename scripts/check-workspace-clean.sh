@@ -8,7 +8,7 @@ if [[ "$(git status --porcelain 2>&1)" != "" ]]; then
   git status >&2 || true
   git diff --no-ext-diff -a >&2 || true
   echo "" >&2
-  echo "Error: make generate resulted in changes" >&2
+  echo "Error: expected a clean working tree" >&2
   exit 1
 fi
 
