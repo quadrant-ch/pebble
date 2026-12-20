@@ -37,13 +37,18 @@ not count as new. CI runs it on pushes and pull requests. It also compares the
 complexity audit when the `complexity` CLI is installed, which CI does not do,
 so run it locally before you push.
 
-The fixture generator under `tool/testdata/mixed` has type errors. To inspect
-relationships outside that fixture, run
-`just complexity --summary --exclude tool/testdata/mixed`.
+Fix findings rather than suppressing them. If a suppression is unavoidable,
+scope it to one statement with a `//nolint:<linter> // <reason>` comment on its
+own line and never add exclusions to `.golangci.yml`.
 
 To regenerate expected output for a data-driven test, run
 `go test -tags invariants ./<package> --rewrite` and inspect the resulting diff.
 Use `just generate` for generated source files.
+
+## Maintenance
+
+See [docs/maintenance.md](docs/maintenance.md) for provenance, upstream
+integration, routine maintenance and release evidence.
 
 ## Repository skills
 

@@ -183,6 +183,12 @@ New databases use that minimum when no format is specified. See
 [format_major_version.go](format_major_version.go) for the format definitions
 and migration behavior.
 
+Stores below the minimum format, including those written by Pebble v1
+releases that predate the format version marker, fail to open with an error
+and are left unchanged. To keep such a store, convert a copy offline with a
+pinned release that supports both its format and the minimum format, verify
+the copy logically and keep the original.
+
 **Database format upgrades are permanent.** Setting
 `Options.FormatMajorVersion` when opening a store or calling
 `DB.RatchetFormatMajorVersion` can make it unreadable by older binaries.
