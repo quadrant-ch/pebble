@@ -23,7 +23,7 @@ func FHexDump(w io.Writer, data []byte, width int, includeOffsets bool) {
 		if includeOffsets {
 			fmt.Fprintf(w, offsetFormatStr+": ", i)
 		}
-		for j := 0; j < width; j++ {
+		for j := range width {
 			if j%4 == 0 {
 				fmt.Fprint(w, " ")
 			}
@@ -35,7 +35,7 @@ func FHexDump(w io.Writer, data []byte, width int, includeOffsets bool) {
 		}
 
 		fmt.Fprint(w, " | ")
-		for j := 0; j < width; j++ {
+		for j := range width {
 			if i+j >= len(data) {
 				break
 			}

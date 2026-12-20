@@ -38,7 +38,7 @@ func (cfg KeyGenConfig) String() string {
 func RandomKVs(rng *rand.Rand, count int, cfg KeyGenConfig, valueLen int) (keys, vals [][]byte) {
 	g := makeCockroachKeyGen(rng, cfg)
 	sharedPrefix := make([]byte, cfg.PrefixLenShared)
-	for i := 0; i < len(sharedPrefix); i++ {
+	for i := range sharedPrefix {
 		sharedPrefix[i] = byte(rng.IntN(cfg.PrefixAlphabetLen) + 'a')
 	}
 
@@ -55,7 +55,7 @@ func RandomKVs(rng *rand.Rand, count int, cfg KeyGenConfig, valueLen int) (keys,
 					k := append(roachKey, 0)
 					if r < cfg.PercentLockSuffix {
 						// Generate a lock key suffix.
-						for j := 0; j < engineKeyVersionLockTableLen; j++ {
+						for range engineKeyVersionLockTableLen {
 							k = append(k, byte(g.rng.IntN(g.cfg.PrefixAlphabetLen)+'a'))
 						}
 						k = append(k, engineKeyVersionLockTableLen+1)

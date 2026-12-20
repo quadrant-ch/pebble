@@ -167,7 +167,7 @@ func DecodeBlobFileIDs(value []byte) (blobIDs []base.BlobFileID, ok bool) {
 		return nil, false
 	}
 	blobIDs = make([]base.BlobFileID, 0, blobCount)
-	for i := uint64(0); i < blobCount; i++ {
+	for range blobCount {
 		if n >= len(value) {
 			return nil, false
 		}

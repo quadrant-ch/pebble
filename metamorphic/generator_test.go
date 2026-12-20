@@ -152,7 +152,7 @@ func TestGeneratorRandom(t *testing.T) {
 			// Ensure that generate doesn't use any other source of randomness other
 			// than rng.
 			referenceOps := generateFromSeed(cfg())
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				regeneratedOps := generateFromSeed(cfg())
 				diff, err := difflib.GetUnifiedDiffString(difflib.UnifiedDiff{
 					A:       difflib.SplitLines(referenceOps),
@@ -175,7 +175,7 @@ func TestGenerateDisjointKeyRanges(t *testing.T) {
 	rng := randvar.NewRand()
 	g := newGenerator(rng, DefaultOpConfig(), newKeyManager(1 /* numInstances */, TestkeysKeyFormat))
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		keyRanges := g.generateDisjointKeyRanges(5)
 		for j := range keyRanges {
 			t.Logf("%d: %d: %s", i, j, keyRanges[j])

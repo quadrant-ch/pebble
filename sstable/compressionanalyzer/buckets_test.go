@@ -64,7 +64,7 @@ func exampleBuckets() Buckets {
 	var buckets Buckets
 	r := rand.New(rand.NewPCG(0, 0))
 	kinds := slices.Collect(blockkind.All())
-	for n := 0; n < 10; n++ {
+	for range 10 {
 		k := kinds[r.IntN(len(kinds))]
 		sz := BlockSize(r.IntN(int(numBlockSizes)))
 		c := Compressibility(r.IntN(int(numCompressibility)))

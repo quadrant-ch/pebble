@@ -565,7 +565,7 @@ func (r *Runner) Wait() (Metrics, error) {
 	}
 	total := pm.Total()
 	var ingestBytesWeighted uint64
-	for l := 0; l < len(pm.Levels); l++ {
+	for l := range len(pm.Levels) {
 		ingestBytesWeighted += pm.Levels[l].TablesIngested.Bytes * uint64(len(pm.Levels)-l-1)
 	}
 

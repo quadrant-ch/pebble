@@ -163,7 +163,7 @@ func rewriteDataBlocksInParallel(
 		err    error
 	}
 	errCh := make(chan workerErr, concurrency)
-	for j := 0; j < concurrency; j++ {
+	for j := range concurrency {
 		worker := j
 		go func() {
 			defer g.Done()

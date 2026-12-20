@@ -537,7 +537,7 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 	}
 
 	// Compact a few times to move the tables down to L3.
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		require.NoError(t, d.Compact(context.Background(), []byte("b"), []byte("b\x00"), false))
 	}
 	expectLSM(`
@@ -632,7 +632,7 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{
 		BlockSize: 32 << 10, // 32 KB
 	})
-	for i := 0; i < entries; i++ {
+	for i := range entries {
 		key := base.MakeInternalKey(makeKey(i), 0, InternalKeyKindSet)
 		if err := w.Add(key, nil, false /* forceObsolete */, base.KVMeta{}); err != nil {
 			b.Fatal(err)

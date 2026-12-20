@@ -116,7 +116,7 @@ func (fs *fileCacheTestFS) validateOpenFiles(f func(i, gotO, gotC int) error) er
 		defer fs.mu.Unlock()
 
 		numStillOpen := 0
-		for i := 0; i < fileCacheTestNumFiles; i++ {
+		for i := range fileCacheTestNumFiles {
 			typ := base.FileTypeTable
 			if i >= fileCacheTestNumTables {
 				typ = base.FileTypeBlob
@@ -150,7 +150,7 @@ func (fs *fileCacheTestFS) validateNoneStillOpen() error {
 		fs.mu.Lock()
 		defer fs.mu.Unlock()
 
-		for i := 0; i < fileCacheTestNumTables; i++ {
+		for i := range fileCacheTestNumTables {
 			filename := base.MakeFilepath(fs, "", base.FileTypeTable, base.DiskFileNum(i))
 			gotO, gotC := fs.openCounts[filename], fs.closeCounts[filename]
 			if gotO != gotC {
@@ -225,7 +225,7 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 	}
 	defer objProvider.Close()
 
-	for i := 0; i < fileCacheTestNumTables; i++ {
+	for i := range fileCacheTestNumTables {
 		w, _, err := objProvider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(i), objstorage.CreateOptions{})
 		if err != nil {
 			t.Fatal(err)
@@ -242,7 +242,7 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 			t.Fatal(err)
 		}
 	}
-	for i := 0; i < fileCacheTestNumBlobs; i++ {
+	for i := range fileCacheTestNumBlobs {
 		fn := base.DiskFileNum(i + fileCacheTestNumTables)
 		w, _, err := objProvider.Create(context.Background(), base.FileTypeBlob, fn, objstorage.CreateOptions{})
 		if err != nil {
@@ -633,7 +633,7 @@ func TestSharedTableConcurrent(t *testing.T) {
 	// Now that both dbs have a reference to the file cache,
 	// we'll run go routines which will use the DBs concurrently.
 	concFunc := func(db *DB) {
-		for i := 0; i < 1000; i++ {
+		for range 1000 {
 			start := []byte("a")
 			end := []byte("z")
 			require.NoError(t, db.Set(start, nil, nil))
@@ -659,7 +659,7 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 	rng := rand.New(rand.NewPCG(1, 1))
 
 	errc := make(chan error, N)
-	for i := 0; i < N; i++ {
+	for i := range N {
 		go func(i int) {
 			rngMu.Lock()
 			tableNum, sleepTime := rng.IntN(fileCacheTestNumTables), rng.IntN(1000)
@@ -705,7 +705,7 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 		}
 	}
 	if concurrent {
-		for i := 0; i < N; i++ {
+		for range N {
 			require.NoError(t, <-errc)
 		}
 	}
@@ -731,7 +731,7 @@ func testFileCacheFrequentlyUsedInternal(t *testing.T, rangeIter bool) {
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
-	for i := 0; i < N; i++ {
+	for i := range N {
 		for _, j := range [...]int{pinned0, i % fileCacheTestNumFiles, pinned1} {
 			obj := fct.fileByIdx(j)
 			ftyp, fn := obj.FileInfo()
@@ -794,7 +794,7 @@ func TestSharedFileCacheFrequentlyUsed(t *testing.T) {
 	h1, fs1 := fct.newTestHandle()
 	h2, fs2 := fct.newTestHandle()
 
-	for i := 0; i < N; i++ {
+	for i := range N {
 		for _, j := range [...]int{pinned0, i % fileCacheTestNumFiles, pinned1} {
 			obj := fct.fileByIdx(j)
 			ftyp, fn := obj.FileInfo()
@@ -856,7 +856,7 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 	h, fs := fct.newTestHandle()
 
 	rng := rand.New(rand.NewPCG(2, 2))
-	for i := 0; i < N; i++ {
+	for i := range N {
 		obj := fct.fileByIdx(rng.IntN(fileCacheTestNumFiles))
 		ftyp, fn := obj.FileInfo()
 		if ftyp == base.FileTypeBlob {
@@ -936,7 +936,7 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 
 	// TODO(radu): this test fails on most seeds.
 	rng := rand.New(rand.NewPCG(0, 0))
-	for i := 0; i < N; i++ {
+	for i := range N {
 		j := rng.IntN(fileCacheTestNumFiles)
 		obj := fct.fileByIdx(j)
 		ftyp, fn := obj.FileInfo()
@@ -1155,7 +1155,7 @@ func TestFileCacheContextCancellation(t *testing.T) {
 	}
 	errc := make(chan error, numGoroutines)
 
-	for i := 0; i < numGoroutines; i++ {
+	for range numGoroutines {
 		go func() {
 			tableNum := rand.IntN(numFiles)
 			m := &manifest.TableMetadata{TableNum: base.TableNum(tableNum)}
@@ -1238,7 +1238,7 @@ func TestFileCacheContextCancellation(t *testing.T) {
 	// Collect all results before checking, to ensure all goroutines have
 	// finished before we potentially fail and run defers (which close the cache).
 	allErrs := make([]error, numGoroutines)
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		allErrs[i] = <-errc
 	}
 	for _, err := range allErrs {

@@ -189,7 +189,7 @@ func TestSyncRecord(t *testing.T) {
 	})
 
 	var syncErr error
-	for i := 0; i < 100000; i++ {
+	for range 100000 {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
 		offset, err := w.SyncRecord([]byte("hello"), &syncWG, &syncErr)
@@ -217,7 +217,7 @@ func TestSyncRecordWithSignalChan(t *testing.T) {
 	})
 	require.Equal(t, cap(semChan), len(semChan))
 	var syncErr error
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
 		_, err := w.SyncRecord([]byte("hello"), &syncWG, &syncErr)
@@ -294,7 +294,7 @@ func TestMinSyncInterval(t *testing.T) {
 	// because we haven't triggered the timer. But note that the writes should
 	// not block either even though syncing isn't being done.
 	var wg *sync.WaitGroup
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		wg = syncRecord(10000)
 		if v := f.syncPos.Load(); startSyncPos != v {
 			t.Fatalf("expected syncPos %d, but found %d", startSyncPos, v)
@@ -418,7 +418,7 @@ func TestMetricsWithoutSync(t *testing.T) {
 	// each record. Write 28 * 1024 records to fill it up to 87.5%. This
 	// constitutes ~14 blocks (each 32KB).
 	const numRecords = 28 << 10
-	for i := 0; i < numRecords; i++ {
+	for range numRecords {
 		_, err = w.SyncRecord([]byte("hello"), nil, nil)
 		require.NoError(t, err)
 	}
@@ -458,7 +458,7 @@ func TestMetricsWithSync(t *testing.T) {
 	})
 	var wg sync.WaitGroup
 	wg.Add(100)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		var syncErr error
 		_, err := w.SyncRecord([]byte("hello"), &wg, &syncErr)
 		require.NoError(t, err)
@@ -564,7 +564,7 @@ func TestQueueWALBlocks(t *testing.T) {
 	const numBlocks = 1024
 	var b [blockSize]byte
 	var logSize int64
-	for i := 0; i < numBlocks; i++ {
+	for range numBlocks {
 		var err error
 		logSize, err = w.SyncRecord(b[:], nil, nil)
 		if err != nil {
@@ -761,7 +761,7 @@ func writeWALSyncRecords(t *testing.T, numRecords int, recordSizes []int) *syncF
 		WriteWALSyncOffsets: func() bool { return true },
 	})
 	var syncErr error
-	for i := 0; i < numRecords; i++ {
+	for i := range numRecords {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
 		data := []byte(strings.Repeat(fmt.Sprintf("%d", i%10), recordSizes[i]))
@@ -830,7 +830,7 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 
 func TestWALSyncOffsetSimple(t *testing.T) {
 	recordSizes := []int{}
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		recordSizes = append(recordSizes, blockSize-walSyncHeaderSize)
 	}
 	f := writeWALSyncRecords(t, len(recordSizes), recordSizes)
@@ -839,7 +839,7 @@ func TestWALSyncOffsetSimple(t *testing.T) {
 
 func TestWALSyncOffsetRandom(t *testing.T) {
 	recordSizes := []int{}
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		recordSizes = append(recordSizes, 1+rand.IntN(blockSize-walSyncHeaderSize))
 	}
 	f := writeWALSyncRecords(t, len(recordSizes), recordSizes)
@@ -904,7 +904,7 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 
 		var psi PendingSyncIndex
 		b.StartTimer()
-		for i := 0; i < numRecords; i++ {
+		for i := range numRecords {
 			psi.Index = int64(i)
 			if _, err := w.SyncRecordGeneralized(record[:], &psi); err != nil {
 				b.Fatal(err)

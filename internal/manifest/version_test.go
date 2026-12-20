@@ -562,7 +562,7 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 	)
 	t.Logf("Using rng seed %d.", seed)
 
-	for iter := 0; iter < 100; iter++ {
+	for iter := range 100 {
 		makeUserKey := func(i int) []byte {
 			if i >= endKeyspace {
 				i = endKeyspace - 1
@@ -599,7 +599,7 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 			return !disjoint
 		}
 		var files [NumLevels][]*TableMetadata
-		for l := 0; l < NumLevels; l++ {
+		for l := range NumLevels {
 			for i := 0; i < rand.IntN(10); i++ {
 				s := rng.IntN(endKeyspace)
 				maxWidth := rng.IntN(endKeyspace-s) + 1
@@ -626,7 +626,7 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Log(v.DebugString())
-		for i := 0; i < 1000; i++ {
+		for range 1000 {
 			l := rng.IntN(NumLevels)
 			s := rng.IntN(endKeyspace)
 			maxWidth := rng.IntN(endKeyspace-s) + 1
@@ -670,7 +670,7 @@ func TestIterAllocs(t *testing.T) {
 		var testLevelSlice = func() LevelSlice {
 			const n = 10
 			var tables []*TableMetadata
-			for i := 0; i < n; i++ {
+			for i := range n {
 				tables = append(tables, &TableMetadata{
 					TableNum:     base.FileNum(i),
 					TableBacking: &TableBacking{},
@@ -693,7 +693,7 @@ func TestIterAllocs(t *testing.T) {
 		var testLevelMetadata = func() LevelMetadata {
 			const n = 1000
 			var tables []*TableMetadata
-			for i := 0; i < n; i++ {
+			for i := range n {
 				tables = append(tables, &TableMetadata{
 					TableNum:     base.FileNum(i),
 					TableBacking: &TableBacking{},

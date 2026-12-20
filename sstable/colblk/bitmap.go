@@ -408,11 +408,11 @@ func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32
 	}
 
 	// Add the summary bitmap.
-	for i := 0; i < nSummaryWords; i++ {
+	for i := range nSummaryWords {
 		wordsOff := (i << 6) // i*64
 		nWords := min(64, len(b.words)-wordsOff)
 		var summaryWord uint64
-		for j := 0; j < nWords; j++ {
+		for j := range nWords {
 			if (b.words)[wordsOff+j] != 0 {
 				summaryWord |= 1 << j
 			}
@@ -444,11 +444,11 @@ func bitmapToBinFormatter(f *binfmt.Formatter, tp treeprinter.Node, rows int) {
 		f.HexBytesln(aligned-f.RelativeOffset(), "padding to align to 64-bit boundary")
 	}
 	bitmapWords := (rows + 63) / 64
-	for i := 0; i < bitmapWords; i++ {
+	for i := range bitmapWords {
 		f.Line(8).Append("b ").Binary(8).Done("bitmap word %d", i)
 	}
 	summaryWords := (bitmapWords + 63) / 64
-	for i := 0; i < summaryWords; i++ {
+	for i := range summaryWords {
 		f.Line(8).Append("b ").Binary(8).Done("bitmap summary word %d-%d", i*64, i*64+63)
 	}
 	f.ToTreePrinter(tp)

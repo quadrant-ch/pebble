@@ -105,7 +105,7 @@ func TestVirtualReader(t *testing.T) {
 		runVirtualReaderTest(t, "testdata/virtual_reader_props", 0 /* blockSize */, 0 /* indexBlockSize */)
 	})
 	t.Run("iter", func(t *testing.T) {
-		for run := 0; run < 100; run++ {
+		for run := range 100 {
 			var blockSize, indexBlockSize int
 			if run > 0 {
 				blockSize = rand.IntN(200)
@@ -985,7 +985,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	keys := testkeys.Alpha(1)
 	keyBuf := make([]byte, 1+testkeys.MaxSuffixLen)
 	// Write a few keys with multiple timestamps (MVCC versions).
-	for i := uint64(0); i < 2; i++ {
+	for i := range uint64(2) {
 		for j := int64(2); j >= 1; j-- {
 			n := testkeys.WriteKeyAt(keyBuf[:], keys, i, j)
 			key := keyBuf[:n]
@@ -1217,7 +1217,7 @@ func createReadWorkload(
 ) readerWorkload {
 	calls := make([]readCall, 0, callCount)
 
-	for i := 0; i < callCount; i++ {
+	for range callCount {
 		var seekKey []byte
 
 		callType := readCallType(rng.IntN(int(Last + 1)))
@@ -1845,7 +1845,7 @@ func buildTestTableWithProvider(
 	})
 
 	var ikey InternalKey
-	for i := uint64(0); i < numEntries; i++ {
+	for i := range numEntries {
 		key := make([]byte, len(prefix), uint64(len(prefix))+8+i%3)
 		copy(key, prefix)
 		value := make([]byte, i%100)
@@ -1884,7 +1884,7 @@ func buildBenchmarkTable(
 
 	var keys [][]byte
 	var ikey InternalKey
-	for i := uint64(0); i < 1e6; i++ {
+	for i := range uint64(1e6) {
 		key := make([]byte, 8)
 		binary.BigEndian.PutUint64(key, i+uint64(offset))
 		keys = append(keys, key)
@@ -2089,13 +2089,13 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 		ch := c.NewHandle()
 		reader, keys := buildBenchmarkTable(b, options, twoLevelIndex, offsetCount, ch)
 		var preKeys [][]byte
-		for i := 0; i < offsetCount; i++ {
+		for i := range offsetCount {
 			key := make([]byte, 8)
 			binary.BigEndian.PutUint64(key, uint64(i))
 			preKeys = append(preKeys, key)
 		}
 		var postKeys [][]byte
-		for i := 0; i < offsetCount; i++ {
+		for i := range offsetCount {
 			key := make([]byte, 8)
 			binary.BigEndian.PutUint64(key, uint64(i+offsetCount+len(keys)))
 			postKeys = append(postKeys, key)
@@ -2184,7 +2184,7 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 		b.Fatalf("expected %d keys, found %d", keyCount, keys.Count())
 	}
 	keyBuf := make([]byte, sharedPrefixLen+unsharedPrefixLen+testkeys.MaxSuffixLen)
-	for i := 0; i < sharedPrefixLen; i++ {
+	for i := range sharedPrefixLen {
 		keyBuf[i] = 'A' + byte(i)
 	}
 	// v2 sstable is 115,178,070 bytes. v3 sstable is 107,181,105 bytes with
@@ -2198,7 +2198,7 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 		val := make([]byte, 100)
 		rng := rand.New(rand.NewPCG(0, 100))
 		for i := uint64(0); i < keys.Count(); i++ {
-			for v := 0; v < versionCount; v++ {
+			for v := range versionCount {
 				n := testkeys.WriteKeyAt(keyBuf[sharedPrefixLen:], keys, i, int64(versionCount-v+1))
 				key := keyBuf[:n+sharedPrefixLen]
 				for j := range val {
@@ -2347,7 +2347,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 		b.Fatalf("expected %d keys, found %d", keyCount, keys.Count())
 	}
 	keyBuf := make([]byte, sharedPrefixLen+unsharedPrefixLen+testkeys.MaxSuffixLen)
-	for i := 0; i < sharedPrefixLen; i++ {
+	for i := range sharedPrefixLen {
 		keyBuf[i] = 'A' + byte(i)
 	}
 	setupBench := func(b *testing.B, ch *cache.Handle, versCount int) (r *Reader, succKeys [][]byte) {
@@ -2356,7 +2356,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 		require.NoError(b, err)
 		w := NewWriter(objstorageprovider.NewFileWritable(f0), options)
 		for i := uint64(0); i < keys.Count(); i++ {
-			for v := 0; v < versCount; v++ {
+			for v := range versCount {
 				n := testkeys.WriteKeyAt(keyBuf[sharedPrefixLen:], keys, i, int64(versCount-v+1))
 				key := keyBuf[:n+sharedPrefixLen]
 				require.NoError(b, w.Set(key, val))

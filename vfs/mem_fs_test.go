@@ -156,7 +156,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	fs := NewCrashableMem()
 	// Pre-create a directory and seed files for ReuseForWrite and Link.
 	require.NoError(t, fs.MkdirAll("/d", 0755))
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		name := fmt.Sprintf("/d/src-%d", i)
 		f, err := fs.Create(name, WriteCategoryUnspecified)
 		require.NoError(t, err)
@@ -169,7 +169,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	var g sync.WaitGroup
 
 	// CrashClone goroutines (writer lock).
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		g.Add(1)
 		go func() {
 			defer g.Done()
@@ -181,7 +181,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	}
 
 	// ReuseForWrite goroutines.
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		g.Add(1)
 		go func() {
 			defer g.Done()
@@ -219,7 +219,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	}
 
 	// Link goroutines.
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		g.Add(1)
 		go func() {
 			defer g.Done()
@@ -236,7 +236,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	}
 
 	// Lock goroutines.
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		g.Add(1)
 		go func() {
 			defer g.Done()

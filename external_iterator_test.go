@@ -103,7 +103,7 @@ func testExternalIteratorInitError(
 		}
 	}
 
-	for iter := 0; iter < 100; iter++ {
+	for range 100 {
 		it, err := NewExternalIter(o, iterOpts, files)
 		if err != nil {
 			require.Contains(t, err.Error(), "flaky file")
@@ -146,7 +146,7 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 					filenames := make([]string, fileCount)
 					var keys [][]byte
 
-					for i := 0; i < fileCount; i++ {
+					for i := range fileCount {
 						filename := fmt.Sprintf("%03d.sst", i)
 						wf, err := fs.Create(filename, vfs.WriteCategoryUnspecified)
 						require.NoError(b, err)
@@ -168,7 +168,7 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 					for i := 0; i < b.N; i++ {
 						func() {
 							files := make([][]objstorage.ReadableFile, fileCount)
-							for i := 0; i < fileCount; i++ {
+							for i := range fileCount {
 								f, err := fs.Open(filenames[i])
 								require.NoError(b, err)
 								files[i] = []objstorage.ReadableFile{f}

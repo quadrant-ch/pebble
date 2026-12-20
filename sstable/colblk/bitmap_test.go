@@ -104,7 +104,7 @@ func TestBitmapFixed(t *testing.T) {
 
 func TestNextPrevBitInWord(t *testing.T) {
 	words := []uint64{0, math.MaxUint64}
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		words = append(words, rand.Uint64())
 	}
 	for _, w := range words {
@@ -168,7 +168,7 @@ func TestBitmapRandom(t *testing.T) {
 		// Sometimes invert the bitmap.
 		if invert {
 			builder.Invert(size)
-			for i := 0; i < size; i++ {
+			for i := range size {
 				v[i] = !v[i]
 			}
 		}
@@ -177,12 +177,12 @@ func TestBitmapRandom(t *testing.T) {
 		_ = builder.Finish(0, size, 0, data)
 		bitmap, endOffset := DecodeBitmap(data, 0, uint32(size))
 		require.Equal(t, uint64(len(data)), endOffset)
-		for i := 0; i < size; i++ {
+		for i := range size {
 			if got := bitmap.At(i); got != v[i] {
 				t.Fatalf("b.Get(%d) = %t; want %t", i, got, v[i])
 			}
 		}
-		for i := 0; i < size; i++ {
+		for i := range size {
 			succ := bitmap.SeekSetBitGE(i)
 			// Ensure that SeekSetBitGE always returns the index of a set bit.
 			if succ != size && !bitmap.At(succ) {
@@ -207,7 +207,7 @@ func TestBitmapRandom(t *testing.T) {
 				}
 			}
 		}
-		for i := 0; i < size; i++ {
+		for i := range size {
 			succ := bitmap.SeekUnsetBitGE(i)
 			// Ensure that SeekUnsetBitGE always returns the index of an unset bit.
 			if succ != size && bitmap.At(succ) {
@@ -250,7 +250,7 @@ func TestBitmapRandom(t *testing.T) {
 			}
 		})
 	}
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		p := rng.ExpFloat64() * 0.1
 		t.Run(fmt.Sprintf("p=%05f", p), func(t *testing.T) {
 			testWithProbability(t, p, rng.IntN(8200)+1, rng.IntN(2) == 1)
@@ -263,14 +263,14 @@ func BenchmarkBitmapBuilder(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, seed))
 	size := rng.IntN(4096) + 1
 	v := make([]bool, size)
-	for i := 0; i < size; i++ {
+	for i := range size {
 		v[i] = rng.IntN(2) == 0
 	}
 	data := make([]byte, bitmapRequiredSize(size))
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		var builder BitmapBuilder
-		for i := 0; i < size; i++ {
+		for i := range size {
 			if v[i] {
 				builder.Set(i)
 			}

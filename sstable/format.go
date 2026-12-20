@@ -388,7 +388,7 @@ func (f TableFormat) String() string {
 
 var tableFormatStrings = func() map[string]TableFormat {
 	strs := make(map[string]TableFormat, NumTableFormats)
-	for f := TableFormatUnspecified; f < NumTableFormats; f++ {
+	for f := range NumTableFormats {
 		strs[f.String()] = f
 	}
 	return strs

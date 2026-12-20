@@ -231,7 +231,7 @@ func buildSeparatedValuesDB(
 	for len(keysToWrite) > 0 {
 		b := db.NewBatch()
 		n := min(len(keysToWrite), 100)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			require.NoError(tb, b.Set(keysToWrite[i], vals[i], nil))
 		}
 		require.NoError(tb, b.Commit(nil))
@@ -347,7 +347,7 @@ func TestDoubleRestart(t *testing.T) {
 	// Repeatedly open and quickly close the database, verifying that we did not
 	// lose any data during this restart (e.g. because we prematurely deleted
 	// WALs).
-	for iter := 0; iter < 10; iter++ {
+	for range 10 {
 		func() {
 			dbLog := &base.InMemLogger{}
 			defer func() {

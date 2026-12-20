@@ -446,7 +446,7 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 	defer db.Close()
 	var batches []*Batch
 	options := &WriteOptions{Sync: true}
-	for i := 0; i < 10000; i++ {
+	for i := range 10000 {
 		b := db.NewBatch()
 		str := fmt.Sprintf("a%d", i)
 		require.NoError(t, b.Set([]byte(str), []byte(str), nil))
@@ -1771,7 +1771,7 @@ func TestBatchCommitStats(t *testing.T) {
 	}
 	// Try a few times, and succeed if one of them succeeds.
 	var err error
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		err = testFunc()
 		if err == nil {
 			break
@@ -1943,7 +1943,7 @@ func TestBatchMemTableSizeOverflow(t *testing.T) {
 
 	// memTableSize can overflow as a uint32.
 	b.memTableSize = math.MaxUint32 - 50
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		k := fmt.Sprintf("key-%05d", i)
 		require.NoError(t, b.Set([]byte(k), bigValue, nil))
 	}

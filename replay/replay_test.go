@@ -581,7 +581,7 @@ func TestCompactionsQuiesce(t *testing.T) {
 	workloadFS := getHeavyWorkload(t)
 	fs := vfs.NewMem()
 	var done [replayCount]atomic.Bool
-	for i := 0; i < replayCount; i++ {
+	for i := range replayCount {
 		func(i int) {
 			runDir := fmt.Sprintf("run%d", i)
 			require.NoError(t, fs.MkdirAll(runDir, os.ModePerm))
@@ -624,7 +624,7 @@ func TestCompactionsQuiesce(t *testing.T) {
 			// Require at least 5 compactions.
 			require.Greater(t, m.Final.Compact.Count, int64(5))
 			require.Equal(t, int64(0), m.Final.Compact.NumInProgress)
-			for l := 0; l < len(m.Final.Levels)-1; l++ {
+			for l := range len(m.Final.Levels) - 1 {
 				require.Zero(t, m.Final.Levels[l].Score)
 			}
 		}(i)
@@ -702,7 +702,7 @@ func buildFlushOnlyWorkload(t *testing.T) vfs.FS {
 	ks := testkeys.Alpha(5)
 	bufKey := make([]byte, ks.MaxLen())
 	b := d.NewBatch()
-	for j := 0; j < 100; j++ {
+	for j := range 100 {
 		n := testkeys.WriteKey(bufKey[:], ks, uint64(j))
 		require.NoError(t, b.Set(bufKey[:n], []byte("value"), pebble.NoSync))
 	}
@@ -749,9 +749,9 @@ func buildHeavyWorkload(t *testing.T) vfs.FS {
 	var bufKey = make([]byte, ks.MaxLen())
 	var bufVal [512]byte
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		b := d.NewBatch()
-		for j := 0; j < 1000; j++ {
+		for range 1000 {
 			for k := range bufVal {
 				bufVal[k] = byte(rng.Uint32())
 			}

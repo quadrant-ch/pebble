@@ -1079,7 +1079,7 @@ var seed = flag.Uint64("seed", 0, "a pseudorandom number generator seed")
 func randStr(fill []byte, rng *rand.Rand) {
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = len(letters)
-	for i := 0; i < len(fill); i++ {
+	for i := range fill {
 		fill[i] = letters[rng.IntN(lettersLen)]
 	}
 }
@@ -1136,7 +1136,7 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		lower, upper = upper, lower
 	}
 	n := 2000
-	for i := 0; i < n; i++ {
+	for range n {
 		key, suffix := randKey(20+rng.IntN(5), rng)
 		value := randValue(50, rng)
 		if lower <= suffix && suffix < upper {
@@ -1356,8 +1356,8 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	// several non-batch levels beneath the batch. Each flush writes a random
 	// scattering of keys plus a couple of RANGEDELs so the lower levels have
 	// non-trivial slab boundaries; the final memtable layer adds another level.
-	for f := 0; f < 3; f++ {
-		for k := 0; k < 8; k++ {
+	for range 3 {
+		for range 8 {
 			require.NoError(t, d.Set(randKey(), randValue(4, rng), nil))
 		}
 		for r := 0; r < 1+rng.IntN(2); r++ {
@@ -1365,7 +1365,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 		}
 		require.NoError(t, d.Flush())
 	}
-	for k := 0; k < 8; k++ {
+	for range 8 {
 		require.NoError(t, d.Set(randKey(), randValue(4, rng), nil))
 	}
 	addRangeDel(d)
@@ -1435,7 +1435,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	opName := []string{"SeekGE", "SeekPrefixGE", "SeekLT", "First", "Last"}
 
 	const iterations = 300
-	for it := 0; it < iterations; it++ {
+	for it := range iterations {
 		op := rng.IntN(5)
 		var seekKey []byte
 		switch op {
@@ -1456,7 +1456,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 
 		// Mutate the batch with a small random number of point/range writes.
 		nMutations := 1 + rng.IntN(3)
-		for j := 0; j < nMutations; j++ {
+		for range nMutations {
 			switch rng.IntN(2) {
 			case 0:
 				require.NoError(t, batch.Set(randKey(), randValue(4, rng), nil))
@@ -1941,7 +1941,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 		},
 	}
 
-	for i := 0; i < 10_000; i++ {
+	for range 10_000 {
 		// Generate new random options. The options in o will be mutated.
 		generateNewOptions()
 		fmt.Fprintf(&history, "new options: %s\n", iterOptionsString(&o))
@@ -2011,7 +2011,7 @@ func newTestkeysDatabase(t *testing.T, dbOpts *Options, ks testkeys.Keyspace, rn
 	b := d.NewBatch()
 	keyBuf := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
 	keyBuf2 := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
-	for i := 0; i < len(order); i++ {
+	for i := range order {
 		const maxVersionsPerKey = 10
 		keyIndex := order[i]
 		for versions := rng.IntN(maxVersionsPerKey); versions > 0; versions-- {
@@ -2203,7 +2203,7 @@ func BenchmarkIteratorSeqSeekPrefixGENotFound(b *testing.B) {
 	// deleted by a range tombstone when there is no possibility of matching
 	// the prefix.
 	var keys [][]byte
-	for i := 0; i < keyOffset; i++ {
+	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))
 	}
 	for _, skip := range []int{1, 2, 4} {
@@ -2377,7 +2377,7 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 	readers, levelSlices, _ := buildLevelsForMergingIterSeqSeek(
 		b, ch, blockSize, restartInterval, levelCount, nil, keyOffset, false, false, false)
 	var keys [][]byte
-	for i := 0; i < keyOffset; i++ {
+	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))
 	}
 	for _, withLimit := range []bool{false, true} {
@@ -2435,7 +2435,7 @@ func BenchmarkBlockPropertyFilter(b *testing.B) {
 			batch := d.NewBatch()
 			const numKeys = 20 * 1000
 			const valueSize = 1000
-			for i := 0; i < numKeys; i++ {
+			for i := range numKeys {
 				key := fmt.Sprintf("%06d%03d", i, i%matchInterval)
 				value := randValue(valueSize, rng)
 				require.NoError(b, batch.Set([]byte(key), value, nil))
@@ -2488,7 +2488,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	numKeys := 1000 + rng.IntN(9000)
 	keys := make([][]byte, numKeys)
 	keyTimeStamps := make([]int64, numKeys) // ts associated with the keys.
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		keys[i] = make([]byte, 5+testkeys.MaxSuffixLen)
 		keyTimeStamps[i] = timestamps[rng.IntN(len(timestamps))]
 		n := testkeys.WriteKeyAt(keys[i], ks, rng.Uint64N(ks.Count()), keyTimeStamps[i])
@@ -2503,7 +2503,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	}
 	rkeys := make([]rkey, numRangeKeys)
 	pointKeyHidden := make([]bool, numKeys)
-	for i := 0; i < numRangeKeys; i++ {
+	for i := range numRangeKeys {
 		rkeys[i].start = make([]byte, 5)
 		rkeys[i].end = make([]byte, 5)
 
@@ -2611,7 +2611,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	var batch1 *Batch
 	var batch2 *Batch
 	const keysPerBatch = 50
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		if i%keysPerBatch == 0 {
 			if batch1 != nil {
 				require.NoError(t, batch1.Commit(nil))
@@ -2716,7 +2716,7 @@ func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 	}
 	// Perform a few seeks for random prefixes and ensure that result matches
 	// the map constructed.
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 		t.Logf("SeekPrefixGE(%q)", k)
 		exists := iter.SeekPrefixGE(k)
@@ -2761,9 +2761,9 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 	require.NoError(b, err)
 
 	keys := make([][]byte, keysPerBatch*batches)
-	for bi := 0; bi < batches; bi++ {
+	for bi := range batches {
 		batch := d.NewBatch()
-		for k := 0; k < keysPerBatch; k++ {
+		for k := range keysPerBatch {
 			randStr(keyBuf[:prefixLen], rng)
 			suffix := rng.Int64N(100)
 			suffixLen := testkeys.WriteSuffix(keyBuf[prefixLen:], suffix)
@@ -2822,7 +2822,7 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 					for i := 0; i < b.N; i++ {
 						iter, _ := d.NewIter(&iterOpts)
 						count := 0
-						for j := 0; j < len(keys); j++ {
+						for j := range keys {
 							if !iter.SeekPrefixGE(keys[j]) {
 								b.Errorf("unable to find %q\n", keys[j])
 							}
@@ -2967,7 +2967,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 
 			batch := d.NewBatch()
 			for i := uint64(0); i < ks.Count(); i++ {
-				for v := 0; v < versCount; v++ {
+				for v := range versCount {
 					n := testkeys.WriteKeyAt(keyBuf[:], ks, i, int64(versCount-v+1))
 					batch.Set(keyBuf[:n], keyBuf[:n], nil)
 				}
@@ -3063,7 +3063,7 @@ func BenchmarkCombinedIteratorSeek(b *testing.B) {
 						} else {
 							it, _ = d.NewIter(&iterOpts)
 						}
-						for j := 0; j < len(keys); j++ {
+						for j := range keys {
 							if !it.SeekGE(keys[j]) {
 								b.Errorf("key %q missing", keys[j])
 							}
@@ -3332,7 +3332,7 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 		var grp errgroup.Group
 		loadKeyspaces := testkeys.Divvy(ks, 20)
 		var progress atomic.Uint64
-		for l := 0; l < len(loadKeyspaces); l++ {
+		for l := range loadKeyspaces {
 			l := l
 			grp.Go(func() error {
 				rng := rand.New(rand.NewPCG(1, 1))
@@ -3425,7 +3425,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 		end   int // exclusive
 	}
 	var queues = make([]*Queue, queueCount)
-	for i := 0; i < queueCount; i++ {
+	for i := range queueCount {
 		queues[i] = &Queue{}
 	}
 
@@ -3468,7 +3468,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 
 	// First, process queues initialOps times.
 	batch := d.NewBatch()
-	for i := 0; i < initOps; i++ {
+	for range initOps {
 		processQueueOnce(batch)
 		// Use a large batch size to speed up initialization.
 		if batch.Len() >= 10<<24 /* 167 MiB */ {
@@ -3494,7 +3494,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 	require.NoError(b, firstIter.Close())
 	require.NoError(b, lastIter.Close())
 	metrics := d.Metrics()
-	for i := 0; i < numLevels; i++ {
+	for i := range numLevels {
 		numTombstones := stats.Levels[i].KindsCount[base.InternalKeyKindDelete]
 		numSets := stats.Levels[i].KindsCount[base.InternalKeyKindSet]
 		numTables := metrics.Levels[i].Tables.Count
@@ -3508,7 +3508,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 		iter, _ := d.NewIter(nil)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			for q := 0; q < queueCount; q++ {
+			for q := range queueCount {
 				iter.SeekGE(getKey(q, 0))
 			}
 		}

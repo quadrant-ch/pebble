@@ -1994,7 +1994,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 	d.mu.Lock()
 	maxLevelWithFiles := 1
 	cur := d.mu.versions.currentVersion()
-	for level := 0; level < numLevels; level++ {
+	for level := range numLevels {
 		overlaps := cur.Overlaps(level, base.UserKeyBoundsInclusive(start, end))
 		if !overlaps.Empty() {
 			maxLevelWithFiles = level + 1
@@ -2345,7 +2345,7 @@ func (d *DB) Metrics() *Metrics {
 	metrics.Table.Garbage.PointDeletionsBytesEstimate = delBytes.PointDels
 	metrics.Table.Garbage.RangeDeletionsBytesEstimate = delBytes.RangeDels
 
-	for i := 0; i < numLevels; i++ {
+	for i := range numLevels {
 		aggProps := tablePropsAnnotator.LevelAnnotation(vers.Levels[i])
 		metrics.Levels[i].Additional.ValueBlocksSize = aggProps.ValueBlocksSize
 		metrics.Table.Compression.MergeWith(&aggProps.CompressionMetrics)

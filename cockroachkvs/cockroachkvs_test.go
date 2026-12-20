@@ -99,7 +99,7 @@ func testSuffixes(t *testing.T) [][]byte {
 	suffixes = append(suffixes, append(bytes.Repeat([]byte{0xFF}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
 	for range 5 {
 		v := make([]byte, engineKeyVersionLockTableLen+1)
-		for i := 0; i < engineKeyVersionLockTableLen; i++ {
+		for i := range engineKeyVersionLockTableLen {
 			v[i] = byte(rand.Uint32())
 		}
 		v[engineKeyVersionLockTableLen] = suffixLenWithLockTable
@@ -452,7 +452,7 @@ func TestCockroachDataColBlock(t *testing.T) {
 
 	rng := rand.New(rand.NewPCG(0, seed))
 
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		keyCfg := KeyGenConfig{
 			PrefixAlphabetLen: 2 + rng.IntN(25),
 			RoachKeyLen:       10 + int(rng.ExpFloat64()*10),

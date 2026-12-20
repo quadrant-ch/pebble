@@ -180,8 +180,8 @@ func (b *Buckets) String(minSamples int) string {
 	}
 	fmt.Fprintf(tw, "\n")
 	for k := range blockkind.All() {
-		for sz := BlockSize(0); sz < numBlockSizes; sz++ {
-			for c := Compressibility(0); c < numCompressibility; c++ {
+		for sz := range numBlockSizes {
+			for c := range numCompressibility {
 				bucket := &b[k][sz][c]
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue
@@ -242,8 +242,8 @@ func (b *Buckets) ToCSV(minSamples int) string {
 	}
 	fmt.Fprintf(&buf, "\n")
 	for k := range blockkind.All() {
-		for sz := BlockSize(0); sz < numBlockSizes; sz++ {
-			for c := Compressibility(0); c < numCompressibility; c++ {
+		for sz := range numBlockSizes {
+			for c := range numCompressibility {
 				bucket := &b[k][sz][c]
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue

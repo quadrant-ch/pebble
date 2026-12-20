@@ -610,7 +610,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) trySeekGEUsingNextWithinBlock(
 	key []byte,
 ) (kv *base.InternalKV, done bool) {
 	kv = PD(&i.data).KV()
-	for j := 0; j < numStepsBeforeSeek; j++ {
+	for range numStepsBeforeSeek {
 		curKeyCmp := i.cmp(kv.K.UserKey, key)
 		if curKeyCmp >= 0 {
 			// Note: we use HasPrefix here rather than driving the loop with

@@ -298,7 +298,7 @@ func TestWriteStallEvents(t *testing.T) {
 			require.NoError(t, err)
 			defer d.Close()
 
-			for i := 0; i < flushCount; i++ {
+			for range flushCount {
 				require.NoError(t, d.Set([]byte("a"), nil, NoSync))
 
 				ch, err := d.AsyncFlush()
@@ -572,7 +572,7 @@ func TestSSTCorruptionEvent(t *testing.T) {
 				return []byte(fmt.Sprintf("key-%05d", k))
 			}
 
-			for i := 0; i < 100; i++ {
+			for i := range 100 {
 				d.Set(key(i), []byte(fmt.Sprintf("value-%05d", i)), nil)
 			}
 			require.NoError(t, d.Flush())
@@ -665,7 +665,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 				largeValue[i] = byte('a' + (i % 26))
 			}
 
-			for i := 0; i < 10; i++ {
+			for i := range 10 {
 				require.NoError(t, d.Set(key(i), largeValue, nil))
 			}
 			require.NoError(t, d.Flush())

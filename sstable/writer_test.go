@@ -1210,7 +1210,7 @@ func TestWriterRace(t *testing.T) {
 	ks := testkeys.Alpha(5)
 	ks = testkeys.EveryN(ks, ks.Count()/1_000)
 	keys := make([][]byte, ks.Count())
-	for ki := 0; ki < len(keys); ki++ {
+	for ki := range keys {
 		keys[ki] = testkeys.Key(ks, uint64(ki))
 	}
 	readerOpts := ReaderOptions{
@@ -1229,7 +1229,7 @@ func TestWriterRace(t *testing.T) {
 			}
 			f := &objstorage.MemObj{}
 			w := newRowWriter(f, opts)
-			for ki := 0; ki < len(keys); ki++ {
+			for ki := range keys {
 				require.NoError(t, w.Add(
 					base.MakeInternalKey(keys[ki], base.SeqNum(ki), InternalKeyKindSet), val,
 					false /* forceObsolete */, base.KVMeta{}))

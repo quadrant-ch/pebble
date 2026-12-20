@@ -258,7 +258,7 @@ type SuffixValue struct {
 // buffer of the appropriate size before encoding.
 func encodedSetSuffixValuesLen(suffixValues []SuffixValue) int {
 	var n int
-	for i := 0; i < len(suffixValues); i++ {
+	for i := range suffixValues {
 		n += crencoding.UvarintLen32(uint32(len(suffixValues[i].Suffix)))
 		n += len(suffixValues[i].Suffix)
 		n += crencoding.UvarintLen32(uint32(len(suffixValues[i].Value)))
@@ -275,7 +275,7 @@ func encodedSetSuffixValuesLen(suffixValues []SuffixValue) int {
 func encodeSetSuffixValues(dst []byte, suffixValues []SuffixValue) int {
 	// Encode the list of (suffix, value-len) tuples.
 	var n int
-	for i := 0; i < len(suffixValues); i++ {
+	for i := range suffixValues {
 		// Encode the length of the suffix.
 		n += binary.PutUvarint(dst[n:], uint64(len(suffixValues[i].Suffix)))
 
@@ -358,7 +358,7 @@ func decodeSuffixValue(data []byte) (sv SuffixValue, rest []byte, ok bool) {
 // buffer of the appropriate size before encoding.
 func encodedUnsetSuffixesLen(suffixes [][]byte) int {
 	var n int
-	for i := 0; i < len(suffixes); i++ {
+	for i := range suffixes {
 		n += crencoding.UvarintLen32(uint32(len(suffixes[i])))
 		n += len(suffixes[i])
 	}
@@ -372,7 +372,7 @@ func encodedUnsetSuffixesLen(suffixes [][]byte) int {
 func encodeUnsetSuffixes(dst []byte, suffixes [][]byte) int {
 	// Encode the list of (suffix, value-len) tuples.
 	var n int
-	for i := 0; i < len(suffixes); i++ {
+	for i := range suffixes {
 		//  Encode the length of the suffix.
 		n += binary.PutUvarint(dst[n:], uint64(len(suffixes[i])))
 

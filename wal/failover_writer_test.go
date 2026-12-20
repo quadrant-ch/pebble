@@ -709,7 +709,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 		require.NoError(t, err)
 		dirs[i].File = f
 	}
-	for i := 0; i < numLogWriters; i++ {
+	for i := range numLogWriters {
 		bFS.setConf(makeLogFilename(0, LogNameIndex(i)), blockingWrite)
 	}
 	stopper := newStopper()
@@ -735,7 +735,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 	<-logWriterCreated // Wait for initial writer to be created.
 	wg := &sync.WaitGroup{}
 	switchInterval := len(records) / 4
-	for i := 0; i < len(records); i++ {
+	for i := range records {
 		queueSemChan <- struct{}{}
 		wg.Add(1)
 		synco := SyncOptions{Done: wg, Err: new(error)}
@@ -812,7 +812,7 @@ var seed = flag.Int64("seed", 0, "a pseudorandom number generator seed")
 func randStr(fill []byte, rng *rand.Rand) {
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = len(letters)
-	for i := 0; i < len(fill); i++ {
+	for i := range fill {
 		fill[i] = letters[rng.IntN(lettersLen)]
 	}
 }

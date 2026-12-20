@@ -21,7 +21,7 @@ func RandBytes(r *rand.Rand, size int) []byte {
 	}
 
 	arr := make([]byte, size)
-	for i := 0; i < len(arr); i++ {
+	for i := range arr {
 		arr[i] = randLetters[r.IntN(len(randLetters))]
 	}
 	return arr

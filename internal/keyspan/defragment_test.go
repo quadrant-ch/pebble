@@ -96,7 +96,7 @@ func TestDefragmentingIter(t *testing.T) {
 
 func TestDefragmentingIter_Randomized(t *testing.T) {
 	seed := time.Now().UnixNano()
-	for i := int64(0); i < 100; i++ {
+	for i := range int64(100) {
 		testDefragmentingIteRandomizedOnce(t, seed+i)
 	}
 }
@@ -122,7 +122,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 	const maxRangeKeys = 15
 	var original, fragmented []Span
 	numRangeKeys := 1 + rng.IntN(maxRangeKeys)
-	for i := 0; i < numRangeKeys; i++ {
+	for i := range numRangeKeys {
 		startIdx := rng.Uint64N(ks.Count())
 		endIdx := rng.Uint64N(ks.Count())
 		for startIdx == endIdx {
@@ -191,7 +191,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 		totalWeight += op.weight
 	}
 	var referenceHistory, fragmentedHistory bytes.Buffer
-	for i := 0; i < numIterOps; i++ {
+	for i := range numIterOps {
 		p := rng.IntN(totalWeight)
 		opIndex := 0
 		if i == 0 {

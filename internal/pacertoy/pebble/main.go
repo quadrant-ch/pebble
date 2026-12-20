@@ -142,7 +142,7 @@ func newDB() *DB {
 	db.maxSSTableSizes = make([]int64, numLevels-1)
 	db.sstables = make([]atomic.Int64, numLevels-1)
 	base := int64(levelRatio)
-	for i := uint64(0); i < numLevels-2; i++ {
+	for i := range uint64(numLevels - 2) {
 		// Each level is 10 times larger than the one above it.
 		db.maxSSTableSizes[i] = memtableSize * l0CompactionThreshold * base
 		base *= levelRatio

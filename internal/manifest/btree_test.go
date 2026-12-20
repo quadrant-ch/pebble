@@ -230,7 +230,7 @@ func TestBTree(t *testing.T) {
 	shouldVerify := func(i int) bool { return i%16 == 0 || i == count-1 }
 
 	// Add keys in sorted order.
-	for i := 0; i < count; i++ {
+	for i := range count {
 		require.NoError(t, tr.Insert(items[i]))
 		if e := i + 1; e != tr.Count() {
 			t.Fatalf("expected length %d, but found %d", e, tr.Count())
@@ -242,7 +242,7 @@ func TestBTree(t *testing.T) {
 	}
 
 	// delete keys in sorted order.
-	for i := 0; i < count; i++ {
+	for i := range count {
 		var obsolete ObsoleteFiles
 		tr.Delete(items[i], &obsolete)
 		if len(obsolete.TableBackings) == 0 {
@@ -293,7 +293,7 @@ func TestIterClone(t *testing.T) {
 	tr.bcmp = cmp
 	keyMemo := make(map[int]InternalKey)
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		require.NoError(t, tr.Insert(newItem(key(i))))
 	}
 
@@ -352,7 +352,7 @@ func TestIterCmpRand(t *testing.T) {
 
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
-	for i := 0; i < itemCount; i++ {
+	for i := range itemCount {
 		require.NoError(t, tr.Insert(newItem(key(i))))
 	}
 
@@ -360,7 +360,7 @@ func TestIterCmpRand(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, seed))
 	iters1 := make([]*LevelIterator, iterCount)
 	iters2 := make([]*LevelIterator, iterCount)
-	for i := 0; i < iterCount; i++ {
+	for i := range iterCount {
 		k := rng.IntN(itemCount)
 		iter := LevelIterator{iter: tableMetadataIter(&tr)}
 		iter.SeekGE(base.DefaultComparer.Compare, key(k).UserKey)
@@ -372,7 +372,7 @@ func TestIterCmpRand(t *testing.T) {
 	// iterator comparisons should equal identical orderings.
 	slices.SortStableFunc(iters1, func(a, b *LevelIterator) int { return cmpIter(a.iter, b.iter) })
 	slices.SortStableFunc(iters2, func(a, b *LevelIterator) int { return cmp(a.iter.cur(), b.iter.cur()) })
-	for i := 0; i < iterCount; i++ {
+	for i := range iterCount {
 		if iters1[i] != iters2[i] {
 			t.Fatalf("seed %d: iters out of order at index %d:\n%s\n\n%s",
 				seed, i, iters1[i], iters2[i])
@@ -387,12 +387,12 @@ func TestBTreeSeek(t *testing.T) {
 
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
-	for i := 0; i < count; i++ {
+	for i := range count {
 		require.NoError(t, tr.Insert(newItem(key(i*2))))
 	}
 
 	it := LevelIterator{iter: tableMetadataIter(&tr)}
-	for i := 0; i < 2*count-1; i++ {
+	for i := range 2*count - 1 {
 		item := it.SeekGE(base.DefaultComparer.Compare, key(i).UserKey)
 		if item == nil {
 			t.Fatalf("%d: expected valid iterator", i)
@@ -575,7 +575,7 @@ func TestRandomizedBTree(t *testing.T) {
 	}
 
 	var metadataAlloc [maxFileNum]TableMetadata
-	for i := 0; i < len(metadataAlloc); i++ {
+	for i := range len(metadataAlloc) {
 		metadataAlloc[i].TableNum = base.FileNum(i)
 		metadataAlloc[i].InitPhysicalBacking()
 	}
@@ -837,7 +837,7 @@ func BenchmarkBTreeIterSeekGE(b *testing.B) {
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
 
-		for i := 0; i < count; i++ {
+		for i := range count {
 			s := key(i)
 			keys = append(keys, s)
 			if err := tr.Insert(newItem(s)); err != nil {
@@ -871,7 +871,7 @@ func BenchmarkBTreeIterSeekLT(b *testing.B) {
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
 
-		for i := 0; i < count; i++ {
+		for i := range count {
 			k := key(i)
 			keys = append(keys, k)
 			if err := tr.Insert(newItem(k)); err != nil {
@@ -911,7 +911,7 @@ func BenchmarkBTreeIterNext(b *testing.B) {
 	tr.bcmp = cmp
 
 	const count = 8 << 10
-	for i := 0; i < count; i++ {
+	for i := range count {
 		item := newItem(key(i))
 		if err := tr.Insert(item); err != nil {
 			b.Fatal(err)
@@ -935,7 +935,7 @@ func BenchmarkBTreeIterPrev(b *testing.B) {
 	tr.bcmp = cmp
 
 	const count = 8 << 10
-	for i := 0; i < count; i++ {
+	for i := range count {
 		item := newItem(key(i))
 		if err := tr.Insert(item); err != nil {
 			b.Fatal(err)

@@ -27,7 +27,7 @@ func TestBufferRandomized(t *testing.T) {
 	defer b.Release()
 	vbuf := make([]byte, 0, 1<<10) // 1 KiB
 
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		t.Run(fmt.Sprintf("iteration %d", i), func(t *testing.T) {
 			// Randomly release and reinitialize the buffer.
 			if rng.IntN(5) == 1 {

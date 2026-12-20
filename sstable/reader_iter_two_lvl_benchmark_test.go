@@ -29,7 +29,7 @@ func setupTwoLevelBenchmarkData(b *testing.B, blockSize int) (*Reader, [][]byte)
 
 	// Generate keys that will create a two-level index
 	ks := testkeys.Alpha(5) // Use larger alphabet to support more keys
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		key := testkeys.Key(ks, uint64(i))
 		keys[i] = []byte(key)
 	}

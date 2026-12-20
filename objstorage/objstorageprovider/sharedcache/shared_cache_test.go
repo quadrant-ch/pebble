@@ -70,7 +70,7 @@ func TestSharedCache(t *testing.T) {
 				// With invariants on, Write will modify its input buffer.
 				objData = make([]byte, size)
 				wrote := make([]byte, size)
-				for i := 0; i < size; i++ {
+				for i := range size {
 					objData[i] = byte(i)
 					wrote[i] = byte(i)
 				}
@@ -170,7 +170,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 
 					const numDistinctReads = 100
 					wg := sync.WaitGroup{}
-					for i := 0; i < numDistinctReads; i++ {
+					for range numDistinctReads {
 						wg.Add(1)
 						go func(offset int64) {
 							defer wg.Done()
@@ -202,7 +202,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 	t.Run("1 MB block size", helper(1024*1024, 1024*1024))
 
 	if !buildtags.SlowBuild {
-		for i := 0; i < 5; i++ {
+		for range 5 {
 			exp := rng.IntN(11) + 10    // [10, 20]
 			randomBlockSize := 1 << exp // [1 KB, 1 MB]
 

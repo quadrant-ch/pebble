@@ -27,7 +27,7 @@ func TestUnsafeUints(t *testing.T) {
 					}
 					var ub UintBuilder
 					ub.Init()
-					for i := 0; i < rows; i++ {
+					for i := range rows {
 						ub.Set(i, vals[i])
 					}
 					sz := ub.Size(rows, 0)
@@ -89,7 +89,7 @@ func BenchmarkUnsafeUints(b *testing.B) {
 func encodeRandUints(rng *rand.Rand, rows int, intRange intRange) []byte {
 	var ub UintBuilder
 	ub.Init()
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		ub.Set(i, intRange.Rand(rng))
 	}
 

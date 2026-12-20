@@ -23,7 +23,7 @@ func TestAdaptiveCompressorRand(t *testing.T) {
 		SamplingSeed:    1,
 	})
 	defer ac.Close()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		data := make([]byte, 10+rand.IntN(64*1024))
 		for j := range data {
 			data[j] = byte(rand.Uint32())
@@ -46,7 +46,7 @@ func TestAdaptiveCompressorCompressible(t *testing.T) {
 	})
 	rng := rand.New(rand.NewPCG(0, 0))
 	defer ac.Close()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		data := make([]byte, 512+rng.IntN(64*1024))
 		for j := range data {
 			data[j] = byte(j / 100)

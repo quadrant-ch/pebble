@@ -77,7 +77,7 @@ func TestSkewedLatestMax(t *testing.T) {
 	require.Equal(t, max+50, z.Max())
 
 	rng := NewRand()
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		v := z.Uint64(rng)
 		require.GreaterOrEqual(t, v, min)
 		require.LessOrEqual(t, v, z.Max())

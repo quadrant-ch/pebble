@@ -43,12 +43,12 @@ func TestFileSetSampling(t *testing.T) {
 	// Create a large file.
 	largeFileName := fmt.Sprintf("%s.sst", base.DiskFileNum(123456))
 	createWithSize(largeFileName, largeFileSize)
-	for i := 0; i < numSmallFiles; i++ {
+	for i := range numSmallFiles {
 		createWithSize(fmt.Sprintf("%s.sst", base.DiskFileNum(i)), smallFileSize)
 	}
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	smallFileChosen := 0
-	for i := 0; i < iterations; i++ {
+	for range iterations {
 		dbStorage := newVFSStorage(fsWrapper{memFS}, "")
 		fs, err := makeFileSet(dbStorage, rng)
 		require.NoError(t, err)

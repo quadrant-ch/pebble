@@ -73,7 +73,7 @@ func TestRunLengthBitmap_Randomized(t *testing.T) {
 		cutoff := prng.ExpFloat64()
 		ltCutoff := prng.IntN(2) == 1
 
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if prng.Float64() < cutoff {
 				if ltCutoff {
 					enc.Set(i)

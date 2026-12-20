@@ -470,7 +470,7 @@ func parseLargeKey(s string) []byte {
 		p.Expect(",")
 		count := p.Int()
 		p.Expect(")")
-		for i := 0; i < count; i++ {
+		for range count {
 			buf.WriteString(repeat)
 		}
 	}
@@ -556,7 +556,7 @@ func TestCrashDuringManifestWrite_LargeKeys(t *testing.T) {
 
 	const numIterations = 10
 	var keyIndex int
-	for i := 0; i < numIterations; i++ {
+	for i := range numIterations {
 		func() {
 			crashClone.Store(nil)
 

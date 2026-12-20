@@ -182,19 +182,19 @@ func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []any
 		switch schema[col].DataType {
 		case DataTypeBool:
 			v := make([]bool, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = (rng.Int32() % 2) == 0
 			}
 			data[col] = v
 		case DataTypeUint:
 			v := make([]uint64, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = schema[col].IntRange.Rand(rng)
 			}
 			data[col] = v
 		case DataTypeBytes:
 			v := make([][]byte, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = make([]byte, rng.IntN(20))
 				for j := range v[row] {
 					v[row][j] = byte(rng.Uint32())
@@ -203,7 +203,7 @@ func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []any
 			data[col] = v
 		case DataTypePrefixBytes:
 			v := make([][]byte, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = make([]byte, rng.IntN(20)+1)
 				for j := range v[row] {
 					v[row][j] = byte(rng.Uint32())
@@ -322,7 +322,7 @@ func TestBlockWriterRandomized(t *testing.T) {
 	testRandomBlock(t, rng, randInt(1, 100), []testColumnSpec{{DataType: DataTypeBytes}})
 	testRandomBlock(t, rng, randInt(1, 100), []testColumnSpec{{DataType: DataTypePrefixBytes, BundleSize: 1 << randInt(0, 6)}})
 
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		schema := make([]testColumnSpec, 2+rng.IntN(8))
 		for j := range schema {
 			schema[j].DataType = DataType(randInt(1, int(dataTypesCount)))

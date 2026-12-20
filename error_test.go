@@ -396,7 +396,7 @@ func TestDBWALRotationCrash(t *testing.T) {
 		// syncs on the k-th write operation.
 		index.Store(k)
 		key := []byte("test")
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			v := []byte(strings.Repeat("b", i))
 			err = d.Set(key, v, nil)
 			if err != nil || triggered() {

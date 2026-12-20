@@ -12,10 +12,10 @@ import (
 
 func TestBytesProfile(t *testing.T) {
 	p := NewProfile()
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		p.Record(int64(i))
 	}
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		p.Record(11 * int64(i))
 	}
 	s := p.String()

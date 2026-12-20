@@ -128,7 +128,7 @@ func TestMergingIterHeapInit(t *testing.T) {
 			}
 		}
 	}
-	for k := 0; k < 10000; k++ {
+	for range 10000 {
 		// Memtable + 5 populated levels = 6 is the baseline. All levels populated +
 		// memtable + batch = 9.
 		levels := make([]mergingIterHeapItem, 6+rng.IntN(6))

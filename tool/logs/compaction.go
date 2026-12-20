@@ -784,7 +784,7 @@ func (s windowSummary) String() string {
 			totalTime += s.flushedTime
 		}
 
-		for l := 0; l < len(s.ingestedBytes); l++ {
+		for l := range len(s.ingestedBytes) {
 			if s.ingestedCount[l] == 0 {
 				continue
 			}

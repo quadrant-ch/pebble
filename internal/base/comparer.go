@@ -370,7 +370,7 @@ var DefaultComparer = &Comparer{
 	},
 
 	Successor: func(dst, a []byte) (ret []byte) {
-		for i := 0; i < len(a); i++ {
+		for i := range a {
 			if a[i] != 0xff {
 				dst = append(dst, a[:i+1]...)
 				dst[len(dst)-1]++

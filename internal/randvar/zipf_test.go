@@ -78,7 +78,7 @@ func TestZetaIncMax(t *testing.T) {
 	z0, err := NewZipf(0, 0, 0.99)
 	require.NoError(t, err)
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		z0.IncMax(1)
 	}
 

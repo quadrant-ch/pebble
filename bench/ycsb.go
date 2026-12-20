@@ -385,7 +385,7 @@ func (y *ycsb) hashKey(key uint64) uint64 {
 	const prime64 = 1099511628211
 
 	h := uint64(offset64)
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		h *= prime64
 		h ^= uint64(key & 0xff)
 		key >>= 8
@@ -492,7 +492,7 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 func (y *ycsb) update(db DB, buf *ycsbBuf) {
 	count := int(y.batchDist.Uint64(buf.rng))
 	b := db.NewBatch()
-	for i := 0; i < count; i++ {
+	for range count {
 		_ = b.Set(y.nextReadKey(buf), y.randBytes(buf), nil)
 	}
 	if err := b.Commit(y.writeOpts); err != nil {

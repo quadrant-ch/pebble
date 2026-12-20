@@ -296,7 +296,7 @@ func (e *fsEnv) deleteBench(
 		bench.description = benchDescription
 
 		prePref := "pre_temp_"
-		for i := 0; i < preNumFiles; i++ {
+		for i := range preNumFiles {
 			fh := e.createFile(path.Join(dirpath, fmt.Sprintf("%s%d", prePref, i)))
 			if preFileSize > 0 {
 				e.writeToFile(fh, preFileSize)

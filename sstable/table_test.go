@@ -163,7 +163,7 @@ func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDe
 	// and then guarantee that iteration finds the expected number if entries.
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	sort.Strings(words)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		lowerIdx := -1
 		upperIdx := len(words)
 		if rng.IntN(5) != 0 {
@@ -341,7 +341,7 @@ func TestBloomFilterFalsePositiveRate(t *testing.T) {
 	// key is not actually in the table. The filter will only see actual
 	// negatives: false positives or true negatives.
 	key := []byte("m!....")
-	for i := 0; i < n; i++ {
+	for i := range n {
 		binary.LittleEndian.PutUint32(key[2:6], uint32(i))
 		r.get(key)
 	}

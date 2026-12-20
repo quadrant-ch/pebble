@@ -644,7 +644,7 @@ func TestMetricsWAmpDisableWAL(t *testing.T) {
 	require.NoError(t, err)
 	ks := testkeys.Alpha(2)
 	wo := WriteOptions{Sync: false}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		v := []byte(strconv.Itoa(i))
 		for j := uint64(0); j < ks.Count(); j++ {
 			require.NoError(t, d.Set(testkeys.Key(ks, j), v, &wo))

@@ -149,13 +149,13 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 	for k := range keys {
 		keys[k] = fmt.Appendf([]byte{}, format, k)
 	}
-	for i := 0; i < numSpans; i++ {
+	for i := range numSpans {
 		s = keyspan.Span{
 			Start: keys[i],
 			End:   keys[i+1],
 			Keys:  s.Keys[:0],
 		}
-		for j := 0; j < keysPerSpan; j++ {
+		for j := range keysPerSpan {
 			t := base.MakeTrailer(base.SeqNum(j), base.InternalKeyKindRangeDelete)
 			s.Keys = append(s.Keys, keyspan.Key{Trailer: t})
 		}

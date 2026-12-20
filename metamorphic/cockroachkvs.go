@@ -361,7 +361,7 @@ func randCockroachPrefix(rng *rand.Rand, minLen, maxLen int) []byte {
 	var r uint64
 	var q int
 	buf := make([]byte, n+1)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if q == 0 {
 			r = rng.Uint64()
 			q = lettersCharsPerRand

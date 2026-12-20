@@ -2616,7 +2616,7 @@ func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	// 500MB in Lbase
 	var lbaseFiles []*manifest.TableMetadata
 	const lbaseSize = 5 << 20
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		m := &manifest.TableMetadata{Size: lbaseSize, TableNum: base.TableNum(i)}
 		m.InitPhysicalBacking()
 		lbaseFiles =
@@ -3381,7 +3381,7 @@ func hasExternalFiles(d *DB) bool {
 	}()
 	defer v.Unref()
 
-	for level := 0; level < manifest.NumLevels; level++ {
+	for level := range manifest.NumLevels {
 		iter := v.Levels[level].Iter()
 		for m := iter.First(); m != nil; m = iter.Next() {
 			if m.Virtual {

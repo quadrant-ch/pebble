@@ -268,7 +268,7 @@ func TestRandomPrefixInRange(t *testing.T) {
 	t.Run("randomized", func(t *testing.T) {
 		rng := rand.New(rand.NewPCG(0, 0))
 		keys := [][]byte{[]byte("a"), []byte("zzz")}
-		for n := 0; n < 1000; n++ {
+		for range 1000 {
 			i := rng.IntN(len(keys) - 1)
 			j := i + 1 + rng.IntN(len(keys)-1-i)
 			a, b := keys[i], keys[j]

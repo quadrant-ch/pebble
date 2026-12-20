@@ -297,7 +297,7 @@ func BenchmarkCacheGet(b *testing.B) {
 	h := cache.NewHandle()
 	defer h.Close()
 
-	for i := 0; i < size; i++ {
+	for i := range size {
 		setTestValue(h, 0, uint64(i), "a", 1)
 	}
 

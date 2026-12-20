@@ -283,7 +283,7 @@ func (w *walT) dumpBatch(
 				if n > 0 && blobCount > 0 {
 					blobData := value[n:]
 					fmt.Fprintf(stdout, " blobs:[")
-					for i := uint64(0); i < blobCount; i++ {
+					for i := range blobCount {
 						if i > 0 {
 							fmt.Fprintf(stdout, ",")
 						}

@@ -13,7 +13,7 @@ import (
 )
 
 func TestReverseBytes16(t *testing.T) {
-	for it := 0; it < 100; it++ {
+	for range 100 {
 		n := rand.IntN(100)
 		// Generate some numbers.
 		vals := make([]uint16, n)
@@ -39,7 +39,7 @@ func TestReverseBytes16(t *testing.T) {
 }
 
 func TestReverseBytes32(t *testing.T) {
-	for it := 0; it < 100; it++ {
+	for range 100 {
 		n := rand.IntN(100)
 		// Generate some numbers.
 		vals := make([]uint32, n)
@@ -65,7 +65,7 @@ func TestReverseBytes32(t *testing.T) {
 }
 
 func TestReverseBytes64(t *testing.T) {
-	for it := 0; it < 100; it++ {
+	for range 100 {
 		n := rand.IntN(100)
 		// Generate some numbers.
 		vals := make([]uint64, n)

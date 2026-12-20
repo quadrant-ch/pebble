@@ -55,13 +55,13 @@ func TestApproximateMidKey(t *testing.T) {
 	//   "e___": tiny data — below epsilon, returns nil
 
 	// "b" range: one flush → single SST.
-	for i := 0; i < 64; i++ {
+	for i := range 64 {
 		require.NoError(t, d.Set([]byte(fmt.Sprintf("b%03d", i)), value, nil))
 	}
 	require.NoError(t, d.Flush())
 
 	// "c" range: flush every 16 keys → four SSTs.
-	for i := 0; i < 64; i++ {
+	for i := range 64 {
 		require.NoError(t, d.Set([]byte(fmt.Sprintf("c%03d", i)), value, nil))
 		if (i+1)%16 == 0 {
 			require.NoError(t, d.Flush())
@@ -69,7 +69,7 @@ func TestApproximateMidKey(t *testing.T) {
 	}
 
 	// "d" range: write + flush + compact to lower level, then write more to L0.
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		require.NoError(t, d.Set([]byte(fmt.Sprintf("d%03d", i)), value, nil))
 	}
 	require.NoError(t, d.Flush())

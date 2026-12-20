@@ -329,7 +329,7 @@ func TestRandomWrites(t *testing.T) {
 
 	rng := rand.New(rand.NewPCG(0, 123))
 	const N = 1000
-	for i := 0; i < N; i++ {
+	for i := range N {
 		k := rng.IntN(len(keys))
 		if rng.IntN(20) != 0 {
 			wants[k] = rng.IntN(len(xxx) + 1)
@@ -444,7 +444,7 @@ func TestLargeBatch(t *testing.T) {
 
 	// Allocate a bunch of batches to exhaust the batchPool. None of these
 	// batches should have a non-zero count.
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		b := d.NewBatch()
 		require.EqualValues(t, 0, b.Count())
 	}
@@ -948,7 +948,7 @@ func TestCacheEvict(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		key := []byte(fmt.Sprintf("%04d", i))
 		require.NoError(t, d.Set(key, key, nil))
 	}
@@ -963,7 +963,7 @@ func TestCacheEvict(t *testing.T) {
 		t.Fatalf("expected non-zero cache size")
 	}
 
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		key := []byte(fmt.Sprintf("%04d", i))
 		require.NoError(t, d.Delete(key, nil))
 	}
@@ -1023,7 +1023,7 @@ func TestRollManifest(t *testing.T) {
 
 	lastManifestNum := manifestFileNumber()
 	manifestNums := []base.DiskFileNum{lastManifestNum}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		// MaxManifestFileSize is 1, but the rollover logic also counts edits
 		// since the last snapshot to decide on rollover, so do as many flushes as
 		// it demands.
@@ -1108,7 +1108,7 @@ func TestRollManifest(t *testing.T) {
 	// (flush) with 1 file.
 	// Add 8 more files with a different key.
 	lastManifestNum = manifestFileNumber()
-	for j := 0; j < 8; j++ {
+	for range 8 {
 		require.NoError(t, d.Set([]byte("c"), nil, nil))
 		require.NoError(t, d.Flush())
 	}
@@ -1214,7 +1214,7 @@ func TestDBConcurrentCompactClose(t *testing.T) {
 	// Test closing while a compaction is ongoing. This ensures compaction code
 	// detects the close and finishes cleanly.
 	mem := vfs.NewMem()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		opts := &Options{
 			FS: mem,
 			CompactionConcurrencyRange: func() (int, int) {
@@ -1227,7 +1227,7 @@ func TestDBConcurrentCompactClose(t *testing.T) {
 		// Ingest a series of files containing a single key each. As the outer
 		// loop progresses, these ingestions will build up compaction debt
 		// causing compactions to be running concurrently with the close below.
-		for j := 0; j < 10; j++ {
+		for j := range 10 {
 			path := fmt.Sprintf("ext%d", j)
 			f, err := mem.Create(path, vfs.WriteCategoryUnspecified)
 			require.NoError(t, err)
@@ -1294,7 +1294,7 @@ func TestDBApplyBatchMismatch(t *testing.T) {
 func TestCloseCleanerRace(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		db, err := Open("", testingRandomized(t, &Options{FS: mem}))
 		require.NoError(t, err)
 		require.NoError(t, db.Set([]byte("a"), []byte("something"), Sync))
@@ -1964,7 +1964,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	printLSM()
 
 	// Try reading d a couple times.
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		val, closer, err := d.Get([]byte("d"))
 		require.NoError(t, err)
 		require.Equal(t, []byte("ThisShouldNotBeDeleted"), val)
@@ -1982,7 +1982,7 @@ func BenchmarkDelete(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	const keyCount = 10000
 	var keys [keyCount][]byte
-	for i := 0; i < keyCount; i++ {
+	for i := range keyCount {
 		keys[i] = []byte(strconv.Itoa(rng.Int()))
 	}
 	val := bytes.Repeat([]byte("x"), 10)
@@ -2046,7 +2046,7 @@ func BenchmarkNewIterReadAmp(b *testing.B) {
 			d, err := Open("", opts)
 			require.NoError(b, err)
 
-			for i := 0; i < readAmp; i++ {
+			for range readAmp {
 				require.NoError(b, d.Set([]byte("a"), []byte("b"), NoSync))
 				require.NoError(b, d.Flush())
 			}
@@ -2081,7 +2081,7 @@ func BenchmarkNewIterClose(b *testing.B) {
 			require.NoError(b, err)
 
 			seekKey := []byte("a")
-			for i := 0; i < readAmp; i++ {
+			for range readAmp {
 				require.NoError(b, d.Set([]byte("a"), []byte("b"), NoSync))
 				require.NoError(b, d.Flush())
 			}
@@ -2256,7 +2256,7 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	// After ~8 writes, the default write stall threshold is exceeded, but the
 	// writes will not block indefinitely since failover has or will happen, and
 	// wal.Manager.ElevateWriteStallThresholdForFailover() will return true.
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		require.NoError(t, d.Set([]byte(fmt.Sprintf("%d", i)), value, nil))
 	}
 	// Validate that the default write stall threshold was exceeded.
@@ -2314,7 +2314,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	go func() {
 		// After ~8 writes, the default write stall threshold is exceeded.
 		// It is observed by the above goroutine, which removes the stall.
-		for i := 0; i < 50; i++ {
+		for i := range 50 {
 			require.NoError(t, d.Set([]byte(fmt.Sprintf("%d", i)), value, nil))
 		}
 		done <- struct{}{}
@@ -2652,8 +2652,8 @@ func TestLoadBlockSema(t *testing.T) {
 	// disjoint tables.
 	const numRegions = 20
 	const numKeys = 20
-	for i := 0; i < numRegions; i++ {
-		for j := 0; j < numKeys; j++ {
+	for i := range numRegions {
+		for j := range numKeys {
 			require.NoError(t, db.Set(key(i, j), []byte("value"), nil))
 		}
 		require.NoError(t, db.Compact(context.Background(), key(i, 0), key(i, numKeys-1), false))

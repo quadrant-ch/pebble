@@ -23,7 +23,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[0].numTotalFiles = 100
 			stats.levels[0].numSampledFiles = 50
 			stats.levels[0].numFilesWithTwoLevelIndex = 10
-			for i := 0; i < 50; i++ {
+			for i := range 50 {
 				stats.levels[0].commonPrefix.Add(float64(10 + i%5))
 				stats.levels[0].sstableFileSize.Add(float64(1024 * 1024 * (1 + i%3)))          // 1-3 MB
 				stats.levels[0].sstableFileSizePlusBlobs.Add(float64(1024 * 1024 * (2 + i%3))) // 2-4 MB
@@ -47,7 +47,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[3].numTotalFiles = 30
 			stats.levels[3].numSampledFiles = 15
 			stats.levels[3].numFilesWithTwoLevelIndex = 0 // No two-level index files
-			for i := 0; i < 15; i++ {
+			for i := range 15 {
 				stats.levels[3].commonPrefix.Add(float64(5 + i%3))
 				stats.levels[3].sstableFileSize.Add(float64(512 * 1024 * (1 + i%2))) // 512KB - 1MB
 				stats.levels[3].sstableFileSizePlusBlobs.Add(float64(512 * 1024 * (1 + i%2)))
@@ -64,7 +64,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[4].numTotalFiles = 5
 			stats.levels[4].numSampledFiles = 5
 			stats.levels[4].numFilesWithTwoLevelIndex = 5 // All have two-level index
-			for i := 0; i < 5; i++ {
+			for range 5 {
 				stats.levels[4].commonPrefix.Add(float64(1))
 				stats.levels[4].sstableFileSize.Add(float64(1024)) // 1KB
 				stats.levels[4].sstableFileSizePlusBlobs.Add(float64(2048))
@@ -81,7 +81,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[5].numTotalFiles = 10
 			stats.levels[5].numSampledFiles = 3
 			stats.levels[5].numFilesWithTwoLevelIndex = 3
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				stats.levels[5].commonPrefix.Add(float64(100))
 				stats.levels[5].sstableFileSize.Add(float64(1024 * 1024 * 1024)) // 1GB
 				stats.levels[5].sstableFileSizePlusBlobs.Add(float64(2 * 1024 * 1024 * 1024))
@@ -98,7 +98,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[6].numTotalFiles = 10
 			stats.levels[6].numSampledFiles = 10
 			stats.levels[6].numFilesWithTwoLevelIndex = 0
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				stats.levels[6].commonPrefix.Add(0)
 				stats.levels[6].sstableFileSize.Add(0)
 				stats.levels[6].sstableFileSizePlusBlobs.Add(0)

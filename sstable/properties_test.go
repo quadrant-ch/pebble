@@ -119,7 +119,7 @@ func TestPropertiesSave(t *testing.T) {
 	check1(expected)
 
 	rng := randv1.New(randv1.NewSource(time.Now().UnixNano()))
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		v, _ := quick.Value(reflect.TypeOf(Properties{}), rng)
 		props := v.Interface().(Properties)
 		if props.IndexPartitions == 0 {

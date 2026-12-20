@@ -160,7 +160,7 @@ func TestPrefixBytesRandomized(t *testing.T) {
 			pbb.Init(1 << bundleShift)
 		}
 
-		for i := 0; i < len(userKeys); i++ {
+		for i := range userKeys {
 			keyPrefixLenSharedWithPrev := 0
 			if i > 0 {
 				keyPrefixLenSharedWithPrev = crbytes.CommonPrefix(userKeys[i-1], userKeys[i])
@@ -237,7 +237,7 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 	for i := 0; i < int(ks.Count()); i++ {
 		versionCount := int(rng.Int64N(10))
 		k := testkeys.Key(ks, uint64(i))
-		for j := 0; j < versionCount; j++ {
+		for range versionCount {
 			rows := pbb.Rows()
 			if rows >= 1 && string(prevKey) != string(pbb.UnsafeGet(rows-1)) {
 				t.Fatalf("pbb.UnsafeGet(%d) = %q; expected previous key %q", rows-1, pbb.UnsafeGet(rows-1), prevKey)
@@ -288,7 +288,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 		var buf []byte
 		build := func(n int) []byte {
 			pbb.Reset()
-			for i := 0; i < n; i++ {
+			for i := range n {
 				keyPrefixLenSharedWithPrev := 0
 				if i > 0 {
 					keyPrefixLenSharedWithPrev = crbytes.CommonPrefix(userKeys[i-1], userKeys[i])

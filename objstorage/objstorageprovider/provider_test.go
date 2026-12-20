@@ -652,11 +652,11 @@ func TestParallelSync(t *testing.T) {
 			}
 
 			var stop atomic.Bool
-			for n := 0; n < numGoroutines; n++ {
+			for n := range numGoroutines {
 				go func(startNum int, shared bool) {
 					defer wg.Done()
 					rng := rand.New(rand.NewPCG(0, uint64(startNum)))
-					for i := 0; i < numOps; i++ {
+					for i := range numOps {
 						if stop.Load() {
 							return
 						}

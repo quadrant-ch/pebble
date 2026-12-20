@@ -382,7 +382,7 @@ func buildOptions(
 	// Create random options. We make an arbitrary choice to run with as many
 	// random options as we have standard options.
 	nOpts := len(options)
-	for i := 0; i < nOpts; i++ {
+	for i := range nOpts {
 		name := fmt.Sprintf("random-%03d", i)
 		names = append(names, name)
 		opts := RandomOptions(rng, runOpts.keyFormat, RandomOptionsCfg{
@@ -697,7 +697,7 @@ func hashThread(objID objID, numThreads int) int {
 // histories.
 func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ...RunOnceOption) {
 	historyPaths := make([]string, len(runDirs))
-	for i := 0; i < len(runDirs); i++ {
+	for i := range runDirs {
 		historyPath := filepath.Join(rootDir, runDirs[i]+"-"+time.Now().Format("060102-150405.000"))
 		runDirs[i] = filepath.Join(rootDir, runDirs[i])
 		_ = os.Remove(historyPath)

@@ -240,7 +240,7 @@ func TestNonExhaustiveRead(t *testing.T) {
 	rnd := rand.New(rand.NewPCG(0, 1))
 
 	w := NewWriter(buf)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		length := len(p) + rnd.IntN(3*blockSize)
 		s := string(uint8(i)) + "123456789abcdefgh"
 		_, _ = w.WriteRecord([]byte(big(s, length)))
@@ -250,7 +250,7 @@ func TestNonExhaustiveRead(t *testing.T) {
 	}
 
 	r := NewReader(buf, 0 /* logNum */)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		rr, _ := r.Next()
 		_, err := io.ReadFull(rr, p)
 		if err != nil {
@@ -643,7 +643,7 @@ func TestInvalidLogNum(t *testing.T) {
 	w := NewLogWriter(&buf, 1, LogWriterConfig{
 		WriteWALSyncOffsets: func() bool { return false },
 	})
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		s := fmt.Sprintf("%04d\n", i)
 		_, err := w.WriteRecord([]byte(s))
 		require.NoError(t, err)
@@ -652,7 +652,7 @@ func TestInvalidLogNum(t *testing.T) {
 
 	{
 		r := NewReader(bytes.NewReader(buf.Bytes()), 1)
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			rr, err := r.Next()
 			require.NoError(t, err)
 
@@ -681,7 +681,7 @@ func TestSize(t *testing.T) {
 	var buf bytes.Buffer
 	zeroes := make([]byte, 8<<10)
 	w := NewWriter(&buf)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		n := rand.IntN(len(zeroes))
 		_, err := w.WriteRecord(zeroes[:n])
 		require.NoError(t, err)
@@ -949,7 +949,7 @@ func TestWALSync(t *testing.T) {
 					binary.LittleEndian.PutUint32(chunk[0:4], checksum)
 
 					if corrupt {
-						for i := 0; i < 4; i++ {
+						for i := range 4 {
 							chunk[i] ^= 1
 						}
 						corruptChunkNumbers = append(corruptChunkNumbers, chunkNumber)

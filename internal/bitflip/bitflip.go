@@ -23,7 +23,7 @@ func CheckSliceForBitFlip(
 func checkByteForFlip(
 	data []byte, i int, computeChecksum func([]byte) uint32, expectedChecksum uint32,
 ) (found bool, bit int) {
-	for bit := 0; bit < 8; bit++ {
+	for bit := range 8 {
 		data[i] ^= (1 << bit)
 		var computedChecksum = computeChecksum(data)
 		data[i] ^= (1 << bit)

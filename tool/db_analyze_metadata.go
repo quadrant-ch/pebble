@@ -198,7 +198,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 
 			// Find next non-empty level (round-robin).
 			found := false
-			for i := 0; i < manifest.NumLevels; i++ {
+			for i := range manifest.NumLevels {
 				idx := (levelIdx + i) % manifest.NumLevels
 				if len(levelTables[idx]) > 0 {
 					levelIdx = idx

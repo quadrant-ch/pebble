@@ -274,7 +274,7 @@ func (d *KeyspanDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node) {
 	f.ToTreePrinter(n)
 	d.blockDecoder.HeaderToBinFormatter(f, n)
 
-	for i := 0; i < keyspanColumnCount; i++ {
+	for i := range keyspanColumnCount {
 		// Not all columns in a keyspan block have the same number of rows; the
 		// boundary columns columns are different (and their lengths are held in
 		// the keyspan block header that precedes the ordinary columnar block

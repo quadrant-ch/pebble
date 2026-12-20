@@ -101,7 +101,7 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 	opts.CompactionGarbageFractionForMaxConcurrency = func() float64 {
 		return -1.0
 	}
-	for i := 0; i < len(opts.Levels); i++ {
+	for i := range len(opts.Levels) {
 		l := &opts.Levels[i]
 		l.BlockSize = 32 << 10       // 32 KB
 		l.IndexBlockSize = 256 << 10 // 256 KB

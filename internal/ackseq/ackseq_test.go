@@ -11,7 +11,7 @@ import (
 
 func TestAckInOrder(t *testing.T) {
 	s := New(0)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		seq := s.Next()
 		count, err := s.Ack(seq)
 		if err != nil {

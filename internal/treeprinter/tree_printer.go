@@ -226,7 +226,7 @@ func (t *tree) addRow(level int, text string) (rowIdx int) {
 	k := len(t.edgeLast)
 	indent := level * k
 	row := make([]rune, indent+len(runes))
-	for i := 0; i < indent; i++ {
+	for i := range indent {
 		row[i] = ' '
 	}
 	copy(row[indent:], runes)

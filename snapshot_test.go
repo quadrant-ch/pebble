@@ -262,11 +262,11 @@ func TestSnapshotRangeDeletionStress(t *testing.T) {
 	v := []byte("hello world")
 
 	snapshots := make([]*Snapshot, 0, runs)
-	for r := 0; r < runs; r++ {
+	for r := range runs {
 		// We use a keyspace that is 2*runs*runs wide. In other words there are
 		// 2*runs sections of the keyspace, each with runs elements. On every
 		// run, we write to the r-th element of each section of the keyspace.
-		for i := 0; i < 2*runs; i++ {
+		for i := range 2 * runs {
 			err := d.Set(mkkey(runs*i+r), v, nil)
 			require.NoError(t, err)
 		}
@@ -358,7 +358,7 @@ func TestNewSnapshotRace(t *testing.T) {
 			}
 		}
 	}()
-	for i := 0; i < runs; i++ {
+	for i := range runs {
 		// This main test goroutine sets `k` before creating a new snapshot.
 		// The key `k` should always be present within the snapshot.
 		k := fmt.Sprintf("key%06d", i)

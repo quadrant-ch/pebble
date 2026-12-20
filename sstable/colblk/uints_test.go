@@ -232,7 +232,7 @@ func TestUintsRandomized(t *testing.T) {
 	}
 
 	rng := rand.New(rand.NewPCG(0, seed))
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		rowsSet := rng.IntN(10000)
 		cfg := config{
 			defaultZero: rng.Float64() < 0.5,

@@ -138,7 +138,7 @@ func BenchmarkRawBytes(b *testing.B) {
 				b.ResetTimer()
 				b.SetBytes(32 << 10)
 				for i := 0; i < b.N; i++ {
-					for j := 0; j < len(slices); j++ {
+					for j := range slices {
 						fmt.Fprint(io.Discard, rb.At(j))
 					}
 				}

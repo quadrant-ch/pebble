@@ -152,7 +152,7 @@ func TestLazyLoadingResourceManagement(t *testing.T) {
 func generateSimpleTestKeys(count int) [][]byte {
 	keys := make([][]byte, count)
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		key := fmt.Sprintf("key_%08d", i)
 		keys[i] = []byte(key)
 	}
@@ -285,7 +285,7 @@ func testResourceManagement(t *testing.T, reader *Reader) {
 	iterators := make([]Iterator, numIterators)
 
 	// Create all iterators
-	for i := 0; i < numIterators; i++ {
+	for i := range numIterators {
 		iter, err := reader.NewPointIter(context.Background(), IterOptions{
 			Transforms:     NoTransforms,
 			Env:            NoReadEnv,
@@ -296,7 +296,7 @@ func testResourceManagement(t *testing.T, reader *Reader) {
 	}
 
 	// Close all iterators
-	for i := 0; i < numIterators; i++ {
+	for i := range numIterators {
 		require.NoError(t, iterators[i].Close())
 	}
 }
@@ -470,7 +470,7 @@ func TestLazyLoadingStressOperations(t *testing.T) {
 
 func generateConcurrentTestKeys(count int) [][]byte {
 	keys := make([][]byte, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		key := fmt.Sprintf("concurrent_key_%08d", i)
 		keys[i] = []byte(key)
 	}
@@ -584,7 +584,7 @@ func testMultipleIteratorCleanup(t *testing.T, reader *Reader) {
 	iterators := make([]Iterator, numIterators)
 
 	// Create all iterators
-	for i := 0; i < numIterators; i++ {
+	for i := range numIterators {
 		iter, err := reader.NewPointIter(context.Background(), IterOptions{
 			Transforms:     NoTransforms,
 			Env:            NoReadEnv,
@@ -595,7 +595,7 @@ func testMultipleIteratorCleanup(t *testing.T, reader *Reader) {
 	}
 
 	// Close all iterators
-	for i := 0; i < numIterators; i++ {
+	for i := range numIterators {
 		require.NoError(t, iterators[i].Close())
 	}
 }
@@ -610,7 +610,7 @@ func testMemoryLeakPrevention(t *testing.T, reader *Reader) {
 
 	// Create and destroy many iterators
 	const numIterations = 100
-	for i := 0; i < numIterations; i++ {
+	for i := range numIterations {
 		iter, err := reader.NewPointIter(context.Background(), IterOptions{
 			Transforms:     NoTransforms,
 			Env:            NoReadEnv,

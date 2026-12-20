@@ -60,7 +60,7 @@ type flag struct {
 func checkCombination(t *testing.T, i int, flags []flag, ref []bool) {
 	if i >= len(ref) {
 		// Verify that ref matches the flag predicates.
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if got := flags[j].pred(); ref[j] != got {
 				t.Errorf("%s() = %t, want %t", flags[j].label, got, ref[j])
 			}

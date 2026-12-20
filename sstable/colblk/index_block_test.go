@@ -155,10 +155,10 @@ func TestIndexIterInitHandle(t *testing.T) {
 
 	const workers = 8
 	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
+	for range workers {
 		wg.Go(func() {
 			var iter IndexIter
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				getBlockAndIterate(&iter)
 			}
 		})

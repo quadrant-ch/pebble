@@ -851,7 +851,7 @@ func (w *writeWorkers) Start(c *Cache, numWorkers int) {
 	w.doneCh = doneCh
 	w.tasksCh = tasksCh
 	w.doneWaitGroup.Add(numWorkers)
-	for i := 0; i < numWorkers; i++ {
+	for range numWorkers {
 		go func() {
 			defer w.doneWaitGroup.Done()
 			for {

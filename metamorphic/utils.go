@@ -88,7 +88,7 @@ func (s objIDSlice) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
 // while the map would provide quick location of an element to remove.
 func (s *objIDSlice) remove(id objID) {
 	n := len(*s)
-	for j := 0; j < n; j++ {
+	for j := range n {
 		if (*s)[j] == id {
 			(*s)[j], (*s)[n-1] = (*s)[n-1], (*s)[j]
 			(*s) = (*s)[:n-1]

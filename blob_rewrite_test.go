@@ -260,7 +260,7 @@ func TestBlobRewriteRandomized(t *testing.T) {
 		keys = make([][]byte, numKVs)
 		values = make([][]byte, numKVs)
 		var alloc bytealloc.A
-		for i := 0; i < numKVs; i++ {
+		for i := range numKVs {
 			var key, value []byte
 			key, alloc = alloc.Copy([]byte(fmt.Sprintf("%06d", i)))
 			value, alloc = alloc.Copy(append([]byte(fmt.Sprintf("%d", i)),

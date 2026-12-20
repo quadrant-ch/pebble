@@ -104,7 +104,7 @@ func TestFull(t *testing.T) {
 	l := NewSkiplist(newArena(1000), bytes.Compare)
 
 	foundArenaFull := false
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		err := l.Add(makeIntKey(i), makeValue(i))
 		if err == ErrArenaFull {
 			foundArenaFull = true
@@ -379,12 +379,12 @@ func TestConcurrentAdd(t *testing.T) {
 			start := make([]sync.WaitGroup, n)
 			end := make([]sync.WaitGroup, n)
 
-			for i := 0; i < n; i++ {
+			for i := range n {
 				start[i].Add(1)
 				end[i].Add(2)
 			}
 
-			for f := 0; f < 2; f++ {
+			for f := range 2 {
 				go func(f int) {
 					it := l.NewIter(base.DefaultSplit, nil, nil)
 					add := l.Add
@@ -392,7 +392,7 @@ func TestConcurrentAdd(t *testing.T) {
 						add = makeInserterAdd(l)
 					}
 
-					for i := 0; i < n; i++ {
+					for i := range n {
 						start[i].Wait()
 
 						key := makeIntKey(i)
@@ -407,7 +407,7 @@ func TestConcurrentAdd(t *testing.T) {
 				}(f)
 			}
 
-			for i := 0; i < n; i++ {
+			for i := range n {
 				start[i].Done()
 				end[i].Wait()
 			}
@@ -430,7 +430,7 @@ func TestIteratorNext(t *testing.T) {
 	}
 
 	kv := it.First()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		require.NotNil(t, kv)
 		require.EqualValues(t, makeIntKey(i), kv.K)
 		require.EqualValues(t, makeValue(i), mustGetValue(t, kv.V))
@@ -447,7 +447,7 @@ func TestIteratorPrev(t *testing.T) {
 
 	require.Nil(t, it.Last())
 	var ins Inserter
-	for i := 0; i < n; i++ {
+	for i := range n {
 		ins.Add(l, makeIntKey(i), makeValue(i))
 	}
 

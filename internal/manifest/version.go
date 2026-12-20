@@ -755,7 +755,7 @@ func (v *Version) validateBlobFileInvariants() error {
 	var referencedFileIDs []base.BlobFileID
 	{
 		referencedFileIDsMap := make(map[base.BlobFileID]struct{}, v.BlobFiles.tree.Count())
-		for i := 0; i < len(v.Levels); i++ {
+		for i := range len(v.Levels) {
 			for table := range v.Levels[i].All() {
 				for _, br := range table.BlobReferences {
 					referencedFileIDsMap[br.FileID] = struct{}{}

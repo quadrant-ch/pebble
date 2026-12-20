@@ -190,7 +190,7 @@ func TestIteratorNext(t *testing.T) {
 	}
 
 	k := it.First()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		require.NotNil(t, k)
 		require.EqualValues(t, fmt.Sprintf("%05d", i), string(k.UserKey))
 		k = it.Next()
@@ -206,7 +206,7 @@ func TestIteratorPrev(t *testing.T) {
 	it := l.NewIter(nil, nil)
 	require.Nil(t, it.Last())
 
-	for i := 0; i < n; i++ {
+	for i := range n {
 		l.Add(d.add(fmt.Sprintf("%05d", i)))
 	}
 

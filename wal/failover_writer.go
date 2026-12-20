@@ -251,7 +251,7 @@ func (q *recordQueue) pop(index uint32, err error) (numSyncsPopped int) {
 	}
 	q.mu.RLock()
 	n := len(q.buffer)
-	for i := 0; i < numEntriesToPop; i++ {
+	for i := range numEntriesToPop {
 		// Grab the popped entries before incrementing tail, since that will
 		// release those buffer slots to the producer.
 		idx := (i + int(tail)) % n
@@ -267,7 +267,7 @@ func (q *recordQueue) pop(index uint32, err error) (numSyncsPopped int) {
 	q.consumerMu.Unlock()
 	addLatencySample := false
 	var maxLatency time.Duration
-	for i := 0; i < numEntriesToPop; i++ {
+	for i := range numEntriesToPop {
 		// Now that we've synced the entry, we can unref it to signal that we
 		// will not read the written byte slice again.
 		if b[i].refCount != nil {
@@ -764,7 +764,7 @@ func (ww *failoverWriter) doneSyncCallback(doneSync record.PendingSyncIndex, err
 	// NB: harmless after Close returns since numSyncsPopped will be 0.
 	numSyncsPopped := ww.q.pop(uint32(doneSync.Index), err)
 	if ww.opts.queueSemChan != nil {
-		for i := 0; i < numSyncsPopped; i++ {
+		for range numSyncsPopped {
 			<-ww.opts.queueSemChan
 		}
 	}

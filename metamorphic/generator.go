@@ -243,7 +243,7 @@ func (g *generator) generate(count uint64) []op {
 			panic(r)
 		}
 	}()
-	for i := uint64(0); i < count; i++ {
+	for range count {
 		opGenerators[deck.Int()]()
 	}
 
@@ -1301,7 +1301,7 @@ func (g *generator) writerIngest() {
 	n := min(1+g.expRandInt(1), len(g.liveBatches))
 	batchIDs := make([]objID, n)
 	derivedDBIDs := make([]objID, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		batchID := g.liveBatches.rand(g.rng)
 		batchIDs[i] = batchID
 		derivedDBIDs[i] = g.dbIDForObj(batchID)

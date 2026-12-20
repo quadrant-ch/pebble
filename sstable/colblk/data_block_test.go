@@ -224,7 +224,7 @@ func randTestKey(rng *rand.Rand, buf []byte, prefixLen int) []byte {
 	suffix := rng.Int64N(100)
 	sl := testkeys.SuffixLen(suffix)
 	buf = buf[0 : prefixLen+sl]
-	for i := 0; i < prefixLen; i++ {
+	for i := range prefixLen {
 		buf[i] = byte(rng.IntN(26) + 'a')
 	}
 	testkeys.WriteSuffix(buf[prefixLen:], suffix)
@@ -399,7 +399,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 
 	const numIters = 20
 	const numOps = 200
-	for iter := 0; iter < numIters; iter++ {
+	for iter := range numIters {
 		transforms := randomTransforms()
 		sp := transforms.SyntheticPrefixAndSuffix.Prefix()
 		t.Run(fmt.Sprintf("iter%d", iter), func(t *testing.T) {
@@ -419,7 +419,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 
 			// Each op picks a random seek key, calls SeekPrefixGE, then walks
 			// some NextWithSamePrefix calls.
-			for op := 0; op < numOps; op++ {
+			for range numOps {
 				seekKey := append([]byte(nil), keys[rng.IntN(len(keys))]...)
 				if sp.IsSet() {
 					seekKey = append(append([]byte(nil), sp...), seekKey...)
@@ -473,7 +473,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 					continue
 				}
 				curRow := expRow
-				for step := 0; step < 5; step++ {
+				for range 5 {
 					expKey2, expExhausted, expRow2 := expectedNextWithSamePrefix(curRow, transforms)
 					kv2, exhausted := it.NextWithSamePrefix()
 					if expRow2 == -1 && !expExhausted {

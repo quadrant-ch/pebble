@@ -277,7 +277,7 @@ func TestManagerFailover(t *testing.T) {
 	}
 	waitForOngoingLatencyOrErr := func(t *testing.T, td *datadriven.TestData, ww *failoverWriter) {
 		const sleepDur = time.Millisecond
-		for i := 0; i < 20000; i++ {
+		for range 20000 {
 			r := ww.recorderForCurDir()
 			if r.ongoingOperationStart.Load() != 0 {
 				return

@@ -502,7 +502,7 @@ func TestIsLowerBoundRand(t *testing.T) {
 		return prefixes[rng.IntN(len(prefixes))] + suffixes[rng.IntN(len(suffixes))]
 	}
 
-	for iter := 0; iter < 1000; iter++ {
+	for range 1000 {
 		// Construct a block with a random combination of prefixes and suffixes.
 		n := 1 + rng.IntN(20)
 		keySet := make(map[string]struct{}, n)
@@ -541,7 +541,7 @@ func TestIsLowerBoundRand(t *testing.T) {
 		// firstKey is the key after the transform.
 		firstKey := slices.Clone(kv.K.UserKey)
 
-		for probe := 0; probe < 50; probe++ {
+		for range 50 {
 			probeKey := []byte(randKey())
 			if rand.IntN(2) == 0 {
 				// The transformed block keys are random keys with synthPrefix

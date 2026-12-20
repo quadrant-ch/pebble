@@ -40,7 +40,7 @@ func TestIterator_RandomErrors(t *testing.T) {
 	root := time.Now().UnixNano()
 	// Run the test a few times with various seeds for more consistent code
 	// coverage.
-	for i := int64(0); i < 50; i++ {
+	for i := range int64(50) {
 		seed := root + i
 		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
 			runErrorInjectionTest(t, seed)
@@ -133,7 +133,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		{Item: ops.runPrev, Weight: 5},
 	}.RandomDeck(randv1.New(randv1.NewSource(rng.Int64())))
 
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		beforeCount := counter.Load()
 
 		// nextOp returns a function that *may* run the operation. If the
@@ -406,7 +406,7 @@ func buildRandomSSTable(f vfs.File, cfg randomTableConfig) (*WriterMetadata, err
 
 	valueBuf := make([]byte, cfg.maxValLen)
 	w := NewRawWriter(objstorageprovider.NewFileWritable(f), *cfg.wopts)
-	for i := 0; i < len(keys); i++ {
+	for i := range keys {
 		var value []byte
 		switch keys[i].Kind() {
 		case base.InternalKeyKindSet, base.InternalKeyKindMerge:

@@ -60,7 +60,7 @@ var _ bounded = KeyRange{}
 
 func sliceAsBounded[B bounded](s []B) []bounded {
 	ret := make([]bounded, len(s))
-	for i := 0; i < len(s); i++ {
+	for i := range s {
 		ret[i] = s[i]
 	}
 	return ret

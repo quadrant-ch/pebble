@@ -114,7 +114,7 @@ func init() {
 	// needs to be generated and so that the optimal pvalue can be used (inverse
 	// of Euler's number).
 	p := float64(1.0)
-	for i := 0; i < maxHeight; i++ {
+	for i := range maxHeight {
 		probabilities[i] = uint32(float64(math.MaxUint32) * p)
 		p *= pValue
 	}
@@ -146,7 +146,7 @@ func (s *Skiplist) Reset(arena *Arena, cmp base.Compare) {
 	// Link all head/tail levels together.
 	headOffset := arena.getPointerOffset(unsafe.Pointer(head))
 	tailOffset := arena.getPointerOffset(unsafe.Pointer(tail))
-	for i := 0; i < maxHeight; i++ {
+	for i := range maxHeight {
 		head.tower[i].nextOffset.Store(tailOffset)
 		tail.tower[i].prevOffset.Store(headOffset)
 	}
@@ -291,7 +291,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 		// The splice was valid. We inserted a node between spl[i].prev and
 		// spl[i].next. Optimistically update spl[i].prev for use in a subsequent
 		// call to add.
-		for i := uint32(0); i < height; i++ {
+		for i := range height {
 			ins.spl[i].prev = nd
 		}
 	}

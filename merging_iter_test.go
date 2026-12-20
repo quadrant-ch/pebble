@@ -559,7 +559,7 @@ func buildLevelsForMergingIterSeqSeek(
 	}
 	files := make([][]vfs.File, levelCount)
 	for i := range files {
-		for j := 0; j < 2; j++ {
+		for j := range 2 {
 			f, err := mem.Create(fmt.Sprintf("bench%d_%d", i, j), vfs.WriteCategoryUnspecified)
 			if err != nil {
 				b.Fatal(err)
@@ -630,7 +630,7 @@ func buildLevelsForMergingIterSeqSeek(
 	}
 	lastKey := makeKey(i)
 	keys = append(keys, lastKey)
-	for j := 0; j < len(files); j++ {
+	for j := range files {
 		lastIKey := base.MakeInternalKey(lastKey, base.SeqNum(j), InternalKeyKindSet)
 		require.NoError(b, writers[j][1].Add(lastIKey, nil, false /* forceObsolete */, base.KVMeta{}))
 	}

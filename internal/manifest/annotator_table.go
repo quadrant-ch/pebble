@@ -178,7 +178,7 @@ func (a *TableAnnotator[T]) LevelAnnotation(lm LevelMetadata) T {
 // duplicate computation.
 func (a *TableAnnotator[T]) MultiLevelAnnotation(lms []LevelMetadata) T {
 	var result T
-	for l := 0; l < len(lms); l++ {
+	for l := range lms {
 		if !lms[l].Empty() {
 			v, _ := a.nodeAnnotation(lms[l].tree.root)
 			a.mergeFunc(&result, *v)

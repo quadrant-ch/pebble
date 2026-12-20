@@ -180,7 +180,7 @@ func TestCurrentBlobFileSet(t *testing.T) {
 func TestBlobFileSet_Lookup(t *testing.T) {
 	const numBlobFiles = 10000
 	set, files := makeTestBlobFiles(numBlobFiles)
-	for i := 0; i < numBlobFiles; i++ {
+	for i := range numBlobFiles {
 		obj, ok := set.Lookup(base.BlobFileID(i))
 		require.True(t, ok)
 		ftyp, fileNum := obj.FileInfo()
@@ -191,7 +191,7 @@ func TestBlobFileSet_Lookup(t *testing.T) {
 
 func makeTestBlobFiles(numBlobFiles int) (BlobFileSet, []PhysicalBlobFile) {
 	files := make([]PhysicalBlobFile, numBlobFiles)
-	for i := 0; i < numBlobFiles; i++ {
+	for i := range numBlobFiles {
 		fileNum := base.DiskFileNum(i)
 		if i%2 == 0 {
 			fileNum = base.DiskFileNum(2*numBlobFiles + i)
@@ -204,7 +204,7 @@ func makeTestBlobFiles(numBlobFiles int) (BlobFileSet, []PhysicalBlobFile) {
 		}
 	}
 	set := MakeBlobFileSet(nil)
-	for i := 0; i < numBlobFiles; i++ {
+	for i := range numBlobFiles {
 		set.insert(BlobFileMetadata{
 			FileID:   base.BlobFileID(i % numBlobFiles),
 			Physical: &files[i],

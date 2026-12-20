@@ -98,7 +98,7 @@ func TestExceedingMaximumRestartOffset(t *testing.T) {
 
 	kvTestPairs := make([]KVTestPair, numKVs)
 	value4MB := bytes.Repeat([]byte("a"), valueSize)
-	for i := 0; i < numKVs; i++ {
+	for i := range numKVs {
 		key := fmt.Sprintf("key-%04d", i)
 		kvTestPairs[i] = KVTestPair{key: []byte(key), value: value4MB}
 	}
@@ -149,7 +149,7 @@ func TestMultipleKVBlockRestartsOverflow(t *testing.T) {
 
 	kvTestPairs := make([]KVTestPair, numKVs)
 	value4MB := bytes.Repeat([]byte("a"), valueSize)
-	for i := 0; i < numKVs; i++ {
+	for i := range numKVs {
 		key := fmt.Sprintf("key-%04d", i)
 		kvTestPairs[i] = KVTestPair{key: []byte(key), value: value4MB}
 	}
@@ -173,7 +173,7 @@ func TestMultipleKVBlockRestartsOverflow(t *testing.T) {
 	require.Greater(t, int64(iter.restarts), int64(MaximumRestartOffset), "check iter.restarts > 2GiB")
 	require.Greater(t, int64(iter.restarts), int64(math.MaxUint32), "check iter.restarts > 2^32-1")
 
-	for i := 0; i < numKVs; i++ {
+	for i := range numKVs {
 		key := []byte(fmt.Sprintf("key-%04d", i))
 		value := bytes.Repeat([]byte("a"), valueSize)
 		kv := iter.SeekGE(key, base.SeekGEFlagsNone)

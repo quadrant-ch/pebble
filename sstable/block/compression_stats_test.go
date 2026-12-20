@@ -45,7 +45,7 @@ func TestCompressionStatsString(t *testing.T) {
 
 func TestCompressionStatsRoundtrip(t *testing.T) {
 	settings := []compression.Setting{compression.NoCompression, compression.SnappySetting, compression.MinLZFastest, compression.ZstdLevel1, compression.ZstdLevel3}
-	for n := 0; n < 1000; n++ {
+	for range 1000 {
 		var stats CompressionStats
 		for _, i := range rand.Perm(len(settings))[:rand.IntN(len(settings)+1)] {
 			compressed := rand.Uint64N(1_000_000)

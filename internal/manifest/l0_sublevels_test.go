@@ -528,7 +528,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 
 	// The outer loop runs once for each version edit. The inner loop(s) run
 	// once for each file, or each file bound.
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		filesToAdd := make(map[base.FileNum]*TableMetadata)
 		numFiles := 1 + rng.IntN(9)
 		keys := make([][]byte, 0, 2*numFiles)
@@ -542,7 +542,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 			}
 		}
 		slices.SortFunc(keys, bytes.Compare)
-		for j := 0; j < numFiles; j++ {
+		for j := range numFiles {
 			startKey := keys[j*2]
 			endKey := keys[j*2+1]
 			if bytes.Equal(startKey, endKey) {

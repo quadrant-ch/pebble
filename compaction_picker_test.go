@@ -1220,7 +1220,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 				// Advance the iterator to position `index`.
 				iter := pc.version.Levels[pc.startLevel.level].Iter()
 				_ = iter.First()
-				for i := int64(0); i < index; i++ {
+				for range index {
 					_ = iter.Next()
 				}
 

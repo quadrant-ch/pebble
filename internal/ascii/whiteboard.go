@@ -88,7 +88,7 @@ func (b *Board) repeat(r, c int, n int, ch rune) {
 		b.growWidth(c + n)
 	}
 	row := b.row(r)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		row[c+i] = ch
 	}
 }

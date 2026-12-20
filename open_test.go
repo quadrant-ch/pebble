@@ -2008,7 +2008,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 			// kvs at the kvMaybeSet.
 			state = kvMaybeSet
 		}
-		for j := uint64(0); j < count; j++ {
+		for j := range count {
 			idx := (i + j) % keyspaceSize
 			kvs.states[idx] = max(kvs.states[idx], state)
 		}
@@ -2067,7 +2067,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 			count := rng.IntN(14) + 1
 			var k [2]byte
 			b := d.NewBatch()
-			for i := 0; i < count; i++ {
+			for i := range count {
 				j := uint16((n + uint64(i)) % keyspaceSize)
 				binary.BigEndian.PutUint16(k[:], j)
 				vn := max(rng.IntN(cap(v)), 2)
@@ -2105,7 +2105,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 // the DB match the expectations based on the keys written.
 func TestWALHardCrashRandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		func() {
 			seed := time.Now().UnixNano()
 			t.Logf("seed %d", seed)
@@ -2426,7 +2426,7 @@ func TestDisableWAL(t *testing.T) {
 	d, err := Open("", opts)
 	require.NoError(t, err)
 
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		key := testkeys.Key(ks, uint64(i))
 		value := []byte(fmt.Sprintf("value-%d", i))
 		require.NoError(t, d.Set(key, value, wo))

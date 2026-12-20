@@ -25,7 +25,7 @@ func filterStr(f []byte) string {
 			}
 		}
 
-		for j := uint(0); j < 8; j++ {
+		for j := range uint(8) {
 			if x&(1<<(7-j)) != 0 {
 				buf.WriteString("1")
 			} else {
@@ -128,7 +128,7 @@ loop:
 
 		// Check false positive rate.
 		nFalsePositive := 0
-		for i := 0; i < 10000; i++ {
+		for i := range 10000 {
 			if mayContain(f, hash(le32(1e9+i))) {
 				nFalsePositive++
 			}

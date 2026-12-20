@@ -686,7 +686,7 @@ func (f *memNode) dump(w *bytes.Buffer, level int, name string) {
 		fmt.Fprintf(w, "%8d  ", len(f.mu.data))
 		f.mu.Unlock()
 	}
-	for i := 0; i < level; i++ {
+	for range level {
 		w.WriteString("  ")
 	}
 	w.WriteString(name)

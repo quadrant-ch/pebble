@@ -29,7 +29,7 @@ func BenchmarkLevelIteratorSeekGE(b *testing.B) {
 		PercentEmptySuffix: 0,
 		PercentLockSuffix:  0,
 	}, 0)
-	for i := 0; i < countTables; i++ {
+	for i := range countTables {
 		fileAlloc[i] = manifest.TableMetadata{
 			TableNum: base.FileNum(i),
 		}

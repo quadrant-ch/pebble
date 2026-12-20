@@ -131,7 +131,7 @@ func init() {
 	// needs to be generated and so that the optimal pvalue can be used (inverse
 	// of Euler's number).
 	p := float64(1.0)
-	for i := 0; i < maxHeight; i++ {
+	for i := range maxHeight {
 		probabilities[i] = uint32(float64(math.MaxUint32) * p)
 		p *= pValue
 	}
@@ -187,7 +187,7 @@ func (s *Skiplist) Init(storage *[]byte, cmp base.Compare, abbreviatedKey base.A
 	// Link all head/tail levels together.
 	headNode := s.node(s.head)
 	tailNode := s.node(s.tail)
-	for i := uint32(0); i < maxHeight; i++ {
+	for i := range uint32(maxHeight) {
 		headNode.links[i].next = s.tail
 		tailNode.links[i].prev = s.head
 	}
@@ -245,7 +245,7 @@ func (s *Skiplist) Add(keyOffset uint32) error {
 		return err
 	}
 	newNode := s.node(nd)
-	for level := uint32(0); level < height; level++ {
+	for level := range height {
 		next := spl[level].next
 		prev := spl[level].prev
 		newNode.links[level].next = next

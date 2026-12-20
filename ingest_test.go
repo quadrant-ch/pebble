@@ -2493,7 +2493,7 @@ func TestIngestIdempotence(t *testing.T) {
 	})
 	require.NoError(t, err)
 	const count = 4
-	for i := 0; i < count; i++ {
+	for i := range count {
 		ingestPath := fs.PathJoin(dir, fmt.Sprintf("ext%d", i))
 		require.NoError(t, fs.Link(path, ingestPath))
 		require.NoError(t, d.Ingest(context.Background(), []string{ingestPath}))
@@ -2532,7 +2532,7 @@ func TestIngestCompact(t *testing.T) {
 
 	// Ingest the same sstable multiple times. Compaction should take place as
 	// ingestion happens, preventing an indefinite write stall from occurring.
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if i == 10 {
 			// Half-way through the ingestions, set a key in the memtable to force
 			// overlap with the memtable which will require the memtable to be
@@ -2595,7 +2595,7 @@ func TestConcurrentIngest(t *testing.T) {
 
 func TestConcurrentIngestCompact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		t.Run("", func(t *testing.T) {
 			mem := vfs.NewMem()
 			compactionReady := make(chan struct{})
@@ -2975,7 +2975,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	// Apply batches and trigger flushes in the background.
 	wo := &WriteOptions{Sync: false}
 	var localCommits [numSetters]int
-	for i := 0; i < numSetters; i++ {
+	for i := range numSetters {
 		v := []byte(fmt.Sprintf("v%d", i+1))
 		goUntilDone(func() {
 			// Commit a batch setting foo=vN.
@@ -2991,7 +2991,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	wg.Wait()
 
 	var totalCommits int
-	for i := 0; i < numSetters; i++ {
+	for i := range numSetters {
 		totalCommits += localCommits[i]
 	}
 	m := d.Metrics()
@@ -3082,7 +3082,7 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	// Create sstables to ingest.
 	var files []string
 	var fileBytes [][]byte
-	for i := 0; i < count; i++ {
+	for i := range count {
 		name := fmt.Sprintf("ext%d", i)
 		f, err := fs.Create(fs.PathJoin(dir, name), vfs.WriteCategoryUnspecified)
 		require.NoError(t, err)
@@ -3663,7 +3663,7 @@ func TestIngestValidation(t *testing.T) {
 
 			// Construct a set of keys to ingest.
 			var keyVals []keyVal
-			for i := 0; i < nKeys; i++ {
+			for range nKeys {
 				key := make([]byte, keySize)
 				for j := range key {
 					key[j] = byte(rng.Uint32())
@@ -3744,13 +3744,13 @@ func TestDisableWALIngest(t *testing.T) {
 		require.NoError(t, err)
 
 		// Write keys in "b" range to memtable.
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			require.NoError(t, d.Set([]byte(fmt.Sprintf("b%02d", i)), []byte("memval"), wo))
 		}
 
 		// Write SST with non-overlapping keys in "a" range.
 		var sstKVs [][2]string
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			sstKVs = append(sstKVs, [2]string{fmt.Sprintf("a%02d", i), "sstval"})
 		}
 		writeSST(fs, "ext", sstKVs)
@@ -3762,10 +3762,10 @@ func TestDisableWALIngest(t *testing.T) {
 
 		// Expected: "a" keys from SST then "b" keys from memtable.
 		var expected [][2]string
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("a%02d", i), "sstval"})
 		}
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("b%02d", i), "memval"})
 		}
 		checkKVs(t, d, expected)
@@ -3805,7 +3805,7 @@ func TestDisableWALIngest(t *testing.T) {
 		require.NoError(t, err)
 
 		// Write keys c00..c09 to memtable.
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			require.NoError(t, d.Set([]byte(fmt.Sprintf("c%02d", i)), []byte("memval"), wo))
 		}
 
@@ -3831,7 +3831,7 @@ func TestDisableWALIngest(t *testing.T) {
 
 		// Expected: c00..c04 from memtable, c05..c14 from SST (higher seqnum wins).
 		var expected [][2]string
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("c%02d", i), "memval"})
 		}
 		for i := 5; i < 15; i++ {
@@ -3874,7 +3874,7 @@ func BenchmarkManySSTables(b *testing.B) {
 					require.NoError(b, err)
 
 					var paths []string
-					for i := 0; i < count; i++ {
+					for i := range count {
 						n := fmt.Sprintf("%07d", i)
 						f, err := mem.Create(n, vfs.WriteCategoryUnspecified)
 						require.NoError(b, err)

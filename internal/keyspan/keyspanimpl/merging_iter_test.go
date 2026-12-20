@@ -92,7 +92,7 @@ func TestMergingIter(t *testing.T) {
 // operation has identical results on both iterators.
 func TestMergingIter_FragmenterEquivalence(t *testing.T) {
 	seed := time.Now().UnixNano()
-	for i := int64(0); i < 10; i++ {
+	for i := range int64(10) {
 		testFragmenterEquivalenceOnce(t, seed+i)
 	}
 }
@@ -118,7 +118,7 @@ func testFragmenterEquivalenceOnce(t *testing.T, seed int64) {
 	iters := make([]keyspan.FragmentIterator, len(levels))
 	var allSpans []keyspan.Span
 	var buf bytes.Buffer
-	for l := 0; l < len(levels); l++ {
+	for l := range levels {
 		fmt.Fprintf(&buf, "level %d: ", l)
 		for keyspaceStartIdx := uint64(0); keyspaceStartIdx < ks.Count(); {
 			// Generate spans of lengths of up to a third of the keyspace.
@@ -229,7 +229,7 @@ func testFragmenterEquivalenceOnce(t *testing.T, seed int64) {
 	var fragmenterBuf bytes.Buffer
 	var mergingBuf bytes.Buffer
 	opCount := rng.IntN(200) + 50
-	for i := 0; i < opCount; i++ {
+	for i := range opCount {
 		p := rng.IntN(totalWeight)
 		opIndex := 0
 		for i, op := range ops {

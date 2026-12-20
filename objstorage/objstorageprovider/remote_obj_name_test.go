@@ -17,7 +17,7 @@ import (
 
 func TestSharedObjectNames(t *testing.T) {
 	t.Run("crosscheck", func(t *testing.T) {
-		for it := 0; it < 100; it++ {
+		for range 100 {
 			var meta objstorage.ObjectMetadata
 			meta.DiskFileNum = base.DiskFileNum(rand.IntN(100000))
 			meta.FileType = supportedFileTypes[rand.Int()%len(supportedFileTypes)]

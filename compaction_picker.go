@@ -1049,7 +1049,7 @@ func (p *compactionPickerByScore) calculateLevelScores(
 	// TODO(radu): the way compensation works needs some rethinking. For example,
 	// if compacting L5 can free up a lot of space in L6, the score of L5 should
 	// go *up* with the fill factor of L6, not the other way around.
-	for level := 0; level < numLevels; level++ {
+	for level := range numLevels {
 		if level > 0 && level < p.baseLevel {
 			continue
 		}
@@ -1376,7 +1376,7 @@ func (p *compactionPickerByScore) logCompactionForTesting(
 	env compactionEnv, scores [numLevels]candidateLevelInfo, pc *pickedTableCompaction,
 ) {
 	var buf bytes.Buffer
-	for i := 0; i < numLevels; i++ {
+	for i := range numLevels {
 		if i != 0 && i < p.baseLevel {
 			continue
 		}

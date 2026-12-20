@@ -186,10 +186,10 @@ func TestGenerateRandKeyInRange(t *testing.T) {
 			km := newKeyManager(1 /* numInstances */, kf)
 			g := kf.NewGenerator(km, rng, DefaultOpConfig())
 			// Seed 100 initial keys.
-			for i := 0; i < 100; i++ {
+			for range 100 {
 				_ = g.RandKey(1.0)
 			}
-			for i := 0; i < 100; i++ {
+			for range 100 {
 				a := g.RandKey(0.01)
 				b := g.RandKey(0.01)
 				// Ensure unique prefixes; required by RandKeyInRange.
@@ -200,7 +200,7 @@ func TestGenerateRandKeyInRange(t *testing.T) {
 					a, b = b, a
 				}
 				kr := pebble.KeyRange{Start: a, End: b}
-				for j := 0; j < 10; j++ {
+				for range 10 {
 					k := g.RandKeyInRange(0.05, kr)
 					if kf.Comparer.Compare(k, a) < 0 {
 						t.Errorf("generated random key %q outside range %s", k, kr)

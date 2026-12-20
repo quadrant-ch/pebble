@@ -400,7 +400,7 @@ func DecodeBlockHandleFromIndex(
 // assumption that v can be represented using n bytes.
 func littleEndianPut(v uint64, b []byte, n int) {
 	_ = b[n-1] // bounds check
-	for i := 0; i < n; i++ {
+	for i := range n {
 		b[i] = byte(v)
 		v = v >> 8
 	}
@@ -410,7 +410,7 @@ func littleEndianPut(v uint64, b []byte, n int) {
 // using little endian encoding.
 func lenLittleEndian(v uint64) int {
 	n := 0
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		n++
 		v = v >> 8
 		if v == 0 {

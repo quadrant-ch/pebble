@@ -138,7 +138,7 @@ func randKeys(numKeys int, keyLen int) [][]byte {
 	buf := make([]byte, numKeys*keyLen)
 	_, _ = crand.Read(buf)
 	keys := make([][]byte, numKeys)
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		keys[i] = buf[i*keyLen : (i+1)*keyLen]
 	}
 	return keys

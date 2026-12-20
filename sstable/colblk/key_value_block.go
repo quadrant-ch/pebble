@@ -109,7 +109,7 @@ func (r *KeyValueBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node
 
 	n := tp.Child("key value block header")
 	r.bd.HeaderToBinFormatter(f, n)
-	for i := 0; i < keyValueBlockColumnCount; i++ {
+	for i := range keyValueBlockColumnCount {
 		r.bd.ColumnToBinFormatter(f, n, i, int(r.bd.header.Rows))
 	}
 	f.HexBytesln(1, "block padding byte")

@@ -543,7 +543,7 @@ func TestCheckpointManyFiles(t *testing.T) {
 	// makes the manifest cross 32KB. This will happen for a range of values
 	// around 450.
 	n := 400 + rand.IntN(100)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		err := d.Set(mkKey(i), nil, nil)
 		require.NoError(t, err)
 		err = d.Flush()

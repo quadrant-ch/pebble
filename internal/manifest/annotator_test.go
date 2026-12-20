@@ -25,7 +25,7 @@ var NumFilesAnnotator = MakeTableAnnotator[uint64](0 /* idx */, TableAnnotatorFu
 // Creates a version with numFiles files in level 6.
 func makeTestVersion(numFiles int) (*Version, []*TableMetadata) {
 	files := make([]*TableMetadata, numFiles)
-	for i := 0; i < numFiles; i++ {
+	for i := range numFiles {
 		// Each file spans 10 keys, e.g. [0->9], [10->19], etc.
 		files[i] = (&TableMetadata{}).ExtendPointKeyBounds(
 			base.DefaultComparer.Compare, key(i*10), key(i*10+9),
@@ -105,7 +105,7 @@ func TestNumFilesRangeAnnotationEmptyRanges(t *testing.T) {
 	v, files := makeTestVersion(count)
 
 	// Delete files containing key ranges [0, 999] and [24_000, 25_999].
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		v.Levels[6].tree.Delete(files[i], ignoreObsoleteFiles{})
 	}
 	for i := 2400; i < 2600; i++ {
@@ -140,7 +140,7 @@ func TestNumFilesRangeAnnotationRandomized(t *testing.T) {
 	v, _ := makeTestVersion(count)
 
 	rng := rand.New(rand.NewPCG(0, 0))
-	for i := 0; i < numIterations; i++ {
+	for range numIterations {
 		requireMatchOverlaps(t, v, randomBounds(rng, count*11))
 	}
 }

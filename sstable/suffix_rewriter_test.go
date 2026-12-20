@@ -169,7 +169,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 					// that might mangle the in-memory source sstable's buffer
 					// by improperly assuming that Write/WriteTo leaves the
 					// input buffer unmodified.
-					for j := 0; j < 5; j++ {
+					for range 5 {
 						fn()
 					}
 				})
@@ -195,7 +195,7 @@ func makeTestkeySSTable(
 
 	f := &objstorage.MemObj{}
 	w := NewWriter(f, writerOpts)
-	for i := 0; i < keys; i++ {
+	for i := range keys {
 		n := testkeys.WriteKey(keyBuf[len(sharedPrefix):], alphabet, uint64(i))
 		key := append(keyBuf[:len(sharedPrefix)+n], suffix...)
 		err := w.Raw().Add(
@@ -204,7 +204,7 @@ func makeTestkeySSTable(
 			t.Fatal(err)
 		}
 	}
-	for i := 0; i < rangeKeys; i++ {
+	for i := range rangeKeys {
 		n := testkeys.WriteKey(keyBuf[len(sharedPrefix):], alphabet, uint64(i))
 		key := keyBuf[:len(sharedPrefix)+n]
 

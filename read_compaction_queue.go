@@ -39,7 +39,7 @@ func (qu *readCompactionQueue) combine(newQu *readCompactionQueue, cmp base.Comp
 // that there are no overlapping ranges in the queue.
 func (qu *readCompactionQueue) add(rc *readCompaction, cmp base.Compare) {
 	sz := qu.size
-	for i := 0; i < sz; i++ {
+	for i := range sz {
 		left := qu.queue[i]
 		right := rc
 		if cmp(left.start, right.start) > 0 {
@@ -69,7 +69,7 @@ func (qu *readCompactionQueue) add(rc *readCompaction, cmp base.Compare) {
 // that a continguous prefix of the queue is non-nil.
 func (qu *readCompactionQueue) shiftLeft() {
 	nilPos := -1
-	for i := 0; i < readCompactionMaxQueueSize; i++ {
+	for i := range readCompactionMaxQueueSize {
 		if qu.queue[i] == nil && nilPos == -1 {
 			nilPos = i
 		} else if qu.queue[i] != nil && nilPos != -1 {

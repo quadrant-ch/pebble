@@ -366,7 +366,7 @@ func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 	decodeProps1()
 	// Decode props2
 	decoder := makeBlockPropertiesDecoder(11, props2)
-	for i := shortID(0); i < 10; i++ {
+	for i := range shortID(10) {
 		expect(&decoder, i, "")
 	}
 	expect(&decoder, 10, "bar")

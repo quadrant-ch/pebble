@@ -310,7 +310,7 @@ func TestStatsAfterReopen(t *testing.T) {
 	key := func() []byte {
 		return []byte(fmt.Sprintf("%03d", rand.Intn(1000)))
 	}
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		if rand.Intn(10) == 0 {
 			a, b := key(), key()
 			for bytes.Compare(a, b) >= 0 {

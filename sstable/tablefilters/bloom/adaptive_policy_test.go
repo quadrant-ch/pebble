@@ -87,7 +87,7 @@ func TestAdaptivePolicy(t *testing.T) {
 		policy := AdaptivePolicy(targetBitsPerKey, maxSize)
 		w := policy.NewWriter()
 
-		for i := 0; i < numKeys; i++ {
+		for i := range numKeys {
 			w.AddKey(key(i))
 		}
 

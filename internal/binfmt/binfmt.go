@@ -263,7 +263,7 @@ func (l Line) Binary(n int) Line {
 	if n+l.i > l.n {
 		panic(errors.AssertionFailedf("binary data exceeds consumed line length"))
 	}
-	for i := 0; i < n; i++ {
+	for range n {
 		l.f.printf("%08b", l.f.data[l.f.off+l.i])
 		l.i++
 	}

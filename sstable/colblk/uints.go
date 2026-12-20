@@ -512,7 +512,7 @@ func uintsToBinFormatter(
 	if off := align(f.RelativeOffset(), width); off != f.RelativeOffset() {
 		f.HexBytesln(off-f.RelativeOffset(), "padding (aligning to %d-bit boundary)", width*8)
 	}
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		f.HexBytesln(width, "data[%d] = %s", i, uintFormatter(f.PeekUint(width), base))
 	}
 	f.ToTreePrinter(tp)

@@ -139,7 +139,7 @@ func TestMemTableBasic(t *testing.T) {
 func TestMemTableCount(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{})
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		if j := m.count(); j != i {
 			t.Fatalf("count: got %d, want %d", j, i)
 		}
@@ -165,7 +165,7 @@ func TestMemTable1000Entries(t *testing.T) {
 	// Initialize the DB.
 	const N = 1000
 	m0 := newMemTable(memTableOptions{})
-	for i := 0; i < N; i++ {
+	for i := range N {
 		k := ikey(strconv.Itoa(i))
 		v := []byte(strings.Repeat("x", i))
 		m0.set(k, v)
@@ -176,7 +176,7 @@ func TestMemTable1000Entries(t *testing.T) {
 	}
 	// Check random-access lookup.
 	r := rand.New(rand.NewPCG(0, 0))
-	for i := 0; i < 3*N; i++ {
+	for range 3 * N {
 		j := r.IntN(N)
 		k := []byte(strconv.Itoa(j))
 		v, err := m0.get(k)
@@ -339,12 +339,12 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	eg, _ := errgroup.WithContext(context.Background())
 	var seqNum base.AtomicSeqNum
 	seqNum.Store(1)
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		i := i
 		eg.Go(func() error {
 			start := ([]byte)(fmt.Sprintf("%03d", i))
 			end := ([]byte)(fmt.Sprintf("%03d", i+1))
-			for j := 0; j < 100; j++ {
+			for j := range 100 {
 				b := newBatch(nil)
 				b.DeleteRange(start, end, nil)
 				n := seqNum.Add(1) - 1

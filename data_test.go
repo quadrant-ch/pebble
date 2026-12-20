@@ -417,7 +417,7 @@ func formatASCIIValue(b []byte) string {
 
 func writeRangeKeys(b io.Writer, iter *Iterator) {
 	rangeKeys := iter.RangeKeys()
-	for j := 0; j < len(rangeKeys); j++ {
+	for j := range rangeKeys {
 		if j > 0 {
 			fmt.Fprint(b, ",")
 		}
@@ -493,7 +493,7 @@ func runBatchDefineCmd(d *datadriven.TestData, b *Batch) error {
 			if err != nil {
 				return err
 			}
-			for i := uint64(0); i < n; i++ {
+			for i := range n {
 				key := fmt.Sprintf("%s-%05d", parts[2], i)
 				val := fmt.Sprintf("val-%05d", i)
 				if err := b.Set([]byte(key), []byte(val), nil); err != nil {

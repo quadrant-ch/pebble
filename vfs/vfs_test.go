@@ -356,7 +356,7 @@ func TestVFSRootDirName(t *testing.T) {
 // TestOpType is intended to catch operations that have been added without an
 // associated string, which could result in a runtime panic.
 func TestOpType(t *testing.T) {
-	for i := 0; i < int(opTypeMax); i++ {
+	for i := range int(opTypeMax) {
 		require.NotPanics(t, func() {
 			_ = OpType(i).String()
 		})

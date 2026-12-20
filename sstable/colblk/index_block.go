@@ -178,7 +178,7 @@ func (r *IndexBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node) {
 
 	n := tp.Child("index block header")
 	r.bd.HeaderToBinFormatter(f, n)
-	for i := 0; i < indexBlockColumnCount; i++ {
+	for i := range indexBlockColumnCount {
 		r.bd.ColumnToBinFormatter(f, n, i, int(r.bd.header.Rows))
 	}
 	f.HexBytesln(1, "block padding byte")
