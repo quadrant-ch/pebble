@@ -68,8 +68,10 @@ build can use it. The cache for one revision takes about 1.3 GB.
   same license, and review its effect on storage formats, durability,
   recovery and concurrency. Run the tests listed below. Note how to back it
   out.
-- Record each accepted, deferred or backported upstream change in its commit
-  message, with the upstream commit and the reason.
+- Keep the upstream author on integrated commits. Record each accepted,
+  deferred or backported upstream change in
+  [upstream-changes.md](upstream-changes.md) with the upstream commit or pull
+  request and the reason. Commit messages are subject lines only.
 - Never import code that is not publicly available under a compatible
   license.
 
