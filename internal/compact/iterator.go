@@ -426,7 +426,16 @@ func (i *Iter) First() *base.InternalKV {
 		i.nextMeta = base.KVMeta{}
 	}
 
-	if i.iterKV != nil {
+	if i.iterKV == nil {
+		// An input iterator that fails to position, for example because a
+		// range key block cannot be read, returns nil and reports the failure
+		// only through Error. Record it, so that the input does not look empty
+		// and the compaction fails instead of deleting its inputs.
+		if err := i.iter.Error(); err != nil {
+			i.err = err
+			return nil
+		}
+	} else {
 		i.curSnapshotIdx, i.curSnapshotSeqNum = i.cfg.Snapshots.IndexAndSeqNum(i.iterKV.SeqNum())
 	}
 	i.pos = iterPosNext
