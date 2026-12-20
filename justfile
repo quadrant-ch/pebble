@@ -88,13 +88,6 @@ test-s390x-qemu version="1.26":
     qemu-s390x-static --version
     docker run --rm -v "$PWD:/pebble" -w /pebble --platform=linux/s390x golang:{{ quote(version) }} go test -tags "$TAGS slowbuild" -timeout 60m ./...
 
-gen-bazel:
-    echo 'workspace(name = "com_github_quadrant_ch_pebble_v2")' > WORKSPACE
-    "$GO" run github.com/bazelbuild/bazel-gazelle/cmd/gazelle@v0.37.0 update --go_prefix=github.com/quadrant-ch/pebble/v2 --repo_root=.
-
-clean-bazel:
-    git clean -dxf -- WORKSPACE BUILD.bazel '**/BUILD.bazel'
-
 generate:
     "$GO" generate $PKG
 
