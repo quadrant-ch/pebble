@@ -1727,11 +1727,9 @@ func TestBatchCommitStats(t *testing.T) {
 		require.NoError(t, b.Set(make([]byte, initialMemTableSize), nil, nil))
 
 		var commitWG sync.WaitGroup
-		commitWG.Add(1)
-		go func() {
+		commitWG.Go(func() {
 			require.NoError(t, db.Apply(b, &WriteOptions{Sync: true}))
-			commitWG.Done()
-		}()
+		})
 		// Unstall things in the order that the stalls will happen.
 		sleepDuration := 10 * time.Millisecond
 		time.Sleep(sleepDuration)

@@ -30,9 +30,7 @@ func SimulateFPR(
 	var fpr metricsutil.Welford
 
 	for range runtime.GOMAXPROCS(0) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range ch {
 				size := avgSize - avgSize/10 + rand.IntN(avgSize*2/10)
 				falsePositiveRate := runExperiment(size)
@@ -40,7 +38,7 @@ func SimulateFPR(
 				fpr.Add(falsePositiveRate)
 				fprMu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	return fpr.Mean(), fpr.StdDev()

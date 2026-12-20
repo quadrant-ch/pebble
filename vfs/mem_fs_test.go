@@ -170,21 +170,17 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 
 	// CrashClone goroutines (writer lock).
 	for i := range workers {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+		g.Go(func() {
 			rng := rand.New(rand.NewPCG(0, uint64(i)))
 			for ctx.Err() == nil {
 				fs.CrashClone(CrashCloneCfg{UnsyncedDataPercent: 50, RNG: rng})
 			}
-		}()
+		})
 	}
 
 	// ReuseForWrite goroutines.
 	for i := range workers {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+		g.Go(func() {
 			a := fmt.Sprintf("/d/reuse-a-%d", i)
 			b := fmt.Sprintf("/d/reuse-b-%d", i)
 			// Seed initial file.
@@ -215,14 +211,12 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 				_ = f.Close()
 				useA = !useA
 			}
-		}()
+		})
 	}
 
 	// Link goroutines.
 	for i := range workers {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+		g.Go(func() {
 			src := fmt.Sprintf("/d/src-%d", i)
 			n := 0
 			for ctx.Err() == nil {
@@ -232,14 +226,12 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 				_ = fs.Remove(dst)
 				n++
 			}
-		}()
+		})
 	}
 
 	// Lock goroutines.
 	for i := range workers {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+		g.Go(func() {
 			name := fmt.Sprintf("/d/lock-%d", i)
 			for ctx.Err() == nil {
 				closer, err := fs.Lock(name)
@@ -248,7 +240,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 				}
 				_ = closer.Close()
 			}
-		}()
+		})
 	}
 
 	g.Wait()

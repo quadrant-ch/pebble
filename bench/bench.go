@@ -268,11 +268,8 @@ func startCPUProfile() func() {
 func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc func()) func() {
 	doneCh := make(chan struct{})
 	var doneWG sync.WaitGroup
-	doneWG.Add(1)
 
-	go func() {
-		defer doneWG.Done()
-
+	doneWG.Go(func() {
 		start := time.Now()
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
@@ -310,7 +307,7 @@ func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc fun
 			case <-t.C:
 			}
 		}
-	}()
+	})
 
 	return func() {
 		close(doneCh)

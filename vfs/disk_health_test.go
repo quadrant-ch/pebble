@@ -610,14 +610,12 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 	for _, filename := range files {
 		// Create will stall, and the detector should write to the stalled channel
 		// with the filename.
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			f, _ := fs.Create(filename, WriteCategoryUnspecified)
 			if f != nil {
 				f.Close()
 			}
-		}()
+		})
 
 		select {
 		case stalledPath := <-stalled:

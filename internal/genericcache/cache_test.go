@@ -251,14 +251,12 @@ func TestContextCancellation(t *testing.T) {
 
 	// Start a goroutine that will initialize the value but block.
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		ref, err := c.FindOrCreate(context.Background(), 1, struct{}{})
 		require.NoError(t, err)
 		require.Equal(t, 1, *ref.Value())
 		ref.Unref()
-	}()
+	})
 
 	// Wait for the first goroutine to start initializing.
 	<-ready

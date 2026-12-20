@@ -210,11 +210,9 @@ func TestFailoverWriter(t *testing.T) {
 						closeWG.Wait()
 					} else if closeKind == closeAsync {
 						closeWG = &sync.WaitGroup{}
-						closeWG.Add(1)
-						go func() {
+						closeWG.Go(func() {
 							closeOffset, closeErr = w.Close()
-							closeWG.Done()
-						}()
+						})
 						return ""
 					} else if closeKind == closeSync {
 						closeOffset, closeErr = w.Close()

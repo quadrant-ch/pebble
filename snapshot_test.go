@@ -343,10 +343,8 @@ func TestNewSnapshotRace(t *testing.T) {
 	v := []byte(`foo`)
 	ch := make(chan string)
 	var wg sync.WaitGroup
-	wg.Add(1)
 
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for k := range ch {
 			if err := d.Set([]byte(k), v, nil); err != nil {
 				t.Error(err)
@@ -357,7 +355,7 @@ func TestNewSnapshotRace(t *testing.T) {
 				return
 			}
 		}
-	}()
+	})
 	for i := range runs {
 		// This main test goroutine sets `k` before creating a new snapshot.
 		// The key `k` should always be present within the snapshot.
