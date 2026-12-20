@@ -8,9 +8,10 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/compression"
 	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCompressor(t *testing.T) {

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors/oserror"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
@@ -18,7 +20,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/metamorphic"
 	"github.com/quadrant-ch/pebble/v2/record"
-	"github.com/stretchr/testify/require"
 )
 
 // TestInuseKeyRangesRandomized is a randomized test that generates a random

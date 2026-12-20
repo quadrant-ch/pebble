@@ -23,13 +23,14 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/olekukonko/tablewriter"
 	"github.com/olekukonko/tablewriter/tw"
+	testify "github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
-	testify "github.com/stretchr/testify/require"
 )
 
 func testPrefixes() [][]byte {

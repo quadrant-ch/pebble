@@ -10,9 +10,10 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 // Test that the EstimateDiskUsage and EstimateDiskUsageByBackingType should panic when the DB is closed

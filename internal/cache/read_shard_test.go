@@ -19,8 +19,9 @@ import (
 
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 type testReader struct {

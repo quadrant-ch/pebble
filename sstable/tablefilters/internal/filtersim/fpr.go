@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/crlib/crhumanize"
+
 	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
 )
 

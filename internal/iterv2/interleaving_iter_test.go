@@ -11,6 +11,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"

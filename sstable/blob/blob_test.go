@@ -16,9 +16,10 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBlobWriter(t *testing.T) {

@@ -13,8 +13,9 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 func TestMetaIndexBlock(t *testing.T) {

@@ -15,13 +15,14 @@ import (
 	"time"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/record"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 type testCommitEnv struct {

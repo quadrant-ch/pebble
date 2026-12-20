@@ -9,8 +9,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func TestFilterSize(t *testing.T) {

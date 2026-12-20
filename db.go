@@ -19,6 +19,7 @@ import (
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/tokenbucket"
+
 	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/bytesprofile"

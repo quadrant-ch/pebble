@@ -13,12 +13,13 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/record"
 	"github.com/quadrant-ch/pebble/v2/sstable"
-	"github.com/spf13/cobra"
 )
 
 //go:generate ./make_lsm_data.sh

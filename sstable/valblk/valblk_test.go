@@ -11,8 +11,9 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 func TestHandleEncodeDecode(t *testing.T) {

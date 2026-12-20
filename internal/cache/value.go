@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/manual"

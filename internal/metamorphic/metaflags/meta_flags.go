@@ -18,6 +18,7 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 	"github.com/quadrant-ch/pebble/v2/metamorphic"

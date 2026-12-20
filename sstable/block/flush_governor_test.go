@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
+
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )

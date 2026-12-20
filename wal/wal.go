@@ -14,6 +14,7 @@ import (
 
 	"github.com/cockroachdb/redact"
 	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/record"
 	"github.com/quadrant-ch/pebble/v2/vfs"

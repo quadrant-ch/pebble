@@ -10,9 +10,10 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/stretchr/testify/require"
 )
 
 // TestWALFailoverIdentifier tests the WAL failover identifier mechanism, which

@@ -21,10 +21,11 @@ import (
 	"github.com/cockroachdb/datadriven"
 	"github.com/prometheus/client_golang/prometheus"
 	io_prometheus_client "github.com/prometheus/client_model/go"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
-	"github.com/stretchr/testify/require"
 )
 
 func (p *dirProber) printStateForTesting() string {

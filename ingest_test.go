@@ -30,6 +30,8 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 	"github.com/kr/pretty"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
@@ -48,7 +50,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/valsep"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSSTableKeyCompare(t *testing.T) {

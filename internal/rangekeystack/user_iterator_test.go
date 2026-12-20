@@ -18,12 +18,13 @@ import (
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
 	"github.com/pmezard/go-difflib/difflib"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
 	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
-	"github.com/stretchr/testify/require"
 )
 
 func TestIter(t *testing.T) {

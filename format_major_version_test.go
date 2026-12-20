@@ -10,12 +10,13 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
-	"github.com/stretchr/testify/require"
 )
 
 // TestFormatMajorVersionValues checks that we don't accidentally change the

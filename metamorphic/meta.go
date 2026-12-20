@@ -26,13 +26,14 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/dsl"
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
-	"github.com/stretchr/testify/require"
-	"golang.org/x/sync/errgroup"
 )
 
 type runAndCompareOptions struct {

@@ -21,10 +21,11 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/record"
-	"github.com/stretchr/testify/require"
 )
 
 func readManifest(filename string) (*Version, error) {

@@ -15,6 +15,8 @@ import (
 	"sort"
 
 	"github.com/cockroachdb/errors"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
@@ -25,7 +27,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/record"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/spf13/cobra"
 )
 
 type findRef struct {

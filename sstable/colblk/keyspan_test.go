@@ -16,13 +16,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
-	"github.com/stretchr/testify/require"
 )
 
 func TestKeyspanBlock(t *testing.T) {

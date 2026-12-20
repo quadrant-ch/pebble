@@ -16,6 +16,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/humanize"
@@ -28,7 +30,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 	"github.com/quadrant-ch/pebble/v2/tool/logs"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/spf13/cobra"
 )
 
 // dbT implements db-level tools, including both configuration state and the

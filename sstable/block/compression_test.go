@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 func TestBufferRandomized(t *testing.T) {

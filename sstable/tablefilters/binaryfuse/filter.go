@@ -15,6 +15,7 @@ import (
 	"github.com/FastFilter/xorfilter"
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse/bitpacking"
 )
 

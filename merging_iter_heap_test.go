@@ -7,8 +7,9 @@ import (
 	"time"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func TestMergingIterHeap(t *testing.T) {

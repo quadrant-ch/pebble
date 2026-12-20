@@ -16,6 +16,8 @@ import (
 	"text/tabwriter"
 
 	"github.com/cockroachdb/errors"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
@@ -26,7 +28,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/spf13/cobra"
 )
 
 // sstableT implements sstable-level tools, including both configuration state

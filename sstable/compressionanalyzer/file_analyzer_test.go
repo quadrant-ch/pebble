@@ -10,6 +10,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+
 	"github.com/quadrant-ch/pebble/v2/internal/compression"
 	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
 	"github.com/quadrant-ch/pebble/v2/objstorage"

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
+
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 

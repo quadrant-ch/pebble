@@ -16,13 +16,14 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
 	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
-	"github.com/stretchr/testify/require"
 )
 
 // identityFileMapping is an implementation of base.BlobFileMapping that casts a

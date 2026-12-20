@@ -14,12 +14,13 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 // snapshotDir returns the name and contents of every file below dir.

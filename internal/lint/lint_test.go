@@ -18,8 +18,9 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/ghemawat/stream"
-	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 )
 
 const (

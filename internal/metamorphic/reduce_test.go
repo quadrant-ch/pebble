@@ -17,8 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quadrant-ch/pebble/v2/metamorphic"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 // tryToReduce starts with a run that reproduces a "run once" failure of

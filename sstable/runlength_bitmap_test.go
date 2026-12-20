@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
+
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )

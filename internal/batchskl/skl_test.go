@@ -26,9 +26,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
-	"github.com/stretchr/testify/require"
 )
 
 // length iterates over skiplist to give exact size.

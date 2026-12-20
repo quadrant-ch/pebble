@@ -53,6 +53,7 @@ import (
 	"encoding/binary"
 
 	"github.com/cockroachdb/crlib/crencoding"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"

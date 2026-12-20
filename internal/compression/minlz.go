@@ -7,6 +7,7 @@ package compression
 import (
 	"github.com/cockroachdb/errors"
 	"github.com/minio/minlz"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 

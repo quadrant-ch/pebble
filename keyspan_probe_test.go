@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/dsl"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"

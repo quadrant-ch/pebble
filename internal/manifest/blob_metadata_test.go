@@ -11,8 +11,9 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func TestPhysicalBlobFile_ParseRoundTrip(t *testing.T) {

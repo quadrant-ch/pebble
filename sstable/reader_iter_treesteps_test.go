@@ -9,9 +9,10 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
-	"github.com/stretchr/testify/require"
 )
 
 // TestTreeSteps tests the treesteps recording for singleLevelIterator and

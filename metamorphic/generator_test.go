@@ -11,9 +11,10 @@ import (
 	"time"
 
 	"github.com/pmezard/go-difflib/difflib"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
-	"github.com/stretchr/testify/require"
 )
 
 func TestGenerator(t *testing.T) {

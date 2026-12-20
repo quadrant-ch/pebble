@@ -15,10 +15,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
-	"github.com/stretchr/testify/require"
 )
 
 func TestInterleavingIter(t *testing.T) {

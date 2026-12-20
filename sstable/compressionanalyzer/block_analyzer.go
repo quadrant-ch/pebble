@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/crlib/crtime"
+
 	"github.com/quadrant-ch/pebble/v2/internal/compression"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/cockroachdb/redact"
+
 	"github.com/quadrant-ch/pebble/v2/internal/humanize"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"

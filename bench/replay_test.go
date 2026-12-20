@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
-	"github.com/stretchr/testify/require"
 )
 
 func TestParseOptionsStr(t *testing.T) {

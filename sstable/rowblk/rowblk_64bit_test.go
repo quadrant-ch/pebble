@@ -14,10 +14,11 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
-	"github.com/stretchr/testify/require"
 )
 
 // TestSingularKVBlockRestartsOverflow tests a scenario where a large key-value

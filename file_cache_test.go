@@ -17,6 +17,8 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
@@ -28,7 +30,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 type fileCacheTestFile struct {

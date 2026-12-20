@@ -5,8 +5,9 @@
 package binaryfuse
 
 import (
-	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/zeebo/xxh3"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // tableFilterWriter implements base.TableFilterWriter for binary fuse filters.

@@ -9,8 +9,9 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
 func TestParser(t *testing.T) {

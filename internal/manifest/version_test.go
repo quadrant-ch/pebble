@@ -16,9 +16,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
-	"github.com/stretchr/testify/require"
 )
 
 func levelMetadata(level int, files ...*TableMetadata) LevelMetadata {

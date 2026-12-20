@@ -18,6 +18,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/tokenbucket"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/humanize"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
@@ -26,7 +28,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/sstable/compressionanalyzer"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/spf13/cobra"
 )
 
 // Minimum samples required per analyzer bucket to report the bucket at all.

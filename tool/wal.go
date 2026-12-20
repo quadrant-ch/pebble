@@ -13,6 +13,8 @@ import (
 	"path"
 
 	"github.com/cockroachdb/errors"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/batchrepr"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -20,7 +22,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/record"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/spf13/cobra"
 )
 
 // walT implements WAL-level tools, including both configuration state and the

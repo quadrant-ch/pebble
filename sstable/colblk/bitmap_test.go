@@ -15,9 +15,10 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBitmapFixed(t *testing.T) {

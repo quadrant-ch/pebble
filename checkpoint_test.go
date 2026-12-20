@@ -20,6 +20,8 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
@@ -27,7 +29,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
-	"github.com/stretchr/testify/require"
 )
 
 func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {

@@ -16,11 +16,12 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/itertest"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
-	"github.com/stretchr/testify/require"
 )
 
 // blockIterInternalIterator wraps an Iter as a base.InternalIterator

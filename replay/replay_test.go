@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/batchrepr"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -29,7 +31,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/rangekey"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 func runReplayTest(t *testing.T, path string) {

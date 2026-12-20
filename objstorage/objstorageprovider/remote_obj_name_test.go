@@ -9,9 +9,10 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSharedObjectNames(t *testing.T) {

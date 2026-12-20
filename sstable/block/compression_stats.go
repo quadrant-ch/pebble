@@ -13,6 +13,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crmath"
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/compression"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )

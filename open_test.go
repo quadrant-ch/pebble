@@ -37,6 +37,8 @@ import (
 	"github.com/cockroachdb/redact"
 	"github.com/ghemawat/stream"
 	"github.com/kr/pretty"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
@@ -50,7 +52,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/stretchr/testify/require"
 )
 
 func TestOpenSharedFileCache(t *testing.T) {

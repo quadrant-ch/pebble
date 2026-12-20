@@ -19,8 +19,9 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
 type intKey int

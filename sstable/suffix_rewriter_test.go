@@ -11,12 +11,13 @@ import (
 	"time"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
-	"github.com/stretchr/testify/require"
 )
 
 func TestRewriteSuffixProps(t *testing.T) {

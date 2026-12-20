@@ -10,8 +10,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func TestApproximateMidKey(t *testing.T) {

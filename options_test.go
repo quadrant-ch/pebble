@@ -18,6 +18,8 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/strparse"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
@@ -26,7 +28,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/stretchr/testify/require"
 )
 
 // randomizeForTesting randomizes some default options. Currently, it's

@@ -9,6 +9,7 @@ import (
 
 	"github.com/RaduBerinde/tdigest"
 	"github.com/pkg/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 

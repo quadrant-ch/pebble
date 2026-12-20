@@ -9,9 +9,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
+	"github.com/zeebo/xxh3"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse/bitpacking"
-	"github.com/zeebo/xxh3"
 )
 
 // Family name for binary fuse filters.

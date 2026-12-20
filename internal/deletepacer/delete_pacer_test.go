@@ -19,9 +19,10 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/datadriven/diagram"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
-	"github.com/stretchr/testify/require"
 )
 
 func TestDataDriven(t *testing.T) {

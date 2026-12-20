@@ -18,6 +18,8 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
 	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
@@ -32,7 +34,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/valsep"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBlobRewrite(t *testing.T) {

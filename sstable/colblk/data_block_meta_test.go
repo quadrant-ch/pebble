@@ -7,11 +7,12 @@ package colblk
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
-	"github.com/stretchr/testify/require"
 )
 
 // TestDataBlockIterWithMeta tests that the *WithMeta methods correctly

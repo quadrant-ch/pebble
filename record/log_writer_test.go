@@ -22,11 +22,12 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/prometheus/client_golang/prometheus"
 	prometheusgo "github.com/prometheus/client_model/go"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/humanize"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/vfstest"
-	"github.com/stretchr/testify/require"
 )
 
 type syncErrorFile struct {

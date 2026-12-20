@@ -6,6 +6,7 @@ package sstable
 
 import (
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"

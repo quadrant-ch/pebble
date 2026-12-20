@@ -18,6 +18,7 @@ import (
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/redact"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/bitflip"
 	"github.com/quadrant-ch/pebble/v2/internal/bytesprofile"

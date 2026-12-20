@@ -13,10 +13,11 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
+	"golang.org/x/exp/constraints"
+
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
-	"golang.org/x/exp/constraints"
 )
 
 // Uint is a constraint that permits any unsigned integer type with an

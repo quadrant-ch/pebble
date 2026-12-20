@@ -26,6 +26,8 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
@@ -36,7 +38,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/stretchr/testify/require"
 )
 
 // try repeatedly calls f, sleeping between calls with exponential back-off,

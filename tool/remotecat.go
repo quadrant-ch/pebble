@@ -9,12 +9,13 @@ import (
 	"io"
 	"slices"
 
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/remoteobjcat"
 	"github.com/quadrant-ch/pebble/v2/record"
-	"github.com/spf13/cobra"
 )
 
 // remoteCatalogT implements tools for the remote object catalog.

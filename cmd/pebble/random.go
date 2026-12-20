@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )

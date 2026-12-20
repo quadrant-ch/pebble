@@ -19,12 +19,13 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
+
 	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/itertest"
 	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
-	"github.com/stretchr/testify/require"
-	"golang.org/x/sync/errgroup"
 )
 
 // get gets the value for the given key. It returns ErrNotFound if the DB does

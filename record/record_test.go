@@ -18,11 +18,12 @@ import (
 
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 	"github.com/quadrant-ch/pebble/v2/internal/crc"
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
-	"github.com/stretchr/testify/require"
 )
 
 func short(s string) string {

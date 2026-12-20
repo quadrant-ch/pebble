@@ -16,6 +16,8 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/redact"
 	"github.com/prometheus/client_golang/prometheus"
+	"golang.org/x/exp/constraints"
+
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -31,7 +33,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"golang.org/x/exp/constraints"
 )
 
 // CacheMetrics holds metrics for the block and file cache.

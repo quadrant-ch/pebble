@@ -23,6 +23,8 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
@@ -36,7 +38,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
-	"github.com/stretchr/testify/require"
 )
 
 func writeAndIngest(t *testing.T, mem vfs.FS, d *DB, k InternalKey, v []byte, filename string) {

@@ -25,6 +25,8 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/redact"
 	"github.com/ghemawat/stream"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
@@ -45,7 +47,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 	"github.com/quadrant-ch/pebble/v2/wal"
-	"github.com/stretchr/testify/require"
 )
 
 func runGetCmd(t testing.TB, td *datadriven.TestData, d *DB) string {

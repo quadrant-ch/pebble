@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/batchrepr"
 	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
 	"github.com/quadrant-ch/pebble/v2/internal/base"

@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/crhumanize"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 

@@ -7,6 +7,8 @@ package tool
 import (
 	"context"
 
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
@@ -17,7 +19,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/spf13/cobra"
 )
 
 // Comparer exports the base.Comparer type.

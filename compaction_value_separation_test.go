@@ -7,10 +7,11 @@ package pebble
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/sstable"
-	"github.com/stretchr/testify/require"
 )
 
 // makeTestTableMeta creates a TableMetadata suitable for testing

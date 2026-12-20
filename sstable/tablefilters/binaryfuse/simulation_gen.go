@@ -14,6 +14,7 @@ import (
 	"os"
 
 	"github.com/cockroachdb/crlib/crhumanize"
+
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/testutils"

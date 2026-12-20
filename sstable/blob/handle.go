@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/redact"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 

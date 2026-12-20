@@ -8,9 +8,10 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBlockWriterClear(t *testing.T) {

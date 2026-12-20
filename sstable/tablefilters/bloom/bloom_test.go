@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtertestutils"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtertestutils"
 )
 
 func filterStr(f []byte) string {

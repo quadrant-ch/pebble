@@ -7,6 +7,7 @@ package metrics
 import (
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/redact"
+
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 

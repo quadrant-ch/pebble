@@ -20,6 +20,8 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
 	"github.com/kr/pretty"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
@@ -27,7 +29,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"github.com/stretchr/testify/require"
 )
 
 func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDecoder) error {

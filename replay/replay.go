@@ -23,6 +23,9 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
+	"golang.org/x/perf/benchfmt"
+	"golang.org/x/sync/errgroup"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
@@ -34,8 +37,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 	"github.com/quadrant-ch/pebble/v2/vfs"
-	"golang.org/x/perf/benchfmt"
-	"golang.org/x/sync/errgroup"
 )
 
 // A Pacer paces replay of a workload, determining when to apply the next

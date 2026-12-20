@@ -10,8 +10,9 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/quadrant-ch/pebble/v2/internal/strparse"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
 )
 
 func TestASCIIBoardDatadriven(t *testing.T) {

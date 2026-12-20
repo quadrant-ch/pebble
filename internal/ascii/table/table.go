@@ -11,8 +11,9 @@ import (
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"golang.org/x/exp/constraints"
+
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 )
 
 // Define defines a new table layout with the given fields.

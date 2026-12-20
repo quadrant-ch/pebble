@@ -9,9 +9,10 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
-	"github.com/stretchr/testify/require"
 )
 
 func TestKeyManager_AddKey(t *testing.T) {

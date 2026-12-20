@@ -16,6 +16,8 @@ import (
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
+	"github.com/spf13/cobra"
+
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -24,7 +26,6 @@ import (
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
 	"github.com/quadrant-ch/pebble/v2/sstable"
-	"github.com/spf13/cobra"
 )
 
 // digestDelta is the compression argument for t-digest, used to specify the

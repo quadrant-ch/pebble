@@ -7,11 +7,12 @@ package tool
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/sstable"
-	"github.com/stretchr/testify/require"
 )
 
 // TestBuildEditsL0OutOfSeqNumOrder exercises buildEdits with a sequence of

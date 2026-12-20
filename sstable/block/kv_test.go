@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func TestValuePrefix(t *testing.T) {

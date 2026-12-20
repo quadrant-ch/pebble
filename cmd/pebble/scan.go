@@ -5,8 +5,9 @@
 package main
 
 import (
-	"github.com/quadrant-ch/pebble/v2/bench"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
 )
 
 var scanConfig = bench.DefaultScanConfig()
