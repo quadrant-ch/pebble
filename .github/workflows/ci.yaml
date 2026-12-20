@@ -48,6 +48,35 @@ jobs:
         if: matrix.name == 'go-linux'
         run: scripts/check-workspace-clean.sh
 
+  # Fail when a change adds lint findings, even while existing findings remain.
+  lint-new-findings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          install-only: true
+      - name: Compare findings with the base revision
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            base=$(git merge-base "$PR_BASE" HEAD)
+          elif git cat-file -e "$PUSH_BASE^{commit}" 2>/dev/null; then
+            base=$PUSH_BASE
+          else
+            base=$(git rev-parse HEAD^)
+          fi
+          scripts/lint-new-findings.sh "$base"
+
   stress-new-tests:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

@@ -52,6 +52,11 @@ golangci-lint:
     check
     exit "$status"
 
+# Fail on lint and audit findings that are new relative to a base revision.
+[positional-arguments]
+lint-new-findings *base:
+    scripts/lint-new-findings.sh "$@"
+
 # Review call relationships across both modules.
 [positional-arguments]
 complexity *args:
