@@ -916,3 +916,241 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 		b.SetBytes(dataVolume)
 	}
 }
+
+// walSyncChunk describes a WAL sync chunk of a log.
+type walSyncChunk struct {
+	// pos is the offset of the chunk header in the log.
+	pos int
+	// encoding is the chunk encoding byte.
+	encoding byte
+	// syncedOffset is the synced offset encoded in the chunk header.
+	syncedOffset uint64
+}
+
+// parseWALSyncChunks returns the chunks of a log with log number 1 that was
+// written with WAL sync chunks, up to its EOF trailer.
+func parseWALSyncChunks(t *testing.T, log []byte) []walSyncChunk {
+	t.Helper()
+	var chunks []walSyncChunk
+	for i := 0; i < len(log); {
+		if rem := blockSize - i%blockSize; rem < walSyncHeaderSize {
+			i += rem
+			continue
+		}
+		length := binary.LittleEndian.Uint16(log[i+4 : i+6])
+		encoding := log[i+6]
+		if binary.LittleEndian.Uint32(log[i+7:i+11]) != 1 {
+			// EOF trailer.
+			break
+		}
+		require.GreaterOrEqual(t, encoding, byte(walSyncFullChunkEncoding), "chunk at %d", i)
+		require.LessOrEqual(t, encoding, byte(walSyncLastChunkEncoding), "chunk at %d", i)
+		chunks = append(chunks, walSyncChunk{
+			pos:          i,
+			encoding:     encoding,
+			syncedOffset: binary.LittleEndian.Uint64(log[i+11 : i+19]),
+		})
+		i += walSyncHeaderSize + int(length)
+	}
+	return chunks
+}
+
+// readAllRecords reads a log with log number 1 until the first error. It
+// returns the records read and the error, which is [io.EOF] if the log ended
+// cleanly.
+func readAllRecords(log []byte) ([][]byte, error) {
+	r := NewReader(bytes.NewReader(log), 1)
+	var recs [][]byte
+	for {
+		rr, err := r.Next()
+		if err != nil {
+			return recs, err
+		}
+		b, err := io.ReadAll(rr)
+		if err != nil {
+			return recs, err
+		}
+		recs = append(recs, b)
+	}
+}
+
+// walSyncConfig returns a LogWriterConfig that writes WAL sync chunks.
+func walSyncConfig() LogWriterConfig {
+	var cfg LogWriterConfig
+	cfg.WriteWALSyncOffsets = func() bool { return true }
+	return cfg
+}
+
+// syncRecordAndWait writes a record of size bytes of c, waits for its sync
+// and returns the offset past the record and the sync error.
+func syncRecordAndWait(t *testing.T, w *LogWriter, c byte, size int) (end int64, syncErr error) {
+	t.Helper()
+	var wg sync.WaitGroup
+	wg.Add(1)
+	end, err := w.SyncRecord(bytes.Repeat([]byte{c}, size), &wg, &syncErr)
+	require.NoError(t, err)
+	wg.Wait()
+	return end, syncErr
+}
+
+// TestWALSyncedOffsetCoversFullBlocks checks that the synced offset a
+// LogWriter publishes, and encodes in WAL sync chunk headers, counts every
+// byte that a sync made durable: full blocks queued for flushing as well as
+// the partial final block.
+func TestWALSyncedOffsetCoversFullBlocks(t *testing.T) {
+	t.Parallel()
+	cases := map[string][]int{
+		// Records larger than a block: each sync writes full blocks and a
+		// partial final block.
+		"large-records": {36 << 10, 36 << 10, 36 << 10, 36 << 10, 36 << 10, 36 << 10},
+		// Records that fill blocks exactly: each sync writes only full blocks.
+		"exact-blocks": {
+			blockSize - walSyncHeaderSize,
+			2 * (blockSize - walSyncHeaderSize),
+			blockSize - walSyncHeaderSize,
+		},
+		// A partially flushed block that a later record completes, followed by a
+		// record spanning several blocks.
+		"partial-then-spanning": {256, blockSize, 1024, 3 * blockSize, 100, blockSize + 1, 10},
+	}
+	for name, sizes := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := new(syncFile)
+			w := NewLogWriter(f, 1, walSyncConfig())
+			// ends[i] is the log offset just past record i.
+			ends := make([]int64, len(sizes))
+			for i, size := range sizes {
+				end, syncErr := syncRecordAndWait(t, w, 'x', size)
+				require.NoError(t, syncErr)
+				require.Equal(t, end, f.syncPos.Load(), "record %d", i)
+				require.EqualValues(t, end, w.syncedOffset.Load(), "record %d", i)
+				ends[i] = end
+			}
+			require.NoError(t, w.Close())
+
+			// Every chunk of record i encodes the offset synced before record i
+			// was written: the end of record i-1.
+			rec := 0
+			for _, c := range parseWALSyncChunks(t, f.buffer.Bytes()) {
+				var want int64
+				if rec > 0 {
+					want = ends[rec-1]
+				}
+				require.EqualValues(t, want, c.syncedOffset, "record %d chunk at %d", rec, c.pos)
+				if c.encoding == walSyncFullChunkEncoding || c.encoding == walSyncLastChunkEncoding {
+					rec++
+				}
+			}
+			require.Len(t, sizes, rec)
+		})
+	}
+}
+
+// TestWALSyncedOffsetDetectsCorruption checks that damage to a synced record
+// is reported as corruption when a later block holds a chunk whose synced
+// offset covers the damage, instead of being read as an incomplete tail.
+func TestWALSyncedOffsetDetectsCorruption(t *testing.T) {
+	t.Parallel()
+	const numRecords = 6
+	f := new(syncFile)
+	w := NewLogWriter(f, 1, walSyncConfig())
+	starts := make([]int64, numRecords)
+	for i := range numRecords {
+		starts[i] = w.Size()
+		_, syncErr := syncRecordAndWait(t, w, 'x', 36<<10)
+		require.NoError(t, syncErr)
+	}
+	require.NoError(t, w.Close())
+	log := f.buffer.Bytes()
+
+	recs, err := readAllRecords(log)
+	require.ErrorIs(t, err, io.EOF)
+	require.Len(t, recs, numRecords)
+
+	// Damage the first payload byte of each record but the last. The chunks of
+	// the following record lie in later blocks and encode a synced offset past
+	// the damage.
+	for i := range numRecords - 1 {
+		damaged := bytes.Clone(log)
+		damaged[starts[i]+walSyncHeaderSize] ^= 0xff
+		recs, err := readAllRecords(damaged)
+		require.ErrorIs(t, err, ErrInvalidChunk, "record %d", i)
+		require.Len(t, recs, i, "record %d", i)
+	}
+
+	// Damage to the last record is indistinguishable from an incomplete tail:
+	// no later chunk records that it was synced.
+	damaged := bytes.Clone(log)
+	damaged[starts[numRecords-1]+walSyncHeaderSize] ^= 0xff
+	recs, err = readAllRecords(damaged)
+	require.ErrorIs(t, err, ErrUnexpectedEOF)
+	require.Len(t, recs, numRecords-1)
+}
+
+// TestWALSyncedOffsetPublishedBeforeNotify checks that the synced offset is
+// published before sync waiters are notified, so a record written in
+// response to a completed sync encodes that sync.
+func TestWALSyncedOffsetPublishedBeforeNotify(t *testing.T) {
+	t.Parallel()
+	f := new(syncFile)
+	var w *LogWriter
+	// observed receives the synced offset seen by each sync notification.
+	observed := make(chan uint64, 1)
+	cfg := walSyncConfig()
+	cfg.ExternalSyncQueueCallback = func(_ PendingSyncIndex, err error) {
+		require.NoError(t, err)
+		observed <- w.syncedOffset.Load()
+	}
+	w = NewLogWriter(f, 1, cfg)
+	sizes := []int{100, 2 * blockSize, 36 << 10, blockSize - walSyncHeaderSize, 10}
+	for i, size := range sizes {
+		end, err := w.SyncRecordGeneralized(bytes.Repeat([]byte{'x'}, size), &PendingSyncIndex{Index: int64(i)})
+		require.NoError(t, err)
+		require.EqualValues(t, end, <-observed, "record %d", i)
+	}
+	require.NoError(t, w.Close())
+}
+
+// TestWALSyncedOffsetAfterUnsyncedBlocks checks that blocks flushed without a
+// sync are counted by the next sync.
+func TestWALSyncedOffsetAfterUnsyncedBlocks(t *testing.T) {
+	t.Parallel()
+	f := new(syncFile)
+	w := NewLogWriter(f, 1, walSyncConfig())
+	// Two full blocks and a partial block, flushed without a sync.
+	unsyncedEnd, err := w.WriteRecord(bytes.Repeat([]byte{'x'}, 2*blockSize+100))
+	require.NoError(t, err)
+	require.NoError(t, w.Flush())
+	require.Equal(t, unsyncedEnd, f.writePos.Load())
+	require.Zero(t, w.syncedOffset.Load())
+
+	end, syncErr := syncRecordAndWait(t, w, 'y', 256)
+	require.NoError(t, syncErr)
+	require.Equal(t, end, f.syncPos.Load())
+	require.EqualValues(t, end, w.syncedOffset.Load())
+	require.NoError(t, w.Close())
+}
+
+// TestWALSyncedOffsetSyncFailure checks that a failed sync does not advance
+// the synced offset and that its waiters receive the error.
+func TestWALSyncedOffsetSyncFailure(t *testing.T) {
+	t.Parallel()
+	f := new(syncFileWithError)
+	w := NewLogWriter(f, 1, walSyncConfig())
+	end, syncErr := syncRecordAndWait(t, w, 'x', 36<<10)
+	require.NoError(t, syncErr)
+	require.EqualValues(t, end, w.syncedOffset.Load())
+
+	f.err = errorfs.ErrInjected
+	_, syncErr = syncRecordAndWait(t, w, 'x', 36<<10)
+	require.ErrorIs(t, syncErr, errorfs.ErrInjected)
+	require.EqualValues(t, end, w.syncedOffset.Load())
+
+	// The error is sticky: later syncs fail and the offset stays.
+	f.err = nil
+	_, syncErr = syncRecordAndWait(t, w, 'x', 10)
+	require.ErrorIs(t, syncErr, errorfs.ErrInjected)
+	require.EqualValues(t, end, w.syncedOffset.Load())
+	require.ErrorIs(t, w.Close(), errorfs.ErrInjected)
+}

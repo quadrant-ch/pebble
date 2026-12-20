@@ -629,11 +629,6 @@ func (w *LogWriter) flushLoop(context.Context) {
 		f.Unlock()
 	}()
 
-	// writtenOffset is the amount of data that has been written
-	// but not necessarily synced. This is used to update logWriter's
-	// syncedOffset after a sync.
-	var writtenOffset uint64 = 0
-
 	// The flush loop performs flushing of full and partial data blocks to the
 	// underlying writer (LogWriter.w), syncing of the writer, and notification
 	// to sync requests that they have completed.
@@ -729,6 +724,9 @@ func (w *LogWriter) flushLoop(context.Context) {
 		data := w.block.buf[w.block.flushed:written]
 		w.block.flushed = written
 
+		// flushedBytes is the offset at which this iteration's writes begin.
+		// Only this goroutine advances it.
+		startOffset := f.flushedBytes
 		fErr := f.err
 		f.Unlock()
 		// If flusher has an error, we propagate it to waiters. Note in spite of
@@ -744,17 +742,10 @@ func (w *LogWriter) flushLoop(context.Context) {
 			f.Lock()
 			continue
 		}
-		writtenOffset += uint64(len(data))
-		synced, syncLatency, bytesWritten, err := w.flushPending(data, pending, snap)
+		synced, syncLatency, bytesWritten, err := w.flushPending(data, pending, snap, startOffset)
 		f.Lock()
-		if synced {
-			// NB: syncedOffset must be advanced on every successful sync; it is
-			// the durability watermark encoded into WAL-sync chunk headers and
-			// used by Reader.readAheadForCorruption to confirm corruption.
-			w.syncedOffset.Store(writtenOffset)
-			if f.walFileOpHistogram != nil {
-				f.walFileOpHistogram.Observe(float64(syncLatency))
-			}
+		if synced && f.walFileOpHistogram != nil {
+			f.walFileOpHistogram.Observe(float64(syncLatency))
 		}
 		if err == nil {
 			f.flushedBytes += bytesWritten
@@ -796,8 +787,11 @@ func (w *LogWriter) flushLoop(context.Context) {
 	}
 }
 
+// flushPending writes the pending full blocks and then data, the unflushed
+// part of the current block, starting at startOffset in the log. If snap
+// holds sync requests, it syncs and notifies their waiters.
 func (w *LogWriter) flushPending(
-	data []byte, pending []*block, snap pendingSyncsSnapshot,
+	data []byte, pending []*block, snap pendingSyncsSnapshot, startOffset int64,
 ) (synced bool, syncLatency time.Duration, bytesWritten int64, err error) {
 	defer func() {
 		// Translate panics into errors. The errors will cause flushLoop to shut
@@ -828,7 +822,7 @@ func (w *LogWriter) flushPending(
 	synced = !snap.empty()
 	if synced {
 		if err == nil && w.s != nil {
-			syncLatency, err = w.syncWithLatency()
+			syncLatency, err = w.syncTo(startOffset + bytesWritten)
 		} else {
 			synced = false
 		}
@@ -1163,6 +1157,19 @@ func (w *LogWriter) Metrics() LogWriterMetrics {
 	defer w.flusher.Unlock()
 	m := *w.flusher.metrics
 	return m
+}
+
+// syncTo syncs the log, which holds offset bytes, and then publishes offset
+// as the synced offset. The synced offset is the durability watermark encoded
+// into WAL sync chunk headers, which Reader.readAheadForCorruption uses to
+// tell corruption from an incomplete tail. flushPending calls syncTo before
+// it notifies sync waiters, so the records they write next encode the sync.
+func (w *LogWriter) syncTo(offset int64) (time.Duration, error) {
+	syncLatency, err := w.syncWithLatency()
+	if err == nil && offset >= 0 {
+		w.syncedOffset.Store(uint64(offset))
+	}
+	return syncLatency, err
 }
 
 // LogWriterMetrics contains misc metrics for the log writer.
