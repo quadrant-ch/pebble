@@ -31,8 +31,35 @@ testnocgo:
 testobjiotracing:
     "$GO" test -tags "$TAGS pebble_obj_io_tracing" -run "$TESTS" ./objstorage/objstorageprovider/objiotracing
 
-lint:
+# Run Pebble's checks and the strict Go profile.
+lint: pebble-lint golangci-lint
+
+pebble-lint:
     "$GO" test -tags "$TAGS" -run "$TESTS" ./internal/lint
+
+# Report all findings, even when another module or build already failed.
+golangci-lint:
+    #!/usr/bin/env bash
+    set -eu
+    status=0
+    check() {
+      echo "Linting $PWD $*"
+      golangci-lint run --max-issues-per-linter=0 --max-same-issues=0 --uniq-by-line=false "$@" ./... || status=$?
+    }
+    check
+    check --build-tags=invariants
+    cd internal/devtools
+    check
+    exit "$status"
+
+# Review call relationships across both modules.
+[positional-arguments]
+complexity *args:
+    complexity --toon "$@" .
+
+# Treat workflow warnings as failures.
+complexity-audit:
+    complexity audit --strict
 
 stress:
     "$GO" test -tags "$TAGS" -exec "stress $STRESSFLAGS" -timeout 0 -v -run "$TESTS" $PKG
@@ -57,8 +84,8 @@ test-s390x-qemu version="1.26":
     docker run --rm -v "$PWD:/pebble" -w /pebble --platform=linux/s390x golang:{{ quote(version) }} go test -tags "$TAGS slowbuild" -timeout 60m ./...
 
 gen-bazel:
-    echo 'workspace(name = "com_github_cockroachdb_pebble")' > WORKSPACE
-    "$GO" run github.com/bazelbuild/bazel-gazelle/cmd/gazelle@v0.37.0 update --go_prefix=github.com/cockroachdb/pebble --repo_root=.
+    echo 'workspace(name = "com_github_quadrant_ch_pebble_v2")' > WORKSPACE
+    "$GO" run github.com/bazelbuild/bazel-gazelle/cmd/gazelle@v0.37.0 update --go_prefix=github.com/quadrant-ch/pebble/v2 --repo_root=.
 
 clean-bazel:
     git clean -dxf -- WORKSPACE BUILD.bazel '**/BUILD.bazel'

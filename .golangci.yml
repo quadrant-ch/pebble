@@ -1,0 +1,96 @@
+version: "2"
+
+linters:
+  default: all
+  disable:
+    # No project dependency allowlist or denylist is maintained.
+    - depguard
+    - gomodguard
+    - gomodguard_v2
+    # The v5 struct checker replaces the old implementation.
+    - exhaustruct
+    # Leave whitespace and idiomatic error handling to the formatter and review.
+    - wsl
+    - wsl_v5
+    - nlreturn
+    - noinlineerr
+    - nonamedreturns
+  settings:
+    gocritic:
+      enable-all: true
+    godoclint:
+      default: all
+      options:
+        max-len:
+          length: 100
+      require-doc:
+        ignore-exported: false
+        ignore-unexported: false
+    godot:
+      scope: all
+    gomoddirectives:
+      replace-local: true
+    lll:
+      line-length: 120
+    nakedret:
+      max-func-lines: 0
+    thelper:
+      test:
+        begin: false
+    varnamelen:
+      min-name-length: 2
+      ignore-names: [i, j, n, w, r, b, f, ok, tx, tw, gz, wg, id]
+    forbidigo:
+      analyze-types: true
+      exclude-godoc-examples: false
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)?|print|println)$
+        - pattern: ^time\.Now$
+          msg: use an injectable time source
+        - pattern: ^(time\.(Since|Until|After|AfterFunc|NewTimer|NewTicker|Tick|Sleep)|context\.WithDeadline(Cause)?)$
+          msg: use a controllable timer or deadline
+        - pattern: ^clock\.[Ww]all\.(NewTicker|AfterFunc|Pace|Deadline)$
+          pkg: (^|/)clock$
+          msg: synchronize tests on events
+        - pattern: ^clock\.(Sleep|CancelAfter|NewAlarm|AfterFunc)$
+          pkg: (^|/)clock$
+          msg: synchronize tests on events
+        - pattern: ^runtime\.Gosched$
+          pkg: ^runtime$
+          msg: synchronize tests on events
+        - pattern: ^httptest\.(NewServer|NewTLSServer|NewUnstartedServer|NewTestServer|Server\.Close)$
+          pkg: ^net/http/httptest$
+          msg: manage test server lifetimes consistently
+        - pattern: (^|\.)(DisableKeepAlives|SetKeepAlivesEnabled)$
+          msg: reuse connections in tests
+        - pattern: ^os\.MkdirTemp$
+          pkg: ^os$
+          msg: use t.TempDir in tests
+  exclusions:
+    rules:
+      - path: _test\.go$
+        linters: [ireturn, wrapcheck, cyclop, funlen, goconst, varnamelen, err113]
+      - path: ^scripts/
+        linters: [gosec, mnd, exhaustruct_v5]
+      - path: ^scripts/
+        linters: [forbidigo]
+        text: "`(fmt\\.Print(f|ln)?|print|println)`"
+      - path: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/)
+        linters: [forbidigo]
+        text: use an injectable time source
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: (synchronize tests on events|use t.TempDir in tests)
+      - path-except: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/)
+        linters: [forbidigo]
+        text: (manage test server lifetimes consistently|reuse connections in tests)
+      # slog.Handler fixes the signature of Handle.
+      - linters: [gocritic]
+        text: "hugeParam: record is heavy"
+        source: '^func \([a-z]+ \*?[A-Za-z]+\) Handle\([a-z_]+ context\.Context, record slog\.Record\) error \{$'
+
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    goimports:
+      local-prefixes: [github.com/cockroachdb/pebble]

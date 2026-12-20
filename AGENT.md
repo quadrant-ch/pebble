@@ -19,8 +19,17 @@ Use Go 1.26 to match CI. Run `just` to list the available recipes.
 | Run all tests with invariants | `just test` |
 | Run a specific test | `just PKG=./internal/metamorphic TESTS='^TestMeta$' test` |
 | Run the race detector as in CI | `just TAGS= testrace` |
-| Run lint checks | `just lint` |
+| Run Pebble and strict Go lint checks | `just lint` |
+| Run the strict Go profile alone | `just golangci-lint` |
+| Review call relationships | `just complexity --summary` |
+| Check workflow rules | `just complexity-audit` |
 | Check modules and formatting from a clean tree | `just mod-tidy-check format-check` |
+
+The strict profile uses golangci-lint 2.16.0 on the default and `invariants`
+builds and the nested `internal/devtools` module. Complexity is a separate CLI.
+The fixture generator under `tool/testdata/mixed` has type errors. To inspect
+relationships outside that fixture, run
+`just complexity --summary --exclude tool/testdata/mixed`.
 
 To regenerate expected output for a data-driven test, run
 `go test -tags invariants ./<package> --rewrite` and inspect the resulting diff.
