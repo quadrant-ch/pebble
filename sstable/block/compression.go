@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // CompressionProfile contains the parameters for compressing blocks in an

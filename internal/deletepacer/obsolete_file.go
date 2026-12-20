@@ -5,8 +5,8 @@
 package deletepacer
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // ObsoleteFile describes a file that is to be deleted.

@@ -11,8 +11,8 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
 //go:generate go run ./internal/genprops

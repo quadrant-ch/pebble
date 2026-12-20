@@ -9,9 +9,9 @@ import (
 
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // BoundaryTrigger is called when the TriggerIter fires. The key is the

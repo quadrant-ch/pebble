@@ -9,8 +9,8 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 	"github.com/stretchr/testify/require"
 )
 

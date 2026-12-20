@@ -20,9 +20,9 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/internal/ascii/table"
-	"github.com/cockroachdb/pebble/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/spf13/cobra"
 )
 

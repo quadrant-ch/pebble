@@ -93,4 +93,4 @@ formatters:
   enable: [gofmt, goimports]
   settings:
     goimports:
-      local-prefixes: [github.com/cockroachdb/pebble]
+      local-prefixes: [github.com/quadrant-ch/pebble/v2]

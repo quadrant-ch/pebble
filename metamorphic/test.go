@@ -15,14 +15,14 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // New constructs a new metamorphic test that runs the provided operations

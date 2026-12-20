@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/arenaskl"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // BenchmarkCockroachKeysSeekPrefixGE looks at the performance of repeated calls

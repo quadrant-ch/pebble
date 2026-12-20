@@ -9,7 +9,7 @@ import (
 	"iter"
 
 	"github.com/cockroachdb/crlib/crtime"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 const NumLevels = 1 /* unknown level */ + 7

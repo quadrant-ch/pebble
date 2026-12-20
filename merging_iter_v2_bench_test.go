@@ -8,8 +8,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func BenchmarkMergingIterV2Heap(b *testing.B) {

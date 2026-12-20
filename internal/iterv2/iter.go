@@ -7,8 +7,8 @@ package iterv2
 import (
 	"strings"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 )
 
 // Iter is a base.InternalIterator that also exposes span information.

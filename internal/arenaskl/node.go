@@ -22,7 +22,7 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // MaxNodeSize returns the maximum space needed for a node with the specified

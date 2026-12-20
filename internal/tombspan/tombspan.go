@@ -203,8 +203,8 @@ import (
 
 	"github.com/RaduBerinde/axisds/v3"
 	"github.com/RaduBerinde/axisds/v3/regiontree"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
 // A WideTombstone summarizes a set of tombstones that together delete a wide

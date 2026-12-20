@@ -13,8 +13,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TableNum is an internal DB identifier for a table. Tables can be physical (in

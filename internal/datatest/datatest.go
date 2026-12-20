@@ -14,10 +14,10 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TODO(jackson): Consider a refactoring that can consolidate this package and

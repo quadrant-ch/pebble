@@ -16,7 +16,7 @@ import (
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func TestSet(t *testing.T) {

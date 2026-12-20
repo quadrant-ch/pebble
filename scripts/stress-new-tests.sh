@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Base branch to diff against
 BASE_BRANCH="${BASE_BRANCH:-origin/master}"
-MODULE_PREFIX="github.com/cockroachdb/pebble"
+MODULE_PREFIX="github.com/quadrant-ch/pebble/v2"
 
 # Loop through each Go package
 echo "Checking packages for new tests..."

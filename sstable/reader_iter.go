@@ -9,11 +9,11 @@ import (
 	"os"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
 // dataBlockIterator extends the blockiter.Data interface with a constraint

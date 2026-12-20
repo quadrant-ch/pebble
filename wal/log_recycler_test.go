@@ -7,7 +7,7 @@ package wal
 import (
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/stretchr/testify/require"
 )
 

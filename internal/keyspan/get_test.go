@@ -12,7 +12,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 func TestGet(t *testing.T) {

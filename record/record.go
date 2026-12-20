@@ -111,9 +111,9 @@ import (
 	"math"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bitflip"
-	"github.com/cockroachdb/pebble/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bitflip"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
 )
 
 // These constants are part of the wire format and should not be changed.

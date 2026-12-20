@@ -15,7 +15,7 @@ import (
 	"github.com/FastFilter/xorfilter"
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse/bitpacking"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse/bitpacking"
 )
 
 // Building a binary fuse filter requires non-trivial memory, about 24 bytes per

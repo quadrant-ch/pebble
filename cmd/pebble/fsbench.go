@@ -5,8 +5,8 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/bench"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/spf13/cobra"
 )
 

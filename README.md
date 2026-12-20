@@ -1,6 +1,8 @@
-# Pebble [![Build Status](https://github.com/cockroachdb/pebble/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/cockroachdb/pebble/actions/workflows/ci.yaml) [![GoDoc](https://godoc.org/github.com/cockroachdb/pebble?status.svg)](https://godoc.org/github.com/cockroachdb/pebble) <sup><sub><sub>[Coverage](https://storage.googleapis.com/crl-codecover-public/pebble/index.html)</sub></sub></sup>
+# Pebble [![Build Status](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml/badge.svg?branch=dev)](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml) [![Go Reference](https://pkg.go.dev/badge/github.com/quadrant-ch/pebble/v2.svg)](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2) <sup><sub><sub>[Upstream coverage](https://storage.googleapis.com/crl-codecover-public/pebble/index.html)</sub></sub></sup>
 
-#### [Nightly benchmarks](https://cockroachdb.github.io/pebble/)
+Quadrant maintains this fork as `github.com/quadrant-ch/pebble/v2`.
+
+#### [Upstream nightly benchmarks](https://cockroachdb.github.io/pebble/)
 
 Pebble is a LevelDB/RocksDB inspired key-value store focused on
 performance and internal usage by CockroachDB. Pebble inherits the
@@ -134,11 +136,11 @@ to a compatible format major version before running newer Pebble versions. Newer
 Pebble versions will refuse to open databases in no longer supported formats.
 
 To opt into new formats, a user may set `FormatMajorVersion` on the
-[`Options`](https://pkg.go.dev/github.com/cockroachdb/pebble#Options)
+[`Options`](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2#Options)
 supplied to
-[`Open`](https://pkg.go.dev/github.com/cockroachdb/pebble#Open), or
+[`Open`](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2#Open), or
 upgrade the format major version at runtime using
-[`DB.RatchetFormatMajorVersion`](https://pkg.go.dev/github.com/cockroachdb/pebble#DB.RatchetFormatMajorVersion).
+[`DB.RatchetFormatMajorVersion`](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2#DB.RatchetFormatMajorVersion).
 Format major version upgrades are permanent; There is no option to
 return to an earlier format.
 
@@ -224,7 +226,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/cockroachdb/pebble"
+	"github.com/quadrant-ch/pebble/v2"
 )
 
 func main() {

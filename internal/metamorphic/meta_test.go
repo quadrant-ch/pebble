@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/internal/metamorphic/metaflags"
-	"github.com/cockroachdb/pebble/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/internal/metamorphic/metaflags"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 // TODO(peter):

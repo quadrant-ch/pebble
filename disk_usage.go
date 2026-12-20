@@ -6,10 +6,10 @@ package pebble
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/metrics"
-	"github.com/cockroachdb/pebble/objstorage"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/metrics"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // EstimateDiskUsage returns the estimated filesystem space used in bytes for

@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/rate"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 const (

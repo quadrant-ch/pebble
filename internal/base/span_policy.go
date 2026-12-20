@@ -11,7 +11,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // SpanPolicy contains policies that can vary by key range.

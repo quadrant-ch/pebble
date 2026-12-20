@@ -9,7 +9,7 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Buf is a buffer allocated using this package.

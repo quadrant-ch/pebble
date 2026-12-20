@@ -10,7 +10,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
 	"github.com/stretchr/testify/require"
 )
 

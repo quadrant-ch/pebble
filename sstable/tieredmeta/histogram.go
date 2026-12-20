@@ -8,8 +8,8 @@ import (
 	"encoding/binary"
 
 	"github.com/RaduBerinde/tdigest"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/pkg/errors"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // digestDelta is the compression argument for t-digest, used to specify the

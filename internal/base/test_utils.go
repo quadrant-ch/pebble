@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // NewDeletableSumValueMerger return a ValueMerger which computes the sum of its

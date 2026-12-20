@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cockroachdb/pebble/sstable/tablefilters/internal/filtertestutils"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtertestutils"
 	"github.com/stretchr/testify/require"
 )
 

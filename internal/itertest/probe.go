@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/dsl"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // OpKind indicates the type of iterator operation being performed.

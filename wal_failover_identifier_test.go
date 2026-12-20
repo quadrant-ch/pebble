@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/wal"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 	"github.com/stretchr/testify/require"
 )
 

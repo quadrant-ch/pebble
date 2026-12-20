@@ -8,7 +8,7 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Level identifies an LSM level. The zero value indicates that the level is

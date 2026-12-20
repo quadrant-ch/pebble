@@ -8,8 +8,8 @@ import (
 	"iter"
 	"math/rand"
 
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // Compressor is used to compress blocks. Typical usage:

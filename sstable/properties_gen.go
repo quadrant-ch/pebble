@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cockroachdb/pebble/internal/intern"
+	"github.com/quadrant-ch/pebble/v2/internal/intern"
 )
 
 // load populates *Properties from an iterator and records which fields were

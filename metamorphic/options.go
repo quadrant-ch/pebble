@@ -20,15 +20,15 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/tablefilters"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/wal"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 const (

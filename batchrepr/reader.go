@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/pkg/errors"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // ErrInvalidBatch indicates that a batch is invalid or otherwise corrupted.

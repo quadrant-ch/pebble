@@ -8,8 +8,8 @@ import (
 	"encoding/binary"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/cockroachdb/redact"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // MaxInlineHandleLength is the maximum length of an inline blob handle.

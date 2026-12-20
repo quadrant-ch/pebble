@@ -20,12 +20,12 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/replay"
-	"github.com/cockroachdb/pebble/sstable/tablefilters"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/replay"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // ReplayConfig configures the replay benchmark.

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/cockroachdb/pebble/sstable/tablefilters/internal/filtertestutils"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtertestutils"
 )
 
 func TestEndToEnd(t *testing.T) {

@@ -17,7 +17,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 // New constructs a new binary formatter.

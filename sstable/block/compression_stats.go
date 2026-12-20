@@ -13,8 +13,8 @@ import (
 
 	"github.com/cockroachdb/crlib/crmath"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // CompressionStats collects compression statistics (either for a single file or

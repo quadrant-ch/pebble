@@ -5,9 +5,9 @@
 package tablefilters
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 )
 
 // Decoders contains the decoders for bloom and binary fuse filters.

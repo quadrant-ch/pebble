@@ -9,7 +9,7 @@ import (
 	"math"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 const mvccWallTimeIntervalCollector = "MVCCTimeInterval"

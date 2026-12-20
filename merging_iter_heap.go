@@ -6,7 +6,7 @@ package pebble
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // mergingIterHeap is a heap of mergingIterLevels. It only reads

@@ -9,7 +9,7 @@ import (
 	"io"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // Get gets the value for the given key. It returns ErrNotFound if the DB does

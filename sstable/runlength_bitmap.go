@@ -8,7 +8,7 @@ import (
 	"encoding/binary"
 	"iter"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // BitmapRunLengthEncoder encodes a bitmap. It uses a run-length encoding for

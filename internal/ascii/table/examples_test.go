@@ -7,8 +7,8 @@ package table_test
 import (
 	"fmt"
 
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/internal/ascii/table"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
 )
 
 func ExampleDefine() {

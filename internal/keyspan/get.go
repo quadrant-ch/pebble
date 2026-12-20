@@ -4,7 +4,7 @@
 
 package keyspan
 
-import "github.com/cockroachdb/pebble/internal/base"
+import "github.com/quadrant-ch/pebble/v2/internal/base"
 
 // Get returns the newest span that contains the target key. If no span contains
 // the target key, nil is returned. The iterator must contain fragmented spans:

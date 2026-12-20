@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 
-	"github.com/cockroachdb/pebble/sstable/tablefilters/internal/filtersim"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtersim"
 )
 
 func SimulateFPR(bitsPerKey int, numProbes int) (float64, string) {

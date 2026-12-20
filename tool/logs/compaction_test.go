@@ -16,7 +16,7 @@ import (
 
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
+	"github.com/quadrant-ch/pebble/v2"
 	"github.com/stretchr/testify/require"
 )
 

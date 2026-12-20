@@ -6,8 +6,8 @@ package metrics
 
 import (
 	"github.com/cockroachdb/crlib/crhumanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/redact"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // CountAndSize tracks the count and total size of a set of items.

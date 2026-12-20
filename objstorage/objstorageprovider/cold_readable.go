@@ -8,8 +8,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // newColdReadableWithHotMeta returns an objstorage.Readable that reads the main

@@ -19,7 +19,7 @@ package arenaskl
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // flushIterator is an iterator over the skiplist object. Use Skiplist.NewFlushIter

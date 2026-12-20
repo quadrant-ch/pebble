@@ -8,8 +8,8 @@ import (
 	"bytes"
 	"context"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/pkg/errors"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // MemObj is an in-memory implementation of the Writable and Readable that holds

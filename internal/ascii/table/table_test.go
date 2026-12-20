@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 )
 
 func TestTable(t *testing.T) {

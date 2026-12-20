@@ -5,8 +5,8 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
-	"github.com/cockroachdb/pebble/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/bench"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 	"github.com/spf13/cobra"
 )
 

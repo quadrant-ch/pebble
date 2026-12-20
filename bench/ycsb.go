@@ -15,10 +15,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/ackseq"
-	"github.com/cockroachdb/pebble/internal/randvar"
-	"github.com/cockroachdb/pebble/internal/rate"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/ackseq"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 const (

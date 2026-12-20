@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/swiss"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // readShard coordinates the read of a block that will be put in the cache. It

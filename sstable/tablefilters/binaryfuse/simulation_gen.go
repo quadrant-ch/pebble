@@ -14,9 +14,9 @@ import (
 	"os"
 
 	"github.com/cockroachdb/crlib/crhumanize"
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/testutils"
 )
 
 func main() {

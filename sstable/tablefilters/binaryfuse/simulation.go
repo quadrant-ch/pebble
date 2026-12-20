@@ -11,7 +11,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/internal/filtersim"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtersim"
 )
 
 func SimulateFPR(avgSize int, fpBits int) (fprMean, fprStdDev, avgBitsPerKey float64) {

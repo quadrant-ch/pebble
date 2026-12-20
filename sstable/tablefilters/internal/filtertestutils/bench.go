@@ -15,7 +15,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/crhumanize"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {

@@ -8,7 +8,7 @@ import (
 	"context"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // LocalSSTables represents a set of sstables on local disk to be ingested into

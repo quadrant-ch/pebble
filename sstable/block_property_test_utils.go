@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 // Code in this file contains utils for testing. It implements interval block

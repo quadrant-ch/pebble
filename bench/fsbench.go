@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 const writeBatchSize = 1 << 10

@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/rate"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 // CommonConfig holds the configuration knobs shared by every benchmark.

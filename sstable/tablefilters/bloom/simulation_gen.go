@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 )
 
 func main() {

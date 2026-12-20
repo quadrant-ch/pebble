@@ -6,8 +6,8 @@ package base
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/redact"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Placement identifies where a file/object is stored.

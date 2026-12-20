@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/cockroachdb/redact"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // InternalIterator iterates over a DB's key/value pairs in key order. Unlike

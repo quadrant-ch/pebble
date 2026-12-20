@@ -9,9 +9,9 @@ import (
 	"os"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manual"
 	"github.com/cockroachdb/swiss"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
 )
 
 func fibonacciHash(k *key, seed uintptr) uintptr {

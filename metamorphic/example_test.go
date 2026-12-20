@@ -9,7 +9,7 @@ import (
 	"io"
 	"math/rand/v2"
 
-	"github.com/cockroachdb/pebble/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 func ExampleExecute() {

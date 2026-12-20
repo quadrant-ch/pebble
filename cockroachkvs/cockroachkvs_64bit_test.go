@@ -9,7 +9,7 @@ package cockroachkvs
 import (
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 // Assert that KeySeekerMetadata isn't larger than it needs to be to fit a

@@ -8,8 +8,8 @@ import (
 	stdcmp "cmp"
 	"fmt"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // ScanCursor represents a position in an LSM scan. The scan proceeds

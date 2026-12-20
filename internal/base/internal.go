@@ -2,7 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
-package base // import "github.com/cockroachdb/pebble/internal/base"
+package base // import "github.com/quadrant-ch/pebble/v2/internal/base"
 
 import (
 	"cmp"
@@ -14,8 +14,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/redact"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // SeqNum is a sequence number defining precedence among identical keys. A key

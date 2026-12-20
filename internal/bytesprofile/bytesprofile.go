@@ -14,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
 )
 
 // Profile is a profile mapping stack traces to a cumulative count and byte sum.

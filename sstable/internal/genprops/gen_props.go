@@ -42,7 +42,7 @@ import (
 	"slices"
 	"strings"
 
-  "github.com/cockroachdb/pebble/internal/intern"
+  "github.com/quadrant-ch/pebble/v2/internal/intern"
 )
 
 // load populates *Properties from an iterator and records which fields were
@@ -183,7 +183,7 @@ func main() {
 			packages.NeedTypesInfo | packages.NeedFiles | packages.NeedName,
 	}
 
-	pkgs, err := packages.Load(cfg, "github.com/cockroachdb/pebble/sstable")
+	pkgs, err := packages.Load(cfg, "github.com/quadrant-ch/pebble/v2/sstable")
 	if err != nil {
 		log.Fatalf("loading packages: %v", err)
 	}
@@ -203,7 +203,7 @@ func main() {
 						continue
 					}
 					qname := pkg.Types.Path() + "." + ts.Name.Name
-					if qname != "github.com/cockroachdb/pebble/sstable.Properties" {
+					if qname != "github.com/quadrant-ch/pebble/v2/sstable.Properties" {
 						continue
 					}
 					for _, f := range st.Fields.List {
@@ -248,7 +248,7 @@ func main() {
 	}
 	var sstableDir string
 	for _, pkg := range pkgs {
-		if pkg.PkgPath == "github.com/cockroachdb/pebble/sstable" {
+		if pkg.PkgPath == "github.com/quadrant-ch/pebble/v2/sstable" {
 			sstableDir = filepath.Dir(pkg.GoFiles[0])
 			break
 		}

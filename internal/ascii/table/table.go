@@ -11,7 +11,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"golang.org/x/exp/constraints"
 )
 

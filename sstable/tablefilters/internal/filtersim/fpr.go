@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/crlib/crhumanize"
-	"github.com/cockroachdb/pebble/internal/metricsutil"
+	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
 )
 
 func SimulateFPR(

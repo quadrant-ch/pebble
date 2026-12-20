@@ -11,8 +11,8 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/klauspost/compress/zstd"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 type zstdCompressor struct {
