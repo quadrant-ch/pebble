@@ -1,223 +1,109 @@
-# Pebble [![Build Status](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml/badge.svg?branch=dev)](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml) [![Go Reference](https://pkg.go.dev/badge/github.com/quadrant-ch/pebble/v2.svg)](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2) <sup><sub><sub>[Upstream coverage](https://storage.googleapis.com/crl-codecover-public/pebble/index.html)</sub></sub></sup>
+# Pebble
 
-Quadrant maintains this fork as `github.com/quadrant-ch/pebble/v2`.
+[![Maintained by Quadrant.systems](https://img.shields.io/badge/maintained_by-Quadrant.systems-263449)](https://www.quadrant.systems)
+[![CI on dev](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml/badge.svg?branch=dev)](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml)
+[![Go 1.25.3](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go&logoColor=white)](go.mod)
+[![License BSD 3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
+[![In development](https://img.shields.io/badge/status-in_development-orange)](#project-status)
 
-#### [Upstream nightly benchmarks](https://cockroachdb.github.io/pebble/)
+**An independently maintained, open-source, embedded key-value store for Go.**
 
-Pebble is a LevelDB/RocksDB inspired key-value store focused on
-performance and internal usage by CockroachDB. Pebble inherits the
-RocksDB file formats and a few extensions such as range deletion
-tombstones, table-level bloom filters, and updates to the MANIFEST
-format.
+Pebble is a persistent key-value store inspired by LevelDB and RocksDB.
+Originally developed by Cockroach Labs, it uses a log-structured merge tree
+and supports atomic batches, snapshots, checkpoints, range keys and efficient
+iteration.
 
-Pebble intentionally does not aspire to include every feature in RocksDB and
-specifically targets the use case and feature set needed by CockroachDB:
+[Quadrant.systems](https://www.quadrant.systems) maintains this independent
+fork of Pebble.
 
-* Block-based tables
-* Checkpoints
-* Indexed batches
-* Iterator options (lower/upper bound, table filter)
-* Level-based compaction
-* Manual compaction
-* Merge operator
-* Prefix bloom filters
-* Prefix iteration
-* Range deletion tombstones
-* Reverse iteration
-* SSTable ingestion
-* Single delete
-* Snapshots
-* Table-level bloom filters
+## Why this fork exists
 
-RocksDB has a large number of features that are not implemented in
-Pebble:
+In September 2026, Cockroach Labs announced that it would move development
+of CockroachDB and Pebble to private repositories. The company cited concerns
+about the use of AI to reproduce proprietary software.
 
-* Backups
-* Column families
-* Delete files in range
-* FIFO compaction style
-* Forward iterator / tailing iterator
-* Hash table format
-* Memtable bloom filter
-* Persistent cache
-* Pin iterator key / value
-* Plain table format
-* SSTable ingest-behind
-* Sub-compactions
-* Transactions
-* Universal compaction style
+We believe the building blocks of infrastructure should remain open,
+inspectable and independently maintainable.
 
-***WARNING***: Pebble may silently corrupt data or behave incorrectly if
-used with a RocksDB database that uses a feature Pebble doesn't
-support. Caveat emptor!
+A storage engine is a particularly long-lived dependency. An application may
+need to read data written decades earlier. When a store fails to open, its
+maintainers need to be able to inspect the code that wrote it, reproduce the
+failure and ship a fix, even if the original vendor has moved on.
 
-## Production Ready
+We created this fork because we depend on Pebble and want to keep trusting it
+for years to come. We intend to develop and maintain it in the open.
 
-Pebble was introduced as an alternative storage engine to RocksDB in
-CockroachDB v20.1 (released May 2020) and was used in production
-successfully at that time. Pebble was made the default storage engine
-in CockroachDB v20.2 (released Nov 2020). Pebble is being used in
-production by users of CockroachDB at scale and is considered stable
-and production ready.
+## Our priorities
 
-## Advantages
+These priorities guide our decisions, in order of importance.
 
-Pebble offers several improvements over RocksDB:
+1. **Protect data integrity.** Prevent silent corruption and preserve writes
+   acknowledged as durable.
+2. **Make recovery predictable.** Test what happens when a process crashes,
+   an operation is interrupted or a storage device fails.
+3. **Preserve compatibility.** Keep supported databases readable and document
+   how to migrate when a format changes.
+4. **Keep the code maintainable.** Reduce unnecessary complexity and make
+   critical storage behavior easy to inspect and test.
+5. **Improve performance.** Measure throughput, latency, memory use and disk
+   usage against reproducible workloads.
 
-* Faster reverse iteration via backwards links in the memtable's
-  skiplist.
-* Faster commit pipeline that achieves better concurrency.
-* Seamless merged iteration of indexed batches. The mutations in the
-  batch conceptually occupy another memtable level.
-* L0 sublevels and flush splitting for concurrent compactions out of L0 and
-  reduced read-amplification during heavy write load.
-* Faster LSM edits in LSMs with large numbers of sstables through use of a
-  copy-on-write B-tree to hold file metadata.
-* Delete-only compactions that drop whole sstables that fall within the bounds
-  of a range deletion.
-* Block-property collectors and filters that enable iterators to skip tables,
-  index blocks and data blocks that are irrelevant, according to user-defined
-  properties over key-value pairs.
-* Range keys API, allowing KV pairs defined over a range of keyspace with
-  user-defined semantics and interleaved during iteration.
-* Smaller, more approachable code base.
+## How this fork differs from upstream
 
-See the [Pebble vs RocksDB: Implementation
-Differences](docs/rocksdb.md) doc for more details on implementation
-differences.
+Upstream Pebble was developed primarily for CockroachDB. We focus on Pebble
+as a standalone embedded storage engine for Go applications.
 
-## RocksDB Compatibility
+| Area | Our direction |
+| --- | --- |
+| Development | Public development and independent releases |
+| Go module | `github.com/quadrant-ch/pebble/v2` |
+| Versioning | Independent semantic versioning, starting with a planned `v2.2.0` release |
+| Compatibility | Pebble v2 storage formats, with upstream `v2.1.7` as the initial reference |
+| Code quality | Strict static analysis and review of complex code paths |
+| Testing | Invariant checks, randomized operation sequences, fault injection and recovery tests |
+| Performance | Reproducible benchmarks based on real storage workloads |
 
-Pebble `v1` strives for forward compatibility with RocksDB 6.2.1 (the latest
-version of RocksDB used by CockroachDB). Forward compatibility means that a DB
-generated by RocksDB 6.2.1 can be upgraded for use by Pebble. Pebble versions in
-the `v1` series may open DBs generated by RocksDB 6.2.1. Since its introduction,
-Pebble has adopted various backwards-incompatible format changes that are gated
-behind new 'format major versions'. Pebble `v2` and newer does not support
-opening DBs generated by RocksDB. DBs generated by RocksDB may only be used with
-recent versions of Pebble after migrating them through format major version
-upgrades using previous versions of Pebble. See the below section of format
-major versions.
+We expect the implementations to diverge. We will review relevant changes
+from the public upstream repository and integrate them selectively. We will
+evaluate CockroachDB-specific features individually, keeping those that
+contribute to Pebble's reliability, performance or usefulness as an embedded
+store. We have no plans to reproduce CockroachDB's private implementation
+or pursue feature parity with it.
 
-Even the RocksDB-compatible versions of Pebble only provide compatibility with
-the subset of functionality and configuration used by CockroachDB. The scope of
-RocksDB functionality and configuration is too large to adequately test and
-document all the incompatibilities. The list below contains known
-incompatibilities.
+## Project status
 
-* Pebble's use of WAL recycling is only compatible with RocksDB's
-  `kTolerateCorruptedTailRecords` WAL recovery mode. Older versions of
-  RocksDB would automatically map incompatible WAL recovery modes to
-  `kTolerateCorruptedTailRecords`. New versions of RocksDB will
-  disable WAL recycling.
-* Column families. Pebble does not support column families, nor does
-  it attempt to detect their usage when opening a DB that may contain
-  them.
-* Hash table format. Pebble does not support the hash table sstable
-  format.
-* Plain table format. Pebble does not support the plain table sstable
-  format.
-* SSTable format version 3 and 4. Pebble does not support version 3
-  and version 4 format sstables. The sstable format version is
-  controlled by the `BlockBasedTableOptions::format_version` option.
-  See [#97](https://github.com/cockroachdb/pebble/issues/97).
+**This fork is under active development.** We started from the public
+upstream `master` branch. Our first independent release, `v2.2.0`, is planned.
 
-## Format major versions
+We plan to complete the following work before release.
 
-Over time Pebble has introduced new physical file formats.  Backwards
-incompatible changes are made through the introduction of 'format major
-versions'. By default, when Pebble opens a database, it defaults to the lowest
-supported version. In `v1`, this is `FormatMostCompatible`, which is
-bi-directionally compatible with RocksDB 6.2.1 (with the caveats described
-above).
+- Establish a clean baseline for lint and complexity checks.
+- Modernize the Go toolchain and dependencies.
+- Review the inherited implementation for correctness and maintainability.
+- Expand compatibility, crash recovery and checkpoint restoration tests.
+- Establish reproducible performance and resource usage benchmarks.
+- Document storage guarantees and maintenance procedures.
 
-Databases created by RocksDB or Pebble versions `v1` and earlier must be upgraded
-to a compatible format major version before running newer Pebble versions. Newer
-Pebble versions will refuse to open databases in no longer supported formats.
+Upstream Pebble has a substantial history of production use. This fork must
+establish its own track record. Before adopting it for production, test your
+workload and practice restoring a backup with the exact version you plan to
+deploy.
 
-To opt into new formats, a user may set `FormatMajorVersion` on the
-[`Options`](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2#Options)
-supplied to
-[`Open`](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2#Open), or
-upgrade the format major version at runtime using
-[`DB.RatchetFormatMajorVersion`](https://pkg.go.dev/github.com/quadrant-ch/pebble/v2#DB.RatchetFormatMajorVersion).
-Format major version upgrades are permanent; There is no option to
-return to an earlier format.
+## Getting started
 
-The table below outlines the history of format major versions, along with what
-range of Pebble versions support that format.
+Until the first release, use a checkout of the `dev` branch. To run the example
+from a separate Go module, point it at that checkout with a local replacement.
+The `v2.0.0` requirement below is a placeholder for the local source.
 
-| Name                               | Value | Migration  | Pebble support |
-|------------------------------------|-------|------------|----------------|
-| FormatMostCompatible               |   1   | No         | v1             |
-| FormatVersioned                    |   3   | No         | v1             |
-| FormatSetWithDelete                |   4   | No         | v1             |
-| FormatBlockPropertyCollector       |   5   | No         | v1             |
-| FormatSplitUserKeysMarked          |   6   | Background | v1             |
-| FormatSplitUserKeysMarkedCompacted |   7   | Blocking   | v1             |
-| FormatRangeKeys                    |   8   | No         | v1             |
-| FormatMinTableFormatPebblev1       |   9   | No         | v1             |
-| FormatPrePebblev1Marked            |  10   | Background | v1             |
-| FormatSSTableValueBlocks           |  12   | No         | v1             |
-| FormatFlushableIngest              |  13   | No         | v1, v2, master |
-| FormatPrePebblev1MarkedCompacted   |  14   | Blocking   | v1, v2, master |
-| FormatDeleteSizedAndObsolete       |  15   | No         | v1, v2, master |
-| FormatVirtualSSTables              |  16   | No         | v1, v2, master |
-| FormatSyntheticPrefixSuffix        |  17   | No         | v2, master     |
-| FormatFlushableIngestExcises       |  18   | No         | v2, master     |
-| FormatColumnarBlocks               |  19   | No         | v2, master     |
-
-Upgrading to a format major version with 'Background' in the migration
-column may trigger background activity to rewrite physical file
-formats, typically through compactions. Upgrading to a format major
-version with 'Blocking' in the migration column will block until a
-migration is complete. The database may continue to serve reads and
-writes if upgrading a live database through
-`RatchetFormatMajorVersion`, but the method call will not return until
-the migration is complete.
-
-Upgrading existing stores can be performed via the `RatchetFormatMajorVersion`
-method. If the database does not use a custom comparer, merger, or block
-property collectors, the `pebble` tool can also be used, at the latest version
-that supports the format. For example:
-```
-# WARNING: only use if no custom comparer/merger/property collector are necessary.
-go run github.com/cockroachdb/pebble/cmd/pebble@v1.1.3 db upgrade <db-dir>
+```sh
+mkdir pebble-demo
+cd pebble-demo
+go mod init example.com/pebble-demo
+go mod edit -replace=github.com/quadrant-ch/pebble/v2=/absolute/path/to/pebble
+go mod edit -require=github.com/quadrant-ch/pebble/v2@v2.0.0
 ```
 
-For reference, the table below lists the range of supported Pebble format major
-versions for CockroachDB releases.
-
-| CockroachDB release | Earliest supported                 | Latest supported            |
-|---------------------|------------------------------------|-----------------------------|
-| 20.1 through 21.1   | FormatMostCompatible               | FormatMostCompatible        |
-| 21.2                | FormatMostCompatible               | FormatSetWithDelete         |
-| 21.2                | FormatMostCompatible               | FormatSetWithDelete         |
-| 22.1                | FormatMostCompatible               | FormatSplitUserKeysMarked   |
-| 22.2                | FormatMostCompatible               | FormatPrePebblev1Marked     |
-| 23.1                | FormatSplitUserKeysMarkedCompacted | FormatFlushableIngest       |
-| 23.2                | FormatPrePebblev1Marked            | FormatVirtualSSTables       |
-| 24.1                | FormatFlushableIngest              | FormatSyntheticPrefixSuffix |
-| 24.2                | FormatVirtualSSTables              | FormatSyntheticPrefixSuffix |
-| 24.3                | FormatSyntheticPrefixSuffix        | FormatColumnarBlocks        |
-
-## Pedigree
-
-Pebble is based on the incomplete Go version of LevelDB:
-
-https://github.com/golang/leveldb
-
-The Go version of LevelDB is based on the C++ original:
-
-https://github.com/google/leveldb
-
-Optimizations and inspiration were drawn from RocksDB:
-
-https://github.com/facebook/rocksdb
-
-## Getting Started
-
-### Example Code
+Save the following as `main.go` in the demo directory.
 
 ```go
 package main
@@ -251,3 +137,105 @@ func main() {
 	}
 }
 ```
+
+Run the example with Go 1.25.3 or later.
+
+```sh
+go mod tidy
+go run .
+```
+
+It prints `hello world`. The database remains in the `demo` directory.
+The value returned by `Get` is valid until you close its associated closer.
+
+## Features and architecture
+
+- **Reads and writes.** Atomic batches, indexed batches with read-your-writes
+  semantics, merge operators, point deletes and range deletion tombstones.
+- **Iteration.** Forward and reverse iteration, prefix seeks, lower and upper
+  bounds, and interleaved point and range keys.
+- **Storage.** Block-based SSTables, table filters, block property filters,
+  SSTable ingestion, level-based compaction and manual compaction.
+- **Consistent views.** Snapshots for point-in-time reads and checkpoints for
+  creating a database copy that can be opened independently.
+
+Pebble uses L0 sublevels and flush splitting to allow concurrent compactions.
+A copy-on-write B-tree holds file metadata. Block property filters let
+iterators skip tables, index blocks and data blocks that cannot match a query.
+
+See [Memory management](docs/memory.md) and
+[Implementation differences from RocksDB](docs/rocksdb.md) for more detail.
+
+## Compatibility
+
+The v2 line prioritizes the APIs and storage behavior we rely on at
+Quadrant.systems. We support other use cases on a best-effort basis.
+We do not maintain compatibility with the Pebble v1 Go API.
+
+### Database and table formats
+
+The Go module version, database format major version and individual SSTable
+formats are separate. A supported v2 database can still contain older
+SSTables. We intend to preserve the ability to read those tables.
+
+The current minimum database format is `FormatFlushableIngest` (13).
+New databases use that minimum when no format is specified. See
+[format_major_version.go](format_major_version.go) for the format definitions
+and migration behavior.
+
+**Database format upgrades are permanent.** Setting
+`Options.FormatMajorVersion` when opening a store or calling
+`DB.RatchetFormatMajorVersion` can make it unreadable by older binaries.
+Keep a verified backup and test the upgrade and recovery procedure on a copy
+before upgrading a live store.
+
+We plan to reserve incompatible changes to supported storage formats for an
+explicitly adopted major release with a documented migration path.
+
+**Do not open a RocksDB database directly with this fork.** Pebble v2 does
+not support RocksDB databases. Unsupported features can cause incorrect
+results or data corruption.
+
+### Platform targets
+
+| Platform | Support target |
+| --- | --- |
+| Linux amd64 and arm64 | Production |
+| macOS arm64 | Development |
+| Other platforms | Best effort |
+
+## Development and testing
+
+| Branch | Purpose |
+| --- | --- |
+| `main` | Release branch |
+| `dev` | Active development |
+| `master` | Mirror of the public upstream development branch |
+
+We prepare releases through pull requests from `dev` to `main`. The reference
+tag `upstream/v2.1.7` identifies the original compatibility baseline.
+
+On `dev`, use Go 1.26 to match CI and run `just` to list available recipes.
+
+```sh
+just test
+just TAGS= test
+just TAGS= testrace
+just testnocgo
+just pebble-lint
+```
+
+The first command enables invariant checks. The second runs the suite without
+them. The remaining commands exercise the race detector, test with CGO
+disabled and run Pebble's lint checks.
+
+## License and acknowledgements
+
+Pebble is distributed under the [BSD 3-Clause license](LICENSE).
+
+We are grateful to the engineers at Cockroach Labs and the wider community
+who designed, implemented and improved Pebble. Their work made this
+independent continuation possible.
+
+Pebble builds on the Go port of LevelDB and draws on the original LevelDB
+and RocksDB designs.
