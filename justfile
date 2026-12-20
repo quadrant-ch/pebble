@@ -117,8 +117,7 @@ mod-tidy-check: git-clean-check
     scripts/check-workspace-clean.sh
 
 format:
-    "$GO" install -C internal/devtools github.com/cockroachdb/crlfmt
-    crlfmt -w -tab 2 .
+    gofmt -w .
 
 format-check: git-clean-check
     just format

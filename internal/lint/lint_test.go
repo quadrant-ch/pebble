@@ -6,7 +6,6 @@ package lint
 
 import (
 	"bytes"
-	"fmt"
 	"go/build"
 	"os"
 	"os/exec"
@@ -25,7 +24,6 @@ import (
 
 const (
 	staticcheck = "honnef.co/go/tools/cmd/staticcheck"
-	crlfmt      = "github.com/cockroachdb/crlfmt"
 	gcassert    = "github.com/jordanlewis/gcassert/cmd/gcassert"
 	roachvet    = "github.com/quadrant-ch/pebble/v2/internal/devtools/roachvet"
 )
@@ -362,35 +360,15 @@ func TestLint(t *testing.T) {
 		}
 	})
 
-	t.Run("TestCrlfmt", func(t *testing.T) {
-		installTool(t, crlfmt)
+	t.Run("TestGofmt", func(t *testing.T) {
 		t.Parallel()
 
-		args := []string{"-fast", "-tab", "2", "."}
-		var buf bytes.Buffer
 		if err := stream.ForEach(
-			stream.Sequence(
-				dirCmd(t, pkg.Dir, "crlfmt", args...),
-				stream.GrepNot("go: downloading"),
-			),
+			dirCmd(t, pkg.Dir, "gofmt", "-l", "."),
 			func(s string) {
-				fmt.Fprintln(&buf, s)
+				t.Errorf("\n%s <- run gofmt -w on this file", s)
 			}); err != nil {
 			t.Error(err)
-		}
-		errs := buf.String()
-		if len(errs) > 0 {
-			t.Errorf("\n%s", errs)
-		}
-
-		if t.Failed() {
-			reWriteCmd := []string{"crlfmt", "-w"}
-			reWriteCmd = append(reWriteCmd, args...)
-			t.Logf("run the following to fix your formatting:\n"+
-				"\n%s\n\n"+
-				"Don't forget to add amend the result to the correct commits.",
-				strings.Join(reWriteCmd, " "),
-			)
 		}
 	})
 }
