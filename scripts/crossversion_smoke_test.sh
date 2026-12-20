@@ -90,36 +90,29 @@ fi
 
 log "Prerequisites OK"
 
-# Step 1: Find the latest release branch
-log "Finding latest release branch..."
-git fetch origin >/dev/null 2>&1 || warn "Could not fetch from origin (continuing anyway)"
-LATEST_RELEASE=$(git branch -r --list '*/crl-release-*' | grep -o 'crl-release-.*$' | sort | tail -1 || echo "")
-
-if [ -z "${LATEST_RELEASE}" ]; then
-    warn "No release branch found. Trying local branches..."
-    LATEST_RELEASE=$(git branch --list 'crl-release-*' | sed 's/^[* ]*//' | sort | tail -1 || echo "")
-fi
-
-if [ -z "${LATEST_RELEASE}" ]; then
-    error "Could not find any release branch (crl-release-*)"
-    error "The crossversion test requires at least one release branch to test against."
+# Step 1: Choose the release to test against. The fork's compatibility
+# baseline is the v2.1.7 reference tag.
+RELEASE_REF="${RELEASE_REF:-upstream/v2.1.7}"
+if ! git rev-parse --verify --quiet "${RELEASE_REF}^{commit}" >/dev/null; then
+    error "Could not find release ref ${RELEASE_REF}"
+    error "Set RELEASE_REF to a release tag or commit to test against."
     exit 1
 fi
+RELEASE_SHA=$(git rev-parse "${RELEASE_REF}^{commit}")
+RELEASE_NAME=${RELEASE_REF##*/}
+log "Using release ref: ${RELEASE_REF} (${RELEASE_SHA})"
 
-log "Using release branch: ${LATEST_RELEASE}"
-
-# Step 2: Build test binary from release branch
-log "Building test binary from ${LATEST_RELEASE}..."
-CURRENT_BRANCH=$(git rev-parse HEAD)
-git checkout "${LATEST_RELEASE}" >/dev/null 2>&1
-
-if ! go test -c ./internal/metamorphic -o "${CROSSVERSION_DIR}/release.test"; then
-    error "Failed to build test binary from ${LATEST_RELEASE}"
-    git checkout "${CURRENT_BRANCH}" >/dev/null 2>&1
+# Step 2: Build test binary from a snapshot of the release, without changing
+# the working tree.
+log "Building test binary from ${RELEASE_REF}..."
+RELEASE_SRC=$(mktemp -d)
+git archive "${RELEASE_REF}" | tar -x -C "${RELEASE_SRC}"
+if ! go test -C "${RELEASE_SRC}" -c ./internal/metamorphic -o "${CROSSVERSION_DIR}/release.test"; then
+    error "Failed to build test binary from ${RELEASE_REF}"
+    rm -rf "${RELEASE_SRC}"
     exit 1
 fi
-
-git checkout "${CURRENT_BRANCH}" >/dev/null 2>&1
+rm -rf "${RELEASE_SRC}"
 log "Release test binary built successfully"
 
 # Step 3: Build clean HEAD test binary
@@ -140,7 +133,7 @@ set +e
 echo "::group::Phase 1: Crossversion test WITHOUT bug"
 go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
     ./internal/metamorphic/crossversion \
-    --version "${LATEST_RELEASE},${LATEST_RELEASE},release.test" \
+    --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
     --version 'HEAD,HEAD,head.test' \
     --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase1" \
     --seed 42 \
@@ -240,7 +233,7 @@ for i in $(seq 1 ${MAX_ATTEMPTS}); do
     echo "::group::Phase 2 Attempt $i: Crossversion test WITH bug (seed ${SEED})"
     go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
         ./internal/metamorphic/crossversion \
-        --version "${LATEST_RELEASE},${LATEST_RELEASE},release.test" \
+        --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
         --version 'HEAD-buggy,HEAD,head-buggy.test' \
         --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase2-attempt${i}" \
         --seed ${SEED} \
@@ -289,7 +282,7 @@ log "SMOKE TEST PASSED!"
 log "=============================================="
 log ""
 log "Summary:"
-log "  - Release branch: ${LATEST_RELEASE}"
+log "  - Release ref: ${RELEASE_REF}"
 log "  - Phase 1 (clean cross-version): PASSED"
 log "  - Phase 1.5 (buggy single-version): PASSED"
 log "  - Phase 2 (buggy cross-version): FAILED on attempt $i/$MAX_ATTEMPTS (as expected)"

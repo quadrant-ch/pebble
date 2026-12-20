@@ -11,17 +11,12 @@ versions=()
 for ref in "$@"; do
   sha=$(git rev-parse --verify --end-of-options "$ref^{commit}")
   version=${ref##*/}
-  version=${version#crl-release-}
   src="$tmp/src-${#versions[@]}"
   mkdir "$src"
   git archive "$sha" | tar -x -C "$src"
   binary="$tmp/meta.$sha.test"
   echo "Building $version ($sha)"
-  if [[ "$version" == "24.1" ]]; then
-    GOTOOLCHAIN=go1.22.12 "${GO:-go}" test -C "$src" -c -o "$binary" ./internal/metamorphic
-  else
-    "${GO:-go}" test -C "$src" -c -o "$binary" ./internal/metamorphic
-  fi
+  "${GO:-go}" test -C "$src" -c -o "$binary" ./internal/metamorphic
   versions+=(-version "$version,$sha,$binary")
 done
 
