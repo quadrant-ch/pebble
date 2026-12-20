@@ -22,6 +22,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
 	"github.com/olekukonko/tablewriter"
+	"github.com/olekukonko/tablewriter/tw"
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
@@ -215,17 +216,25 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 			mvccWallTimes, _ := colblk.DecodeUnsafeUints(b, uint64(offs[cockroachColMVCCWallTime]), uint32(row))
 			mvccLogicalTimes, _ := colblk.DecodeUnsafeUints(b, uint64(offs[cockroachColMVCCLogical]), uint32(row))
 			untypedVersions, _ := colblk.DecodeRawBytes(b, uint64(offs[cockroachColUntypedVersion]), uint32(row))
-			tbl := tablewriter.NewWriter(&buf)
-			tbl.SetHeader([]string{"Key", "Wall", "Logical", "Untyped"})
+			// Render ASCII borders, a centered header and right-aligned
+			// numbers.
+			tbl := tablewriter.NewTable(&buf,
+				tablewriter.WithSymbols(tw.NewSymbols(tw.StyleASCII)),
+				tablewriter.WithHeaderAlignment(tw.AlignCenter),
+				tablewriter.WithRowAlignmentConfig(tw.CellAlignment{
+					PerColumn: []tw.Align{tw.AlignLeft, tw.AlignRight, tw.AlignRight, tw.AlignLeft},
+				}),
+			)
+			tbl.Header("Key", "Wall", "Logical", "Untyped")
 			for i := 0; i < row; i++ {
-				tbl.Append([]string{
+				require.NoError(t, tbl.Append([]string{
 					asciiOrHex(roachKeys.At(i)),
 					fmt.Sprintf("%d", mvccWallTimes.At(i)),
 					fmt.Sprintf("%d", mvccLogicalTimes.At(i)),
 					fmt.Sprintf("%x", untypedVersions.At(i)),
-				})
+				}))
 			}
-			tbl.Render()
+			require.NoError(t, tbl.Render())
 			return buf.String()
 		default:
 			t.Fatalf("unrecognized command %q", td.Cmd)
