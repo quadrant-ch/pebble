@@ -293,7 +293,6 @@ To reduce:  go test ./internal/metamorphic -tags invariants -run '%s$' --run-dir
 	// Run the options.
 	t.Run("execution", func(t *testing.T) {
 		for _, name := range names {
-			name := name
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				runOptions(t, options[name])

@@ -158,10 +158,7 @@ func (w *Writer) storeWithOptionalValuePrefix(
 		// is 3% faster on BenchmarkWriter on go1.16. Remove if future versions
 		// show this to not be a performance win. For now, functions that use of
 		// unsafe cannot be inlined.
-		n := maxSharedKeyLen
-		if n > len(w.prevKey) {
-			n = len(w.prevKey)
-		}
+		n := min(maxSharedKeyLen, len(w.prevKey))
 		asUint64 := func(b []byte, i int) uint64 {
 			return binary.LittleEndian.Uint64(b[i:])
 		}

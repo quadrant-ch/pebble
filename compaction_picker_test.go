@@ -156,15 +156,15 @@ func parseTableMeta(t *testing.T, s string, opts *Options) (*manifest.TableMetad
 		base.ParseInternalKey(strings.TrimSpace(parts[1])),
 	)
 	for _, p := range fields {
-		if strings.HasPrefix(p, "size=") {
-			v, err := strconv.Atoi(strings.TrimPrefix(p, "size="))
+		if after, ok := strings.CutPrefix(p, "size="); ok {
+			v, err := strconv.Atoi(after)
 			if err != nil {
 				return nil, err
 			}
 			m.Size = uint64(v)
 		}
-		if strings.HasPrefix(p, "range-deletions-bytes-estimate=") {
-			v, err := strconv.Atoi(strings.TrimPrefix(p, "range-deletions-bytes-estimate="))
+		if after, ok := strings.CutPrefix(p, "range-deletions-bytes-estimate="); ok {
+			v, err := strconv.Atoi(after)
 			if err != nil {
 				return nil, err
 			}

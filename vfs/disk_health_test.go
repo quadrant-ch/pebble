@@ -608,7 +608,6 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for _, filename := range files {
-		filename := filename
 		// Create will stall, and the detector should write to the stalled channel
 		// with the filename.
 		wg.Add(1)

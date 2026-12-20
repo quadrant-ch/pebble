@@ -118,8 +118,8 @@ func TestIngestLoad(t *testing.T) {
 			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writerOpts)
 			defer w.Close()
 			for data := range crstrings.LinesSeq(td.Input) {
-				if strings.HasPrefix(data, "Span: ") {
-					data = strings.TrimPrefix(data, "Span: ")
+				if after, ok := strings.CutPrefix(data, "Span: "); ok {
+					data = after
 					err := w.EncodeSpan(keyspan.ParseSpan(data))
 					if err != nil {
 						return err.Error()
@@ -3153,8 +3153,8 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 			TableFormat: sstable.TableFormatMax,
 		})
 		for data := range crstrings.LinesSeq(input) {
-			if strings.HasPrefix(data, "Span: ") {
-				data = strings.TrimPrefix(data, "Span: ")
+			if after, ok := strings.CutPrefix(data, "Span: "); ok {
+				data = after
 				err := w.EncodeSpan(keyspan.ParseSpan(data))
 				if err != nil {
 					return nil, err

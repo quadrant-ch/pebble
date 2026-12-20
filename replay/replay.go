@@ -15,6 +15,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"sort"
 	"strings"
@@ -586,12 +587,8 @@ func (r *Runner) Wait() (Metrics, error) {
 	}
 
 	r.writeStallMetrics.Lock()
-	for reason, count := range r.writeStallMetrics.countByReason {
-		m.WriteStalls[reason] = count
-	}
-	for reason, duration := range r.writeStallMetrics.durationByReason {
-		m.WriteStallsDuration[reason] = duration
-	}
+	maps.Copy(m.WriteStalls, r.writeStallMetrics.countByReason)
+	maps.Copy(m.WriteStallsDuration, r.writeStallMetrics.durationByReason)
 	r.writeStallMetrics.Unlock()
 	m.CompactionCounts.Total = pm.Compact.Count
 	m.CompactionCounts.Default = pm.Compact.DefaultCount

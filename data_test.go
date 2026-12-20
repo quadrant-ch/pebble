@@ -426,8 +426,8 @@ func writeRangeKeys(b io.Writer, iter *Iterator) {
 }
 
 func parseValue(s string) []byte {
-	if strings.HasPrefix(s, "<rand-bytes=") {
-		s = strings.TrimPrefix(s, "<rand-bytes=")
+	if after, ok := strings.CutPrefix(s, "<rand-bytes="); ok {
+		s = after
 		s = strings.TrimSuffix(s, ">")
 		n, err := strconv.Atoi(s)
 		if err != nil {

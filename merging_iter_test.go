@@ -71,8 +71,8 @@ func TestMergingIterSeek(t *testing.T) {
 			for line := range crstrings.LinesSeq(def) {
 				var kvs []base.InternalKV
 				// Parse space-separated key-value pairs, handling "key = value" format
-				fields := strings.Fields(line)
-				for _, f := range fields {
+				fields := strings.FieldsSeq(line)
+				for f := range fields {
 					kv := base.ParseInternalKV(f)
 					kvs = append(kvs, kv)
 				}

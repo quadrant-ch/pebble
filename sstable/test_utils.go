@@ -175,8 +175,8 @@ func ParseTestKVsAndSpans(input string, bv *blobtest.Values) (_ []ParsedKVOrSpan
 	}()
 	var result []ParsedKVOrSpan
 	for line := range crstrings.LinesSeq(input) {
-		if strings.HasPrefix(line, "Span:") {
-			span := keyspan.ParseSpan(strings.TrimPrefix(line, "Span:"))
+		if after, ok := strings.CutPrefix(line, "Span:"); ok {
+			span := keyspan.ParseSpan(after)
 			result = append(result, ParsedKVOrSpan{Span: &span})
 			continue
 		}

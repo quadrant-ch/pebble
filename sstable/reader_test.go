@@ -1558,10 +1558,8 @@ func TestReaderChecksumErrors(t *testing.T) {
 											details := errors.GetAllSafeDetails(err)
 											re := regexp.MustCompile(`bit flip found.+byte index \d+\. got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
 											for _, d := range details {
-												for _, s := range d.SafeDetails {
-													if re.MatchString(s) {
-														return true
-													}
+												if slices.ContainsFunc(d.SafeDetails, re.MatchString) {
+													return true
 												}
 											}
 											require.Fail(t, "expected at least one detail to match bit flip pattern", err)

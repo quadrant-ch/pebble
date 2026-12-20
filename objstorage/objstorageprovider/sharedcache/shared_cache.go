@@ -700,10 +700,7 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 
 		writeAt := s.bm.BlockOffset(cacheBlockIdx)
 
-		writeSize := s.bm.BlockSize()
-		if len(p[n:]) <= writeSize {
-			writeSize = len(p[n:])
-		}
+		writeSize := min(len(p[n:]), s.bm.BlockSize())
 
 		start := time.Now()
 		_, err := s.file.WriteAt(p[n:n+writeSize], writeAt)

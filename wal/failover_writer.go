@@ -1077,10 +1077,7 @@ func (r *latencyAndErrorRecorder) ongoingLatencyOrError() (time.Duration, error)
 	startTime := r.ongoingOperationStart.Load()
 	var latency time.Duration
 	if startTime != 0 {
-		l := r.ts.now().UnixNano() - startTime
-		if l < 0 {
-			l = 0
-		}
+		l := max(r.ts.now().UnixNano()-startTime, 0)
 		latency = time.Duration(l)
 	}
 	errPtr := r.error.Load()

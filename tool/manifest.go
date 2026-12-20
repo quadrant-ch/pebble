@@ -344,10 +344,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 					hist = hdrhistogram.New(0, maxLifetimeSec, 1)
 					b.fileLifetimeSec[dfe.Level] = hist
 				}
-				lifetimeSec := int64((newestOverall.Sub(time.Unix(meta.CreationTime, 0).UTC())) / time.Second)
-				if lifetimeSec > maxLifetimeSec {
-					lifetimeSec = maxLifetimeSec
-				}
+				lifetimeSec := min(int64((newestOverall.Sub(time.Unix(meta.CreationTime, 0).UTC()))/time.Second), maxLifetimeSec)
 				if err := hist.RecordValue(lifetimeSec); err != nil {
 					numHistErrors++
 				}

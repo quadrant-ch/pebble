@@ -3333,7 +3333,6 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 		loadKeyspaces := testkeys.Divvy(ks, 20)
 		var progress atomic.Uint64
 		for l := range loadKeyspaces {
-			l := l
 			grp.Go(func() error {
 				rng := rand.New(rand.NewPCG(1, 1))
 				batch := d.NewBatch()

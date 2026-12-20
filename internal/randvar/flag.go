@@ -137,10 +137,7 @@ func (f *BytesFlag) Set(spec string) error {
 // internal sizeFlag.
 func (f *BytesFlag) Bytes(r *rand.Rand, buf []byte) []byte {
 	size := int(f.sizeFlag.Uint64(r))
-	uniqueSize := int(float64(size) / f.targetCompression)
-	if uniqueSize < 1 {
-		uniqueSize = 1
-	}
+	uniqueSize := max(int(float64(size)/f.targetCompression), 1)
 	if cap(buf) < size {
 		buf = make([]byte, size)
 	}

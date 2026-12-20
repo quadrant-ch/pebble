@@ -340,7 +340,6 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	var seqNum base.AtomicSeqNum
 	seqNum.Store(1)
 	for i := range workers {
-		i := i
 		eg.Go(func() error {
 			start := ([]byte)(fmt.Sprintf("%03d", i))
 			end := ([]byte)(fmt.Sprintf("%03d", i+1))

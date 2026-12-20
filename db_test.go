@@ -1543,8 +1543,7 @@ func TestTracing(t *testing.T) {
 	}()
 	cache := NewCache(0)
 	defer cache.Unref()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	datadriven.RunTest(t, "testdata/tracing", func(t *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		tracer.enabledOnlyForNonBackgroundContext = td.HasArg("disable-background-tracing")

@@ -21,8 +21,8 @@ func AnyPointers(typ reflect.Type) bool {
 	}
 	switch kind {
 	case reflect.Struct:
-		for i := range typ.NumField() {
-			if AnyPointers(typ.Field(i).Type) {
+		for field := range typ.Fields() {
+			if AnyPointers(field.Type) {
 				return true
 			}
 		}

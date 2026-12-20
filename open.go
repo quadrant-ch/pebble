@@ -61,10 +61,7 @@ const (
 // files which can be used by a file cache which is
 // only used by a single db.
 func FileCacheSize(maxOpenFiles int) int {
-	fileCacheSize := maxOpenFiles - numNonFileCacheFiles
-	if fileCacheSize < minFileCacheSize {
-		fileCacheSize = minFileCacheSize
-	}
+	fileCacheSize := max(maxOpenFiles-numNonFileCacheFiles, minFileCacheSize)
 	return fileCacheSize
 }
 

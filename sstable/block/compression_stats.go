@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"fmt"
 	"iter"
+	"maps"
 	"slices"
 	"strings"
 
@@ -162,9 +163,7 @@ func (c *CompressionStats) Clone() CompressionStats {
 	out.fastest = c.fastest
 	if len(c.others) > 0 {
 		out.others = make(map[compression.Setting]CompressionStatsForSetting, len(c.others))
-		for s, cs := range c.others {
-			out.others[s] = cs
-		}
+		maps.Copy(out.others, c.others)
 	}
 	return out
 }

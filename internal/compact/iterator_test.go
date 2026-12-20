@@ -156,8 +156,8 @@ func TestCompactionIter(t *testing.T) {
 
 					var iv base.InternalValue
 					valueStr := string(kv.Value)
-					if strings.HasPrefix(valueStr, "varint(") {
-						v, err := strconv.ParseUint(strings.TrimSuffix(strings.TrimPrefix(valueStr, "varint("), ")"), 10, 64)
+					if after, ok := strings.CutPrefix(valueStr, "varint("); ok {
+						v, err := strconv.ParseUint(strings.TrimSuffix(after, ")"), 10, 64)
 						require.NoError(t, err)
 						iv = base.MakeInPlaceValue(binary.AppendUvarint([]byte(nil), v))
 					} else if strings.HasPrefix(valueStr, "blobref(") {

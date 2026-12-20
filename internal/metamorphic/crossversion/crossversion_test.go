@@ -280,8 +280,6 @@ func runVersion(
 		}
 		t.Logf("  Version: %s (%s)", vers.Label, vers.SHA)
 		for j, s := range initialStates {
-			j, s := j, s // re-bind loop vars to scope
-
 			runID := fmt.Sprintf("%s_%s_%d_%03d", vers.Label, vers.SHA, seed, j)
 			r := metamorphicTestRun{
 				seed:           seed,

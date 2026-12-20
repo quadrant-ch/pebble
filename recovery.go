@@ -261,12 +261,10 @@ func (rs *recoveredState) RemoveObsolete(opts *Options) error {
 // it crashed mid-creation (the marker is written after the initial
 // manifest). That case is handled by `ErrorIfNotPristine` in `Open`.
 func checkForLegacyFormatVersion1(ls []string, dirname string) error {
-	for _, filename := range ls {
-		if filename == "CURRENT" {
-			return errors.Newf(
-				"pebble: database %q was written in format major version 1, which is no longer supported",
-				dirname)
-		}
+	if slices.Contains(ls, "CURRENT") {
+		return errors.Newf(
+			"pebble: database %q was written in format major version 1, which is no longer supported",
+			dirname)
 	}
 	return nil
 }

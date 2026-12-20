@@ -88,7 +88,7 @@ func lengthRev(s *Skiplist) int {
 // Go GC may observe the pointer (while a GC write barrier is in effect) and
 // complain that the uninitialized value is a bad pointer. See 273e2665.
 func TestNoPointers(t *testing.T) {
-	require.False(t, testutils.AnyPointers(reflect.TypeOf(node{})))
+	require.False(t, testutils.AnyPointers(reflect.TypeFor[node]()))
 }
 
 func TestEmpty(t *testing.T) {

@@ -501,13 +501,13 @@ func mangle(v reflect.Value, rng *rand.Rand) {
 	case reflect.Pointer:
 		// If the pointer is to a type outside the pebble package, leave it alone;
 		// Options.Clone() would never clone those objects.
-		if v.Elem().CanSet() && v.Elem().Type().PkgPath() == reflect.TypeOf(pebble.Options{}).PkgPath() {
+		if v.Elem().CanSet() && v.Elem().Type().PkgPath() == reflect.TypeFor[pebble.Options]().PkgPath() {
 			mangle(v.Elem(), rng)
 		}
 
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			mangle(v.Field(i), rng)
+		for _, field := range v.Fields() {
+			mangle(field, rng)
 		}
 
 	case reflect.Slice, reflect.Array:

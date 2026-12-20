@@ -4,6 +4,7 @@ package datadrivenutil
 
 import (
 	"encoding/hex"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -38,12 +39,7 @@ func (l Line) Fields(delims ...rune) Fields {
 		if unicode.IsSpace(r) {
 			return true
 		}
-		for _, delim := range delims {
-			if delim == r {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(delims, r)
 	}))
 }
 
@@ -57,12 +53,7 @@ func (fs Fields) String() string {
 
 // HasValue searches for a field that is exactly the provided string.
 func (fs Fields) HasValue(value string) bool {
-	for i := range fs {
-		if fs[i] == value {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(fs, value)
 }
 
 // Index returns the field at index i, or the empty string if there are i or

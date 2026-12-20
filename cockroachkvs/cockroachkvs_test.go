@@ -666,13 +666,13 @@ func parseVersion(versionStr string) []byte {
 		return nil
 	}
 
-	if ci := strings.IndexByte(versionStr, ','); ci >= 0 {
+	if before, after, ok := strings.Cut(versionStr, ","); ok {
 		// Parse as a MVCC timestamp version.
-		wallTime, err := strconv.ParseUint(versionStr[:ci], 10, 64)
+		wallTime, err := strconv.ParseUint(before, 10, 64)
 		if err != nil {
 			panic(err)
 		}
-		logicalTime, err := strconv.ParseUint(versionStr[ci+1:], 10, 32)
+		logicalTime, err := strconv.ParseUint(after, 10, 32)
 		if err != nil {
 			panic(err)
 		}

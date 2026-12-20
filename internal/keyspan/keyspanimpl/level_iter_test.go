@@ -283,7 +283,6 @@ func TestLevelIterEquivalence(t *testing.T) {
 		var levelIters []keyspan.FragmentIterator
 		var iter1, iter2 MergingIter
 		for j, level := range tc.levels {
-			j := j // Copy for use in closures down below.
 			var levelIter LevelIter
 			var metas []*manifest.TableMetadata
 			for k, file := range level {

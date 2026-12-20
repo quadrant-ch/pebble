@@ -1823,10 +1823,7 @@ func BenchmarkBatchSet(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
@@ -1850,10 +1847,7 @@ func BenchmarkIndexedBatchSet(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
@@ -1877,10 +1871,7 @@ func BenchmarkBatchSetDeferred(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
@@ -1909,10 +1900,7 @@ func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
