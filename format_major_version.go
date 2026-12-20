@@ -387,7 +387,7 @@ var formatMajorVersionMigrations = map[FormatMajorVersion]func(*DB) error{
 		return d.finalizeFormatVersUpgrade(FormatColumnarBlocks)
 	},
 	FormatWALSyncChunks: func(d *DB) error {
-		return d.finalizeFormatVersUpgrade(FormatWALSyncChunks)
+		return d.migrateToWALSyncChunks()
 	},
 	FormatTableFormatV6: func(d *DB) error {
 		return d.finalizeFormatVersUpgrade(FormatTableFormatV6)
@@ -557,6 +557,30 @@ func (d *DB) ratchetFormatMajorVersionLocked(formatVers FormatMajorVersion) erro
 		}
 	}
 	return nil
+}
+
+// migrateToWALSyncChunks ratchets the format major version to
+// FormatWALSyncChunks. A WAL writer picks its chunk format when it is created,
+// so if a WAL writer is active, the migration rotates the WAL so that later
+// writes use WAL sync chunks. It is invoked with d.mu locked.
+func (d *DB) migrateToWALSyncChunks() error {
+	if d.mu.log.writer == nil || d.opts.DisableWAL {
+		// Open ratchets before it creates the first WAL, which then uses WAL
+		// sync chunks.
+		return d.finalizeFormatVersUpgrade(FormatWALSyncChunks)
+	}
+	// Rotation requires d.commit.mu, which is ordered before d.mu.
+	d.mu.Unlock()
+	d.commit.mu.Lock()
+	defer d.commit.mu.Unlock()
+	d.mu.Lock()
+	if err, _ := d.closed.Load().(error); err != nil {
+		return err
+	}
+	if err := d.finalizeFormatVersUpgrade(FormatWALSyncChunks); err != nil {
+		return err
+	}
+	return d.makeRoomForWrite(nil)
 }
 
 // finalizeFormatVersUpgrade is typically only be called from within a
