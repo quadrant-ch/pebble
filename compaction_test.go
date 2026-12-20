@@ -2998,6 +2998,201 @@ func TestCompactionValueBlockReadError(t *testing.T) {
 	require.Equal(t, oldValue, string(v))
 }
 
+// TestCompactionInputReadError checks that a failed read of an input sstable
+// fails the compaction that needs it and loses no data. The inputs hold point
+// keys alongside range keys, so positioning the compaction iterator on its
+// first key reads point blocks and range key blocks. The test fails each sstable
+// read of the compaction in turn, each time in a fresh store that was reopened
+// with a cold cache, until the compaction finishes without reaching the failing
+// read. With a point read after reopening, the compaction only has to read the
+// range key blocks; without it, it also reads the point blocks.
+//
+//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+func TestCompactionInputReadError(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for _, format := range []FormatMajorVersion{FormatMinSupported, FormatNewest} {
+		for _, tc := range []compactionReadErrorCase{
+			{format: format, rangeKeys: true, warm: true},
+			{format: format, rangeKeys: true, warm: false},
+			{format: format, rangeKeys: false, warm: false},
+		} {
+			name := fmt.Sprintf("format=%d/rangekeys=%t/warm=%t", format, tc.rangeKeys, tc.warm)
+			//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
+			t.Run(name, func(t *testing.T) {
+				const maxReads = 1000
+				failures := 0
+				for index := int32(0); ; index++ {
+					require.Less(t, index, int32(maxReads), "compaction reads did not end")
+					var res compactionReadErrorResult
+					t.Run(fmt.Sprintf("read=%d", index), func(t *testing.T) {
+						testCompactionInputReadError(t, tc, index, &res)
+					})
+					if !res.injected {
+						t.Logf("%d of %d injected read errors failed the compaction", failures, index)
+						break
+					}
+					if res.failed {
+						failures++
+					}
+				}
+				// The compaction is the first to read some blocks, such as the
+				// range key blocks, so some injected errors must fail it.
+				require.Positive(t, failures, "no injected read error failed a compaction")
+			})
+		}
+	}
+}
+
+// compactionReadErrorCase describes the store of one case of
+// TestCompactionInputReadError.
+type compactionReadErrorCase struct {
+	format FormatMajorVersion
+	// rangeKeys adds a range key to each input table.
+	rangeKeys bool
+	// warm reads one point key after reopening, before the compaction.
+	warm bool
+}
+
+// compactionReadErrorResult describes the outcome of one case of
+// TestCompactionInputReadError.
+type compactionReadErrorResult struct {
+	// injected is set if the compaction reached the failing read.
+	injected bool
+	// failed is set if the compaction returned an error.
+	failed bool
+}
+
+// testCompactionInputReadError runs one case of TestCompactionInputReadError:
+// it fails the sstable read with the given index during a manual compaction,
+// and records the outcome in res as soon as it is known.
+func testCompactionInputReadError(
+	t *testing.T, tc compactionReadErrorCase, index int32, res *compactionReadErrorResult,
+) {
+	const dir = "db"
+	const numKeys = 200
+	counter := &errorfs.Counter{Injector: errorfs.ErrInjected.If(errorfs.And(
+		errorfs.OpKindIn("OpFileReadAt", errorfs.MakeOpKinds(errorfs.OpFileReadAt)),
+		errorfs.PathMatch(dir+"/*.sst"),
+		errorfs.OnIndex(index),
+	))}
+	toggle := &errorfs.Toggle{Injector: counter}
+	fs := errorfs.Wrap(vfs.NewMem(), toggle)
+	open := func() *DB {
+		d, err := Open(dir, readErrorTestOptions(t, fs, tc.format))
+		require.NoError(t, err)
+		return d
+	}
+	key := func(i int) []byte { return fmt.Appendf(nil, "k%03d", i) }
+
+	// Write two overlapping tables, each with every point key and optionally a
+	// range key, so that the compaction must merge them.
+	d := open()
+	for table, value := range []string{"old", "new"} {
+		for i := range numKeys {
+			require.NoError(t, d.Set(key(i), fmt.Appendf(nil, "%s-%03d", value, i), Sync))
+		}
+		if tc.rangeKeys {
+			suffix := fmt.Appendf(nil, "@%d", table+1)
+			require.NoError(t, d.RangeKeySet(key(table*50), key(numKeys-table*50), suffix, []byte(value), Sync))
+		}
+		require.NoError(t, d.Flush())
+	}
+	want := dumpPointsAndRangeKeys(t, d)
+	require.Equal(t, numKeys, strings.Count(want, "="))
+	require.NoError(t, d.Close())
+
+	// Reopen with a cold cache, and optionally warm it with a point read.
+	d = open()
+	defer func() { require.NoError(t, d.Close()) }()
+	if tc.warm {
+		v, closer, err := d.Get(key(numKeys / 2))
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprintf("new-%03d", numKeys/2), string(v))
+		require.NoError(t, closer.Close())
+	}
+	require.EqualValues(t, 2, d.Metrics().Levels[0].Tables.Count)
+
+	toggle.On()
+	err := d.Compact(context.Background(), key(0), key(numKeys), false)
+	toggle.Off()
+	res.injected = counter.Load() > 0
+	res.failed = err != nil
+	if !res.injected {
+		require.NoError(t, err)
+	} else if res.failed {
+		require.ErrorIs(t, err, counter.LastError())
+		// The failed compaction keeps its inputs.
+		require.EqualValues(t, 2, d.Metrics().Levels[0].Tables.Count)
+		requireContents(t, d, want, "after the failed compaction")
+	}
+
+	// Every key survives a reopen, whether or not the compaction failed.
+	require.NoError(t, d.Close())
+	d = open()
+	requireContents(t, d, want, fmt.Sprintf("after reopening (compaction error: %v)", err))
+
+	// A failed compaction can be retried without the fault.
+	require.NoError(t, d.Compact(context.Background(), key(0), key(numKeys), false))
+	require.Zero(t, d.Metrics().Levels[0].Tables.Count)
+	requireContents(t, d, want, "after the retried compaction")
+	require.NoError(t, d.Close())
+	d = open()
+	requireContents(t, d, want, "after reopening the retried compaction")
+}
+
+// requireContents checks that the store holds the point keys and range keys
+// described by want, as returned by dumpPointsAndRangeKeys.
+func requireContents(t *testing.T, d *DB, want, when string) {
+	t.Helper()
+	got := dumpPointsAndRangeKeys(t, d)
+	require.Equal(t, strings.Count(want, "="), strings.Count(got, "="), "point keys %s", when)
+	require.Equal(t, strings.Count(want, "@"), strings.Count(got, "@"), "range keys %s", when)
+	require.Equal(t, want, got, "contents %s", when)
+}
+
+// readErrorTestOptions returns options for a store on fs whose reads tests fail
+// on purpose, with no background work that would read tables.
+func readErrorTestOptions(t *testing.T, fs vfs.FS, format FormatMajorVersion) *Options {
+	opts := new(Options)
+	opts.FS = fs
+	opts.Comparer = testkeys.Comparer
+	opts.FormatMajorVersion = format
+	opts.DisableAutomaticCompactions = true
+	opts.DisableTableStats = true
+	opts.Logger = testutils.Logger{T: t}
+	return opts
+}
+
+// dumpPointsAndRangeKeys returns a line for each position of an iterator over
+// point keys and range keys, with the position's point value and range keys.
+func dumpPointsAndRangeKeys(t *testing.T, d *DB) string {
+	t.Helper()
+	iterOpts := new(IterOptions)
+	iterOpts.KeyTypes = IterKeyTypePointsAndRanges
+	iter, err := d.NewIter(iterOpts)
+	require.NoError(t, err)
+	var b strings.Builder
+	for valid := iter.First(); valid; valid = iter.Next() {
+		b.Write(iter.Key())
+		hasPoint, hasRange := iter.HasPointAndRange()
+		if hasPoint {
+			fmt.Fprintf(&b, " =%s", iter.Value())
+		}
+		if hasRange {
+			start, end := iter.RangeBounds()
+			fmt.Fprintf(&b, " [%s,%s)", start, end)
+			for _, rk := range iter.RangeKeys() {
+				fmt.Fprintf(&b, " %s:%s", rk.Suffix, rk.Value)
+			}
+		}
+		b.WriteByte('\n')
+	}
+	require.NoError(t, iter.Error())
+	require.NoError(t, iter.Close())
+	return b.String()
+}
+
 // TestSharedObjectDeletePacing tests that we don't throttle shared object
 // deletes (see the DeletePacer.BaselineRate option).
 func TestSharedObjectDeletePacing(t *testing.T) {

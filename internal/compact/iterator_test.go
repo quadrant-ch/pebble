@@ -18,6 +18,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -369,4 +370,157 @@ func makeInputIters(
 	return base.NewFakeIter(base.DefaultComparer, points),
 		keyspan.NewIter(base.DefaultComparer.Compare, rangeDels),
 		keyspan.NewIter(base.DefaultComparer.Compare, rangeKeys)
+}
+
+// firstErrorIter makes First fail the way an input does when its first block
+// cannot be read: First returns nil and Error reports the failure, while Close
+// succeeds.
+type firstErrorIter struct {
+	base.InternalIterator
+
+	err    error
+	failed bool
+}
+
+func (i *firstErrorIter) First() *base.InternalKV {
+	i.failed = true
+	return nil
+}
+
+func (i *firstErrorIter) Error() error {
+	if i.failed {
+		return i.err
+	}
+	return i.InternalIterator.Error()
+}
+
+// firstErrorMetaIter is a firstErrorIter that also positions through the
+// metadata methods used by the compaction iterator.
+type firstErrorMetaIter struct {
+	firstErrorIter
+}
+
+var _ base.InternalIteratorWithKVMeta = (*firstErrorMetaIter)(nil)
+
+func (i *firstErrorMetaIter) FirstWithMeta() (*base.InternalKV, base.KVMeta) {
+	var meta base.KVMeta
+	return i.First(), meta
+}
+
+func (i *firstErrorMetaIter) NextWithMeta() (*base.InternalKV, base.KVMeta) {
+	var meta base.KVMeta
+	return i.Next(), meta
+}
+
+func (i *firstErrorMetaIter) SeekGEWithMeta(
+	key []byte, flags base.SeekGEFlags,
+) (*base.InternalKV, base.KVMeta) {
+	var meta base.KVMeta
+	return i.SeekGE(key, flags), meta
+}
+
+// inputErrorTestConfig returns the configuration of a compaction iterator
+// without snapshots that keeps all tombstones.
+func inputErrorTestConfig() IterConfig {
+	var cfg IterConfig
+	cfg.Comparer = base.DefaultComparer
+	cfg.Merge = base.DefaultMerger.Merge
+	cfg.TombstoneElision = NoTombstoneElision()
+	cfg.RangeKeyElision = NoTombstoneElision()
+	return cfg
+}
+
+// firstInputErrorCase is a case of TestIterFirstInputError.
+type firstInputErrorCase struct {
+	name string
+	// failPoints wraps the point iterator so that First fails.
+	failPoints bool
+	// meta makes the failing point iterator also implement
+	// base.InternalIteratorWithKVMeta.
+	meta bool
+	// withRangeDels and withRangeKeys add range deletion and range key inputs.
+	withRangeDels bool
+	withRangeKeys bool
+	// failRangeKeys makes First fail on the range key iterator.
+	failRangeKeys bool
+	// wantErr is the error the compaction must fail with, if any.
+	wantErr error
+}
+
+// TestIterFirstInputError checks that a failure to position an input iterator
+// in First fails the compaction iterator instead of making the input look
+// empty.
+func TestIterFirstInputError(t *testing.T) {
+	t.Parallel()
+	errPoint := errors.New("point read failed")
+	errRangeKey := keyspan.ErrInjected.Error()
+	testCases := []firstInputErrorCase{
+		{"control", false, false, true, true, false, nil},
+		{"points", true, false, false, false, false, errPoint},
+		{"points-meta", true, true, false, false, false, errPoint},
+		{"points-with-rangedels", true, false, true, false, false, errPoint},
+		{"points-with-rangekeys", true, false, false, true, false, errPoint},
+		{"rangekeys", false, false, false, true, true, errRangeKey},
+		{"rangekeys-with-rangedels", false, false, true, true, true, errRangeKey},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			testIterFirstInputError(t, tc, errPoint)
+		})
+	}
+}
+
+func testIterFirstInputError(t *testing.T, tc firstInputErrorCase, errPoint error) {
+	var pointIter base.InternalIterator = base.NewFakeIter(base.DefaultComparer, []base.InternalKV{
+		base.ParseInternalKV("a#2,SET:a2"),
+		base.ParseInternalKV("b#3,SET:b3"),
+	})
+	if tc.failPoints {
+		fi := firstErrorIter{InternalIterator: pointIter, err: errPoint, failed: false}
+		if tc.meta {
+			pointIter = &firstErrorMetaIter{firstErrorIter: fi}
+		} else {
+			pointIter = &fi
+		}
+	}
+	var rangeDelIter, rangeKeyIter keyspan.FragmentIterator
+	if tc.withRangeDels {
+		rangeDelIter = keyspan.NewIter(base.DefaultComparer.Compare, []keyspan.Span{
+			keyspan.ParseSpan("b-c:{(#1,RANGEDEL)}"),
+		})
+	}
+	if tc.withRangeKeys {
+		rangeKeyIter = keyspan.NewIter(base.DefaultComparer.Compare, []keyspan.Span{
+			keyspan.ParseSpan("a-c:{(#4,RANGEKEYSET,@5,v)}"),
+		})
+		if tc.failRangeKeys {
+			rangeKeyIter = keyspan.ParseAndAttachProbes(rangeKeyIter, io.Discard, "(If OpFirst ErrInjected noop)")
+		}
+	}
+	iter := NewIter(inputErrorTestConfig(), pointIter, rangeDelIter, rangeKeyIter)
+	// The compaction runner positions the iterator, and reports the iterator's
+	// error once there is nothing more to write.
+	var runnerCfg RunnerConfig
+	r := NewRunner(runnerCfg, iter)
+	if tc.wantErr == nil {
+		require.True(t, r.MoreDataToWrite())
+		require.NoError(t, iter.Error())
+		require.NoError(t, r.Finish().Err)
+		return
+	}
+	require.False(t, r.MoreDataToWrite())
+	require.ErrorIs(t, iter.Error(), tc.wantErr)
+	require.ErrorIs(t, r.Finish().Err, tc.wantErr)
+}
+
+// TestIterFirstEmptyInput checks that an input without keys or errors still
+// produces an empty compaction iterator.
+func TestIterFirstEmptyInput(t *testing.T) {
+	t.Parallel()
+	pointIter, rangeDelIter, rangeKeyIter := makeInputIters(nil, nil, nil)
+	iter := NewIter(inputErrorTestConfig(), pointIter, rangeDelIter, rangeKeyIter)
+	require.Nil(t, iter.First())
+	require.NoError(t, iter.Error())
+	require.NoError(t, iter.Close())
 }
