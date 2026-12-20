@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - main
+      - dev
       - crl-release-*
       - pebble-release-*
 
   pull_request:
     branches:
       - main
+      - dev
       - crl-release-*
       - pebble-release-*
 
