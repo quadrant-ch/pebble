@@ -28,11 +28,12 @@ func (d *DB) getInternal(key []byte, b *Batch, s *Snapshot) ([]byte, io.Closer, 
 	if err := d.closed.Load(); err != nil {
 		panic(err)
 	}
+	// Without a snapshot, leave the seqnum unset so that newIter loads it after
+	// pinning the read state. See the comment in newIter for why the order
+	// matters.
 	var seqNum base.SeqNum
 	if s != nil {
 		seqNum = s.seqNum
-	} else {
-		seqNum = d.mu.versions.visibleSeqNum.Load()
 	}
 	iter := d.newIter(
 		context.Background(),
