@@ -5,6 +5,11 @@
 package lsmview
 
 import (
+	"bytes"
+	"compress/zlib"
+	"encoding/base64"
+	"io"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -64,10 +69,29 @@ func TestGenerateURL(t *testing.T) {
 			"k", // 7
 		},
 	}
-	url, err := GenerateURL(d)
+	got, err := GenerateURL(d)
 	require.NoError(t, err)
 	expected := `
 https://raduberinde.github.io/lsmview/decode.html#eJyE0NFqgzAUxvH7PYX8r89FjLZjeYa9wZByXE9LMZ1Q3aAbvvuYkxRF8O6EhN-X7_wQ7ctiR3ibxsOHXo3Aq0PotY42XWptkUCO0F2-jZA7XwrdVWO0rj80difkQtTbOZ29cLReL2MCp7ZFqPVGNciD9Iks3ct-SRYLcjcjpzHTuv3ss_G_maca_gNmhfL1QkVK9865rULlZnoxL1cmvljh9wv-eZPfjeUqobH7-Ej_VorwjnBEMIQTwhmhoRqefgMAAP__SwKZFA==
 `
-	require.Equal(t, strings.TrimSpace(expected), url.String())
+	// Compressed output can change between Go releases, so compare the
+	// decoded data rather than the encoded fragment.
+	want, err := url.Parse(strings.TrimSpace(expected))
+	require.NoError(t, err)
+	require.Equal(t, decodeFragment(t, want.Fragment), decodeFragment(t, got.Fragment))
+	want.Fragment, got.Fragment = "", ""
+	require.Equal(t, want.String(), got.String())
+}
+
+// decodeFragment returns the JSON data encoded in a URL fragment.
+func decodeFragment(t *testing.T, fragment string) string {
+	t.Helper()
+	compressed, err := base64.URLEncoding.DecodeString(fragment)
+	require.NoError(t, err)
+	r, err := zlib.NewReader(bytes.NewReader(compressed))
+	require.NoError(t, err)
+	data, err := io.ReadAll(r)
+	require.NoError(t, err)
+	require.NoError(t, r.Close())
+	return string(data)
 }
