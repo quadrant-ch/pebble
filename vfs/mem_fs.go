@@ -833,6 +833,8 @@ func (f *memFile) Write(p []byte) (int, error) {
 		// Mutate the input buffer to flush out bugs in Pebble which expect the
 		// input buffer to be unmodified.
 		for i := range p {
+			//nolint:staticcheck // SA1023: vfs.File.Write may modify its input, unlike io.Writer.Write. This tests callers.
+			//lint:ignore SA1023 vfs.File.Write may modify its input. This tests callers.
 			p[i] ^= 0xff
 		}
 	}
