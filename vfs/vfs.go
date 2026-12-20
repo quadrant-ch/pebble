@@ -388,42 +388,41 @@ func Copy(fs FS, oldname, newname string) error {
 }
 
 // CopyAcrossFS copies the contents of oldname on srcFS to newname dstFS. If
-// newname exists, it will be overwritten.
+// newname exists, it will be overwritten. An error from writing, syncing or
+// closing the destination is returned, and the destination is closed on every
+// path. On error, newname may be left behind with partial contents.
 func CopyAcrossFS(srcFS FS, oldname string, dstFS FS, newname string) error {
 	src, err := srcFS.Open(oldname, SequentialReadsOption)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
-
-	dst, err := dstFS.Create(newname, WriteCategoryUnspecified)
-	if err != nil {
-		return err
-	}
-	defer dst.Close()
-
-	if _, err := io.Copy(dst, src); err != nil {
-		return err
-	}
-	return dst.Sync()
+	return copyToFile(src, dstFS, newname)
 }
 
 // LimitedCopy copies up to maxBytes from oldname to newname. If newname
-// exists, it will be overwritten.
+// exists, it will be overwritten. Errors are reported as by CopyAcrossFS.
 func LimitedCopy(fs FS, oldname, newname string, maxBytes int64) error {
 	src, err := fs.Open(oldname, SequentialReadsOption)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
+	return copyToFile(&io.LimitedReader{R: src, N: maxBytes}, fs, newname)
+}
 
+// copyToFile creates newname on fs, copies src into it and syncs it. The
+// destination is closed exactly once, and an error from closing it is returned
+// unless writing or syncing failed first.
+func copyToFile(src io.Reader, fs FS, newname string) (err error) {
 	dst, err := fs.Create(newname, WriteCategoryUnspecified)
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
-
-	if _, err := io.Copy(dst, &io.LimitedReader{R: src, N: maxBytes}); err != nil {
+	defer func() {
+		err = errors.CombineErrors(err, dst.Close())
+	}()
+	if _, err = io.Copy(dst, src); err != nil {
 		return err
 	}
 	return dst.Sync()

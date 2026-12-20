@@ -20,6 +20,8 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
+	"github.com/cockroachdb/errors"
+	"github.com/cockroachdb/errors/oserror"
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -785,5 +787,307 @@ func TestCheckpointBatchBeforeIngest(t *testing.T) {
 		require.NoError(t, err, "key %s", kv.k)
 		require.Equal(t, kv.v, string(val))
 		require.NoError(t, closer.Close())
+	}
+}
+
+var errCheckpointFault = errors.New("injected checkpoint fault")
+
+// checkpointFaultOp names a file operation that checkpointFaultFS fails.
+type checkpointFaultOp int
+
+const (
+	faultOpWrite checkpointFaultOp = iota
+	faultOpSync
+	faultOpClose
+)
+
+func (op checkpointFaultOp) String() string {
+	return [...]string{"write", "sync", "close"}[op]
+}
+
+// checkpointFault describes a fault for runCheckpointFault: files in the
+// failing checkpoint whose base name has the prefix or suffix file fail the
+// operation op, and RemoveAll also fails if failRemoveAll is set.
+type checkpointFault struct {
+	file          string
+	op            checkpointFaultOp
+	failRemoveAll bool
+}
+
+// checkpointFaultFS wraps an FS for checkpoint tests. Link always fails for a
+// destination under ckptDir, as a cross-device link would, so that Checkpoint
+// copies sstables instead of linking them. While armed, files under faultDir
+// fail as described by fault. Every handle for a path under ckptDir is tracked
+// so tests can check that each one is closed exactly once.
+type checkpointFaultFS struct {
+	vfs.FS
+
+	ckptDir  string
+	faultDir string
+	fault    checkpointFault
+	armed    atomic.Bool
+
+	mu      sync.Mutex
+	open    map[*checkpointFaultFile]string
+	closeN  map[*checkpointFaultFile]int
+	handles int
+}
+
+func newCheckpointFaultFS(
+	backend vfs.FS, ckptDir, faultDir string, fault checkpointFault,
+) *checkpointFaultFS {
+	fs := new(checkpointFaultFS)
+	fs.FS = backend
+	fs.ckptDir = ckptDir
+	fs.faultDir = faultDir
+	fs.fault = fault
+	fs.open = make(map[*checkpointFaultFile]string)
+	fs.closeN = make(map[*checkpointFaultFile]int)
+	return fs
+}
+
+func (fs *checkpointFaultFS) Create(name string, category vfs.DiskWriteCategory) (vfs.File, error) {
+	f, err := fs.FS.Create(name, category)
+	if err != nil {
+		return nil, err
+	}
+	return fs.wrap(f, name), nil
+}
+
+func (fs *checkpointFaultFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, error) {
+	f, err := fs.FS.Open(name, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return fs.wrap(f, name), nil
+}
+
+func (fs *checkpointFaultFS) OpenDir(name string) (vfs.File, error) {
+	f, err := fs.FS.OpenDir(name)
+	if err != nil {
+		return nil, err
+	}
+	return fs.wrap(f, name), nil
+}
+
+func (fs *checkpointFaultFS) Link(oldname, newname string) error {
+	if fs.underCkpt(newname) {
+		return errors.Newf("link %s %s: cross-device link", oldname, newname)
+	}
+	return fs.FS.Link(oldname, newname)
+}
+
+func (fs *checkpointFaultFS) RemoveAll(name string) error {
+	if fs.armed.Load() && fs.fault.failRemoveAll {
+		return errCheckpointFault
+	}
+	return fs.FS.RemoveAll(name)
+}
+
+func (fs *checkpointFaultFS) underCkpt(name string) bool {
+	return strings.HasPrefix(name, fs.ckptDir)
+}
+
+func (fs *checkpointFaultFS) failing(name string, op checkpointFaultOp) bool {
+	if !fs.armed.Load() || op != fs.fault.op || !strings.HasPrefix(name, fs.faultDir) {
+		return false
+	}
+	baseName := fs.PathBase(name)
+	return strings.HasPrefix(baseName, fs.fault.file) || strings.HasSuffix(baseName, fs.fault.file)
+}
+
+func (fs *checkpointFaultFS) wrap(f vfs.File, name string) vfs.File {
+	if !fs.underCkpt(name) {
+		return f
+	}
+	cf := &checkpointFaultFile{File: f, fs: fs, name: name}
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	fs.open[cf] = name
+	fs.handles++
+	return cf
+}
+
+// checkClosed fails the test unless every tracked handle was closed exactly
+// once, and resets the tracking.
+func (fs *checkpointFaultFS) checkClosed(t *testing.T) {
+	t.Helper()
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	require.Empty(t, fs.open, "checkpoint files left open")
+	require.Len(t, fs.closeN, fs.handles)
+	for f, n := range fs.closeN {
+		require.Equal(t, 1, n, "close count of %s", f.name)
+	}
+	fs.closeN = make(map[*checkpointFaultFile]int)
+	fs.handles = 0
+}
+
+type checkpointFaultFile struct {
+	vfs.File
+
+	fs   *checkpointFaultFS
+	name string
+}
+
+func (f *checkpointFaultFile) Write(p []byte) (int, error) {
+	if f.fs.failing(f.name, faultOpWrite) {
+		return 0, errCheckpointFault
+	}
+	return f.File.Write(p)
+}
+
+func (f *checkpointFaultFile) Sync() error {
+	if f.fs.failing(f.name, faultOpSync) {
+		return errCheckpointFault
+	}
+	return f.File.Sync()
+}
+
+func (f *checkpointFaultFile) SyncData() error {
+	if f.fs.failing(f.name, faultOpSync) {
+		return errCheckpointFault
+	}
+	return f.File.SyncData()
+}
+
+func (f *checkpointFaultFile) SyncTo(length int64) (bool, error) {
+	if f.fs.failing(f.name, faultOpSync) {
+		return false, errCheckpointFault
+	}
+	return f.File.SyncTo(length)
+}
+
+// Close closes the underlying file even when it reports an injected error, as
+// a real file whose close fails no longer holds a descriptor.
+func (f *checkpointFaultFile) Close() error {
+	f.fs.mu.Lock()
+	delete(f.fs.open, f)
+	f.fs.closeN[f]++
+	f.fs.mu.Unlock()
+	err := f.File.Close()
+	if f.fs.failing(f.name, faultOpClose) {
+		return errCheckpointFault
+	}
+	return err
+}
+
+// TestCheckpointDestinationFaults verifies that Checkpoint returns errors from
+// writing, syncing and closing files in the checkpoint directory, including
+// sstables copied because hard links fail. Repeated failures must close every
+// file they open and remove the incomplete checkpoint, an earlier checkpoint
+// must stay intact, and a retry after the fault clears must succeed.
+func TestCheckpointDestinationFaults(t *testing.T) {
+	t.Parallel()
+	files := []string{".sst", "MANIFEST-", ".log"}
+	ops := []checkpointFaultOp{faultOpWrite, faultOpSync, faultOpClose}
+	faults := make([]checkpointFault, 0, len(files)*len(ops))
+	for _, file := range files {
+		for _, op := range ops {
+			faults = append(faults, checkpointFault{file: file, op: op, failRemoveAll: false})
+		}
+	}
+
+	backends := map[string]func(t *testing.T) (vfs.FS, string){
+		"mem":  func(*testing.T) (vfs.FS, string) { return vfs.NewMem(), "" },
+		"disk": func(t *testing.T) (vfs.FS, string) { return vfs.Default, t.TempDir() },
+	}
+	for backendName, newBackend := range backends {
+		for _, fault := range faults {
+			name := fmt.Sprintf("%s/%s/%s", backendName, strings.Trim(fault.file, ".-"), fault.op)
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				backend, root := newBackend(t)
+				runCheckpointFault(t, backend, root, fault)
+			})
+		}
+	}
+}
+
+// TestCheckpointCleanupFailure verifies that Checkpoint reports a failure to
+// remove an incomplete checkpoint, since the directory it leaves behind must
+// not be used.
+func TestCheckpointCleanupFailure(t *testing.T) {
+	t.Parallel()
+	runCheckpointFault(t, vfs.NewMem(), "", checkpointFault{
+		file: ".sst", op: faultOpClose, failRemoveAll: true,
+	})
+}
+
+// runCheckpointFault checkpoints a DB on backend under root once, then fails
+// repeated checkpoints into another directory with fault, and finally retries
+// that checkpoint without the fault. Both checkpoints must hold every key.
+func runCheckpointFault(t *testing.T, backend vfs.FS, root string, fault checkpointFault) {
+	t.Helper()
+	const failures = 16
+	dbDir := backend.PathJoin(root, "db")
+	ckptDir := backend.PathJoin(root, "ckpt")
+	goodDir := backend.PathJoin(ckptDir, "good")
+	badDir := backend.PathJoin(ckptDir, "bad")
+	fs := newCheckpointFaultFS(backend, ckptDir, badDir, fault)
+
+	opts := new(Options)
+	opts.FS = fs
+	opts.DisableAutomaticCompactions = true
+	opts.Logger = testutils.Logger{T: t}
+	d, err := Open(dbDir, opts)
+	require.NoError(t, err)
+	defer func() {
+		if d != nil {
+			require.NoError(t, d.Close())
+		}
+	}()
+
+	// Flush some keys to sstables and leave the rest in the WAL.
+	want := make(map[string]string)
+	set := func(k, v string) {
+		require.NoError(t, d.Set([]byte(k), []byte(v), Sync))
+		want[k] = v
+	}
+	for i := range 10 {
+		set(fmt.Sprintf("flushed-%02d", i), fmt.Sprintf("value-%d", i))
+	}
+	require.NoError(t, d.Flush())
+	for i := range 10 {
+		set(fmt.Sprintf("unflushed-%02d", i), fmt.Sprintf("value-%d", i))
+	}
+
+	require.NoError(t, d.Checkpoint(goodDir, WithFlushedWAL()))
+	fs.checkClosed(t)
+
+	fs.armed.Store(true)
+	for range failures {
+		err := d.Checkpoint(badDir, WithFlushedWAL())
+		require.ErrorIs(t, err, errCheckpointFault)
+		fs.checkClosed(t)
+		_, statErr := backend.Stat(badDir)
+		if fault.failRemoveAll {
+			require.ErrorContains(t, err, "incomplete checkpoint")
+			require.NoError(t, statErr)
+			return
+		}
+		require.True(t, oserror.IsNotExist(statErr), "incomplete checkpoint left behind: %v", statErr)
+	}
+	fs.armed.Store(false)
+
+	require.NoError(t, d.Checkpoint(badDir, WithFlushedWAL()))
+	fs.checkClosed(t)
+	require.NoError(t, d.Close())
+	d = nil
+
+	for _, dir := range []string{goodDir, badDir} {
+		ckptOpts := new(Options)
+		ckptOpts.FS = backend
+		ckptOpts.ReadOnly = true
+		ckptOpts.Logger = testutils.Logger{T: t}
+		ckpt, err := Open(dir, ckptOpts)
+		require.NoError(t, err)
+		for k, v := range want {
+			got, closer, err := ckpt.Get([]byte(k))
+			require.NoError(t, err, "%s: key %s", dir, k)
+			require.Equal(t, v, string(got), "%s: key %s", dir, k)
+			require.NoError(t, closer.Close())
+		}
+		require.NoError(t, ckpt.Close())
 	}
 }

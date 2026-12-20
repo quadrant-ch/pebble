@@ -139,6 +139,11 @@ func mkdirAllAndSyncParents(fs vfs.FS, destDir string) (vfs.File, error) {
 // even if hard links are used, the space overhead for the checkpoint will
 // increase over time as the DB performs compactions.
 //
+// If Checkpoint returns an error, including one from writing, syncing or
+// closing a file in destDir, it removes destDir. Parent directories it created
+// are kept. If removing destDir fails, the returned error says so, and destDir
+// holds an incomplete checkpoint that must be discarded.
+//
 // Note that shared files in a checkpoint could get deleted if the DB is
 // restarted after a checkpoint operation, as the reference for the checkpoint
 // is only maintained in memory. This is okay as long as users of Checkpoint
@@ -291,8 +296,12 @@ func (d *DB) Checkpoint(
 			_ = dir.Close()
 		}
 		if ckErr != nil {
-			// Attempt to cleanup on error.
-			_ = fs.RemoveAll(destDir)
+			// Remove the partial checkpoint. If that fails, report it so the
+			// caller knows that destDir remains and must not be used.
+			if err := fs.RemoveAll(destDir); err != nil {
+				ckErr = errors.WithSecondaryError(errors.Wrapf(ckErr,
+					"incomplete checkpoint %q left behind, removing it failed: %v", destDir, err), err)
+			}
 		}
 	}()
 	dir, ckErr = mkdirAllAndSyncParents(fs, destDir)
@@ -569,7 +578,7 @@ func (d *DB) writeCheckpointManifest(
 	// copy.
 	// If some files are excluded from the checkpoint, also append a block that
 	// records those files as deleted.
-	if err := func() error {
+	if err := func() (err error) {
 		srcPath := base.MakeFilepath(fs, d.dirname, base.FileTypeManifest, manifestFileNum)
 		destPath := fs.PathJoin(destDirPath, fs.PathBase(srcPath))
 		src, err := fs.Open(srcPath, vfs.SequentialReadsOption)
@@ -582,7 +591,9 @@ func (d *DB) writeCheckpointManifest(
 		if err != nil {
 			return err
 		}
-		defer dst.Close()
+		defer func() {
+			err = errors.CombineErrors(err, dst.Close())
+		}()
 
 		// Copy all existing records. We need to copy at the record level in case we
 		// need to append another record with the excluded files (we cannot simply
