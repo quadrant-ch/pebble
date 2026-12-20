@@ -84,7 +84,7 @@ crossversion-meta *refs:
 stress-crossversion *refs:
     STRESS=1 ./scripts/run-crossversion-meta.sh "$@"
 
-test-s390x-qemu version="1.26":
+test-s390x-qemu version="1.27.5":
     qemu-s390x-static --version
     docker run --rm -v "$PWD:/pebble" -w /pebble --platform=linux/s390x golang:{{ quote(version) }} go test -tags "$TAGS slowbuild" -timeout 60m ./...
 

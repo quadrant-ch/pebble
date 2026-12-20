@@ -1,15 +1,15 @@
 module github.com/quadrant-ch/pebble/v2/internal/devtools
 
-go 1.25.3
+go 1.27.5
 
 require (
 	github.com/cockroachdb/cockroach v0.0.0-20250225003441-0fd08b1c5cc1
 	github.com/cockroachdb/crlfmt v0.0.0-20230505164321-461e8663b4b4
 	github.com/cockroachdb/errors v1.11.3
-	github.com/jordanlewis/gcassert v0.0.0-20260313214104-ad3fae17affe
+	github.com/jordanlewis/gcassert v0.0.0-20261203200647-9e07c9fa6a44
 	github.com/kisielk/errcheck v1.10.0
-	golang.org/x/tools v0.44.0
-	honnef.co/go/tools v0.7.0
+	golang.org/x/tools v0.51.0
+	honnef.co/go/tools v0.8.2
 )
 
 require (
@@ -25,8 +25,8 @@ require (
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/rogpeppe/go-internal v1.12.0 // indirect
 	golang.org/x/exp/typeparams v0.0.0-20231108232855-2478ac86f678 // indirect
-	golang.org/x/mod v0.35.0 // indirect
-	golang.org/x/sync v0.20.0 // indirect
-	golang.org/x/sys v0.43.0 // indirect
+	golang.org/x/mod v0.41.0 // indirect
+	golang.org/x/sync v0.23.0 // indirect
+	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/text v0.21.0 // indirect
 )

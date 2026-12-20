@@ -2,7 +2,7 @@
 
 [![Maintained by Quadrant.systems](https://img.shields.io/badge/maintained_by-Quadrant.systems-263449)](https://www.quadrant.systems)
 [![CI on dev](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml/badge.svg?branch=dev)](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml)
-[![Go 1.25.3](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go 1.27.5](https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License BSD 3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
 [![In development](https://img.shields.io/badge/status-in_development-orange)](#project-status)
 
@@ -138,7 +138,7 @@ func main() {
 }
 ```
 
-Run the example with Go 1.25.3 or later.
+Run the example with Go 1.27.5 or later.
 
 ```sh
 go mod tidy
@@ -215,7 +215,7 @@ results or data corruption.
 We prepare releases through pull requests from `dev` to `main`. The reference
 tag `upstream/v2.1.7` identifies the original compatibility baseline.
 
-On `dev`, use Go 1.26 to match CI and run `just` to list available recipes.
+On `dev`, use Go 1.27.5 to match CI and run `just` to list available recipes.
 
 ```sh
 just test

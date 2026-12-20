@@ -11,7 +11,8 @@ tracks upstream development in `cockroachdb/pebble`.
 
 ## Development
 
-Use Go 1.26 to match CI. Run `just` to list the available recipes.
+Use Go 1.27.5 to match CI and the module requirement. Run `just` to list the
+available recipes.
 
 | Task | Command |
 | --- | --- |

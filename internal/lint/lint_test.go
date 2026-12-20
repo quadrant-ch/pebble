@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"fmt"
 	"go/build"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -55,6 +56,26 @@ func installTool(t *testing.T, path string) {
 	}
 }
 
+// packageDir is a package import path and its source directory.
+type packageDir struct {
+	path string
+	dir  string
+}
+
+// importAllFiles reads the package in dir, including files excluded by build
+// constraints. It falls back to the current build configuration if the
+// constraints separate files into more than one package.
+func importAllFiles(dir string) (*build.Package, error) {
+	buildContext := build.Default
+	buildContext.UseAllFiles = true
+	importPkg, err := buildContext.ImportDir(dir, 0)
+	if _, ok := err.(*build.MultiplePackageError); ok {
+		buildContext.UseAllFiles = false
+		importPkg, err = buildContext.ImportDir(dir, 0)
+	}
+	return importPkg, err
+}
+
 func TestLint(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("lint checks skipped on Windows")
@@ -83,6 +104,22 @@ func TestLint(t *testing.T) {
 		}); err != nil {
 		require.NoError(t, err)
 	}
+
+	// Go 1.27 no longer resolves module import paths when UseAllFiles is set,
+	// so look up each package directory and import the directory itself.
+	var pkgDirs []packageDir
+	if err := stream.ForEach(
+		stream.Sequence(
+			dirCmd(t, pkg.Dir, "go", "list", "-f", "{{.ImportPath}} {{.Dir}}", "./..."),
+			ignoreGoMod(),
+		), func(s string) {
+			path, dir, ok := strings.Cut(s, " ")
+			require.True(t, ok, "unexpected go list output %q", s)
+			pkgDirs = append(pkgDirs, packageDir{path: path, dir: dir})
+		}); err != nil {
+		require.NoError(t, err)
+	}
+	require.Equal(t, len(pkgs), len(pkgDirs))
 
 	// TestGoVet is the fastest check that verifies that all files build, so we
 	// want to run it first (and not in parallel).
@@ -287,29 +324,22 @@ func TestLint(t *testing.T) {
 		grepBuf.WriteString(")$")
 
 		filter := stream.FilterFunc(func(arg stream.Arg) error {
-			for _, path := range pkgs {
-				buildContext := build.Default
-				buildContext.UseAllFiles = true
-				importPkg, err := buildContext.Import(path, pkg.Dir, 0)
-				if _, ok := err.(*build.MultiplePackageError); ok {
-					buildContext.UseAllFiles = false
-					importPkg, err = buildContext.Import(path, pkg.Dir, 0)
-				}
-
+			for _, p := range pkgDirs {
+				importPkg, err := importAllFiles(p.dir)
 				switch err.(type) {
 				case nil:
 					for _, s := range importPkg.Imports {
-						arg.Out <- importPkg.ImportPath + ": " + s
+						arg.Out <- p.path + ": " + s
 					}
 					for _, s := range importPkg.TestImports {
-						arg.Out <- importPkg.ImportPath + ": " + s
+						arg.Out <- p.path + ": " + s
 					}
 					for _, s := range importPkg.XTestImports {
-						arg.Out <- importPkg.ImportPath + ": " + s
+						arg.Out <- p.path + ": " + s
 					}
 				case *build.NoGoError:
 				default:
-					return errors.Wrapf(err, "error loading package %s", path)
+					return errors.Wrapf(err, "error loading package %s", p.path)
 				}
 			}
 			return nil
@@ -392,4 +422,30 @@ func lintIgnore(ignore string) stream.FilterFunc {
 		}
 		return nil
 	}
+}
+
+// TestImportAllFiles checks that the forbidden import check sees imports in
+// files that the current build configuration excludes.
+func TestImportAllFiles(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	write := func(name, contents string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(contents), 0o644))
+	}
+	write("a.go", "package a\n\nimport _ \"strings\"\n")
+	write("b.go", "//go:build pebble_lint_never\n\npackage a\n\nimport _ \"errors\"\n")
+	write("a_test.go", "package a_test\n\nimport _ \"pkg/errors\"\n")
+
+	importPkg, err := importAllFiles(dir)
+	require.NoError(t, err)
+	require.Equal(t, []string{"errors", "strings"}, importPkg.Imports)
+	require.Equal(t, []string{"pkg/errors"}, importPkg.XTestImports)
+
+	// Files that declare different packages under separate build constraints
+	// fall back to the current configuration.
+	write("c.go", "//go:build pebble_lint_never\n\npackage c\n\nimport _ \"bytes\"\n")
+	importPkg, err = importAllFiles(dir)
+	require.NoError(t, err)
+	require.Equal(t, []string{"strings"}, importPkg.Imports)
 }
