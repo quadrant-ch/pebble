@@ -979,7 +979,7 @@ func (f *checkpointFaultFile) Close() error {
 // must stay intact, and a retry after the fault clears must succeed.
 func TestCheckpointDestinationFaults(t *testing.T) {
 	t.Parallel()
-	files := []string{".sst", "MANIFEST-", ".log"}
+	files := []string{".sst", "MANIFEST-", "OPTIONS-", ".log"}
 	ops := []checkpointFaultOp{faultOpWrite, faultOpSync, faultOpClose}
 	faults := make([]checkpointFault, 0, len(files)*len(ops))
 	for _, file := range files {
