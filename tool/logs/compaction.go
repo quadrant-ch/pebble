@@ -24,6 +24,7 @@ import (
 
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
@@ -352,7 +353,7 @@ func (c compactionType) String() string {
 	case compactionTypeVirtualRewrite:
 		return "virtual-sst-rewrite"
 	default:
-		panic(errors.Newf("unknown compaction type: %s", c))
+		panic(errors.AssertionFailedf("unknown compaction type: %d", uint8(c)))
 	}
 }
 
@@ -1516,15 +1517,16 @@ func runCompactionLogs(cmd *cobra.Command, args []string) error {
 	// Aggregate the lines.
 	a := newAggregator(window, longRunningLimit, b.events, b.readAmps)
 	summaries := a.aggregate()
+	stdout := errprint.New(cmd.OutOrStdout())
 	for _, s := range summaries {
-		fmt.Printf("%s\n", s)
+		stdout.Printf("%s\n", s)
 	}
 
 	// After the summaries, print accumulated parsing errors to stderr.
 	for _, e := range b.errors {
 		fmt.Fprintf(os.Stderr, "-\n%s: %s\nError: %s\n", filepath.Base(e.path), e.line, e.err)
 	}
-	return nil
+	return errors.Wrap(stdout.Err(), "writing summaries")
 }
 
 // unHumanize performs the opposite of humanize.Bytes.Uint64 (e.g. "10B",
@@ -1532,7 +1534,7 @@ func runCompactionLogs(cmd *cobra.Command, args []string) error {
 // human-readable value into a raw number of bytes.
 func unHumanize(s string) uint64 {
 	if len(s) < 2 || (s[0] < '0' || s[0] > '9') {
-		panic(errors.Newf("invalid bytes value %q", s))
+		panic(errors.AssertionFailedf("invalid bytes value %q", s))
 	}
 	if s[len(s)-1] == 'B' {
 		s = s[:len(s)-1]
