@@ -695,18 +695,15 @@ func indexLayoutString(t *testing.T, r *Reader) string {
 		if twoLevelIndex {
 			b, err := r.readIndexBlock(context.Background(), block.NoReadEnv, noReadHandle, bh.Handle)
 			require.NoError(t, err)
-			defer b.Release()
 			iter2 := r.tableFormat.newIndexIter()
 			require.NoError(t, iter2.Init(r.Comparer, b.BlockData(), NoTransforms))
-			defer func() {
-				require.NoError(t, iter2.Close())
-			}()
-			require.NoError(t, err)
 			for valid := iter2.First(); valid; valid = iter2.Next() {
 				bh, err := iter2.BlockHandleWithProperties()
 				require.NoError(t, err)
 				fmt.Fprintf(&buf, "   %s: size %d\n", string(iter2.Separator()), bh.Length)
 			}
+			require.NoError(t, iter2.Close())
+			b.Release()
 		}
 	}
 	return buf.String()
