@@ -51,7 +51,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		db, err := Open("testdb", opts)
 		require.NoError(t, err, "failed to open database")
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 
 		// Check that identifier file exists in secondary directory.
 		identifierFile := mem.PathJoin("secondary", wal.StableIdentifierFilename)
@@ -59,7 +59,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		require.NoError(t, err)
 
 		// Read the identifier from the file.
-		defer failoverId.Close()
+		defer func() { _ = failoverId.Close() }()
 		data := make([]byte, 100)
 		n, err := failoverId.Read(data)
 		if err != nil && err != io.EOF {
@@ -84,7 +84,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		optionsF, err := mem.Open(optionsFile)
 		require.NoError(t, err, "failed to open OPTIONS file")
-		defer optionsF.Close()
+		defer func() { _ = optionsF.Close() }()
 
 		optionsData, err := io.ReadAll(optionsF)
 		require.NoError(t, err, "failed to read OPTIONS file")
@@ -150,7 +150,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		db, err := Open("testdb", opts)
 		require.NoError(t, err, "should succeed and adopt the existing identifier")
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 
 		// Verify that the OPTIONS file now contains the adopted identifier.
 		entries, err := mem.List("testdb")
@@ -166,7 +166,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		optionsF, err := mem.Open(optionsFile)
 		require.NoError(t, err, "failed to open OPTIONS file")
-		defer optionsF.Close()
+		defer func() { _ = optionsF.Close() }()
 
 		optionsData, err := io.ReadAll(optionsF)
 		require.NoError(t, err, "failed to read OPTIONS file")
@@ -201,7 +201,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		require.NoError(t, err)
 		data, err := io.ReadAll(f)
 		require.NoError(t, err)
-		f.Close()
+		require.NoError(t, f.Close())
 		generatedID := strings.TrimSpace(string(data))
 		require.NotEmpty(t, generatedID, "expected identifier to be generated")
 		t.Logf("generated identifier: %q", generatedID)
@@ -238,7 +238,7 @@ func writeTestIdentifier(fs vfs.FS, filename, identifier string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	_, err = io.WriteString(f, identifier)
 	if err != nil {

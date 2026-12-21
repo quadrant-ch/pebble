@@ -51,7 +51,7 @@ func TestMonotonicReads(t *testing.T) {
 		} else if err != nil {
 			return 0, err
 		}
-		defer closer.Close()
+		defer func() { _ = closer.Close() }()
 		return binary.BigEndian.Uint64(v), nil
 	}
 

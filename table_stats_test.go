@@ -103,7 +103,7 @@ func TestTableStats(t *testing.T) {
 			if err := runBatchDefineCmd(td, b); err != nil {
 				return err.Error()
 			}
-			b.Commit(nil)
+			require.NoError(t, b.Commit(nil))
 			return ""
 
 		case "flush":
@@ -265,7 +265,7 @@ func TestTableRangeDeletionIter(t *testing.T) {
 			if err != nil {
 				return errors.CombineErrors(err, readable.Close()).Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			iter, err := newCombinedDeletionKeyspanIter(context.Background(), cmp, r, m, sstable.NoReadEnv)
 			if err != nil {
 				return err.Error()

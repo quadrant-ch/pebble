@@ -298,7 +298,7 @@ func TestWriteStallEvents(t *testing.T) {
 				L0StopWritesThreshold:       2,
 			})
 			require.NoError(t, err)
-			defer d.Close()
+			defer func() { _ = d.Close() }()
 
 			for range flushCount {
 				require.NoError(t, d.Set([]byte("a"), nil, NoSync))
@@ -530,7 +530,7 @@ func TestLowDiskSpaceEvent(t *testing.T) {
 
 	d, err := Open("db", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	require.NoError(t, d.Set([]byte("a"), []byte("avalue"), nil))
 	require.NoError(t, d.Flush())
@@ -591,7 +591,7 @@ func TestSSTCorruptionEvent(t *testing.T) {
 			}
 
 			for i := range 100 {
-				d.Set(key(i), []byte(fmt.Sprintf("value-%05d", i)), nil)
+				require.NoError(t, d.Set(key(i), []byte(fmt.Sprintf("value-%05d", i)), nil))
 			}
 			require.NoError(t, d.Flush())
 			require.NoError(t, d.Compact(
@@ -637,7 +637,7 @@ func TestSSTCorruptionEvent(t *testing.T) {
 			require.Equal(t, base.UserKeyBoundsInclusive(key(0), key(99)), info.Bounds)
 			require.Equal(t, info, *infoInError)
 
-			d.Close()
+			require.NoError(t, d.Close())
 		})
 	}
 }
@@ -718,7 +718,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 			require.Equal(t, base.UserKeyBounds{}, info.Bounds)
 			require.Equal(t, info, *infoInError)
 
-			d.Close()
+			require.NoError(t, d.Close())
 		})
 	}
 }

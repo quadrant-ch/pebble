@@ -166,7 +166,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 			} else {
 				iter, _ = d.NewIter(nil)
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 
 			var b bytes.Buffer
 			for line := range crstrings.LinesSeq(td.Input) {
@@ -251,7 +251,7 @@ func TestSnapshotClosed(t *testing.T) {
 	require.NoError(t, snap.Close())
 	require.True(t, errors.Is(catch(func() { _ = snap.Close() }), ErrClosed))
 	require.True(t, errors.Is(catch(func() { _, _, _ = snap.Get(nil) }), ErrClosed))
-	require.True(t, errors.Is(catch(func() { snap.NewIter(nil) }), ErrClosed))
+	require.True(t, errors.Is(catch(func() { _, _ = snap.NewIter(nil) }), ErrClosed))
 
 	for _, fileOnly := range []bool{true, false} {
 		if !fileOnly {
@@ -435,7 +435,7 @@ func TestEFOSAndExciseRace(t *testing.T) {
 	}
 	d, err := Open("", o)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	require.NoError(t, d.Set([]byte("c"), nil, nil))
 	require.NoError(t, d.Flush())
 	require.NoError(t, d.Set([]byte("a"), nil, nil))

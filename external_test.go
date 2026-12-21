@@ -170,7 +170,7 @@ func BenchmarkPointLookupSeparatedValues(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
-					defer iter.Close()
+					defer func() { _ = iter.Close() }()
 					iter.SeekGE(keys[i%len(keys)])
 					if !iter.Valid() {
 						b.Fatal("no key found")

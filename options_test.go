@@ -433,7 +433,7 @@ func writeTestIdentifierToFile(fs vfs.FS, filename, identifier string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	_, err = io.WriteString(f, identifier)
 	if err != nil {

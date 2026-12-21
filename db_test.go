@@ -163,7 +163,7 @@ func TestBasicReads(t *testing.T) {
 					t.Fatalf("%s: Get(%q): got %q, want %q", tc.dirname, key, got, want)
 				}
 				if closer != nil {
-					closer.Close()
+					require.NoError(t, closer.Close())
 				}
 			}
 			err = d.Close()
@@ -200,11 +200,11 @@ func TestBasicWrites(t *testing.T) {
 		return d.Delete([]byte(k), nil)
 	}
 	set1 := func(k, v string) error {
-		batch.Set([]byte(k), []byte(v), nil)
+		require.NoError(t, batch.Set([]byte(k), []byte(v), nil))
 		return nil
 	}
 	del1 := func(k string) error {
-		batch.Delete([]byte(k), nil)
+		require.NoError(t, batch.Delete([]byte(k), nil))
 		return nil
 	}
 	set, del := set0, del0
@@ -303,7 +303,7 @@ func TestBasicWrites(t *testing.T) {
 				fail = true
 			}
 			if closer != nil {
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 		}
 		if fail {
@@ -359,7 +359,7 @@ func TestRandomWrites(t *testing.T) {
 				}
 			} else {
 				got = len(v)
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 			if got != wants[k] {
 				t.Errorf("i=%d, k=%d: got %d, want %d", i, k, got, wants[k])
@@ -495,7 +495,7 @@ func TestGetMerge(t *testing.T) {
 		if expected != string(val) {
 			t.Fatalf("expected %s, but got %s", expected, val)
 		}
-		closer.Close()
+		require.NoError(t, closer.Close())
 	}
 
 	const val = "1"
@@ -1201,7 +1201,7 @@ func TestUnremovableSingleDelete(t *testing.T) {
 
 	require.NoError(t, d.Set(key, valFirst, nil))
 	ss := d.NewSnapshot()
-	defer ss.Close()
+	defer func() { _ = ss.Close() }()
 	require.NoError(t, d.SingleDelete(key, nil))
 	require.NoError(t, d.Set(key, valSecond, nil))
 	require.NoError(t, d.Flush())
@@ -1251,7 +1251,7 @@ func TestIterLeak(t *testing.T) {
 						} else {
 							t.Log(err.Error())
 						}
-						iter.Close()
+						require.NoError(t, iter.Close())
 					}
 					fc.Unref()
 				})
@@ -1304,7 +1304,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 							require.NoError(t, iter1.Close())
 							require.NoError(t, d1.Close())
 						} else {
-							defer iter1.Close()
+							defer func() { _ = iter1.Close() }()
 							if err := d1.Close(); err == nil {
 								t.Fatalf("expected failure, but found success")
 							} else if !strings.HasPrefix(err.Error(), "leaked iterators:") {
@@ -1322,7 +1322,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 							require.NoError(t, iter2.Close())
 							require.NoError(t, d2.Close())
 						} else {
-							defer iter2.Close()
+							defer func() { _ = iter2.Close() }()
 							if err := d2.Close(); err == nil {
 								t.Fatalf("expected failure, but found success")
 							} else if !strings.HasPrefix(err.Error(), "leaked iterators:") {
@@ -1344,7 +1344,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 						// might not panic, depending on whether there was a file involved.
 						func() {
 							defer func() {
-								recover()
+								_ = recover()
 							}()
 							fc.Unref()
 						}()
@@ -1645,7 +1645,7 @@ func TestRollManifest(t *testing.T) {
 	// adds 9 files in edits. We still need 6 more files in edits based on the
 	// last snapshot. But the current version has only 9 L0 files and 1 L6 file,
 	// for a total of 10 files. So 1 flush should push us over that threshold.
-	d.Compact(context.Background(), []byte("c"), []byte("d"), false)
+	require.NoError(t, d.Compact(context.Background(), []byte("c"), []byte("d"), false))
 	lastSnapshotCount, editsSinceSnapshotCount = sizeRolloverState()
 	require.EqualValues(t, 16, lastSnapshotCount)
 	require.EqualValues(t, 10, editsSinceSnapshotCount)
@@ -1780,10 +1780,10 @@ func TestDBApplyBatchNilDB(t *testing.T) {
 	require.NoError(t, err)
 
 	b1 := &Batch{}
-	b1.Set([]byte("test"), nil, nil)
+	require.NoError(t, b1.Set([]byte("test"), nil, nil))
 
 	b2 := &Batch{}
-	b2.Apply(b1, nil)
+	require.NoError(t, b2.Apply(b1, nil))
 	if b2.memTableSize != 0 {
 		t.Fatalf("expected memTableSize to not be set")
 	}
@@ -1813,7 +1813,7 @@ func TestDBApplyBatchMismatch(t *testing.T) {
 		}()
 
 		b := srcDB.NewBatch()
-		b.Set([]byte("test"), nil, nil)
+		require.NoError(t, b.Set([]byte("test"), nil, nil))
 		return applyDB.Apply(b, nil)
 	}()
 	if err == nil || !strings.Contains(err.Error(), "pebble: batch db mismatch:") {
@@ -2081,7 +2081,7 @@ func TestTracing(t *testing.T) {
 	var db *DB
 	defer func() {
 		if db != nil {
-			db.Close()
+			require.NoError(t, db.Close())
 		}
 	}()
 	cache := NewCache(0)
@@ -2094,7 +2094,7 @@ func TestTracing(t *testing.T) {
 		switch td.Cmd {
 		case "build":
 			if db != nil {
-				db.Close()
+				require.NoError(t, db.Close())
 			}
 			db = testutils.CheckErr(Open("", &Options{
 				FS:              vfs.NewMem(),
@@ -2114,7 +2114,7 @@ func TestTracing(t *testing.T) {
 				v, closer, err := db.Get([]byte(key))
 				require.NoError(t, err)
 				fmt.Fprintf(buf, "%s:%s\n", key, v)
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 
 		case "iter":
@@ -2125,7 +2125,7 @@ func TestTracing(t *testing.T) {
 
 		case "snapshot-iter":
 			snap := db.NewSnapshot()
-			defer snap.Close()
+			defer func() { _ = snap.Close() }()
 			iter, _ := snap.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
@@ -2133,7 +2133,7 @@ func TestTracing(t *testing.T) {
 
 		case "indexed-batch-iter":
 			b := db.NewIndexedBatch()
-			defer b.Close()
+			defer func() { _ = b.Close() }()
 			iter, _ := b.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
@@ -2514,7 +2514,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []byte("ThisShouldNotBeDeleted"), val)
 		if closer != nil {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -2659,7 +2659,7 @@ func verifyGet(t *testing.T, r Reader, key, expected []byte) {
 	if !bytes.Equal(expected, val) {
 		t.Fatalf("expected %s, but got %s", expected, val)
 	}
-	closer.Close()
+	require.NoError(t, closer.Close())
 }
 
 func verifyGetNotFound(t *testing.T, r Reader, key []byte) {
@@ -2801,7 +2801,7 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	}
 	d, err := Open("", o)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	value := make([]byte, 1<<20)
 	for i := range value {
 		value[i] = byte(rand.Uint32())
@@ -3200,7 +3200,7 @@ func TestLoadBlockSema(t *testing.T) {
 		Logger:        testutils.Logger{T: t},
 	}))
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	key := func(i, j int) []byte {
 		return []byte(fmt.Sprintf("%02d/%02d", i, j))
@@ -3223,7 +3223,7 @@ func TestLoadBlockSema(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []byte("value"), val)
 		if closer != nil {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 	}
 
@@ -3242,7 +3242,9 @@ func TestLoadBlockSema(t *testing.T) {
 						require.NoError(t, err)
 						require.Equal(t, []byte("value"), val)
 						if closer != nil {
-							closer.Close()
+							if err := closer.Close(); err != nil {
+								t.Error(err)
+							}
 						}
 						runtime.Gosched()
 					}

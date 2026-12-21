@@ -84,7 +84,7 @@ func TestMergingIterSeek(t *testing.T) {
 			var stats base.InternalIteratorStats
 			iter := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
 				func(a []byte) int { return len(a) }, iters...)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		default:
@@ -145,7 +145,7 @@ func TestMergingIterNextPrev(t *testing.T) {
 					var stats base.InternalIteratorStats
 					iter := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
 						func(a []byte) int { return len(a) }, iters...)
-					defer iter.Close()
+					defer func() { _ = iter.Close() }()
 					return itertest.RunInternalIterCmd(t, d, iter)
 
 				default:
@@ -171,7 +171,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 	readers := make(map[base.TableNum]*sstable.Reader)
 	defer func() {
 		for _, r := range readers {
-			r.Close()
+			require.NoError(t, r.Close())
 		}
 	}()
 	parser := itertest.NewParser()
@@ -333,7 +333,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 			}
 			miter := &mergingIter{}
 			miter.init(nil /* opts */, &stats, cmp, func(a []byte) int { return len(a) }, levelIters...)
-			defer miter.Close()
+			defer func() { _ = miter.Close() }()
 			miter.forceEnableSeekOpt = true
 			// Exercise SetContext for fun
 			// (https://github.com/cockroachdb/pebble/pull/3037 caused a SIGSEGV due
@@ -387,7 +387,9 @@ func buildMergingIterTables(
 		ikey.UserKey = key
 		j := rand.IntN(len(writers))
 		w := writers[j]
-		w.Add(ikey, nil, false /* forceObsolete */, base.KVMeta{})
+		if err := w.Add(ikey, nil, false /* forceObsolete */, base.KVMeta{}); err != nil {
+			b.Fatal(err)
+		}
 	}
 
 	for _, w := range writers {
@@ -454,7 +456,9 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 							for range b.N {
 								m.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 							}
-							m.Close()
+							if err := m.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -496,7 +500,9 @@ func BenchmarkMergingIterNext(b *testing.B) {
 								}
 								_ = kv
 							}
-							m.Close()
+							if err := m.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -538,7 +544,9 @@ func BenchmarkMergingIterPrev(b *testing.B) {
 								}
 								_ = kv
 							}
-							m.Close()
+							if err := m.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -723,7 +731,7 @@ func buildMergingIter(readers [][]*sstable.Reader, levelSlices []manifest.LevelS
 			}
 			rdIter, err := readers[levelIndex][file.TableNum].NewRawRangeDelIter(context.Background(), sstable.NoFragmentTransforms, iio.readEnv)
 			if err != nil {
-				iter.Close()
+				_ = iter.Close()
 				return iterSet{}, err
 			}
 			return iterSet{point: iter, rangeDeletion: rdIter}, err
@@ -773,10 +781,14 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 						k = m.Next()
 					}
 				}
-				m.Close()
+				if err := m.Close(); err != nil {
+					b.Fatal(err)
+				}
 				for i := range readers {
 					for j := range readers[i] {
-						readers[i][j].Close()
+						if err := readers[i][j].Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})
@@ -821,13 +833,17 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 						m.SeekPrefixGE(keys[pos], keys[pos], flags)
 					}
 					b.StopTimer()
-					m.Close()
+					if err := m.Close(); err != nil {
+						b.Fatal(err)
+					}
 				})
 		}
 	}
 	for i := range readers {
 		for j := range readers[i] {
-			readers[i][j].Close()
+			if err := readers[i][j].Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	}
 }
@@ -856,10 +872,14 @@ func BenchmarkMergingIterSeekAndNextWithDominantL6AndLongKey(b *testing.B) {
 						k = m.Next()
 					}
 				}
-				m.Close()
+				if err := m.Close(); err != nil {
+					b.Fatal(err)
+				}
 				for i := range readers {
 					for j := range readers[i] {
-						readers[i][j].Close()
+						if err := readers[i][j].Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})

@@ -153,7 +153,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 				buf.WriteString(x.K.String())
 				buf.WriteString("\n")
 			}
-			iter.Close()
+			require.NoError(t, iter.Close())
 			return buf.String()
 		case "rangekeyIter":
 			iter := flushable.newRangeKeyIter(nil)

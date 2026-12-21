@@ -109,7 +109,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 	var readers []*sstable.Reader
 	defer func() {
 		for _, r := range readers {
-			r.Close()
+			require.NoError(t, r.Close())
 		}
 	}()
 

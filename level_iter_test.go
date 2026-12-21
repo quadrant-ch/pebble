@@ -100,7 +100,7 @@ func TestLevelIter(t *testing.T) {
 			}
 
 			iter := newLevelIter(context.Background(), opts, testkeys.Comparer, newIters, files.Iter(), manifest.Level(level), internalIterOpts{})
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			// Fake up the range deletion initialization.
 			iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
 				if rangeDelIter != nil {
@@ -222,7 +222,7 @@ func (lt *levelIterTest) newIters(
 func (lt *levelIterTest) runClear() string {
 	lt.mem = vfs.NewMem()
 	for _, r := range lt.readers {
-		r.Close()
+		_ = r.Close()
 	}
 	lt.readers = nil
 	lt.metas = nil
@@ -378,7 +378,7 @@ func TestLevelIterBoundaries(t *testing.T) {
 			}
 			if !save {
 				defer func() {
-					iter.Close()
+					require.NoError(t, iter.Close())
 					iter = nil
 				}()
 			}
@@ -506,7 +506,7 @@ func TestLevelIterSeek(t *testing.T) {
 			iter := &levelIterTestIter{levelIter: &levelIter{}}
 			iter.init(context.Background(), IterOptions{}, testkeys.Comparer, lt.newIters, slice.Iter(),
 				manifest.Level(level), internalIterOpts{readEnv: sstable.ReadEnv{Block: block.ReadEnv{Stats: &stats}}})
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
 				if iter.rangeDelIter != nil {
 					iter.rangeDelIter.Close()
@@ -628,7 +628,9 @@ func BenchmarkLevelIterSeekGE(b *testing.B) {
 							for range b.N {
 								l.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -683,7 +685,9 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 									kv = l.Next()
 								}
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -740,7 +744,9 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 						l.SeekPrefixGE(keys[pos], keys[pos], flags)
 					}
 					b.StopTimer()
-					l.Close()
+					if err := l.Close(); err != nil {
+						b.Fatal(err)
+					}
 				})
 		}
 	}
@@ -775,7 +781,9 @@ func BenchmarkLevelIterNext(b *testing.B) {
 								}
 								_ = kv
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -811,7 +819,9 @@ func BenchmarkLevelIterPrev(b *testing.B) {
 								}
 								_ = kv
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})

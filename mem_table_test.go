@@ -32,7 +32,7 @@ import (
 // not contain the key.
 func (m *memTable) get(key []byte) (value []byte, err error) {
 	it := m.skl.NewIter(m.split, nil, nil)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 	kv := it.SeekGE(key, base.SeekGEFlagsNone)
 	if kv == nil {
 		return nil, ErrNotFound
@@ -98,11 +98,11 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("1.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Add some key/value pairs.
-	m.set(ikey("cherry"), []byte("red"))
-	m.set(ikey("peach"), []byte("yellow"))
-	m.set(ikey("grape"), []byte("red"))
-	m.set(ikey("grape"), []byte("green"))
-	m.set(ikey("plum"), []byte("purple"))
+	require.NoError(t, m.set(ikey("cherry"), []byte("red")))
+	require.NoError(t, m.set(ikey("peach"), []byte("yellow")))
+	require.NoError(t, m.set(ikey("grape"), []byte("red")))
+	require.ErrorIs(t, m.set(ikey("grape"), []byte("green")), arenaskl.ErrRecordExists)
+	require.NoError(t, m.set(ikey("plum"), []byte("purple")))
 	if got, want := m.count(), 4; got != want {
 		t.Fatalf("2.count: got %v, want %v", got, want)
 	}
@@ -146,7 +146,7 @@ func TestMemTableCount(t *testing.T) {
 		if j := m.count(); j != i {
 			t.Fatalf("count: got %d, want %d", j, i)
 		}
-		m.set(InternalKey{UserKey: []byte{byte(i)}}, nil)
+		require.NoError(t, m.set(InternalKey{UserKey: []byte{byte(i)}}, nil))
 	}
 }
 
@@ -158,7 +158,7 @@ func TestMemTableEmpty(t *testing.T) {
 		t.Errorf("got !empty, want empty")
 	}
 	// Add one key/value pair with an empty key and empty value.
-	m.set(InternalKey{}, nil)
+	require.NoError(t, m.set(InternalKey{}, nil))
 	if m.empty() {
 		t.Errorf("got empty, want !empty")
 	}
@@ -174,7 +174,7 @@ func TestMemTable1000Entries(t *testing.T) {
 	for i := range N {
 		k := ikey(strconv.Itoa(i))
 		v := []byte(strings.Repeat("x", i))
-		m0.set(k, v)
+		require.NoError(t, m0.set(k, v))
 	}
 	// Check the DB count.
 	if got, want := m0.count(), 1000; got != want {
@@ -277,7 +277,7 @@ func TestMemTableIter(t *testing.T) {
 					}
 				}
 				iter := mem.newIter(&options)
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				return itertest.RunInternalIterCmd(t, d, iter)
 
 			default:
@@ -323,7 +323,7 @@ func TestMemTableDeleteRange(t *testing.T) {
 				scanKeyspanIterator(&buf, iter)
 			} else {
 				iter := mem.newIter(nil)
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				scanInternalIter(&buf, iter)
 			}
 			return buf.String()
@@ -354,10 +354,14 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 			end := ([]byte)(fmt.Sprintf("%03d", i+1))
 			for j := range 100 {
 				b := newBatch(nil)
-				b.DeleteRange(start, end, nil)
+				if err := b.DeleteRange(start, end, nil); err != nil {
+					return err
+				}
 				n := seqNum.Add(1) - 1
 				require.NoError(t, m.apply(b, n))
-				b.Close()
+				if err := b.Close(); err != nil {
+					return err
+				}
 
 				var count int
 				it := m.newRangeDelIter(nil)
@@ -395,10 +399,10 @@ func TestMemTableReserved(t *testing.T) {
 	// arena.
 	require.Equal(t, m.reserved, m.skl.Arena().Size())
 	b := newBatch(nil)
-	b.Set([]byte("blueberry"), []byte("pie"), nil)
+	require.NoError(t, b.Set([]byte("blueberry"), []byte("pie"), nil))
 	require.NotEqual(t, 0, int(b.memTableSize))
 	prevReserved := m.reserved
-	m.prepare(b)
+	require.NoError(t, m.prepare(b))
 	require.Equal(t, int(m.reserved), int(b.memTableSize)+int(prevReserved))
 }
 

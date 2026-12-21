@@ -70,7 +70,7 @@ func TestOpenSharedFileCache(t *testing.T) {
 	if err != nil {
 		t.Errorf("d0 Open: %s", err.Error())
 	}
-	defer d0.Close()
+	defer func() { _ = d0.Close() }()
 
 	d1, err := Open("", testingRandomized(t, &Options{
 		FS:        vfs.NewMem(),
@@ -80,7 +80,7 @@ func TestOpenSharedFileCache(t *testing.T) {
 	if err != nil {
 		t.Errorf("d1 Open: %s", err.Error())
 	}
-	defer d1.Close()
+	defer func() { _ = d1.Close() }()
 
 	// Make sure that the Open function is using the passed in file cache
 	// when the FileCache option is set.
@@ -347,7 +347,7 @@ func TestOpenRecovery(t *testing.T) {
 
 	mkOpts := func(td *datadriven.TestData) *Options {
 		opts := &Options{FS: vfs.NewMem(), Logger: testutils.Logger{T: t}}
-		parseDBOptionsArgs(opts, td.CmdArgs)
+		require.NoError(t, parseDBOptionsArgs(opts, td.CmdArgs))
 		return opts
 	}
 	var d *DB
@@ -500,7 +500,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 		walRecoveryDir := t.TempDir()
 		recoveryLock, err := base.LockDirectory(walRecoveryDir, vfs.Default)
 		require.NoError(t, err)
-		defer recoveryLock.Close()
+		defer func() { _ = recoveryLock.Close() }()
 		walRecoveryDirs := []wal.Dir{
 			{FS: vfs.Default, Dirname: t.TempDir()},
 			{Lock: recoveryLock, FS: vfs.Default, Dirname: walRecoveryDir},
@@ -723,7 +723,7 @@ func testOpenCloseOpenClose(t *testing.T, fs vfs.FS, root string) {
 							continue
 						}
 						got = append([]byte(nil), got...)
-						closer.Close()
+						require.NoError(t, closer.Close())
 					}
 					err = d1.Close()
 					if err != nil {
@@ -942,7 +942,7 @@ func TestOpenReadOnly(t *testing.T) {
 		require.NoError(t, func() error {
 			_, closer, err := d.Get([]byte("test"))
 			if closer != nil {
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 			return err
 		}())
@@ -1089,7 +1089,7 @@ func TestWALReplaySequenceNumBug(t *testing.T) {
 
 	// This write should go the mutable memtable after the large batch in the
 	// memtable queue.
-	d.Set([]byte("1"), nil, nil)
+	require.NoError(t, d.Set([]byte("1"), nil, nil))
 
 	d.mu.Lock()
 	d.mu.compact.flushing = false
@@ -1122,7 +1122,7 @@ func TestWALReplaySequenceNumBug(t *testing.T) {
 	require.NoError(t, err)
 	val, c, _ := d.Get([]byte("1"))
 	require.Equal(t, []byte{}, val)
-	c.Close()
+	require.NoError(t, c.Close())
 	require.NoError(t, d.Close())
 }
 
@@ -1198,7 +1198,7 @@ func TestTwoWALReplayCorrupt(t *testing.T) {
 	// easily.
 	dir, err := os.MkdirTemp("", "wal-replay")
 	require.NoError(t, err)
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 
 	d, err := Open(dir, testingRandomized(t, &Options{
 		MemTableStopWritesThreshold: 4,
@@ -1438,9 +1438,11 @@ func TestOpenWALReplayReadOnlySeqNums(t *testing.T) {
 	d.mu.Unlock()
 
 	require.NoError(t, d.Set([]byte("b"), nil, nil))
-	d.AsyncFlush()
+	_, err = d.AsyncFlush()
+	require.NoError(t, err)
 	require.NoError(t, d.Set([]byte("c"), nil, nil))
-	d.AsyncFlush()
+	_, err = d.AsyncFlush()
+	require.NoError(t, err)
 	require.NoError(t, d.Set([]byte("e"), nil, nil))
 
 	// Manually compact some of the key space so that the latest `logSeqNum` is
@@ -1498,17 +1500,17 @@ func TestOpenWALReplayMemtableGrowth(t *testing.T) {
 	func() {
 		db, err := Open("", opts)
 		require.NoError(t, err)
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 		b := db.NewBatch()
-		defer b.Close()
+		defer func() { _ = b.Close() }()
 		key := make([]byte, 8)
 		val := make([]byte, 16*1024*1024)
-		b.Set(key, val, nil)
+		require.NoError(t, b.Set(key, val, nil))
 		require.NoError(t, db.Apply(b, Sync))
 	}()
 	db, err := Open("", opts)
 	require.NoError(t, err)
-	db.Close()
+	require.NoError(t, db.Close())
 }
 
 // TestPeek runs data-driven tests of Peek.
@@ -1732,11 +1734,11 @@ func TestCheckConsistency(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const dir = "./test"
 	mem := vfs.NewMem()
-	mem.MkdirAll(dir, 0755)
+	require.NoError(t, mem.MkdirAll(dir, 0755))
 
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, dir))
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 
 	parseMeta := func(s string) (*manifest.TableMetadata, error) {
 		if len(s) == 0 {
@@ -1832,7 +1834,7 @@ func TestCheckConsistency(t *testing.T) {
 					if err != nil {
 						return err.Error()
 					}
-					f.Close()
+					require.NoError(t, f.Close())
 				}
 				return ""
 
@@ -1856,7 +1858,7 @@ func TestOpenRatchetsNextFileNum(t *testing.T) {
 	})
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	d.SetCreatorID(1)
+	require.NoError(t, d.SetCreatorID(1))
 
 	require.NoError(t, d.Set([]byte("foo"), []byte("value"), nil))
 	require.NoError(t, d.Set([]byte("bar"), []byte("value"), nil))

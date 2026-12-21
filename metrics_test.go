@@ -360,7 +360,7 @@ func TestMetrics(t *testing.T) {
 			if err := runBatchDefineCmd(td, b); err != nil {
 				return err.Error()
 			}
-			b.Commit(nil)
+			require.NoError(t, b.Commit(nil))
 			return ""
 
 		case "build":
@@ -677,7 +677,7 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 		MemTableSize: 1 << 20, /* 20 KiB */
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	stopCh := make(chan struct{})
 

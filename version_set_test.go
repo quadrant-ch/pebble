@@ -294,7 +294,7 @@ func TestVersionSetCheckpoint(t *testing.T) {
 		v, closer, err := d.Get([]byte(k))
 		require.NoError(t, err)
 		require.Equal(t, expected, string(v))
-		closer.Close()
+		require.NoError(t, closer.Close())
 	}
 	checkValue("a", "b")
 	checkValue("c", "d")
@@ -338,7 +338,7 @@ func TestVersionSetSeqNums(t *testing.T) {
 	require.NoError(t, d.Close())
 	d, err = Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	d.TestOnlyWaitForCleaning()
 
 	// Check that the current manifest has the correct LastSeqNum, equalling the
@@ -349,7 +349,7 @@ func TestVersionSetSeqNums(t *testing.T) {
 	func() {
 		manifestFile, err := fs.Open(desc.ManifestFilename)
 		require.NoError(t, err)
-		defer manifestFile.Close()
+		defer func() { _ = manifestFile.Close() }()
 		rr := record.NewReader(manifestFile, 0 /* logNum */)
 		var lastSeqNum base.SeqNum
 		for {
@@ -455,7 +455,7 @@ type formatAbbreviatedKey []byte
 // Format implements the [fmt.Formatter] interface.
 func (p formatAbbreviatedKey) Format(s fmt.State, c rune) {
 	formattedStr := fmt.Sprint(testkeys.Comparer.FormatKey(p))
-	s.Write(abbreviateLargeKey(unsafe.Slice(unsafe.StringData(formattedStr), len(formattedStr))))
+	_, _ = s.Write(abbreviateLargeKey(unsafe.Slice(unsafe.StringData(formattedStr), len(formattedStr))))
 }
 
 // parseLargeKey parses a key from a string, allowing for repetition of

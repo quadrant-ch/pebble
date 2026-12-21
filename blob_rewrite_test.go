@@ -60,7 +60,7 @@ func TestBlobRewrite(t *testing.T) {
 	st.Local.FS = fs
 	objStore, err := objstorageprovider.Open(st)
 	require.NoError(t, err)
-	defer objStore.Close()
+	defer func() { _ = objStore.Close() }()
 
 	initRawWriter := func() {
 		if tw != nil {
@@ -196,7 +196,7 @@ func TestBlobRewrite(t *testing.T) {
 					sstable.ReaderOptions{},
 					func(base.ObjectInfo, error) error { return nil },
 				)
-				defer mockFC.Close()
+				defer func() { _ = mockFC.Close() }()
 				var sstables []*manifest.TableMetadata
 				for _, sstFileNum := range sstableFileNums {
 					sst := &manifest.TableMetadata{
@@ -352,7 +352,7 @@ func TestBlobRewriteRandomized(t *testing.T) {
 	ch := c.NewHandle()
 	defer ch.Close()
 	fch := fc.newHandle(ch, objStore, base.NoopLoggerAndTracer{}, sstable.ReaderOptions{}, nil)
-	defer fch.Close()
+	defer func() { _ = fch.Close() }()
 	var bufferPool block.BufferPool
 	bufferPool.Init(4, block.ForBlobFileRewrite)
 	defer bufferPool.Release()

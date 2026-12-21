@@ -423,7 +423,9 @@ func BenchmarkCommitPipeline(b *testing.B) {
 						for pb.Next() {
 							batch := newBatch(nil)
 							binary.BigEndian.PutUint64(buf, rng.Uint64())
-							batch.Set(buf, buf, nil)
+							if err := batch.Set(buf, buf, nil); err != nil {
+								b.Fatal(err)
+							}
 							if err := p.Commit(batch, true /* sync */, noSyncWait); err != nil {
 								b.Fatal(err)
 							}
@@ -432,7 +434,9 @@ func BenchmarkCommitPipeline(b *testing.B) {
 									b.Fatal(err)
 								}
 							}
-							batch.Close()
+							if err := batch.Close(); err != nil {
+								b.Fatal(err)
+							}
 						}
 					})
 				})

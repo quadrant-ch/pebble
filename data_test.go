@@ -67,7 +67,7 @@ func runGetCmd(t testing.TB, td *datadriven.TestData, d *DB) string {
 			fmt.Fprintf(&buf, "%s: %s\n", data, err)
 		} else {
 			fmt.Fprintf(&buf, "%s:%s\n", data, v)
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 	}
 	return buf.String()
@@ -77,7 +77,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 	if closeIter {
 		defer func() {
 			if iter != nil {
-				iter.Close()
+				_ = iter.Close()
 			}
 		}()
 	}
@@ -1386,7 +1386,7 @@ func runSSTablePropertiesCmd(t *testing.T, td *datadriven.TestData, d *DB) strin
 	if err != nil {
 		return errors.CombineErrors(err, readable.Close()).Error()
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	props, err := r.ReadPropertiesBlock(context.Background(), nil /* buffer pool */)
 	if err != nil {
@@ -1430,7 +1430,7 @@ func runLayoutCmd(t *testing.T, td *datadriven.TestData, d *DB) string {
 	if err != nil {
 		return errors.CombineErrors(err, readable.Close()).Error()
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	l, err := r.Layout()
 	if err != nil {
 		return err.Error()

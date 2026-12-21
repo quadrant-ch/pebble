@@ -546,7 +546,7 @@ func TestCheckpointManyFiles(t *testing.T) {
 
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	mkKey := func(x int) []byte {
 		return []byte(fmt.Sprintf("key%06d", x))
@@ -669,7 +669,7 @@ func TestCheckpointFlushableIngest(t *testing.T) {
 	val, closer, err := d2.Get([]byte("b"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("ingested"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 }
 
 // TestCheckpointBatchBeforeIngest verifies that Checkpoint flushes buffered WAL

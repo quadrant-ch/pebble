@@ -148,7 +148,7 @@ func TestIterHistories(t *testing.T) {
 			}
 		}
 
-		defer cleanup()
+		defer func() { require.NoError(t, cleanup()) }()
 
 		datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
 			buf.Reset()
@@ -330,7 +330,7 @@ func TestIterHistories(t *testing.T) {
 			case "commit":
 				name := pluckStringCmdArg(td, "batch")
 				b := batches[name]
-				defer b.Close()
+				defer func() { _ = b.Close() }()
 				count := b.Count()
 				require.NoError(t, d.Apply(b, nil))
 				delete(batches, name)
@@ -455,7 +455,7 @@ func TestIterHistories(t *testing.T) {
 					&IterOptions{KeyTypes: IterKeyTypeRangesOnly},
 				)
 				func() {
-					defer iter.Close()
+					defer func() { _ = iter.Close() }()
 					for iter.First(); iter.Valid(); iter.Next() {
 						start, end := iter.RangeBounds()
 						fmt.Fprintf(&buf, "[%s, %s)\n", start, end)

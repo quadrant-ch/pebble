@@ -137,7 +137,7 @@ func TestFlushDelay(t *testing.T) {
 				op := b.DeleteRangeDeferred(1, 1)
 				op.Key[0] = 'a'
 				op.Value[0] = 'z'
-				op.Finish()
+				require.NoError(t, op.Finish())
 				require.NoError(t, b.Commit(nil))
 			},
 			func() {
@@ -288,7 +288,7 @@ func TestRangeDelCompactionTruncation(t *testing.T) {
 			Logger:             testutils.Logger{T: t},
 		})
 		require.NoError(t, err)
-		defer d.Close()
+		defer func() { _ = d.Close() }()
 
 		d.mu.Lock()
 		d.mu.versions.dynamicBaseLevel = false
@@ -311,7 +311,7 @@ func TestRangeDelCompactionTruncation(t *testing.T) {
 
 		require.NoError(t, d.Set([]byte("a"), bytes.Repeat([]byte("b"), 100), nil))
 		snap1 := d.NewSnapshot()
-		defer snap1.Close()
+		defer func() { _ = snap1.Close() }()
 		// Flush so that each version of "a" ends up in its own L0 table. If we
 		// allowed both versions in the same L0 table, compaction could trivially
 		// move the single L0 table to L1.
@@ -319,7 +319,7 @@ func TestRangeDelCompactionTruncation(t *testing.T) {
 		require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("c"), 100), nil))
 
 		snap2 := d.NewSnapshot()
-		defer snap2.Close()
+		defer func() { _ = snap2.Close() }()
 		require.NoError(t, d.DeleteRange([]byte("a"), []byte("d"), nil))
 
 		// Compact to produce the L1 tables.
@@ -356,12 +356,12 @@ L2:
 		if _, closer, err := d.Get([]byte("b")); err != nil {
 			t.Fatalf("expected success, but found %v", err)
 		} else {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 
 		keys := func() string {
 			iter, _ := d.NewIter(nil)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf bytes.Buffer
 			var sep string
 			for iter.First(); iter.Valid(); iter.Next() {
@@ -395,7 +395,7 @@ L3:
 		if _, closer, err := d.Get([]byte("b")); err != nil {
 			t.Errorf("expected success, but found %v", err)
 		} else {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 
 		if expected, actual := `b c`, keys(); expected != actual {
@@ -436,7 +436,7 @@ func TestRangeDelCompactionTruncation2(t *testing.T) {
 		Logger:     testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	lsm := func() string {
 		d.mu.Lock()
@@ -455,14 +455,14 @@ func TestRangeDelCompactionTruncation2(t *testing.T) {
 
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("b"), 100), nil))
 	snap1 := d.NewSnapshot()
-	defer snap1.Close()
+	defer func() { _ = snap1.Close() }()
 	// Flush so that each version of "b" ends up in its own L0 table. If we
 	// allowed both versions in the same L0 table, compaction could trivially
 	// move the single L0 table to L1.
 	require.NoError(t, d.Flush())
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("c"), 100), nil))
 	snap2 := d.NewSnapshot()
-	defer snap2.Close()
+	defer func() { _ = snap2.Close() }()
 	require.NoError(t, d.DeleteRange([]byte("a"), []byte("d"), nil))
 
 	require.NoError(t, d.Compact(context.Background(), []byte("b"), []byte("b\x00"), false))
@@ -499,7 +499,7 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 		Logger:     testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	d.mu.Lock()
 	d.mu.versions.dynamicBaseLevel = false
@@ -522,7 +522,7 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("b"), 100), nil))
 	snap1 := d.NewSnapshot()
-	defer snap1.Close()
+	defer func() { _ = snap1.Close() }()
 
 	// Flush so that each version of "b" ends up in its own L0 table. If we
 	// allowed both versions in the same L0 table, compaction could trivially
@@ -530,11 +530,11 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 	require.NoError(t, d.Flush())
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("c"), 100), nil))
 	snap2 := d.NewSnapshot()
-	defer snap2.Close()
+	defer func() { _ = snap2.Close() }()
 
 	require.NoError(t, d.DeleteRange([]byte("a"), []byte("d"), nil))
 	snap3 := d.NewSnapshot()
-	defer snap3.Close()
+	defer func() { _ = snap3.Close() }()
 
 	if _, _, err := d.Get([]byte("b")); err != ErrNotFound {
 		t.Fatalf("expected not found, but found %v", err)
@@ -623,7 +623,7 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 	if err != nil {
 		b.Fatal(err)
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	makeKey := func(i int) []byte {
 		return []byte(fmt.Sprintf("%09d", i))

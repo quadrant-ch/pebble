@@ -223,7 +223,7 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer objProvider.Close()
+	defer func() { _ = objProvider.Close() }()
 
 	for i := range fileCacheTestNumTables {
 		w, _, err := objProvider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(i), objstorage.CreateOptions{})
@@ -446,10 +446,10 @@ func TestVirtualReadsWiring(t *testing.T) {
 	for i, x := 0, iter.First(); x; i, x = i+1, iter.Next() {
 		require.Equal(t, []byte{expected[i]}, iter.Value())
 	}
-	iter.Close()
+	require.NoError(t, iter.Close())
 
 	// We don't defer this Close in case we get a panic while holding d.mu.
-	d.Close()
+	require.NoError(t, d.Close())
 }
 
 // The file cache shouldn't be usable after all the dbs close.
@@ -1097,7 +1097,7 @@ func TestSharedFileCacheIterLeak(t *testing.T) {
 	// FileCache, and when the FileCache closes, it will detect that there was a
 	// leaked iterator.
 	require.Panics(t, func() {
-		h3.Close()
+		_ = h3.Close()
 	})
 	require.NoError(t, iters.Point().Close())
 }
@@ -1279,7 +1279,7 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	obj := &objstorage.MemObj{}
 	tw := sstable.NewWriter(obj, sstable.WriterOptions{TableFormat: sstable.TableFormatPebblev2})
-	tw.Set([]byte("a"), nil)
+	require.NoError(t, tw.Set([]byte("a"), nil))
 	require.NoError(t, tw.Close())
 	buf := obj.Data()
 	// Bad magic number.
@@ -1291,7 +1291,7 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(fs, ""))
 	require.NoError(t, err)
 	w, _, err := objProvider.Create(context.Background(), base.FileTypeTable, testFileNum, objstorage.CreateOptions{})
-	w.Write(buf)
+	require.NoError(t, w.Write(buf))
 	require.NoError(t, w.Finish())
 
 	fcs := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
@@ -1303,7 +1303,7 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	opts.EnsureDefaults()
 	c := opts.FileCache.newHandle(fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
 	require.NoError(t, err)
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 
 	m := &manifest.TableMetadata{TableNum: testFileNum}
 	m.InitPhysicalBacking()
@@ -1430,7 +1430,7 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 	mem := vfs.NewMem()
 	objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, ""))
 	require.NoError(b, err)
-	defer objProvider.Close()
+	defer func() { _ = objProvider.Close() }()
 
 	makeTable := func(dfn base.DiskFileNum) {
 		require.NoError(b, err)
@@ -1451,7 +1451,7 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 	}
 	opts.EnsureDefaults()
 	h := fcs.fileCache.newHandle(fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
-	defer h.Close()
+	defer func() { _ = h.Close() }()
 
 	makeTable(1)
 

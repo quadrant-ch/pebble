@@ -110,7 +110,7 @@ func testExternalIteratorInitError(
 		if err != nil {
 			require.Contains(t, err.Error(), "flaky file")
 		} else {
-			it.Close()
+			_ = it.Close()
 		}
 	}
 }
@@ -180,7 +180,7 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 
 							it, err := NewExternalIter(opts, iterOpts, files)
 							require.NoError(b, err)
-							defer it.Close()
+							defer func() { _ = it.Close() }()
 
 							k := 0
 							for valid := it.First(); valid; valid = it.NextPrefix() {

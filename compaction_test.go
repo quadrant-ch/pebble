@@ -619,7 +619,7 @@ func TestAutomaticFlush(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%v", err)
 		}
-		defer provider.Close()
+		defer func() { _ = provider.Close() }()
 		for _, levelMetadata := range v.Levels {
 			for meta := range levelMetadata.All() {
 				if meta.Virtual {
@@ -627,7 +627,7 @@ func TestAutomaticFlush(t *testing.T) {
 				}
 				err := func() error {
 					fetcher, blobContext := sstable.LoadValBlobContext(&v.BlobFiles, d.fileCache, &meta.BlobReferences)
-					defer fetcher.Close()
+					defer func() { _ = fetcher.Close() }()
 
 					f, err := provider.OpenForReading(context.Background(), base.FileTypeTable, meta.TableBacking.DiskFileNum, objstorage.OpenOptions{})
 					if err != nil {
@@ -638,7 +638,7 @@ func TestAutomaticFlush(t *testing.T) {
 						err = errors.CombineErrors(err, f.Close())
 						return errors.WithStack(err)
 					}
-					defer r.Close()
+					defer func() { _ = r.Close() }()
 					iter, err := r.NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, blobContext)
 					if err != nil {
 						return errors.WithStack(err)
@@ -1304,8 +1304,8 @@ func runCompactionTest(
 			// Wait until the manual compaction is queued.
 			err := try(100*time.Microsecond, 20*time.Second, func() error {
 				select {
-				case <-ch:
-					td.Fatalf(t, "manual compaction did not block for ongoing\n%s", s)
+				case err := <-ch:
+					td.Fatalf(t, "manual compaction did not block for ongoing: %v\n%s", err, s)
 				default:
 				}
 
@@ -1322,8 +1322,8 @@ func runCompactionTest(
 
 			// Make sure the manual compaction doesn't complete.
 			select {
-			case <-ch:
-				td.Fatalf(t, "manual compaction did not block for ongoing\n%s", s)
+			case err := <-ch:
+				td.Fatalf(t, "manual compaction did not block for ongoing: %v\n%s", err, s)
 			case <-time.After(10 * time.Millisecond):
 			}
 
@@ -2691,7 +2691,7 @@ func TestCompactionInvalidBounds(t *testing.T) {
 	opts.WithFSDefaults()
 	db, err := Open("", testingRandomized(t, opts))
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	require.NoError(t, db.Compact(context.Background(), []byte("a"), []byte("b"), false))
 	require.Error(t, db.Compact(context.Background(), []byte("a"), []byte("a"), false))
 	require.Error(t, db.Compact(context.Background(), []byte("b"), []byte("a"), false))
@@ -3026,7 +3026,7 @@ func TestCompactionValueBlockReadError(t *testing.T) {
 	require.Equal(t, l6Tables, d.Metrics().Levels[6].Tables.Count)
 	v, closer, err := snap.Get([]byte("a"))
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	require.Equal(t, oldValue, string(v))
 }
 
@@ -3284,7 +3284,7 @@ func TestSharedObjectDeletePacing(t *testing.T) {
 	case <-done:
 	}
 	require.NoError(t, err)
-	d.Close()
+	require.NoError(t, d.Close())
 }
 
 // WriteErrorInjector is an errorfs.Injector that, while enabled, fails file
@@ -3650,7 +3650,7 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	// Create a file with high tombstone density.
 	meta := &manifest.TableMetadata{
@@ -3753,7 +3753,7 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	// Create a file with high tombstone density in L4.
 	metaL4 := &manifest.TableMetadata{
@@ -3838,7 +3838,7 @@ func TestTombstoneDensityCompactionMoveOptimization_GrandparentOverlapTooLarge(t
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	// File in L4 with high tombstone density.
 	metaL4 := &manifest.TableMetadata{
@@ -3908,7 +3908,7 @@ func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *tes
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	meta := &manifest.TableMetadata{
 		TableNum: 1,
@@ -3961,7 +3961,7 @@ func TestTombstoneDensityCompactionMoveOptimization_InvalidStats(t *testing.T) {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	meta := &manifest.TableMetadata{
 		TableNum: 1,

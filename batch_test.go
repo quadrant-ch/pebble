@@ -154,31 +154,31 @@ func testBatch(t *testing.T, size int) {
 			d := b.SetDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindMerge:
 			d := b.MergeDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindDelete:
 			d := b.DeleteDeferred(len(key))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindDeleteSized:
 			d := b.DeleteSizedDeferred(len(tc.key), tc.valueInt)
 			copy(d.Key, key)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindSingleDelete:
 			d := b.SingleDeleteDeferred(len(key))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindRangeDelete:
 			d := b.DeleteRangeDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindLogData:
 			_ = b.LogData([]byte(tc.key), nil)
 		case InternalKeyKindIngestSST:
@@ -187,7 +187,7 @@ func testBatch(t *testing.T, size int) {
 			d := b.RangeKeyDeleteDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		}
 	}
 	verifyTestCases(b, testCases, false /* indexedKindsOnly */)
@@ -202,7 +202,7 @@ func testBatch(t *testing.T, size int) {
 		}
 		key := []byte(tc.key)
 		value := []byte(tc.value)
-		b.AddInternalKey(&InternalKey{UserKey: key, Trailer: base.MakeTrailer(0, tc.kind)}, value, nil)
+		require.NoError(t, b.AddInternalKey(&InternalKey{UserKey: key, Trailer: base.MakeTrailer(0, tc.kind)}, value, nil))
 	}
 	verifyTestCases(b, testCases, true /* indexedKindsOnly */)
 }
@@ -221,7 +221,7 @@ func TestBatchPreAlloc(t *testing.T) {
 	}
 	for _, c := range cases {
 		b := newBatchWithSize(nil, c.size)
-		b.Set([]byte{0x1}, []byte{0x2}, nil)
+		require.NoError(t, b.Set([]byte{0x1}, []byte{0x2}, nil))
 		if cap(b.data) < c.exp {
 			t.Errorf("Unexpected memory space, required: %d+, got: %d", c.exp, cap(b.data))
 		}
@@ -432,7 +432,7 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	ib := newIndexedBatch(d, DefaultComparer)
 	iter, _ := ib.NewIter(nil)
 	require.False(t, iter.First())
@@ -460,7 +460,7 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	var batches []*Batch
 	options := &WriteOptions{Sync: true}
 	for i := range 10000 {
@@ -472,12 +472,12 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 		val, closer, err := db.Get([]byte(str))
 		require.NoError(t, err)
 		require.Equal(t, str, string(val))
-		closer.Close()
+		require.NoError(t, closer.Close())
 		batches = append(batches, b)
 	}
 	for _, b := range batches {
 		require.NoError(t, b.SyncWait())
-		b.Close()
+		require.NoError(t, b.Close())
 	}
 }
 
@@ -489,7 +489,7 @@ func TestBatchReset(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	key := "test-key"
 	value := "test-value"
 	b := db.NewBatch()
@@ -497,7 +497,7 @@ func TestBatchReset(t *testing.T) {
 	dd := b.DeleteRangeDeferred(len(key), len(value))
 	copy(dd.Key, key)
 	copy(dd.Value, value)
-	dd.Finish()
+	require.NoError(t, dd.Finish())
 
 	require.NoError(t, b.RangeKeySet([]byte(key), []byte(value), []byte(value), []byte(value), nil))
 
@@ -547,11 +547,11 @@ func TestBatchReset(t *testing.T) {
 	require.Equal(t, &expected, b)
 
 	// Reset batch can be used to write and commit a new record.
-	b.Set([]byte(key), []byte(value), nil)
+	require.NoError(t, b.Set([]byte(key), []byte(value), nil))
 	require.NoError(t, db.Apply(b, nil))
 	v, closer, err := db.Get([]byte(key))
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	require.Equal(t, v, []byte(value))
 }
 
@@ -564,7 +564,7 @@ func TestBatchReuse(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	var buf bytes.Buffer
 	batches := map[string]*Batch{}
@@ -597,11 +597,11 @@ func TestBatchReuse(t *testing.T) {
 					}
 				case fields.Index(1) == "Set":
 					// Command of the form: b1.Set("foo", "bar").
-					batches[fields.Index(0).Str()].Set(
+					require.NoError(t, batches[fields.Index(0).Str()].Set(
 						fields.Index(2).Bytes(),
 						fields.Index(3).Bytes(),
 						nil,
-					)
+					))
 					fmt.Fprintln(&buf, l)
 				case fields.Index(1) == "lifecycle":
 					// Command of the form: b1.lifecycle.
@@ -647,7 +647,7 @@ func TestIndexedBatchReset(t *testing.T) {
 	indexCount := func(sl *batchskl.Skiplist) int {
 		count := 0
 		iter := sl.NewIter(nil, nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		for k := iter.First(); k != nil; k = iter.Next() {
 			count++
 		}
@@ -658,14 +658,14 @@ func TestIndexedBatchReset(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	b := newIndexedBatch(db, DefaultComparer)
 	start := "start-key"
 	end := "end-key"
 	key := "test-key"
 	value := "test-value"
-	b.DeleteRange([]byte(start), []byte(end), nil)
-	b.Set([]byte(key), []byte(value), nil)
+	require.NoError(t, b.DeleteRange([]byte(start), []byte(end), nil))
+	require.NoError(t, b.Set([]byte(key), []byte(value), nil))
 	require.NoError(t, b.
 		RangeKeySet([]byte(start), []byte(end), []byte("suffix"), []byte(value), nil))
 	require.NotNil(t, b.rangeKeyIndex)
@@ -681,13 +681,13 @@ func TestIndexedBatchReset(t *testing.T) {
 
 	count := func(ib *Batch) int {
 		iter, _ := ib.NewIter(nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		iter2, err := iter.Clone(CloneOptions{})
 		require.NoError(t, err)
-		defer iter2.Close()
+		defer func() { _ = iter2.Close() }()
 		iter3, err := ib.NewBatchOnlyIter(context.Background(), nil)
 		require.NoError(t, err)
-		defer iter3.Close()
+		defer func() { _ = iter3.Close() }()
 		var count [3]int
 		for i, it := range []*Iterator{iter, iter2, iter3} {
 			for it.First(); it.Valid(); it.Next() {
@@ -700,13 +700,13 @@ func TestIndexedBatchReset(t *testing.T) {
 	}
 	contains := func(ib *Batch, key, value string) bool {
 		iter, _ := ib.NewIter(nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		iter2, err := iter.Clone(CloneOptions{})
 		require.NoError(t, err)
-		defer iter2.Close()
+		defer func() { _ = iter2.Close() }()
 		iter3, err := ib.NewBatchOnlyIter(context.Background(), nil)
 		require.NoError(t, err)
-		defer iter3.Close()
+		defer func() { _ = iter3.Close() }()
 		var found [3]bool
 		for i, it := range []*Iterator{iter, iter2, iter3} {
 			for it.First(); it.Valid(); it.Next() {
@@ -721,13 +721,13 @@ func TestIndexedBatchReset(t *testing.T) {
 		return found[0]
 	}
 	// Set a key and check whether the key-value pair is visible.
-	b.Set([]byte(key), []byte(value), nil)
+	require.NoError(t, b.Set([]byte(key), []byte(value), nil))
 	require.Equal(t, 1, indexCount(b.index))
 	require.Equal(t, 1, count(b))
 	require.True(t, contains(b, key, value))
 
 	// Use range delete to delete the above inserted key-value pair.
-	b.DeleteRange([]byte(key), []byte(value), nil)
+	require.NoError(t, b.DeleteRange([]byte(key), []byte(value), nil))
 	require.NotNil(t, b.rangeDelIndex)
 	require.Equal(t, 1, indexCount(b.rangeDelIndex))
 	require.Equal(t, 0, count(b))
@@ -746,7 +746,7 @@ func TestIndexedBatchMutation(t *testing.T) {
 	}
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer func() { d.Close() }()
+	defer func() { require.NoError(t, d.Close()) }()
 
 	b := newIndexedBatch(d, DefaultComparer)
 	iters := map[string]*Iterator{}
@@ -856,7 +856,7 @@ func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	}
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	require.NoError(t, d.Set([]byte("foo"), []byte("foo"), nil))
 
@@ -864,7 +864,7 @@ func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	b := newIndexedBatch(d, DefaultComparer)
 	iterOpts := IterOptions{KeyTypes: IterKeyTypePointsAndRanges}
 	iter, _ := b.NewIter(&iterOpts)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	// Mutate the database's committed state.
 	mut := newBatch(d)
@@ -954,7 +954,7 @@ func TestBatchIncrement(t *testing.T) {
 		var buf [batchrepr.HeaderLen]byte
 		binary.LittleEndian.PutUint32(buf[8:12], tc)
 		var b Batch
-		b.SetRepr(buf[:])
+		require.NoError(t, b.SetRepr(buf[:]))
 		b.count++
 		want := tc + 1
 		h, ok := batchrepr.ReadHeader(b.Repr())
@@ -975,7 +975,7 @@ func TestBatchIncrement(t *testing.T) {
 		var buf [batchrepr.HeaderLen]byte
 		binary.LittleEndian.PutUint32(buf[8:12], 0xffffffff)
 		var b Batch
-		b.SetRepr(buf[:])
+		require.NoError(t, b.SetRepr(buf[:]))
 		b.count++
 		b.Repr()
 		return nil
@@ -1052,7 +1052,7 @@ func TestBatchGet(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
-			defer d.Close()
+			defer func() { _ = d.Close() }()
 			var b *Batch
 
 			datadriven.RunTest(t, "testdata/batch_get", func(t *testing.T, td *datadriven.TestData) string {
@@ -1072,7 +1072,7 @@ func TestBatchGet(t *testing.T) {
 					switch c.method {
 					case "apply":
 						tmp := d.NewIndexedBatch()
-						tmp.Apply(b, nil)
+						require.NoError(t, tmp.Apply(b, nil))
 						b = tmp
 					}
 					return ""
@@ -1092,7 +1092,7 @@ func TestBatchGet(t *testing.T) {
 					if err != nil {
 						return err.Error()
 					}
-					defer closer.Close()
+					defer func() { _ = closer.Close() }()
 					return string(v)
 
 				default:
@@ -1154,7 +1154,7 @@ func TestBatchIter(t *testing.T) {
 							}
 						}
 						iter := b.newInternalIter(&options)
-						defer iter.Close()
+						defer func() { _ = iter.Close() }()
 						return itertest.RunInternalIterCmd(t, d, iter)
 
 					default:
@@ -1189,7 +1189,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Next stops at prefix boundary", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Next(), "a@2")
 		requireKey(t, iter.Next(), "a@1")
@@ -1198,20 +1198,20 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("no matching prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("c"), []byte("c"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("seek past matching suffixes", func(t *testing.T) {
 		// testkeys reverse-suffix ordering: the first key >= "a@0" is b@2.
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("SeekGE clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 		requireKey(t, iter.SeekGE([]byte("b@2"), base.SeekGEFlagsNone), "b@2")
 		requireKey(t, iter.Next(), "b@1")
@@ -1222,7 +1222,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 		// SeekGE saw a non-nil i.prefix during its TrySeekUsingNext path, an
 		// inner Next() could short-circuit on prefix mismatch.
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekPrefixGE([]byte("b"), []byte("b@2"),
 			base.SeekGEFlagsNone.EnableTrySeekUsingNext()), "b@2")
@@ -1230,7 +1230,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("First clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.First(), "a@3")
 		requireKey(t, iter.Next(), "a@2")
@@ -1242,21 +1242,21 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Last clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Last(), "b@1")
 	})
 
 	t.Run("SeekLT clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekLT([]byte("c"), base.SeekLTFlagsNone), "b@1")
 	})
 
 	t.Run("SetBounds clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		iter.SetBounds(nil, nil)
 		requireKey(t, iter.SeekGE([]byte("a"), base.SeekGEFlagsNone), "a@3")
@@ -1277,7 +1277,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 		require.NoError(t, b.Set([]byte("b@1"), []byte("v"), nil))
 
 		iter := b.newInternalIter(nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		iter.snapshot = snap
 
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@2")
@@ -1336,7 +1336,7 @@ func TestBatchRangeOps(t *testing.T) {
 				defer fragmentIter.Close()
 			default:
 				internalIter = b.newInternalIter(nil)
-				defer internalIter.Close()
+				defer func() { _ = internalIter.Close() }()
 			}
 
 			var buf bytes.Buffer
@@ -1407,7 +1407,7 @@ func TestFlushableBatchIter(t *testing.T) {
 
 		case "iter":
 			iter := b.newIter(nil)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		default:
@@ -1439,7 +1439,7 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Next stops at prefix boundary", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Next(), "a@2")
 		requireKey(t, iter.Next(), "a@1")
@@ -1448,19 +1448,19 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("no matching prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("c"), []byte("c"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("seek past matching suffixes", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("SeekGE clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 		requireKey(t, iter.SeekGE([]byte("b@2"), base.SeekGEFlagsNone), "b@2")
 		requireKey(t, iter.Next(), "b@1")
@@ -1468,7 +1468,7 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("SeekPrefixGE with TrySeekUsingNext crosses prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekPrefixGE([]byte("b"), []byte("b@2"),
 			base.SeekGEFlagsNone.EnableTrySeekUsingNext()), "b@2")
@@ -1476,7 +1476,7 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("First clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.First(), "a@3")
 		requireKey(t, iter.Next(), "a@2")
@@ -1488,21 +1488,21 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Last clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Last(), "b@1")
 	})
 
 	t.Run("SeekLT clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekLT([]byte("c"), base.SeekLTFlagsNone), "b@1")
 	})
 
 	t.Run("SetBounds clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		iter.SetBounds(nil, nil)
 		requireKey(t, iter.SeekGE([]byte("a"), base.SeekGEFlagsNone), "a@3")
@@ -1568,7 +1568,7 @@ func TestFlushableBatch(t *testing.T) {
 			}
 
 			iter := b.newIter(&opts)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		case "dump":
@@ -1584,7 +1584,7 @@ func TestFlushableBatch(t *testing.T) {
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
 				fmt.Fprintf(&buf, "%s:%s\n", kv.K, kv.InPlaceValue())
 			}
-			iter.Close()
+			require.NoError(t, iter.Close())
 
 			if rangeDelIter := b.newRangeDelIter(nil); rangeDelIter != nil {
 				scanKeyspanIterator(&buf, rangeDelIter)
@@ -1639,7 +1639,7 @@ func TestFlushableBatchDeleteRange(t *testing.T) {
 				scanKeyspanIterator(&buf, fi)
 			} else {
 				ii := fb.newIter(nil)
-				defer ii.Close()
+				defer func() { _ = ii.Close() }()
 				scanInternalIter(&buf, ii)
 			}
 			return buf.String()
@@ -1686,9 +1686,9 @@ func TestBatchCommitStats(t *testing.T) {
 			Logger: testutils.Logger{T: t},
 		})
 		require.NoError(t, err)
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 		b := db.NewBatch()
-		defer b.Close()
+		defer func() { _ = b.Close() }()
 		stats := b.CommitStats()
 		require.Equal(t, BatchCommitStats{}, stats)
 
@@ -1868,7 +1868,9 @@ func BenchmarkBatchSet(b *testing.B) {
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
-			batch.Set(key, value, nil)
+			if err := batch.Set(key, value, nil); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1893,7 +1895,9 @@ func BenchmarkIndexedBatchSet(b *testing.B) {
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
-			batch.Set(key, value, nil)
+			if err := batch.Set(key, value, nil); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1923,7 +1927,9 @@ func BenchmarkBatchSetDeferred(b *testing.B) {
 			copy(deferredOp.Key, key)
 			copy(deferredOp.Value, value)
 
-			deferredOp.Finish()
+			if err := deferredOp.Finish(); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1954,7 +1960,9 @@ func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 			copy(deferredOp.Key, key)
 			copy(deferredOp.Value, value)
 
-			deferredOp.Finish()
+			if err := deferredOp.Finish(); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1999,7 +2007,7 @@ func TestBatchSpanCaching(t *testing.T) {
 	}
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	ks := testkeys.Alpha(1)
 	b := d.NewIndexedBatch()

@@ -99,7 +99,7 @@ func TestScanStatistics(t *testing.T) {
 		}
 		return err
 	}
-	defer cleanup()
+	defer func() { require.NoError(t, cleanup()) }()
 
 	datadriven.RunTest(t, "testdata/scan_statistics", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -160,7 +160,7 @@ func TestScanStatistics(t *testing.T) {
 		case "commit":
 			name := pluckStringCmdArg(td, "batch")
 			b := batches[name]
-			defer b.Close()
+			defer func() { _ = b.Close() }()
 			count := b.Count()
 			require.NoError(t, d.Apply(b, nil))
 			delete(batches, name)
@@ -341,7 +341,7 @@ func TestScanInternal(t *testing.T) {
 		}
 		return err
 	}
-	defer cleanup()
+	defer func() { require.NoError(t, cleanup()) }()
 
 	datadriven.RunTest(t, "testdata/scan_internal", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -458,7 +458,7 @@ func TestScanInternal(t *testing.T) {
 					require.NoError(t, w.Raw().Add(kv.K, value, false /* forceObsolete */, meta))
 					return true
 				})
-				points.Close()
+				require.NoError(t, points.Close())
 				require.NoError(t, w.Close())
 			}
 
@@ -529,7 +529,7 @@ func TestScanInternal(t *testing.T) {
 		case "commit":
 			name := pluckStringCmdArg(td, "batch")
 			b := batches[name]
-			defer b.Close()
+			defer func() { _ = b.Close() }()
 			count := b.Count()
 			require.NoError(t, d.Apply(b, nil))
 			delete(batches, name)
@@ -652,7 +652,7 @@ func TestPointCollapsingIter(t *testing.T) {
 				seqNum:   math.MaxUint64,
 			}
 			pcIter.iter.Init(base.DefaultComparer, f, ksIter, keyspan.InterleavingIterOpts{})
-			defer pcIter.Close()
+			defer func() { _ = pcIter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, pcIter, itertest.Verbose)
 
 		default:

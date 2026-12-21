@@ -1676,7 +1676,7 @@ func TestCompactionPickerScores(t *testing.T) {
 				_, _ = fmt.Fprintf(tw, "L%d\t%s\t%.2f\t%.2f\t%.2f\n", l, humanize.Bytes.Uint64(lm.AggregateSize()).String(),
 					lm.Score, lm.FillFactor, lm.CompensatedFillFactor)
 			}
-			tw.Flush()
+			require.NoError(t, tw.Flush())
 			return buf.String()
 
 		case "wait-compactions":

@@ -183,7 +183,7 @@ func TestMergingIterV2(t *testing.T) {
 
 		case "iter":
 			iter := newMergingIterV2FromLevels(rng, testkeys.Comparer, levels, snapshot)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter, itertest.Verbose)
 
 		default:

@@ -27,7 +27,7 @@ func TestApproximateMidKey(t *testing.T) {
 	})
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	// Use 4KB random values. Each KV pair exceeds the default 4KB block
 	// size, so each gets its own data block. This gives SSTs many index

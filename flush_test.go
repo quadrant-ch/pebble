@@ -44,7 +44,7 @@ func TestManualFlush(t *testing.T) {
 			if err := runBatchDefineCmd(td, b); err != nil {
 				return err.Error()
 			}
-			b.Commit(nil)
+			require.NoError(t, b.Commit(nil))
 			return ""
 
 		case "flush":

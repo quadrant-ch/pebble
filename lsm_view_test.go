@@ -22,7 +22,7 @@ func TestLSMViewURL(t *testing.T) {
 				if err != nil {
 					td.Fatalf(t, "error: %s", err)
 				}
-				defer d.Close()
+				defer func() { _ = d.Close() }()
 				return d.LSMViewURL()
 
 			default:

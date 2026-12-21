@@ -120,7 +120,7 @@ func TestIngestLoad(t *testing.T) {
 			}
 			var bv blobtest.Values
 			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writerOpts)
-			defer w.Close()
+			defer func() { _ = w.Close() }()
 			for data := range crstrings.LinesSeq(td.Input) {
 				if after, ok := strings.CutPrefix(data, "Span: "); ok {
 					data = after
@@ -160,7 +160,7 @@ func TestIngestLoad(t *testing.T) {
 				FS:         mem,
 			}
 			opts.WithFSDefaults()
-			defer opts.private.fsCloser.Close()
+			defer func() { _ = opts.private.fsCloser.Close() }()
 			getNextFileNum := func() base.DiskFileNum { return 1 }
 			localFiles := LocalSSTables([]LocalSST{{Path: "ext"}})
 			lr, err := ingestLoad(context.Background(), opts, dbVersion, localFiles, nil, nil, nil, nil, getNextFileNum)
@@ -275,7 +275,7 @@ func TestIngestLoadRand(t *testing.T) {
 		FS:       mem,
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 	opts.EnsureDefaults()
 	lr, err := ingestLoad(context.Background(), opts, version, paths, nil, nil, nil, nil, fileNumAllocator.nextFileNum)
 	require.NoError(t, err)
@@ -520,18 +520,18 @@ func TestFlushableIngestWithBlobs(t *testing.T) {
 	val, closer, err := db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Verify the memtable value for "b" is still accessible.
 	val, closer, err = db.Get([]byte("b"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("memtable-value"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Flush to move the flushable ingest to the LSM.
 	require.NoError(t, db.Flush())
@@ -540,12 +540,12 @@ func TestFlushableIngestWithBlobs(t *testing.T) {
 	val, closer, err = db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Test iterator as well to ensure constructPointIter works correctly.
 	iter, err := db.NewIter(nil)
@@ -671,12 +671,12 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	val, closer, err := db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-a"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Close the DB without flushing the flushable ingest.
 	// This will leave the flushable ingest in the WAL.
@@ -694,17 +694,17 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	val, closer, err = db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-a"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("b"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("memtable-value-b"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Test iterator after recovery to ensure constructPointIter works correctly.
 	iter, err := db.NewIter(nil)
@@ -737,12 +737,12 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	val, closer, err = db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-a"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 }
 
 // TestIngestLoadInvalid tests that loading an invalid table for ingestion
@@ -759,7 +759,7 @@ func TestIngestLoadInvalid(t *testing.T) {
 		FS:       mem,
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 	getNextFileNum := func() base.DiskFileNum { return 1 }
 	localFiles := LocalSSTables([]LocalSST{{Path: "invalid"}})
 	if _, err := ingestLoad(context.Background(), opts, internalFormatNewest, localFiles, nil, nil, nil, nil, getNextFileNum); err == nil {
@@ -877,11 +877,11 @@ func TestIngestLink(t *testing.T) {
 			opts := &Options{FS: vfs.NewMem()}
 			opts.EnsureDefaults()
 			opts.WithFSDefaults()
-			defer opts.private.fsCloser.Close()
+			defer func() { _ = opts.private.fsCloser.Close() }()
 			require.NoError(t, opts.FS.MkdirAll(dir, 0755))
 			objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(opts.FS, dir))
 			require.NoError(t, err)
-			defer objProvider.Close()
+			defer func() { _ = objProvider.Close() }()
 
 			meta := make([]ingestLocalMeta, 10)
 			contents := make([][]byte, len(meta))
@@ -902,7 +902,7 @@ func TestIngestLink(t *testing.T) {
 			}
 
 			if i < count {
-				opts.FS.Remove(meta[i].local.Path)
+				require.NoError(t, opts.FS.Remove(meta[i].local.Path))
 			}
 
 			err = ingestLinkLocal(context.Background(), 0 /* jobID */, opts, objProvider, meta)
@@ -967,13 +967,13 @@ func TestIngestLinkFallback(t *testing.T) {
 	opts := &Options{FS: errorfs.Wrap(mem, errorfs.ErrInjected.If(errorfs.OnIndex(1)))}
 	opts.EnsureDefaults()
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 	objSettings := objstorageprovider.DefaultSettings(opts.FS, "")
 	// Prevent the provider from listing the dir (where we may get an injected error).
 	objSettings.Local.FSDirInitialListing = []string{}
 	objProvider, err := objstorageprovider.Open(objSettings)
 	require.NoError(t, err)
-	defer objProvider.Close()
+	defer func() { _ = objProvider.Close() }()
 
 	meta := &manifest.TableMetadata{TableNum: 1}
 	meta.InitPhysicalBacking()
@@ -1589,7 +1589,7 @@ func TestSimpleIngestShared(t *testing.T) {
 	provider2, err := objstorageprovider.Open(providerSettings)
 	require.NoError(t, err)
 	creatorIDCounter := uint64(1)
-	provider2.SetCreatorID(objstorage.CreatorID(creatorIDCounter))
+	require.NoError(t, provider2.SetCreatorID(objstorage.CreatorID(creatorIDCounter)))
 	creatorIDCounter++
 
 	defer func() {
@@ -1628,7 +1628,7 @@ func TestSimpleIngestShared(t *testing.T) {
 	require.NoError(t, d.Set([]byte("e"), []byte("unexpected"), nil))
 	require.NoError(t, d.Set([]byte("a"), []byte("unexpected"), nil))
 	require.NoError(t, d.Set([]byte("f"), []byte("unexpected"), nil))
-	d.Flush()
+	require.NoError(t, d.Flush())
 
 	{
 		// Create a shared file.
@@ -1637,9 +1637,9 @@ func TestSimpleIngestShared(t *testing.T) {
 			objstorage.CreateOptions{PreferSharedStorage: true})
 		require.NoError(t, err)
 		w := sstable.NewWriter(f, d.opts.MakeWriterOptions(0, d.TableFormat()))
-		w.Set([]byte("d"), []byte("shared"))
-		w.Set([]byte("e"), []byte("shared"))
-		w.Close()
+		require.NoError(t, w.Set([]byte("d"), []byte("shared")))
+		require.NoError(t, w.Set([]byte("e"), []byte("shared")))
+		require.NoError(t, w.Close())
 		metaMap[base.PhysicalTableDiskFileNum(fn)] = meta
 	}
 
@@ -2024,7 +2024,7 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 					}
 					opts.EnsureDefaults()
 					opts.WithFSDefaults()
-					defer opts.private.fsCloser.Close()
+					defer func() { _ = opts.private.fsCloser.Close() }()
 					if len(d.CmdArgs) > 1 {
 						return d.Cmd + " expects at most 1 argument"
 					}
@@ -2421,7 +2421,7 @@ func TestIngestError(t *testing.T) {
 				ii.Store(math.MaxInt32)
 				val, closer, err := d.Get([]byte("d"))
 				require.NoError(t, err)
-				defer closer.Close()
+				defer func() { _ = closer.Close() }()
 				require.Equal(t, expected, string(val))
 			}
 			observedPanic := false
@@ -2510,7 +2510,7 @@ func TestIngestIdempotence(t *testing.T) {
 	// link the ingested file.
 	dir, err := os.MkdirTemp("", "ingest-idempotence")
 	require.NoError(t, err)
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	fs := vfs.Default
 
 	path := fs.PathJoin(dir, "ext")
@@ -3027,7 +3027,8 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 			require.NoError(t, b.Set([]byte("foo"), v, nil))
 			require.NoError(t, b.Commit(wo))
 			localCommits[i]++
-			d.AsyncFlush()
+			_, err := d.AsyncFlush()
+			require.NoError(t, err)
 		})
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -3061,7 +3062,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	require.NotEmpty(t, dbDesc.OptionsFilename)
 	f, err = mem.Open(dbDesc.ManifestFilename)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	rr := record.NewReader(f, 0 /* logNum */)
 	var largest *manifest.TableMetadata
 	for {
@@ -3114,7 +3115,7 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	// link the ingested file.
 	dir, err := os.MkdirTemp("", "ingest-filenum-reuse")
 	require.NoError(t, err)
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	fs := vfs.Default
 
 	readFile := func(s string) []byte {
@@ -3245,7 +3246,7 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 			if err = w.Close(); err != nil {
 				return err.Error()
 			}
-			defer w.Close()
+			defer func() { _ = w.Close() }()
 
 			// Format the bounds of the table.
 			wm, err := w.Metadata()
@@ -3386,7 +3387,7 @@ func TestIngestCleanup(t *testing.T) {
 			mem.UseWindowsSemantics(true)
 			objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, ""))
 			require.NoError(t, err)
-			defer objProvider.Close()
+			defer func() { _ = objProvider.Close() }()
 
 			// Create the table files in the VFS.
 			metaMap := make(map[base.TableNum]objstorage.Writable)

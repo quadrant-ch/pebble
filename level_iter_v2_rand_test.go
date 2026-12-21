@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
@@ -57,7 +59,7 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 	var fileSpans [][]keyspan.Span
 	defer func() {
 		for _, r := range readers {
-			r.Close()
+			require.NoError(t, r.Close())
 		}
 	}()
 
@@ -135,7 +137,7 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 		slice.Iter(), manifest.Level(1), internalIterOpts{},
 	)
 	li.loadRangeDels = true
-	defer li.Close()
+	defer func() { _ = li.Close() }()
 
 	// Build reference TestIter.
 	var fileBoundarySpans []keyspan.Span

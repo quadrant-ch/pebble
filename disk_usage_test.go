@@ -27,10 +27,10 @@ func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	require.NoError(t, d.Close())
 	// Attempting to estimate on closed DB should panic.
 	require.Panics(t, func() {
-		d.EstimateDiskUsage([]byte("a"), []byte("z"))
+		_, _ = d.EstimateDiskUsage([]byte("a"), []byte("z"))
 	})
 	require.Panics(t, func() {
-		d.EstimateDiskUsageByBackingType([]byte("a"), []byte("z"))
+		t.Log(d.EstimateDiskUsageByBackingType([]byte("a"), []byte("z")))
 	})
 }
 

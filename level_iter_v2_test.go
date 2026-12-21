@@ -147,7 +147,7 @@ func TestLevelIterV2(t *testing.T) {
 				context.Background(), opts, cmp, newIters,
 				slice.Iter(), manifest.Level(1), internalIterOpts{},
 			)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return iterv2.RunIterOps(t, iter, d.Input)
 
 		default:

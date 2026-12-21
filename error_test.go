@@ -124,7 +124,7 @@ func TestErrors(t *testing.T) {
 		}
 		defer func() {
 			if d != nil {
-				d.Close()
+				_ = d.Close()
 			}
 		}()
 

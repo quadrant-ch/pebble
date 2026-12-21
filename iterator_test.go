@@ -1159,7 +1159,7 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		if lower <= suffix && suffix < upper {
 			matchingKeyValues[string(key)] = string(value)
 		}
-		d.Set(key, value, nil)
+		require.NoError(t, d.Set(key, value, nil))
 	}
 
 	var iterOpts IterOptions
@@ -1203,10 +1203,10 @@ func TestIteratorGuaranteedDurable(t *testing.T) {
 			if r := recover(); r == nil {
 				require.Fail(t, "expected panic")
 			}
-			reader.Close()
+			require.NoError(t, reader.Close())
 		}()
 		iter, _ := reader.NewIter(&iterOptions)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 	}
 	t.Run("snapshot", func(t *testing.T) {
 		failFunc(t, d.NewSnapshot())
@@ -1215,10 +1215,10 @@ func TestIteratorGuaranteedDurable(t *testing.T) {
 		failFunc(t, d.NewIndexedBatch())
 	})
 	t.Run("db", func(t *testing.T) {
-		d.Set([]byte("k"), []byte("v"), nil)
+		require.NoError(t, d.Set([]byte("k"), []byte("v"), nil))
 		foundKV := func(o *IterOptions) bool {
 			iter, _ := d.NewIter(o)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			iter.SeekGE([]byte("k"))
 			return iter.Valid()
 		}
@@ -1250,7 +1250,7 @@ func TestSetOptionsBatchRefreshSeekGE(t *testing.T) {
 	require.NoError(t, d.Flush())
 
 	batch := d.NewIndexedBatch()
-	defer batch.Close()
+	defer func() { _ = batch.Close() }()
 	require.NoError(t, batch.Set([]byte("c"), []byte("v"), nil))
 	// Add an inert RANGEDEL so that the batch's range-del iterator is wired
 	// into the InterleavingIter at iterator construction time. Without this,
@@ -1259,7 +1259,7 @@ func TestSetOptionsBatchRefreshSeekGE(t *testing.T) {
 	require.NoError(t, batch.DeleteRange([]byte("y"), []byte("z"), nil))
 
 	iter, _ := batch.NewIter(nil)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	// Bypass the testingDisableSeekOpt randomization so that
 	// Iterator.SeekGE deterministically sets TrySeekUsingNext on the second
 	// seek below.
@@ -1391,7 +1391,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	addRangeDel(d)
 
 	batch := d.NewIndexedBatch()
-	defer batch.Close()
+	defer func() { _ = batch.Close() }()
 	// Add an inert RANGEDEL so the batch's range-del iterator is wired into the
 	// InterleavingIter at iterator construction time. Without this, the first
 	// batch RANGEDEL added during a refresh would cause SetOptions to close and
@@ -1426,7 +1426,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 		}
 	}
 	iter, _ := batch.NewIter(iterOpts)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	// Bypass the testingDisableSeekOpt randomization so the second seek
 	// deterministically passes TrySeekUsingNext when its key permits it.
 	iter.forceEnableSeekOpt = true
@@ -1685,7 +1685,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 		case "close":
 			var label string
 			td.ScanArgs(t, "label", &label)
-			iterators[label].Close()
+			require.NoError(t, iterators[label].Close())
 			delete(iterators, label)
 			buf.Reset()
 			printIters(&buf)
@@ -1852,7 +1852,7 @@ func TestIteratorValueRetrievalProfile(t *testing.T) {
 	}
 	it, err := d.NewIter(nil)
 	require.NoError(t, err)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 	require.True(t, it.SeekGE([]byte("a")))
 	val, err := it.ValueAndErr()
 	require.NoError(t, err)
@@ -1919,11 +1919,13 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 		}
 	}()
 	defer func() {
+		// Close returns the error of the last operation, which may have been a
+		// seek outside of the bounds.
 		if longLivedIter != nil {
-			longLivedIter.Close()
+			_ = longLivedIter.Close()
 		}
 		if newIter != nil {
-			newIter.Close()
+			_ = newIter.Close()
 		}
 	}()
 
@@ -2042,7 +2044,7 @@ func newTestkeysDatabase(t *testing.T, dbOpts *Options, ks testkeys.Keyspace, rn
 		keyIndex := order[i]
 		for versions := rng.IntN(maxVersionsPerKey); versions > 0; versions-- {
 			n := testkeys.WriteKeyAt(keyBuf, ks, uint64(keyIndex), rng.Int64N(maxVersionsPerKey))
-			b.Set(keyBuf[:n], keyBuf[:n], nil)
+			require.NoError(t, b.Set(keyBuf[:n], keyBuf[:n], nil))
 		}
 
 		// Sometimes add a range key too.
@@ -2086,7 +2088,7 @@ func newPointTestkeysDatabase(t *testing.T, ks testkeys.Keyspace) *DB {
 	keyBuf := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
 	for i := uint64(0); i < ks.Count(); i++ {
 		n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(i))
-		b.Set(keyBuf[:n], keyBuf[:n], nil)
+		require.NoError(t, b.Set(keyBuf[:n], keyBuf[:n], nil))
 	}
 	require.NoError(t, b.Commit(nil))
 	return d
@@ -2157,7 +2159,7 @@ func (s *twoLevelBloomTombstoneState) close() {
 	for _, r := range s.readers {
 		for i := range r {
 			for j := range r[i] {
-				r[i][j].Close()
+				_ = r[i][j].Close()
 			}
 		}
 	}
@@ -2276,7 +2278,9 @@ func BenchmarkIteratorSeqSeekPrefixGENotFound(b *testing.B) {
 								}
 							}
 							b.StopTimer()
-							iter.Close()
+							if err := iter.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			}
@@ -2338,7 +2342,9 @@ func BenchmarkIteratorSeqSeekPrefixGEFound(b *testing.B) {
 								}
 							}
 							b.StopTimer()
-							iter.Close()
+							if err := iter.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			}
@@ -2383,10 +2389,14 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 						b.Fatal(iter.Error().Error())
 					}
 				}
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 				for i := range readers {
 					for j := range readers[i] {
-						readers[i][j].Close()
+						if err := readers[i][j].Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})
@@ -2432,12 +2442,16 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 					}
 				}
 			}
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		})
 	}
 	for i := range readers {
 		for j := range readers[i] {
-			readers[i][j].Close()
+			if err := readers[i][j].Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	}
 }
@@ -2743,7 +2757,7 @@ func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 	m := make(map[string]string) // prefix -> largest user key.
 	iter, err := d.NewIter(nil)
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	for valid := iter.First(); valid; valid = iter.Next() {
 		prefix := string(d.opts.Comparer.Split.Prefix(iter.Key()))
 		if _, ok := m[prefix]; !ok {
@@ -2944,7 +2958,9 @@ func BenchmarkIteratorScan(b *testing.B) {
 					batch := d.NewBatch()
 					for i := uint64(0); i < ks.Count(); i++ {
 						n := testkeys.WriteKeyAt(keyBuf, ks, i, rng.Int64N(100))
-						batch.Set(keyBuf[:n], keyBuf[:n], nil)
+						if err := batch.Set(keyBuf[:n], keyBuf[:n], nil); err != nil {
+							b.Fatal(err)
+						}
 					}
 					require.NoError(b, batch.Commit(nil))
 					require.NoError(b, d.Flush())
@@ -3009,7 +3025,9 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 			for i := uint64(0); i < ks.Count(); i++ {
 				for v := range versCount {
 					n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(versCount-v+1))
-					batch.Set(keyBuf[:n], keyBuf[:n], nil)
+					if err := batch.Set(keyBuf[:n], keyBuf[:n], nil); err != nil {
+						b.Fatal(err)
+					}
 				}
 			}
 			require.NoError(b, batch.Commit(nil))
@@ -3093,7 +3111,7 @@ func BenchmarkCombinedIteratorSeek(b *testing.B) {
 			}
 
 			batch := d.NewIndexedBatch()
-			defer batch.Close()
+			defer func() { _ = batch.Close() }()
 
 			for _, useBatch := range []bool{false, true} {
 				b.Run(fmt.Sprintf("batch=%t", useBatch), func(b *testing.B) {
@@ -3234,7 +3252,7 @@ func BenchmarkSeekPrefixTombstones(b *testing.B) {
 	// Keep a snapshot open for the duration of the test to prevent elision-only
 	// compactions from removing the ingested files containing exclusively
 	// elidable tombstones.
-	defer d.NewSnapshot().Close()
+	defer func() { _ = d.NewSnapshot().Close() }()
 
 	ks := testkeys.Alpha(2)
 	for i := range uint64(ks.Count() - 1) {
@@ -3255,7 +3273,7 @@ func BenchmarkSeekPrefixTombstones(b *testing.B) {
 
 	seekKey := testkeys.Key(ks, 1)
 	iter, _ := d.NewIter(nil)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	b.ResetTimer()
 	defer b.StopTimer()
 	for range b.N {
@@ -3395,7 +3413,9 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 							t.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
 						}
 						batch = d.NewBatch()
-						d.AsyncFlush()
+						if _, err := d.AsyncFlush(); err != nil {
+							return err
+						}
 					}
 				}
 				if !batch.Empty() {

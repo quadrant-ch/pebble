@@ -66,7 +66,7 @@ func TestTreeSteps(t *testing.T) {
 				v := d.DebugCurrentVersion()
 				var opts IterOptions
 				iter := newLevelIter(t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[1].Iter(), manifest.Level(1), internalIterOpts{})
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				rec := treeStepsStartRecording(t, td, iter)
 				out := itertest.RunInternalIterCmd(t, td, iter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -88,7 +88,7 @@ func TestTreeSteps(t *testing.T) {
 				miter.forceEnableSeekOpt = true
 				var stats base.InternalIteratorStats
 				miter.init(nil /* opts */, &stats, d.cmp, d.split, levelIters...)
-				defer miter.Close()
+				defer func() { _ = miter.Close() }()
 				rec := treeStepsStartRecording(t, td, miter)
 				out := itertest.RunInternalIterCmd(t, td, miter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -99,7 +99,7 @@ func TestTreeSteps(t *testing.T) {
 				var opts IterOptions
 				iter := newLevelIterV2(t.Context(), opts, testkeys.Comparer, d.newIters,
 					v.Levels[1].Iter(), manifest.Level(1), internalIterOpts{})
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				rec := treeStepsStartRecording(t, td, iter)
 				out := itertest.RunInternalIterCmd(t, td, iter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -118,7 +118,7 @@ func TestTreeSteps(t *testing.T) {
 					levelIters = append(levelIters, li)
 				}
 				miter := newMergingIterV2(d.opts.Comparer, base.SeqNumMax, levelIters...)
-				defer miter.Close()
+				defer func() { _ = miter.Close() }()
 				rec := treeStepsStartRecording(t, td, miter)
 				out := itertest.RunInternalIterCmd(t, td, miter, itertest.Verbose)
 				url := rec.Finish().URL()
