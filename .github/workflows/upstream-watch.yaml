@@ -1,0 +1,32 @@
+name: Watch upstream
+
+# Opens an issue when upstream creates a crl-release-* branch, pushes to one,
+# or pushes to master. Upstream events can't trigger workflows here, so the
+# workflow polls. See scripts/upstream-watch.sh.
+
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.repository == 'quadrant-ch/pebble' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open issues for upstream branch creations and pushes
+        env:
+          # The built-in token is enough. UPSTREAM_WATCH_TOKEN can replace it
+          # where organization policy restricts the built-in token.
+          GH_TOKEN: ${{ secrets.UPSTREAM_WATCH_TOKEN || github.token }}
+          ASSIGNEE: ${{ vars.UPSTREAM_WATCH_ASSIGNEE || 'pr0ton11' }}
+        run: scripts/upstream-watch.sh
