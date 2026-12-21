@@ -258,7 +258,11 @@ func SuffixLen(t int64) int {
 // ParseSuffix returns the integer representation of the encoded suffix.
 func ParseSuffix(s []byte) (int64, error) {
 	s = bytes.TrimSuffix(s, ignoreTimestampSuffix)
-	return strconv.ParseInt(strings.TrimPrefix(string(s), string(suffixDelim)), 10, 64)
+	v, err := strconv.ParseInt(strings.TrimPrefix(string(s), string(suffixDelim)), 10, 64)
+	if err != nil {
+		return 0, errors.Wrapf(err, "parsing suffix %q", s)
+	}
+	return v, nil
 }
 
 // WriteSuffix writes the test keys suffix representation of timestamp t to dst,

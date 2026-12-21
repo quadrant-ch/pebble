@@ -244,6 +244,7 @@ func (e *readEntry) waitForReadPermissionOrHandle(
 			e.mu.RLock()
 			errorDuration = e.mu.errorDuration
 			e.mu.RUnlock()
+			//nolint:wrapcheck // Callers of the iterators expect the bare context error.
 			return nil, errorDuration, ctx.Err()
 		case _, ok := <-ch:
 			if !ok {

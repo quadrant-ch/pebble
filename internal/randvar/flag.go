@@ -52,13 +52,13 @@ func (f *Flag) Set(spec string) error {
 
 	minValue, err := strconv.Atoi(m[2])
 	if err != nil {
-		return err
+		return errors.Wrapf(err, "invalid random var spec %q", errors.Safe(spec))
 	}
 	maxValue := minValue
 	if m[3] != "" {
 		maxValue, err = strconv.Atoi(m[3])
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "invalid random var spec %q", errors.Safe(spec))
 		}
 	}
 
@@ -128,7 +128,7 @@ func (f *BytesFlag) Set(spec string) error {
 		var err error
 		f.targetCompression, err = strconv.ParseFloat(parts[1], 64)
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "invalid randbytes spec %q", errors.Safe(spec))
 		}
 	}
 	f.spec = spec

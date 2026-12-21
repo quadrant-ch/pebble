@@ -257,6 +257,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 			break
 		}
 		if err != nil {
+			//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 			return err
 		}
 		switch tag {
@@ -380,6 +381,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 				// keys to parse, in addition to the bounds.
 				boundsMarker, err = d.ReadByte()
 				if err != nil {
+					//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 					return err
 				}
 				// Parse point key bounds, if present.
@@ -959,7 +961,7 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 				return err
 			}
 			if err := e.WriteByte(b); err != nil {
-				return err
+				return errors.Wrap(err, "encoding bounds marker")
 			}
 			// Write point key bounds (if present).
 			if x.Meta.HasPointKeys {
@@ -1051,7 +1053,7 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 		e.writeUvarint(uint64(entry.TableNum))
 	}
 	_, err := w.Write(e.Bytes())
-	return err
+	return errors.Wrap(err, "writing version edit")
 }
 
 // scratchBuffer is a reusable temp buffer that minimizes allocations across
@@ -1085,6 +1087,7 @@ func (d versionEditDecoder) readBytes() ([]byte, error) {
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, base.CorruptionErrorf("pebble: corrupt manifest: failed to read %d bytes", n)
 		}
+		//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 		return nil, err
 	}
 	return s, nil
@@ -1102,6 +1105,7 @@ func (d versionEditDecoder) readBytesInto(sb *scratchBuffer) ([]byte, error) {
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, base.CorruptionErrorf("pebble: corrupt manifest: failed to read %d bytes", n)
 		}
+		//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 		return nil, err
 	}
 	return buf, nil
@@ -1132,6 +1136,7 @@ func (d versionEditDecoder) readUvarint() (uint64, error) {
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			return 0, base.CorruptionErrorf("pebble: corrupt manifest: failed to read uvarint")
 		}
+		//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 		return 0, err
 	}
 	return u, nil

@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 	"github.com/spf13/cobra"
 )
@@ -34,17 +35,17 @@ func getYCSBCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dataDir, err := cmd.Flags().GetString("dir")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --dir")
 			}
 
 			inFile, err := cmd.Flags().GetString("in")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --in")
 			}
 
 			outFile, err := cmd.Flags().GetString("out")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --out")
 			}
 
 			parseYCSB(dataDir, inFile, outFile)

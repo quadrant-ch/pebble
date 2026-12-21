@@ -144,7 +144,7 @@ func (l *DirLock) Close() error {
 			errors.Safe(l.dirname), errors.Safe(v))
 	}
 	defer func() { l.fileLock = nil }()
-	return l.fileLock.Close()
+	return errors.Wrapf(l.fileLock.Close(), "pebble: releasing lock on %q", l.dirname)
 }
 
 func (l *DirLock) pathMatches(dirname string) error {

@@ -21,11 +21,11 @@ import (
 func filesEqual(a, b string) error {
 	aBytes, err := os.ReadFile(a)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading first file")
 	}
 	bBytes, err := os.ReadFile(b)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading second file")
 	}
 
 	// Normalize newlines.
@@ -50,7 +50,7 @@ func copyDir(fromPath, toPath string) error {
 		if info.IsDir() {
 			err := os.Mkdir(filepath.Join(toPath, pathRel), 0o700)
 			if err != nil && !oserror.IsNotExist(err) {
-				return err
+				return errors.Wrap(err, "creating directory")
 			}
 			return nil
 		}
@@ -58,18 +58,18 @@ func copyDir(fromPath, toPath string) error {
 		// Copy files.
 		fIn, err := os.Open(path)
 		if err != nil {
-			return err
+			return errors.Wrap(err, "opening source file")
 		}
 		defer func() { _ = fIn.Close() }()
 
 		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0o700)
 		if err != nil {
-			return err
+			return errors.Wrap(err, "creating destination file")
 		}
 		defer func() { _ = fOut.Close() }()
 
 		_, err = io.Copy(fOut, fIn)
-		return err
+		return errors.Wrapf(err, "copying %q", path)
 	}
 	return walkDir(fromPath, walkFn)
 }

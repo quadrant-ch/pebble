@@ -30,10 +30,11 @@ type deletableSumValueMerger struct {
 
 func (m *deletableSumValueMerger) parseAndCalculate(value []byte) error {
 	v, err := strconv.ParseInt(string(value), 10, 64)
-	if err == nil {
-		m.sum += v
+	if err != nil {
+		return errors.Wrap(err, "parsing merge operand")
 	}
-	return err
+	m.sum += v
+	return nil
 }
 
 func (m *deletableSumValueMerger) MergeNewer(value []byte) error {

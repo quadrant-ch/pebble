@@ -97,7 +97,7 @@ func (z *zstdDecompressor) DecompressInto(dst, src []byte) error {
 	}
 	n, err := z.ctx.DecompressInto(dst, src)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "zstd decompression")
 	}
 	if n != len(dst) {
 		return base.CorruptionErrorf("ZSTD decompressed %d bytes, expected %d", n, len(dst))

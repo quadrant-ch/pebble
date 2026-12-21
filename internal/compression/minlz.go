@@ -57,7 +57,7 @@ var _ Decompressor = minlzDecompressor{}
 func (minlzDecompressor) DecompressInto(buf, compressed []byte) error {
 	result, err := minlz.Decode(buf, compressed)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "minlz decompression")
 	}
 	if len(result) != len(buf) || (len(result) > 0 && &result[0] != &buf[0]) {
 		return base.CorruptionErrorf("pebble/table: decompressed into unexpected buffer: %p != %p",
@@ -69,6 +69,7 @@ func (minlzDecompressor) DecompressInto(buf, compressed []byte) error {
 
 func (minlzDecompressor) DecompressedLen(b []byte) (decompressedLen int, err error) {
 	l, err := minlz.DecodedLen(b)
+	//nolint:wrapcheck // Adding context needs a branch on every block read; the caller marks the error as corruption.
 	return l, err
 }
 

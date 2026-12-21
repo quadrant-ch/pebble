@@ -26,5 +26,6 @@ func (h *closeHelper) Close() error {
 		return nil
 	}
 	h.Closer = nil
+	//nolint:wrapcheck // The wrapper is transparent; callers see the closer's own error.
 	return closer.Close()
 }

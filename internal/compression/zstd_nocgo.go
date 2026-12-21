@@ -80,7 +80,7 @@ func (zstdDecompressor) DecompressInto(dst, src []byte) error {
 	defer decoder.Close()
 	result, err := decoder.DecodeAll(src, dst[:0])
 	if err != nil {
-		return err
+		return errors.Wrap(err, "zstd decompression")
 	}
 	if len(result) != len(dst) || (len(result) > 0 && &result[0] != &dst[0]) {
 		return base.CorruptionErrorf("pebble/table: decompressed into unexpected buffer: %p != %p",

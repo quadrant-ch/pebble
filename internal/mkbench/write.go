@@ -115,12 +115,12 @@ respectively.
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dataDir, err := cmd.Flags().GetString("data-dir")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --data-dir")
 			}
 
 			summaryDir, err := cmd.Flags().GetString("summary-dir")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --summary-dir")
 			}
 
 			return parseWrite(dataDir, summaryDir)
@@ -358,14 +358,14 @@ func (l *writeLoader) loadCooked() error {
 		if oserror.IsNotExist(err) {
 			return nil
 		}
-		return err
+		return errors.Wrap(err, "reading summary")
 	}
 
 	// Reconstruct the summary.
 	summaries := make(map[string]writeWorkloadSummary)
 	err = json.Unmarshal(b, &summaries)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "decoding summary")
 	}
 
 	// Populate the cooked map.
@@ -536,11 +536,7 @@ func (l *writeLoader) cookSummary() error {
 
 	outputPath := filepath.Join(l.summaryDir, summaryFilename)
 	err := os.WriteFile(outputPath, b, 0o644)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return errors.Wrap(err, "writing summary")
 }
 
 // cookWriteSummary is a helper that generates the summary for a write workload
@@ -581,14 +577,14 @@ func (l *writeLoader) cookWriteRunSummaries() error {
 func outputWriteRunSummary(r *writeRun, outputPath string) error {
 	f, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "creating run summary")
 	}
 	defer func() { _ = f.Close() }()
 
 	b := append(r.formatSummaryJSON(), '\n')
 
 	_, err = f.Write(b)
-	return err
+	return errors.Wrap(err, "writing run summary")
 }
 
 // parseWrite parses the raw write-throughput benchmark data and writes out the
