@@ -1033,6 +1033,8 @@ func findWorkloadFiles(
 			sstables[base.PhysicalTableFileNum(fileNum)] = struct{}{}
 		case base.FileTypeBlob:
 			blobs[base.PhysicalTableFileNum(fileNum)] = struct{}{}
+		default:
+			// Replaying needs no other files.
 		}
 	}
 	if len(manifests) == 0 {

@@ -258,6 +258,9 @@ func buildForIngestWithBlobs(
 			if err := writer.SSTWriter.Merge(kv.K.UserKey, valBytes); err != nil {
 				return "", nil, nil, err
 			}
+		default:
+			// The sorted batch yields no other point keys. Range deletions and
+			// range keys are written below.
 		}
 	}
 	if err := iterCloser.Close(); err != nil {

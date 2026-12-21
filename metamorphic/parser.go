@@ -281,8 +281,10 @@ func (p *parser) parseOp() op {
 		_, methodLit := p.scanToken(token.IDENT)
 		p.objs[destID] = true
 		return p.makeOp(methodLit, srcID, destID, srcPos)
+
+	default:
+		panic(p.errorf(pos, "unexpected token: %q", p.tokenf(tok, lit)))
 	}
-	panic(p.errorf(pos, "unexpected token: %q", p.tokenf(tok, lit)))
 }
 
 func (p *parser) parseObjID(pos token.Pos, str string) objID {
@@ -493,7 +495,11 @@ func (p *parser) parseList() (token.Pos, []listElem) {
 				continue
 			case token.RPAREN:
 				return pos, list
+			default:
+				// The token is reported below.
 			}
+		default:
+			// The token is reported below.
 		}
 		panic(p.errorf(pos, "unexpected token: %q", p.tokenf(tok, lit)))
 	}

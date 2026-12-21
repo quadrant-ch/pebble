@@ -359,6 +359,8 @@ func formatSpan(w *errprint.Printer, fmtKey keyFormatter, fmtValue valueFormatte
 				w.Printf(": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
 			case base.InternalKeyKindRangeKeyUnset:
 				w.Printf(": %s", k.Suffix)
+			default:
+				// A RangeKeyDelete has no suffix or value.
 			}
 			w.Print("\n")
 		}
