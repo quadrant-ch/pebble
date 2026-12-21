@@ -1421,8 +1421,8 @@ func (i *DataBlockIter) IsLowerBound(k []byte) bool {
 	if i.transforms.HasSyntheticPrefix() {
 		var keyPrefix []byte
 		keyPrefix, k = splitKey(k, len(i.transforms.SyntheticPrefix()))
-		if cmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); cmp != 0 {
-			return cmp < 0
+		if prefixCmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); prefixCmp != 0 {
+			return prefixCmp < 0
 		}
 	}
 	// If we are hiding obsolete points, it is possible that all points < k are
@@ -1448,8 +1448,8 @@ func (i *DataBlockIter) seekGEInternal(
 	if i.transforms.HasSyntheticPrefix() {
 		var keyPrefix []byte
 		keyPrefix, key = splitKey(key, len(i.transforms.SyntheticPrefix()))
-		if cmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); cmp != 0 {
-			if cmp < 0 {
+		if prefixCmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); prefixCmp != 0 {
+			if prefixCmp < 0 {
 				return 0, false
 			}
 			return i.maxRow + 1, false

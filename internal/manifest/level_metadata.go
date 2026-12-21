@@ -150,8 +150,8 @@ func (lm *LevelMetadata) Iter() LevelIterator {
 // All returns an iterator over all tables in the level.
 func (lm *LevelMetadata) All() iter.Seq[*TableMetadata] {
 	return func(yield func(*TableMetadata) bool) {
-		iter := lm.Iter()
-		for t := iter.First(); t != nil; t = iter.Next() {
+		levelIter := lm.Iter()
+		for t := levelIter.First(); t != nil; t = levelIter.Next() {
 			if !yield(t) {
 				break
 			}
@@ -168,9 +168,9 @@ func (lm *LevelMetadata) Slice() LevelSlice {
 // LevelSlice that contains just that table; otherwise, returns an empty
 // LevelSlice.
 func (lm *LevelMetadata) Find(_ base.Compare, m *TableMetadata) LevelSlice {
-	iter := lm.Iter()
-	if iter.find(m) {
-		return iter.Take().slice
+	levelIter := lm.Iter()
+	if levelIter.find(m) {
+		return levelIter.Take().slice
 	}
 	return LevelSlice{}
 }
@@ -213,29 +213,29 @@ func NewLevelSliceSpecificOrder(tables []*TableMetadata) LevelSlice {
 	return slice
 }
 
-// newLevelSlice constructs a new LevelSlice backed by iter.
-func newLevelSlice(iter iterator[*TableMetadata]) LevelSlice {
-	s := LevelSlice{iter: iter}
-	if iter.r != nil {
-		s.length = iter.r.subtreeCount()
+// newLevelSlice constructs a new LevelSlice backed by the iterator it.
+func newLevelSlice(it iterator[*TableMetadata]) LevelSlice {
+	s := LevelSlice{iter: it}
+	if it.r != nil {
+		s.length = it.r.subtreeCount()
 	}
 	s.verifyInvariants()
 	return s
 }
 
-// newBoundedLevelSlice constructs a new LevelSlice backed by iter and bounded
+// newBoundedLevelSlice constructs a new LevelSlice backed by the iterator it and bounded
 // by the provided start and end bounds. The provided startBound and endBound
 // iterators must be iterators over the same B-Tree. Both start and end bounds
 // are inclusive.
 func newBoundedLevelSlice(
-	iter iterator[*TableMetadata], startBound, endBound *iterator[*TableMetadata],
+	it iterator[*TableMetadata], startBound, endBound *iterator[*TableMetadata],
 ) LevelSlice {
 	s := LevelSlice{
-		iter:  iter,
+		iter:  it,
 		start: startBound,
 		end:   endBound,
 	}
-	if iter.valid() {
+	if it.valid() {
 		s.length = endBound.countLeft() - startBound.countLeft()
 		// NB: The +1 is a consequence of the end bound being inclusive.
 		if endBound.valid() {
@@ -287,8 +287,8 @@ func (ls LevelSlice) verifyInvariants() {
 // All returns an iterator over all tables in the slice.
 func (ls LevelSlice) All() iter.Seq[*TableMetadata] {
 	return func(yield func(*TableMetadata) bool) {
-		iter := ls.Iter()
-		for f := iter.First(); f != nil; f = iter.Next() {
+		levelIter := ls.Iter()
+		for f := levelIter.First(); f != nil; f = levelIter.Next() {
 			if !yield(f) {
 				break
 			}
@@ -422,8 +422,8 @@ func (ls LevelSlice) Overlaps(cmp Compare, bounds base.UserKeyBounds) LevelSlice
 
 // HasOverlap is equivalent to ls.Overlaps(cmp, bounds).Len() > 0 but is more efficient.
 func (ls LevelSlice) HasOverlap(cmp Compare, bounds base.UserKeyBounds) bool {
-	iter := ls.Iter()
-	t := iter.SeekGE(cmp, bounds.Start)
+	levelIter := ls.Iter()
+	t := levelIter.SeekGE(cmp, bounds.Start)
 	return t != nil && bounds.End.IsUpperBoundFor(cmp, t.Smallest().UserKey)
 }
 
@@ -472,30 +472,30 @@ type LevelIterator struct {
 // String implements [fmt.Stringer].
 func (i LevelIterator) String() string {
 	var buf bytes.Buffer
-	iter := i.iter.clone()
-	iter.first()
-	iter.prev()
+	it := i.iter.clone()
+	it.first()
+	it.prev()
 	if i.iter.pos == -1 {
 		fmt.Fprint(&buf, "(<start>)*")
 	}
-	iter.next()
-	for ; iter.valid(); iter.next() {
+	it.next()
+	for ; it.valid(); it.next() {
 		if buf.Len() > 0 {
 			fmt.Fprint(&buf, "   ")
 		}
 
-		if i.start != nil && cmpIter(iter, *i.start) == 0 {
+		if i.start != nil && cmpIter(it, *i.start) == 0 {
 			fmt.Fprintf(&buf, " [ ")
 		}
-		isCurrentPos := cmpIter(iter, i.iter) == 0
+		isCurrentPos := cmpIter(it, i.iter) == 0
 		if isCurrentPos {
 			fmt.Fprint(&buf, " ( ")
 		}
-		fmt.Fprint(&buf, iter.cur().String())
+		fmt.Fprint(&buf, it.cur().String())
 		if isCurrentPos {
 			fmt.Fprint(&buf, " )*")
 		}
-		if i.end != nil && cmpIter(iter, *i.end) == 0 {
+		if i.end != nil && cmpIter(it, *i.end) == 0 {
 			fmt.Fprintf(&buf, " ]")
 		}
 	}

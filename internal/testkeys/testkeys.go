@@ -174,8 +174,8 @@ func compareTimestamps(a, b []byte) int {
 }
 
 func compareSuffixes(a, b []byte) int {
-	cmp := compareTimestamps(a, b)
-	if cmp == 0 {
+	order := compareTimestamps(a, b)
+	if order == 0 {
 		aHasIgnorableSuffix := bytes.HasSuffix(a, ignoreTimestampSuffix)
 		bHasIgnorableSuffix := bytes.HasSuffix(b, ignoreTimestampSuffix)
 		if aHasIgnorableSuffix && !bHasIgnorableSuffix {
@@ -185,7 +185,7 @@ func compareSuffixes(a, b []byte) int {
 			return -1
 		}
 	}
-	return cmp
+	return order
 }
 
 // Keyspace describes a finite keyspace of unsuffixed test keys.

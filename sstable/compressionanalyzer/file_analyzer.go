@@ -86,26 +86,26 @@ func (fa *FileAnalyzer) SSTable(ctx context.Context, readable objstorage.Readabl
 		handle block.Handle
 	}
 	var blocks []kindAndHandle
-	block := func(kind block.Kind, handle block.Handle) {
+	addBlock := func(kind block.Kind, handle block.Handle) {
 		blocks = append(blocks, kindAndHandle{kind: kind, handle: handle})
 	}
 
 	for i := range layout.Data {
-		block(blockkind.SSTableData, layout.Data[i].Handle)
+		addBlock(blockkind.SSTableData, layout.Data[i].Handle)
 	}
 	for i := range layout.Index {
-		block(blockkind.SSTableIndex, layout.Index[i])
+		addBlock(blockkind.SSTableIndex, layout.Index[i])
 	}
-	block(blockkind.SSTableIndex, layout.TopIndex)
+	addBlock(blockkind.SSTableIndex, layout.TopIndex)
 	for i := range layout.Filter {
-		block(blockkind.Filter, layout.Filter[i].Handle)
+		addBlock(blockkind.Filter, layout.Filter[i].Handle)
 	}
-	block(blockkind.RangeDel, layout.RangeDel)
-	block(blockkind.RangeKey, layout.RangeKey)
+	addBlock(blockkind.RangeDel, layout.RangeDel)
+	addBlock(blockkind.RangeKey, layout.RangeKey)
 	for i := range layout.ValueBlock {
-		block(blockkind.SSTableValue, layout.ValueBlock[i])
+		addBlock(blockkind.SSTableValue, layout.ValueBlock[i])
 	}
-	block(blockkind.Metadata, layout.ValueIndex)
+	addBlock(blockkind.Metadata, layout.ValueIndex)
 
 	// Sort blocks by offset (to make effective use of readahead).
 	slices.SortFunc(blocks, func(a, b kindAndHandle) int {

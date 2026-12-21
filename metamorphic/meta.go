@@ -114,8 +114,8 @@ func RuntimeTrace(name string) RunOption {
 
 // InnerBinary configures the binary that is called for each run. If not
 // specified, this binary (os.Args[0]) is called.
-func InnerBinary(path string) RunOption {
-	return closureOpt(func(ro *runAndCompareOptions) { ro.innerBinary = path })
+func InnerBinary(binaryPath string) RunOption {
+	return closureOpt(func(ro *runAndCompareOptions) { ro.innerBinary = binaryPath })
 }
 
 // ParseCustomTestOption adds support for parsing the provided CustomOption from
@@ -315,13 +315,13 @@ To reduce:  go test ./internal/metamorphic -tags invariants -run '%s$' --run-dir
 			return filepath.Join(metaDir, name, "history")
 		}
 
-		base := readHistory(t, getHistoryPath(names[0]))
-		base = reorderHistory(base)
+		baseHistory := readHistory(t, getHistoryPath(names[0]))
+		baseHistory = reorderHistory(baseHistory)
 		for i := 1; i < len(names); i++ {
 			t.Run(names[i], func(t *testing.T) {
 				lines := readHistory(t, getHistoryPath(names[i]))
 				lines = reorderHistory(lines)
-				diff := lineByLineDiff(base, lines)
+				diff := lineByLineDiff(baseHistory, lines)
 				if diff != "" {
 					// NB: We force an exit rather than using t.Fatal because the latter
 					// will run another instance of the test if -count is specified, while
@@ -734,8 +734,8 @@ type TestingT interface {
 	Failed() bool
 }
 
-func readFile(path string) string {
-	history, err := os.ReadFile(path)
+func readFile(name string) string {
+	history, err := os.ReadFile(name)
 	if err != nil {
 		return fmt.Sprintf("err: %v", err)
 	}

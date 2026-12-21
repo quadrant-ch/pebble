@@ -816,8 +816,8 @@ func (d *DB) applyInternal(batch *Batch, opts *WriteOptions, noSyncWait bool) er
 		panic(errors.AssertionFailedf("pebble: batch db mismatch: %p != %p", errors.Safe(batch.db), errors.Safe(d)))
 	}
 
-	sync := opts.GetSync()
-	if sync && d.opts.DisableWAL {
+	syncWAL := opts.GetSync()
+	if syncWAL && d.opts.DisableWAL {
 		return errors.New("pebble: WAL disabled")
 	}
 
@@ -847,7 +847,7 @@ func (d *DB) applyInternal(batch *Batch, opts *WriteOptions, noSyncWait bool) er
 			return err
 		}
 	}
-	if err := d.commit.Commit(batch, sync, noSyncWait); err != nil {
+	if err := d.commit.Commit(batch, syncWAL, noSyncWait); err != nil {
 		// There isn't much we can do on an error here. The commit pipeline will be
 		// horked at this point.
 		d.opts.Logger.Fatalf("pebble: fatal commit error: %v", err)
@@ -2257,7 +2257,7 @@ func (d *DB) AsyncFlush() (<-chan struct{}, error) {
 
 // Metrics returns metrics about the database.
 func (d *DB) Metrics() *Metrics {
-	metrics := &Metrics{}
+	dbMetrics := &Metrics{}
 	walStats := d.mu.log.manager.Stats()
 
 	d.mu.Lock()
@@ -2265,152 +2265,152 @@ func (d *DB) Metrics() *Metrics {
 	vers.Ref()
 	defer vers.Unref()
 
-	metrics.Levels = d.mu.versions.metrics.Levels
-	metrics.Compact = d.mu.versions.metrics.Compact
-	metrics.Ingest = d.mu.versions.metrics.Ingest
-	metrics.Flush = d.mu.versions.metrics.Flush
-	metrics.Keys = d.mu.versions.metrics.Keys
+	dbMetrics.Levels = d.mu.versions.metrics.Levels
+	dbMetrics.Compact = d.mu.versions.metrics.Compact
+	dbMetrics.Ingest = d.mu.versions.metrics.Ingest
+	dbMetrics.Flush = d.mu.versions.metrics.Flush
+	dbMetrics.Keys = d.mu.versions.metrics.Keys
 
-	metrics.Compact.EstimatedDebt = d.mu.versions.picker.estimatedCompactionDebt()
-	metrics.Compact.InProgressBytes = d.mu.versions.atomicInProgressBytes.Load()
+	dbMetrics.Compact.EstimatedDebt = d.mu.versions.picker.estimatedCompactionDebt()
+	dbMetrics.Compact.InProgressBytes = d.mu.versions.atomicInProgressBytes.Load()
 	// TODO(radu): split this to separate the download compactions.
-	metrics.Compact.NumInProgress = int64(d.mu.compact.compactingCount + d.mu.compact.downloadingCount)
-	metrics.Compact.MarkedFiles = vers.MarkedForCompaction.Count()
-	metrics.Compact.Duration = d.mu.compact.duration
+	dbMetrics.Compact.NumInProgress = int64(d.mu.compact.compactingCount + d.mu.compact.downloadingCount)
+	dbMetrics.Compact.MarkedFiles = vers.MarkedForCompaction.Count()
+	dbMetrics.Compact.Duration = d.mu.compact.duration
 	for c := range d.mu.compact.inProgress {
 		if !c.IsFlush() {
-			metrics.Compact.Duration += d.opts.private.timeNow().Sub(c.BeganAt())
+			dbMetrics.Compact.Duration += d.opts.private.timeNow().Sub(c.BeganAt())
 		}
 	}
-	metrics.Compact.NumProblemSpans = d.problemSpans.Len()
+	dbMetrics.Compact.NumProblemSpans = d.problemSpans.Len()
 
 	for _, m := range d.mu.mem.queue {
-		metrics.MemTable.Size += m.totalBytes()
+		dbMetrics.MemTable.Size += m.totalBytes()
 	}
-	metrics.Snapshots.Count = d.mu.snapshots.count()
-	if metrics.Snapshots.Count > 0 {
-		metrics.Snapshots.EarliestSeqNum = d.mu.snapshots.earliest()
+	dbMetrics.Snapshots.Count = d.mu.snapshots.count()
+	if dbMetrics.Snapshots.Count > 0 {
+		dbMetrics.Snapshots.EarliestSeqNum = d.mu.snapshots.earliest()
 	}
-	metrics.Snapshots.PinnedKeys = d.mu.snapshots.cumulativePinnedCount
-	metrics.Snapshots.PinnedSize = d.mu.snapshots.cumulativePinnedSize
-	metrics.MemTable.Count = int64(len(d.mu.mem.queue))
-	metrics.MemTable.ZombieCount = d.memTableCount.Load() - metrics.MemTable.Count
-	metrics.MemTable.ZombieSize = uint64(d.memTableReserved.Load()) - metrics.MemTable.Size
-	metrics.MemTable.CumulativeFlushableMemBytes =
+	dbMetrics.Snapshots.PinnedKeys = d.mu.snapshots.cumulativePinnedCount
+	dbMetrics.Snapshots.PinnedSize = d.mu.snapshots.cumulativePinnedSize
+	dbMetrics.MemTable.Count = int64(len(d.mu.mem.queue))
+	dbMetrics.MemTable.ZombieCount = d.memTableCount.Load() - dbMetrics.MemTable.Count
+	dbMetrics.MemTable.ZombieSize = uint64(d.memTableReserved.Load()) - dbMetrics.MemTable.Size
+	dbMetrics.MemTable.CumulativeFlushableMemBytes =
 		d.mu.mem.cumulativeImmutableFlushableInuseBytes + d.mu.mem.mutable.inuseBytes()
-	metrics.WAL.ObsoleteFiles = int64(walStats.ObsoleteFileCount)
-	metrics.WAL.ObsoletePhysicalSize = walStats.ObsoleteFileSize
-	metrics.WAL.Files = int64(walStats.LiveFileCount)
+	dbMetrics.WAL.ObsoleteFiles = int64(walStats.ObsoleteFileCount)
+	dbMetrics.WAL.ObsoletePhysicalSize = walStats.ObsoleteFileSize
+	dbMetrics.WAL.Files = int64(walStats.LiveFileCount)
 	// The current WAL's size (d.logSize) is the logical size, which may be less
 	// than the WAL's physical size if it was recycled. walStats.LiveFileSize
 	// includes the physical size of all live WALs, but for the current WAL it
 	// reflects the physical size when it was opened. So it is possible that
 	// d.atomic.logSize has exceeded that physical size. We allow for this
 	// anomaly.
-	metrics.WAL.PhysicalSize = walStats.LiveFileSize
-	metrics.WAL.BytesIn = d.logBytesIn.Load()
-	metrics.WAL.Size = d.logSize.Load()
+	dbMetrics.WAL.PhysicalSize = walStats.LiveFileSize
+	dbMetrics.WAL.BytesIn = d.logBytesIn.Load()
+	dbMetrics.WAL.Size = d.logSize.Load()
 	for i, n := 0, len(d.mu.mem.queue)-1; i < n; i++ {
-		metrics.WAL.Size += d.mu.mem.queue[i].logSize
+		dbMetrics.WAL.Size += d.mu.mem.queue[i].logSize
 	}
-	metrics.WAL.BytesWritten = metrics.Levels[0].TableBytesIn + metrics.WAL.Size
-	metrics.WAL.Failover = walStats.Failover
+	dbMetrics.WAL.BytesWritten = dbMetrics.Levels[0].TableBytesIn + dbMetrics.WAL.Size
+	dbMetrics.WAL.Failover = walStats.Failover
 
 	if p := d.mu.versions.picker; p != nil {
 		compactions := d.getInProgressCompactionInfoLocked(nil)
 		m := p.getMetrics(compactions)
 		for level, lm := range m.levels {
-			metrics.Levels[level].Score = lm.score
-			metrics.Levels[level].FillFactor = lm.fillFactor
-			metrics.Levels[level].CompensatedFillFactor = lm.compensatedFillFactor
+			dbMetrics.Levels[level].Score = lm.score
+			dbMetrics.Levels[level].FillFactor = lm.fillFactor
+			dbMetrics.Levels[level].CompensatedFillFactor = lm.compensatedFillFactor
 		}
 	}
-	metrics.Table.Physical.Zombie = d.mu.versions.zombieTables.Metrics()
-	metrics.BlobFiles.Zombie = d.mu.versions.zombieBlobs.Metrics()
+	dbMetrics.Table.Physical.Zombie = d.mu.versions.zombieTables.Metrics()
+	dbMetrics.BlobFiles.Zombie = d.mu.versions.zombieBlobs.Metrics()
 
 	// Populate obsolete blob/table metrics from both the not-yet-enqueued lists
 	// in the versionSet, and what is already in the delete pacer queue.
 	deletePacerMetrics := d.deletePacer.Metrics()
-	metrics.Table.Physical.Obsolete = deletePacerMetrics.InQueue.Tables
+	dbMetrics.Table.Physical.Obsolete = deletePacerMetrics.InQueue.Tables
 	for _, fi := range d.mu.versions.obsoleteTables {
-		metrics.Table.Physical.Obsolete.Inc(fi.FileSize, fi.Placement)
+		dbMetrics.Table.Physical.Obsolete.Inc(fi.FileSize, fi.Placement)
 	}
-	metrics.BlobFiles.Obsolete = deletePacerMetrics.InQueue.BlobFiles
+	dbMetrics.BlobFiles.Obsolete = deletePacerMetrics.InQueue.BlobFiles
 	for _, fi := range d.mu.versions.obsoleteBlobs {
-		metrics.BlobFiles.Obsolete.Inc(fi.FileSize, fi.Placement)
+		dbMetrics.BlobFiles.Obsolete.Inc(fi.FileSize, fi.Placement)
 	}
 
-	metrics.private.optionsFileSize = d.optionsFileSize
+	dbMetrics.private.optionsFileSize = d.optionsFileSize
 
 	d.mu.versions.logLock()
-	metrics.private.manifestFileSize = uint64(d.mu.versions.currentManifestSize())
+	dbMetrics.private.manifestFileSize = uint64(d.mu.versions.currentManifestSize())
 	backingStats := d.mu.versions.latest.virtualBackings.Stats()
 	blobStats, _ := d.mu.versions.latest.blobFiles.Stats()
 	d.mu.versions.logUnlock()
 
-	metrics.WALMetrics.PrimaryFileOpLatency = d.mu.log.metrics.PrimaryFileOpLatency
-	metrics.WALMetrics.SecondaryFileOpLatency = d.mu.log.metrics.SecondaryFileOpLatency
-	if err := metrics.WALMetrics.Merge(&d.mu.log.metrics.LogWriterMetrics); err != nil {
+	dbMetrics.WALMetrics.PrimaryFileOpLatency = d.mu.log.metrics.PrimaryFileOpLatency
+	dbMetrics.WALMetrics.SecondaryFileOpLatency = d.mu.log.metrics.SecondaryFileOpLatency
+	if err := dbMetrics.WALMetrics.Merge(&d.mu.log.metrics.LogWriterMetrics); err != nil {
 		d.opts.Logger.Errorf("metrics error: %s", err)
 	}
-	metrics.Flush.WriteThroughput = d.mu.compact.flushWriteThroughput
+	dbMetrics.Flush.WriteThroughput = d.mu.compact.flushWriteThroughput
 	if d.mu.compact.flushing {
-		metrics.Flush.NumInProgress = 1
+		dbMetrics.Flush.NumInProgress = 1
 	}
 
-	metrics.Table.PendingStatsCollectionCount = int64(len(d.mu.tableStats.pending))
-	metrics.Table.InitialStatsCollectionComplete = d.mu.tableStats.loadedInitial
+	dbMetrics.Table.PendingStatsCollectionCount = int64(len(d.mu.tableStats.pending))
+	dbMetrics.Table.InitialStatsCollectionComplete = d.mu.tableStats.loadedInitial
 
 	d.mu.Unlock()
 
 	// The table disk usage is due to physical tables plus backings for virtual tables.
 	tableDiskUsage := d.tableDiskUsageAnnotator.MultiLevelAnnotation(vers.Levels[:])
-	metrics.Table.Physical.Live.Local = tableDiskUsage.Local.Physical
-	metrics.Table.Physical.Live.Shared = tableDiskUsage.Shared.Physical
-	metrics.Table.Physical.Live.External = tableDiskUsage.External.Physical
-	metrics.Table.Physical.Live.Accumulate(backingStats)
+	dbMetrics.Table.Physical.Live.Local = tableDiskUsage.Local.Physical
+	dbMetrics.Table.Physical.Live.Shared = tableDiskUsage.Shared.Physical
+	dbMetrics.Table.Physical.Live.External = tableDiskUsage.External.Physical
+	dbMetrics.Table.Physical.Live.Accumulate(backingStats)
 
 	// TODO(jackson): Consider making these metrics optional.
 	aggProps := tablePropsAnnotator.MultiLevelAnnotation(vers.Levels[:])
-	metrics.Keys.RangeKeySetsCount = aggProps.NumRangeKeySets
-	metrics.Keys.TombstoneCount = aggProps.NumDeletions
+	dbMetrics.Keys.RangeKeySetsCount = aggProps.NumRangeKeySets
+	dbMetrics.Keys.TombstoneCount = aggProps.NumDeletions
 
 	delBytes := deletionBytesAnnotator.MultiLevelAnnotation(vers.Levels[:])
-	metrics.Table.Garbage.PointDeletionsBytesEstimate = delBytes.PointDels
-	metrics.Table.Garbage.RangeDeletionsBytesEstimate = delBytes.RangeDels
+	dbMetrics.Table.Garbage.PointDeletionsBytesEstimate = delBytes.PointDels
+	dbMetrics.Table.Garbage.RangeDeletionsBytesEstimate = delBytes.RangeDels
 
 	for i := range numLevels {
 		aggProps := tablePropsAnnotator.LevelAnnotation(vers.Levels[i])
-		metrics.Levels[i].Additional.ValueBlocksSize = aggProps.ValueBlocksSize
-		metrics.Table.Compression.MergeWith(&aggProps.CompressionMetrics)
+		dbMetrics.Levels[i].Additional.ValueBlocksSize = aggProps.ValueBlocksSize
+		dbMetrics.Table.Compression.MergeWith(&aggProps.CompressionMetrics)
 	}
 
-	metrics.BlobFiles.Live = d.blobFileDiskUsageAnnotator.Annotation(&vers.BlobFiles)
+	dbMetrics.BlobFiles.Live = d.blobFileDiskUsageAnnotator.Annotation(&vers.BlobFiles)
 
-	metrics.BlobFiles.ValueSize = blobStats.ValueSize
-	metrics.BlobFiles.ReferencedValueSize = blobStats.ReferencedValueSize
-	metrics.BlobFiles.ReferencedBackingValueSize = blobStats.ReferencedBackingValueSize
+	dbMetrics.BlobFiles.ValueSize = blobStats.ValueSize
+	dbMetrics.BlobFiles.ReferencedValueSize = blobStats.ReferencedValueSize
+	dbMetrics.BlobFiles.ReferencedBackingValueSize = blobStats.ReferencedBackingValueSize
 
 	blobCompressionMetrics := blobCompressionStatsAnnotator.Annotation(&vers.BlobFiles)
-	metrics.BlobFiles.Compression.MergeWith(&blobCompressionMetrics)
+	dbMetrics.BlobFiles.Compression.MergeWith(&blobCompressionMetrics)
 
-	metrics.CompressionCounters.LogicalBytesCompressed = d.compressionCounters.LoadCompressed()
-	metrics.CompressionCounters.LogicalBytesDecompressed = d.compressionCounters.LoadDecompressed()
+	dbMetrics.CompressionCounters.LogicalBytesCompressed = d.compressionCounters.LoadCompressed()
+	dbMetrics.CompressionCounters.LogicalBytesDecompressed = d.compressionCounters.LoadDecompressed()
 
-	metrics.BlockCache = d.opts.Cache.Metrics()
-	metrics.FileCache, metrics.Filter = d.fileCache.Metrics()
-	metrics.TableIters = d.fileCache.IterCount()
-	metrics.CategoryStats = d.fileCache.SSTStatsCollector().GetStats()
+	dbMetrics.BlockCache = d.opts.Cache.Metrics()
+	dbMetrics.FileCache, dbMetrics.Filter = d.fileCache.Metrics()
+	dbMetrics.TableIters = d.fileCache.IterCount()
+	dbMetrics.CategoryStats = d.fileCache.SSTStatsCollector().GetStats()
 
-	metrics.DeletePacer = deletePacerMetrics
+	dbMetrics.DeletePacer = deletePacerMetrics
 
-	metrics.SecondaryCacheMetrics = d.objProvider.Metrics()
+	dbMetrics.SecondaryCacheMetrics = d.objProvider.Metrics()
 
-	metrics.Uptime = d.opts.private.timeNow().Sub(d.openedAt)
+	dbMetrics.Uptime = d.opts.private.timeNow().Sub(d.openedAt)
 
-	metrics.manualMemory = manual.GetMetrics()
+	dbMetrics.manualMemory = manual.GetMetrics()
 
-	return metrics
+	return dbMetrics
 }
 
 // sstablesOptions hold the optional parameters to retrieve TableInfo for all sstables.
@@ -2968,10 +2968,10 @@ func (d *DB) rotateWAL() (newLogNum base.DiskFileNum, prevLogSize uint64) {
 		d.opts.Logger.Fatalf("pebble: error closing WAL; data loss possible if we continue: %s", err)
 	}
 	prevLogSize = uint64(offset)
-	metrics := d.mu.log.writer.Metrics()
+	logMetrics := d.mu.log.writer.Metrics()
 
 	d.mu.Lock()
-	if err := d.mu.log.metrics.Merge(&metrics); err != nil {
+	if err := d.mu.log.metrics.Merge(&logMetrics); err != nil {
 		d.opts.Logger.Errorf("metrics error: %s", err)
 	}
 

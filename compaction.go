@@ -723,8 +723,8 @@ func (c *tableCompaction) maybeSwitchToMoveOrCopy(
 		return
 	}
 
-	iter := c.startLevel.files.Iter()
-	meta := iter.First()
+	files := c.startLevel.files.Iter()
+	meta := files.First()
 
 	// We should always be passed a provider, except in some unit tests.
 	isRemote := provider != nil && !objstorage.IsLocalTable(provider, meta.TableBacking.DiskFileNum)
@@ -2590,9 +2590,9 @@ func (d *DB) runCopyCompaction(
 	if c.cancel.Load() {
 		return nil, compact.Stats{}, blobs, ErrCancelledCompaction
 	}
-	iter := c.startLevel.files.Iter()
-	inputMeta := iter.First()
-	if iter.Next() != nil {
+	files := c.startLevel.files.Iter()
+	inputMeta := files.First()
+	if files.Next() != nil {
 		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf("got more than one file for a move compaction")
 	}
 	if inputMeta.BlobReferenceDepth > 0 || len(inputMeta.BlobReferences) > 0 {
@@ -2760,9 +2760,9 @@ func (d *DB) runCopyCompaction(
 func (d *DB) runMoveCompaction(
 	c *tableCompaction,
 ) (ve *manifest.VersionEdit, stats compact.Stats, blobs []compact.OutputBlob, _ error) {
-	iter := c.startLevel.files.Iter()
-	meta := iter.First()
-	if iter.Next() != nil {
+	files := c.startLevel.files.Iter()
+	meta := files.First()
+	if files.Next() != nil {
 		return nil, stats, blobs, base.AssertionFailedf("got more than one file for a move compaction")
 	}
 	if c.cancel.Load() {
@@ -2953,7 +2953,7 @@ func (d *DB) compactAndWrite(
 			})
 		},
 	}
-	iter := compact.NewIter(cfg, pointIter, rangeDelIter, rangeKeyIter)
+	compactIter := compact.NewIter(cfg, pointIter, rangeDelIter, rangeKeyIter)
 
 	runnerCfg := compact.RunnerConfig{
 		CompactionBounds:           c.bounds,
@@ -2963,7 +2963,7 @@ func (d *DB) compactAndWrite(
 		TargetOutputFileSize:       c.maxOutputFileSize,
 		GrantHandle:                c.grantHandle,
 	}
-	runner := compact.NewRunner(runnerCfg, iter)
+	runner := compact.NewRunner(runnerCfg, compactIter)
 
 	var spanPolicySet bool
 	var spanPolicy base.SpanPolicy

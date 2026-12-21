@@ -37,10 +37,10 @@ func TestDataBlockIterWithMeta(t *testing.T) {
 		kcmp := w.KeyWriter.ComparePrev(ikey.UserKey)
 		w.Add(ikey, []byte("value"), block.InPlaceValuePrefix(kcmp.PrefixEqual()), kcmp, false, kv.meta)
 	}
-	block, _ := w.Finish(w.Rows(), w.Size())
+	data, _ := w.Finish(w.Rows(), w.Size())
 
 	var d DataBlockDecoder
-	bd := d.Init(&schema, block)
+	bd := d.Init(&schema, data)
 	var it DataBlockIter
 	it.InitOnce(&schema, comparer, nil, tieringColConfig)
 	require.NoError(t, it.Init(&d, bd, blockiter.Transforms{}, tieringColConfig))

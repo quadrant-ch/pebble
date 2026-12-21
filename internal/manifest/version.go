@@ -484,7 +484,7 @@ func (v *Version) CalculateInuseKeyRanges(
 	bounds := base.UserKeyBoundsInclusive(smallest, largest)
 	for ; level <= maxLevel; level++ {
 		overlaps := v.Overlaps(level, bounds)
-		iter := overlaps.Iter()
+		files := overlaps.Iter()
 
 		// We may already have in-use key ranges from higher levels. Iterate
 		// through both our accumulated in-use key ranges and this level's
@@ -505,9 +505,9 @@ func (v *Version) CalculateInuseKeyRanges(
 		// we can seek to the accumulated range's end. Otherwise, we need to
 		// start at the first overlapping file within the level.
 		if len(input) > 0 && cmp(input[0].Start, smallest) <= 0 {
-			currFile = seekGT(&iter, cmp, input[0].End)
+			currFile = seekGT(&files, cmp, input[0].End)
 		} else {
-			currFile = iter.First()
+			currFile = files.First()
 		}
 
 		for currFile != nil && inputIdx < len(input) {
@@ -517,7 +517,7 @@ func (v *Version) CalculateInuseKeyRanges(
 			case cmp(currFile.Largest().UserKey, input[inputIdx].Start) < 0:
 				// File is completely before input range.
 				output = append(output, currFile.UserKeyBounds())
-				currFile = iter.Next()
+				currFile = files.Next()
 
 			case cmp(input[inputIdx].End.Key, currFile.Smallest().UserKey) < 0:
 				// Input range is completely before the next file.
@@ -531,7 +531,7 @@ func (v *Version) CalculateInuseKeyRanges(
 				if cmp(input[inputIdx].Start, currAccum.Start) < 0 {
 					currAccum.Start = input[inputIdx].Start
 				}
-				currFile = iter.Next()
+				currFile = files.Next()
 
 				// Extend curAccum with any overlapping (or touching) input intervals or
 				// files. Note that we will always consume at least input[inputIdx].
@@ -543,14 +543,14 @@ func (v *Version) CalculateInuseKeyRanges(
 							// accumulated range; we expect ranges to be wider in levels that
 							// are higher up so this might skip over a non-trivial number of
 							// files.
-							currFile = seekGT(&iter, cmp, currAccum.End)
+							currFile = seekGT(&files, cmp, currAccum.End)
 						}
 						inputIdx++
 					} else if currFile != nil && cmp(currFile.Smallest().UserKey, currAccum.End.Key) <= 0 {
 						if b := currFile.UserKeyBounds(); currAccum.End.CompareUpperBounds(cmp, b.End) < 0 {
 							currAccum.End = b.End
 						}
-						currFile = iter.Next()
+						currFile = files.Next()
 					} else {
 						// No overlaps remaining.
 						break
@@ -562,7 +562,7 @@ func (v *Version) CalculateInuseKeyRanges(
 		// If we have either files or input ranges left over, add them to the
 		// output.
 		output = append(output, input[inputIdx:]...)
-		for ; currFile != nil; currFile = iter.Next() {
+		for ; currFile != nil; currFile = files.Next() {
 			output = append(output, currFile.UserKeyBounds())
 		}
 	}
@@ -575,8 +575,8 @@ func (v *Version) CalculateInuseKeyRanges(
 //     greater than boundary.End.Key
 //   - if boundary.End is exclusive, the returned file ending boundary is either
 //     greater than boundary.End.Key, or it's inclusive at boundary.End.Key.
-func seekGT(iter *LevelIterator, cmp base.Compare, boundary base.UserKeyBoundary) *TableMetadata {
-	f := iter.SeekGE(cmp, boundary.Key)
+func seekGT(levelIter *LevelIterator, cmp base.Compare, boundary base.UserKeyBoundary) *TableMetadata {
+	f := levelIter.SeekGE(cmp, boundary.Key)
 	if f == nil {
 		return nil
 	}
@@ -585,7 +585,7 @@ func seekGT(iter *LevelIterator, cmp base.Compare, boundary base.UserKeyBoundary
 	// Note: we know f.Largest.UserKey >= boundary.End.Key so this condition is
 	// equivalent to boundary.End.IsUpperBoundForInternalKey(cmp, f.Largest).
 	if (boundary.Kind == base.Inclusive || f.Largest().IsExclusiveSentinel()) && cmp(boundary.Key, f.Largest().UserKey) == 0 {
-		return iter.Next()
+		return levelIter.Next()
 	}
 	return f
 }

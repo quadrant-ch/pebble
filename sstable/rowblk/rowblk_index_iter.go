@@ -26,9 +26,9 @@ func (i *IndexIter) Init(c *base.Comparer, blk []byte, transforms blockiter.Tran
 
 // InitHandle initializes an iterator from the provided block handle.
 func (i *IndexIter) InitHandle(
-	comparer *base.Comparer, block block.BufferHandle, transforms blockiter.Transforms,
+	comparer *base.Comparer, blockHandle block.BufferHandle, transforms blockiter.Transforms,
 ) error {
-	return i.iter.InitHandle(comparer, block, transforms)
+	return i.iter.InitHandle(comparer, blockHandle, transforms)
 }
 
 // Valid returns true if the iterator is currently positioned at a valid block

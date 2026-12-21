@@ -50,15 +50,15 @@ func TestBlockWriter(t *testing.T) {
 	require.NoError(t, w.AddRawString("apple", nil))
 	require.NoError(t, w.AddRawString("apricot", nil))
 	require.NoError(t, w.AddRawString("banana", nil))
-	block := w.Finish()
+	data := w.Finish()
 
 	expected := []byte(
 		"\x00\x05\x00apple" +
 			"\x02\x05\x00ricot" +
 			"\x00\x06\x00banana" +
 			"\x00\x00\x00\x00\x01\x00\x00\x00")
-	if !bytes.Equal(expected, block) {
-		t.Fatalf("expected\n%q\nfound\n%q", expected, block)
+	if !bytes.Equal(expected, data) {
+		t.Fatalf("expected\n%q\nfound\n%q", expected, data)
 	}
 }
 

@@ -464,11 +464,11 @@ func TestLargeBatch(t *testing.T) {
 // TestGetNoCache tests reads with a zero-sized block cache.
 func TestGetNoCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	cache := NewCache(0)
-	defer cache.Unref()
+	blockCache := NewCache(0)
+	defer blockCache.Unref()
 
 	d, err := Open("", testingRandomized(t, &Options{
-		Cache: cache,
+		Cache: blockCache,
 		FS:    vfs.NewMem(),
 	}))
 	require.NoError(t, err)
@@ -1461,11 +1461,11 @@ func TestMemTableReservationLeak(t *testing.T) {
 // cache when the table is deleted.
 func TestCacheEvict(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	cache := NewCache(10 << 20)
-	defer cache.Unref()
+	blockCache := NewCache(10 << 20)
+	defer blockCache.Unref()
 
 	d, err := Open("", &Options{
-		Cache: cache,
+		Cache: blockCache,
 		FS:    vfs.NewMem(),
 	})
 	require.NoError(t, err)
@@ -1481,7 +1481,7 @@ func TestCacheEvict(t *testing.T) {
 	}
 	require.NoError(t, iter.Close())
 
-	if size := cache.Size(); size == 0 {
+	if size := blockCache.Size(); size == 0 {
 		t.Fatalf("expected non-zero cache size")
 	}
 
@@ -1494,7 +1494,7 @@ func TestCacheEvict(t *testing.T) {
 
 	require.NoError(t, d.Close())
 
-	if size := cache.Size(); size != 0 {
+	if size := blockCache.Size(); size != 0 {
 		t.Fatalf("expected empty cache, but found %d", size)
 	}
 }
@@ -2086,8 +2086,8 @@ func TestTracing(t *testing.T) {
 			require.NoError(t, db.Close())
 		}
 	}()
-	cache := NewCache(0)
-	defer cache.Unref()
+	blockCache := NewCache(0)
+	defer blockCache.Unref()
 	ctx := t.Context()
 	datadriven.RunTest(t, "testdata/tracing", func(t *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
@@ -2102,7 +2102,7 @@ func TestTracing(t *testing.T) {
 			db = testutils.CheckErr(Open("", &Options{
 				FS:              vfs.NewMem(),
 				Comparer:        testkeys.Comparer,
-				Cache:           cache,
+				Cache:           blockCache,
 				LoggerAndTracer: &tracer,
 			}))
 

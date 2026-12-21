@@ -1174,7 +1174,7 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 func TestPickedCompactionExpandInputs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	var files []*manifest.TableMetadata
 
 	parseMeta := func(s string) *manifest.TableMetadata {
@@ -1204,10 +1204,10 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 					meta.TableNum = base.TableNum(len(files))
 					files = append(files, meta)
 				}
-				manifest.SortBySmallest(files, cmp)
+				manifest.SortBySmallest(files, compare)
 				// Verify that the tables have no user key overlap.
 				for i := 1; i < len(files); i++ {
-					if !checkTableBoundary(files[i-1], files[i], cmp) {
+					if !checkTableBoundary(files[i-1], files[i], compare) {
 						d.Fatalf(t, "overlapping tables: %s and %s", files[i-1], files[i])
 					}
 				}
@@ -1723,8 +1723,8 @@ func checkClone(t *testing.T, pc *pickedTableCompaction) {
 	}
 }
 
-func checkTableBoundary(a, b *manifest.TableMetadata, cmp base.Compare) (ok bool) {
-	c := cmp(a.PointKeyBounds.LargestUserKey(), b.PointKeyBounds.SmallestUserKey())
+func checkTableBoundary(a, b *manifest.TableMetadata, compare base.Compare) (ok bool) {
+	c := compare(a.PointKeyBounds.LargestUserKey(), b.PointKeyBounds.SmallestUserKey())
 	return c < 0 || (c == 0 && a.PointKeyBounds.Largest().IsExclusiveSentinel())
 }
 

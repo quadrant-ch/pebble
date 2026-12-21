@@ -355,8 +355,8 @@ func (s *Span) Clone() Span {
 }
 
 // Contains returns true if the specified key resides within the span's bounds.
-func (s *Span) Contains(cmp base.Compare, key []byte) bool {
-	return cmp(s.Start, key) <= 0 && cmp(key, s.End) < 0
+func (s *Span) Contains(compare base.Compare, key []byte) bool {
+	return compare(s.Start, key) <= 0 && compare(key, s.End) < 0
 }
 
 // Covers returns true if the span covers keys at seqNum.
@@ -486,16 +486,16 @@ func SortKeysByTrailerAndSuffix(suffixCmp base.CompareRangeSuffixes, keys []Key)
 // This is the ordering required by the Fragmenter. Usually spans are naturally
 // sorted by their start key, but that isn't true for range deletion tombstones
 // in the legacy range-del-v1 block format.
-func SortSpansByStartKey(cmp base.Compare, spans []Span) {
+func SortSpansByStartKey(compare base.Compare, spans []Span) {
 	slices.SortFunc(spans, func(a, b Span) int {
-		return cmp(a.Start, b.Start)
+		return compare(a.Start, b.Start)
 	})
 }
 
 // SortSpansByEndKey sorts the spans by the end key.
-func SortSpansByEndKey(cmp base.Compare, spans []Span) {
+func SortSpansByEndKey(compare base.Compare, spans []Span) {
 	slices.SortFunc(spans, func(a, b Span) int {
-		return cmp(a.End, b.End)
+		return compare(a.End, b.End)
 	})
 }
 

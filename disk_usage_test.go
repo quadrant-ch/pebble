@@ -135,14 +135,14 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 				start = []byte(td.CmdArgs[0].Key)
 				end = []byte(td.CmdArgs[1].Key)
 			}
-			total, remote, external, err := d.EstimateDiskUsageByBackingType(start, end)
+			total, remoteSize, externalSize, err := d.EstimateDiskUsageByBackingType(start, end)
 			if err != nil {
 				return err.Error()
 			}
-			// remote and external should be less than or equal to total.
-			require.LessOrEqual(t, remote, total)
-			require.LessOrEqual(t, external, remote)
-			return fmt.Sprintf("total: %d, remote: %d, external: %d", total, remote, external)
+			// remoteSize and externalSize should be less than or equal to total.
+			require.LessOrEqual(t, remoteSize, total)
+			require.LessOrEqual(t, externalSize, remoteSize)
+			return fmt.Sprintf("total: %d, remote: %d, external: %d", total, remoteSize, externalSize)
 
 		default:
 			return "unknown command: " + td.Cmd

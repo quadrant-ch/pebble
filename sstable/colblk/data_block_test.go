@@ -105,8 +105,8 @@ func TestDataBlock(t *testing.T) {
 					sizes = append(sizes, w.Size())
 				}
 				if td.Cmd == "write-block" {
-					block, _ := w.Finish(w.Rows(), w.Size())
-					bd = r.Init(&testKeysSchema, block)
+					data, _ := w.Finish(w.Rows(), w.Size())
+					bd = r.Init(&testKeysSchema, data)
 					return ""
 				}
 				fmt.Fprint(&buf, &w)
@@ -131,13 +131,13 @@ func TestDataBlock(t *testing.T) {
 			case "finish":
 				rows := w.Rows()
 				td.MaybeScanArgs(t, "rows", &rows)
-				block, lastKey := w.Finish(rows, sizes[rows-1])
-				bd = r.Init(&testKeysSchema, block)
+				data, lastKey := w.Finish(rows, sizes[rows-1])
+				bd = r.Init(&testKeysSchema, data)
 				f := binfmt.New(bd.Data()).LineWidth(20)
 				tp := treeprinter.New()
 				r.Describe(f, tp, bd)
 				fmt.Fprintf(&buf, "LastKey: %s\n%s", lastKey.Pretty(testkeys.Comparer.FormatKey), tp.String())
-				if err := v.Validate(block, testkeys.Comparer, &testKeysSchema); err != nil {
+				if err := v.Validate(data, testkeys.Comparer, &testKeysSchema); err != nil {
 					fmt.Fprintln(&buf, err)
 				}
 				return buf.String()

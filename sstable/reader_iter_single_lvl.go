@@ -511,12 +511,12 @@ func (i *singleLevelIterator[I, PI, P, PD]) loadDataBlock(dir int8) loadBlockRes
 		}
 		// blockIntersects.
 	}
-	block, err := i.reader.readDataBlock(i.ctx, i.readEnv.Block, i.dataRH, i.dataBH)
+	blockHandle, err := i.reader.readDataBlock(i.ctx, i.readEnv.Block, i.dataRH, i.dataBH)
 	if err != nil {
 		i.err = err
 		return loadBlockFailed
 	}
-	i.err = PD(&i.data).InitHandle(i.reader.Comparer, block, i.transforms)
+	i.err = PD(&i.data).InitHandle(i.reader.Comparer, blockHandle, i.transforms)
 	if i.err != nil {
 		// The block is partially loaded, and we don't want it to appear valid.
 		PD(&i.data).Invalidate()

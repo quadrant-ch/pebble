@@ -467,13 +467,13 @@ func (k InternalKey) EncodeTrailer() [8]byte {
 // to store the returned InternalKey.UserKey, though it is valid to pass a
 // nil. See the Separator type for details on separator keys.
 func (k InternalKey) Separator(
-	cmp Compare, sep Separator, buf []byte, other InternalKey,
+	compare Compare, sep Separator, buf []byte, other InternalKey,
 ) InternalKey {
 	if invariants.Enabled && (len(k.UserKey) == 0 || len(other.UserKey) == 0) {
 		panic(errors.AssertionFailedf("empty keys passed to Separator: %s, %s", k, other))
 	}
 	buf = sep(buf, k.UserKey, other.UserKey)
-	if len(buf) <= len(k.UserKey) && cmp(k.UserKey, buf) < 0 {
+	if len(buf) <= len(k.UserKey) && compare(k.UserKey, buf) < 0 {
 		// The separator user key is physically shorter than k.UserKey (if it is
 		// longer, we'll continue to use "k"), but logically after. Tack on the max
 		// sequence number to the shortened user key. Note that we could tack on
@@ -488,9 +488,9 @@ func (k InternalKey) Separator(
 // Successor returns a successor key such that k <= x. A simple implementation
 // may return k unchanged. The buf parameter may be used to store the returned
 // InternalKey.UserKey, though it is valid to pass a nil.
-func (k InternalKey) Successor(cmp Compare, succ Successor, buf []byte) InternalKey {
+func (k InternalKey) Successor(compare Compare, succ Successor, buf []byte) InternalKey {
 	buf = succ(buf, k.UserKey)
-	if (len(k.UserKey) == 0 || len(buf) <= len(k.UserKey)) && cmp(k.UserKey, buf) < 0 {
+	if (len(k.UserKey) == 0 || len(buf) <= len(k.UserKey)) && compare(k.UserKey, buf) < 0 {
 		// The successor user key is physically shorter that k.UserKey (if it is
 		// longer, we'll continue to use "k"), but logically after. Tack on the max
 		// sequence number to the shortened user key. Note that we could tack on
@@ -520,8 +520,8 @@ func (k InternalKey) SeqNum() SeqNum {
 // IsUpperBoundFor returns true if a range ending in k contains the userKey:
 // either userKey < k.UserKey or they are equal and k is not an exclusive
 // sentinel.
-func (k InternalKey) IsUpperBoundFor(cmp Compare, userKey []byte) bool {
-	c := cmp(userKey, k.UserKey)
+func (k InternalKey) IsUpperBoundFor(compare Compare, userKey []byte) bool {
+	c := compare(userKey, k.UserKey)
 	return c < 0 || (c == 0 && !k.IsExclusiveSentinel())
 }
 

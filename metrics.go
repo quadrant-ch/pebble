@@ -985,13 +985,13 @@ type deletePacerInfo struct {
 	deleted string
 }
 
-func makeCompressionInfo(algorithm string, table, blob CompressionStatsForSetting) compressionInfo {
+func makeCompressionInfo(algorithm string, tableStats, blobStats CompressionStatsForSetting) compressionInfo {
 	i := compressionInfo{algorithm: algorithm}
-	if table.CompressedBytes > 0 {
-		i.tables = fmt.Sprintf("%s (CR=%s)", humanizeBytes(table.CompressedBytes), crhumanize.Float(table.CompressionRatio(), 2 /* precision */))
+	if tableStats.CompressedBytes > 0 {
+		i.tables = fmt.Sprintf("%s (CR=%s)", humanizeBytes(tableStats.CompressedBytes), crhumanize.Float(tableStats.CompressionRatio(), 2 /* precision */))
 	}
-	if blob.CompressedBytes > 0 {
-		i.blobFiles = fmt.Sprintf("%s (CR=%s)", humanizeBytes(blob.CompressedBytes), crhumanize.Float(blob.CompressionRatio(), 2 /* precision */))
+	if blobStats.CompressedBytes > 0 {
+		i.blobFiles = fmt.Sprintf("%s (CR=%s)", humanizeBytes(blobStats.CompressedBytes), crhumanize.Float(blobStats.CompressionRatio(), 2 /* precision */))
 	}
 	return i
 }

@@ -332,7 +332,7 @@ func (f *findT) search(stdout io.Writer, key []byte) []findRef {
 
 // Search the logs for references to the specified key.
 func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) []findRef {
-	cmp := f.opts.Comparer.Compare
+	compare := f.opts.Comparer.Compare
 	for _, ll := range f.logs {
 		_ = func() (err error) {
 			rr := ll.OpenForRead()
@@ -397,13 +397,13 @@ func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) [
 						base.InternalKeyKindMerge,
 						base.InternalKeyKindSingleDelete,
 						base.InternalKeyKindSetWithDelete:
-						if cmp(searchKey, ikey.UserKey) != 0 {
+						if compare(searchKey, ikey.UserKey) != 0 {
 							continue
 						}
 					case base.InternalKeyKindRangeDelete:
 						// Output tombstones that contain or end with the search key.
 						t := rangedel.Decode(ikey, value, nil)
-						if !t.Contains(cmp, searchKey) && cmp(t.End, searchKey) != 0 {
+						if !t.Contains(compare, searchKey) && compare(t.End, searchKey) != 0 {
 							continue
 						}
 					default:

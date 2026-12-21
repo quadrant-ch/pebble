@@ -357,14 +357,14 @@ func checkRangeTombstones(c *checkConfig) error {
 
 	memtables := c.readState.memtables
 	for i := len(memtables) - 1; i >= 0; i-- {
-		iter := memtables[i].newRangeDelIter(nil)
-		if iter == nil {
+		rangeDelIter := memtables[i].newRangeDelIter(nil)
+		if rangeDelIter == nil {
 			continue
 		}
 		tombstones, err = addTombstonesFromIter(
-			iter, level, -1, 0, tombstones, c.seqNum, c.cmp, c.formatKey,
+			rangeDelIter, level, -1, 0, tombstones, c.seqNum, c.cmp, c.formatKey,
 		)
-		iter.Close()
+		rangeDelIter.Close()
 		if err != nil {
 			return err
 		}
@@ -425,7 +425,7 @@ func levelOrMemtable(lsmLevel int, tableNum base.TableNum) string {
 }
 
 func addTombstonesFromIter(
-	iter keyspan.FragmentIterator,
+	fragmentIter keyspan.FragmentIterator,
 	level int,
 	lsmLevel int,
 	tableNum base.TableNum,
@@ -435,8 +435,8 @@ func addTombstonesFromIter(
 	formatKey base.FormatKey,
 ) (_ []tombstoneWithLevel, err error) {
 	var prevTombstone keyspan.Span
-	tomb, err := iter.First()
-	for ; tomb != nil; tomb, err = iter.Next() {
+	tomb, err := fragmentIter.First()
+	for ; tomb != nil; tomb, err = fragmentIter.Next() {
 		t := tomb.Visible(seqNum)
 		if t.Empty() {
 			continue
@@ -754,7 +754,7 @@ func gatherBlobHandles(
 	blobRefs manifest.BlobReferences,
 	valueFetcher base.ValueFetcher,
 ) ([]map[blob.BlockID]valuesInfo, error) {
-	iter, err := r.NewPointIter(ctx, sstable.IterOptions{
+	pointIter, err := r.NewPointIter(ctx, sstable.IterOptions{
 		Env: sstable.ReadEnv{
 			Block: readEnv,
 		},
@@ -766,13 +766,13 @@ func gatherBlobHandles(
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = iter.Close() }()
+	defer func() { _ = pointIter.Close() }()
 
 	referenced := make([]map[blob.BlockID]valuesInfo, len(blobRefs))
 	for i := range referenced {
 		referenced[i] = make(map[blob.BlockID]valuesInfo)
 	}
-	for kv := iter.First(); kv != nil; kv = iter.Next() {
+	for kv := pointIter.First(); kv != nil; kv = pointIter.Next() {
 		if kv.V.IsBlobValueHandle() {
 			lv := kv.V.LazyValue()
 			handleSuffix := blob.DecodeHandleSuffix(lv.ValueOrHandle)

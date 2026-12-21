@@ -257,13 +257,13 @@ type mergingIterV2Level struct {
 	atBoundary bool
 }
 
-// Init initializes a level with its index and iter. The level's span pointer is
-// stashed from iter.Span() so we don't have to keep calling Span().
-func (level *mergingIterV2Level) Init(index int, iter iterv2.Iter) {
+// Init initializes a level with its index and iterator. The level's span pointer is
+// stashed from it.Span() so we don't have to keep calling Span().
+func (level *mergingIterV2Level) Init(index int, it iterv2.Iter) {
 	*level = mergingIterV2Level{
 		index: index,
-		iter:  iter,
-		span:  iter.Span(),
+		iter:  it,
+		span:  it.Span(),
 	}
 }
 

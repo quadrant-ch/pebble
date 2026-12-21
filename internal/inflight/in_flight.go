@@ -265,15 +265,15 @@ type stack [7]uintptr
 func newTracker(numShards int) *Tracker {
 	numShards = min(numShards, maxShards)
 
-	maps := make([]*xsync.MapOf[Handle, entry], numShards)
+	shards := make([]*xsync.MapOf[Handle, entry], numShards)
 	handleCounters := make([]handleCounter, numShards)
 	for i := range numShards {
 		// All handles have the shard index in the high byte; see Start().
 		handleCounters[i].Store(uint64(i) << 56)
-		maps[i] = xsync.NewMapOf[Handle, entry](xsync.WithPresize(mapPresize))
+		shards[i] = xsync.NewMapOf[Handle, entry](xsync.WithPresize(mapPresize))
 	}
 	return &Tracker{
-		maps:           maps,
+		maps:           shards,
 		handleCounters: handleCounters,
 	}
 }

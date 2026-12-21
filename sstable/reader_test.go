@@ -120,7 +120,7 @@ func TestVirtualReader(t *testing.T) {
 	})
 }
 
-func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize int) {
+func runVirtualReaderTest(t *testing.T, testdataPath string, blockSize, indexBlockSize int) {
 	// A faux filenum used to create fake filemetadata for testing.
 	var fileNum = 1
 	nextFileNum := func() base.FileNum {
@@ -153,7 +153,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 		return b.String()
 	}
 
-	datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, testdataPath, func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "build":
 			if r != nil {

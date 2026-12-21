@@ -3480,13 +3480,13 @@ type fatalCapturingLogger struct {
 }
 
 // Infof implements the Logger interface.
-func (l *fatalCapturingLogger) Infof(fmt string, args ...any) {
-	l.t.Logf(fmt, args...)
+func (l *fatalCapturingLogger) Infof(format string, args ...any) {
+	l.t.Logf(format, args...)
 }
 
 // Errorf implements the Logger interface.
-func (l *fatalCapturingLogger) Errorf(fmt string, args ...any) {
-	l.t.Logf(fmt, args...)
+func (l *fatalCapturingLogger) Errorf(format string, args ...any) {
+	l.t.Logf(format, args...)
 }
 
 // Fatalf implements the Logger interface.

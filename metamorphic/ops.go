@@ -736,14 +736,14 @@ func (o *ingestOp) run(t *Test, h historyRecorder) {
 	for i, id := range o.batchIDs {
 		b := t.getBatch(id)
 		t.clearObj(id)
-		path, blobPaths, _, err2 := buildForIngest(t, o.dbID, b, i)
+		sstPath, blobPaths, _, err2 := buildForIngest(t, o.dbID, b, i)
 		if err2 != nil {
 			h.Recordf("Build(%s) // %v", id, err2)
 		}
 		err = firstError(err, err2)
 		if err2 == nil {
 			localSSTs = append(localSSTs, pebble.LocalSST{
-				Path:      path,
+				Path:      sstPath,
 				BlobPaths: blobPaths,
 			})
 		}
@@ -946,7 +946,7 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 		return
 	}
 
-	path, blobPaths, writerMeta, err2 := buildForIngest(t, o.dbID, b, 0 /* i */)
+	sstPath, blobPaths, writerMeta, err2 := buildForIngest(t, o.dbID, b, 0 /* i */)
 	if err2 != nil {
 		h.Recordf("Build(%s) // %v", o.batchID, err2)
 		return
@@ -966,7 +966,7 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 	}
 	if t.testOpts.useExcise {
 		localSSTs := pebble.LocalSSTables{
-			pebble.LocalSST{Path: path, BlobPaths: blobPaths},
+			pebble.LocalSST{Path: sstPath, BlobPaths: blobPaths},
 		}
 		err = firstError(err, t.withRetries(func() error {
 			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, exciseSpan)
@@ -975,7 +975,7 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 	} else {
 		err = firstError(err, o.simulateExcise(db, t))
 		localSSTs := pebble.LocalSSTables{
-			pebble.LocalSST{Path: path, BlobPaths: blobPaths},
+			pebble.LocalSST{Path: sstPath, BlobPaths: blobPaths},
 		}
 		err = firstError(err, t.withRetries(func() error {
 			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, pebble.KeyRange{})
@@ -1055,11 +1055,11 @@ func (o *ingestExternalFilesOp) run(t *Test, h historyRecorder) {
 		var paths []string
 		for i, obj := range o.objs {
 			// Make sure the object exists and is not empty.
-			path, sstMeta := buildForIngestExternalEmulation(
+			sstPath, sstMeta := buildForIngestExternalEmulation(
 				t, o.dbID, obj.externalObjID, obj.bounds, obj.syntheticSuffix, obj.syntheticPrefix, i,
 			)
 			if sstMeta.HasPointKeys || sstMeta.HasRangeKeys || sstMeta.HasRangeDelKeys {
-				paths = append(paths, path)
+				paths = append(paths, sstPath)
 			}
 		}
 		if len(paths) > 0 {

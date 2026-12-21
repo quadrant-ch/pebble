@@ -786,14 +786,14 @@ func (t *btree[M]) Insert(item M) error {
 
 // All returns an iterator over all the items in the tree.
 func (t *btree[M]) All() iter.Seq[M] {
-	iter := iterator[M]{r: t.root, pos: -1, cmp: t.bcmp}
-	iter.first()
+	it := iterator[M]{r: t.root, pos: -1, cmp: t.bcmp}
+	it.first()
 	return func(yield func(M) bool) {
-		for iter.valid() {
-			if !yield(iter.cur()) {
+		for it.valid() {
+			if !yield(it.cur()) {
 				return
 			}
-			iter.next()
+			it.next()
 		}
 	}
 }

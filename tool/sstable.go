@@ -541,12 +541,12 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 func (s *sstableT) runSpace(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	s.foreachSstable(stderr, args, func(path string, r *sstable.Reader, _ sstable.Properties) {
-		bytes, err := r.EstimateDiskUsage(s.start, s.end, sstable.NoReadEnv, sstable.NoTransforms)
+		usage, err := r.EstimateDiskUsage(s.start, s.end, sstable.NoReadEnv, sstable.NoTransforms)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
-		_, _ = fmt.Fprintf(stdout, "%s: %d\n", path, bytes)
+		_, _ = fmt.Fprintf(stdout, "%s: %d\n", path, usage)
 	})
 }
 

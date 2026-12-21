@@ -108,8 +108,8 @@ type CheckIterConfig struct {
 func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData, iter Iter) {
 	startKey, endKey := expected.StartKey, expected.EndKey
 	lower, upper := expected.Lower, expected.Upper
-	cmp := cfg.Comparer
-	if startKey != nil && endKey != nil && cmp.Compare(startKey, endKey) >= 0 {
+	comparer := cfg.Comparer
+	if startKey != nil && endKey != nil && comparer.Compare(startKey, endKey) >= 0 {
 		panic(errors.AssertionFailedf("invalid range [%q, %q)", startKey, endKey))
 	}
 	var totalWeight int
@@ -121,7 +121,7 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 	}
 
 	testIter := NewTestIter(expected)
-	checkIter := NewOpCheckIter(testIter, cmp, lower, upper)
+	checkIter := NewOpCheckIter(testIter, comparer, lower, upper)
 	if cfg.RequirePrefixChangeForTrySeekUsingNext {
 		checkIter.RequirePrefixChangeForTrySeekUsingNext()
 	}
@@ -173,14 +173,14 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 
 		case TestOpSeekPrefixGE:
 			opKey = cfg.KeyGenConfig.RandKey(rng)
-			prefix := cmp.Split.Prefix(opKey)
+			prefix := comparer.Split.Prefix(opKey)
 			doOp = func(iter Iter) *base.InternalKV {
 				return iter.SeekPrefixGE(prefix, opKey, base.SeekGEFlagsNone)
 			}
 
 		case TestOpSeekPrefixGEWithTrySeekUsingNext:
 			opKey = cfg.KeyGenConfig.RandKey(rng)
-			prefix := cmp.Split.Prefix(opKey)
+			prefix := comparer.Split.Prefix(opKey)
 			doOp = func(iter Iter) *base.InternalKV {
 				return iter.SeekPrefixGE(prefix, opKey, base.SeekGEFlagsNone.EnableTrySeekUsingNext())
 			}
@@ -202,7 +202,7 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 				// NextPrefix not applicable.
 				continue
 			}
-			succKey := cmp.ImmediateSuccessor(nil, cmp.Split.Prefix(lastKV.K.UserKey))
+			succKey := comparer.ImmediateSuccessor(nil, comparer.Split.Prefix(lastKV.K.UserKey))
 			doOp = func(iter Iter) *base.InternalKV {
 				return iter.NextPrefix(succKey)
 			}

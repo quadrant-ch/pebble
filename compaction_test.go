@@ -731,9 +731,9 @@ func TestValidateVersionEdit(t *testing.T) {
 		return nil
 	}
 
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	newFileMeta := func(smallest, largest base.InternalKey) *manifest.TableMetadata {
-		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(cmp, smallest, largest)
+		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(compare, smallest, largest)
 		m.InitPhysicalBacking()
 		return m
 	}
@@ -895,7 +895,7 @@ func runCompactionTest(
 	testData string,
 	minVersion, maxVersion FormatMajorVersion,
 	verbose bool,
-	cmp *Comparer,
+	comparer *Comparer,
 ) {
 	defer leaktest.AfterTest(t)()
 
@@ -959,7 +959,7 @@ func runCompactionTest(
 			EventListener:               logEventListener,
 			FormatMajorVersion:          randVersion,
 			Logger:                      testutils.Logger{T: t},
-			Comparer:                    cmp,
+			Comparer:                    comparer,
 			CompactionConcurrencyRange: func() (int, int) {
 				return concurrencyLow, concurrencyHigh
 			},
@@ -1713,10 +1713,10 @@ func TestCompactionOutputLevel(t *testing.T) {
 
 			switch d.Cmd {
 			case "compact":
-				var start, base int
+				var start, baseLevel int
 				d.ScanArgs(t, "start", &start)
-				d.ScanArgs(t, "base", &base)
-				pc := newPickedTableCompaction(version, l0Organizer, start, defaultOutputLevel(start, base), base)
+				d.ScanArgs(t, "base", &baseLevel)
+				pc := newPickedTableCompaction(version, l0Organizer, start, defaultOutputLevel(start, baseLevel), baseLevel)
 				c := newCompaction(context.TODO(), pc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
 				return fmt.Sprintf("output=%d", c.outputLevel.level)
 
@@ -2224,14 +2224,14 @@ func TestCompactionAllowZeroSeqNum(t *testing.T) {
 func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	parseMeta := func(s string) *manifest.TableMetadata {
 		parts := strings.Split(s, "-")
 		if len(parts) != 2 {
 			t.Fatalf("malformed table spec: %s", s)
 		}
 		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(
-			cmp,
+			compare,
 			base.ParseInternalKey(strings.TrimSpace(parts[0])),
 			base.ParseInternalKey(strings.TrimSpace(parts[1])),
 		)
@@ -2358,14 +2358,14 @@ func TestCompactionErrorCleanup(t *testing.T) {
 func TestCompactionCheckOrdering(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	parseMeta := func(s string) *manifest.TableMetadata {
 		parts := strings.Split(s, "-")
 		if len(parts) != 2 {
 			t.Fatalf("malformed table spec: %s", s)
 		}
 		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(
-			cmp,
+			compare,
 			base.ParseInternalKey(strings.TrimSpace(parts[0])),
 			base.ParseInternalKey(strings.TrimSpace(parts[1])),
 		)

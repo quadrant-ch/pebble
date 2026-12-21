@@ -145,7 +145,7 @@ func (cl sublevelInfo) String() string {
 // generateSublevelInfo will generate the level slices for each of the sublevels
 // from the level slice for all of L0.
 func generateSublevelInfo(
-	cmp base.Compare, levelFiles manifest.LevelSlice, l0Organizer *manifest.L0Organizer,
+	compare base.Compare, levelFiles manifest.LevelSlice, l0Organizer *manifest.L0Organizer,
 ) []sublevelInfo {
 	sublevelMap := make(map[uint64][]*manifest.TableMetadata)
 	for f := range levelFiles.All() {
@@ -165,7 +165,7 @@ func generateSublevelInfo(
 		levelSlices = append(
 			levelSlices,
 			sublevelInfo{
-				manifest.NewLevelSliceKeySorted(cmp, metas),
+				manifest.NewLevelSliceKeySorted(compare, metas),
 				manifest.L0Sublevel(sublevel),
 			},
 		)
@@ -408,11 +408,11 @@ func (pc *pickedTableCompaction) setupInputs(
 	inputLevel *compactionLevel,
 	problemSpans *problemspans.ByLevel,
 ) bool {
-	cmp := opts.Comparer.Compare
+	compare := opts.Comparer.Compare
 	if !canCompactTables(inputLevel.files, inputLevel.level, problemSpans) {
 		return false
 	}
-	pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds, inputLevel.files.All())
+	pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds, inputLevel.files.All())
 
 	// Setup output files and attempt to grow the inputLevel files with
 	// the expanded key range. No need to do this for intra-L0 compactions;
@@ -424,7 +424,7 @@ func (pc *pickedTableCompaction) setupInputs(
 		if !canCompactTables(pc.outputLevel.files, pc.outputLevel.level, problemSpans) {
 			return false
 		}
-		pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds, pc.outputLevel.files.All())
+		pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds, pc.outputLevel.files.All())
 
 		// maxExpandedBytes is the maximum size of an expanded compaction. If
 		// growing a compaction results in a larger size, the original compaction
@@ -435,18 +435,18 @@ func (pc *pickedTableCompaction) setupInputs(
 		// Grow the sstables in inputLevel.level as long as it doesn't affect the number
 		// of sstables included from pc.outputLevel.level.
 		if pc.lcf != nil && inputLevel.level == 0 {
-			pc.maybeGrowL0ForBase(cmp, maxExpandedBytes)
+			pc.maybeGrowL0ForBase(compare, maxExpandedBytes)
 		} else {
-			pc.maybeGrow(cmp, pc.bounds, maxExpandedBytes, inputLevel, problemSpans)
+			pc.maybeGrow(compare, pc.bounds, maxExpandedBytes, inputLevel, problemSpans)
 		}
 	}
 
 	if inputLevel.level == 0 {
 		// If L0 is involved, it should always be the startLevel of the compaction.
-		pc.startLevel.l0SublevelInfo = generateSublevelInfo(cmp, pc.startLevel.files, pc.l0Organizer)
+		pc.startLevel.l0SublevelInfo = generateSublevelInfo(compare, pc.startLevel.files, pc.l0Organizer)
 	}
 
-	if outputKeyRangeAlreadyCompacting(cmp, inProgressCompactions, pc) {
+	if outputKeyRangeAlreadyCompacting(compare, inProgressCompactions, pc) {
 		return false
 	}
 
@@ -458,7 +458,7 @@ func (pc *pickedTableCompaction) setupInputs(
 // inputs grew. sm and la are the smallest and largest InternalKeys in all
 // inputs.
 func (pc *pickedTableCompaction) maybeGrow(
-	cmp base.Compare,
+	compare base.Compare,
 	bounds base.UserKeyBounds,
 	maxExpandedBytes uint64,
 	inputLevel *compactionLevel,
@@ -482,7 +482,7 @@ func (pc *pickedTableCompaction) maybeGrow(
 	// expandedInputLevel's key range not fully cover all files currently in pc.outputLevel,
 	// since pc.outputLevel was created using the entire key range which includes higher levels.
 	expandedOutputLevel := pc.version.Overlaps(pc.outputLevel.level,
-		manifest.KeyRange(cmp, expandedInputLevel.All(), pc.outputLevel.files.All()))
+		manifest.KeyRange(compare, expandedInputLevel.All(), pc.outputLevel.files.All()))
 	if expandedOutputLevel.Len() != pc.outputLevel.files.Len() {
 		return false
 	}
@@ -491,7 +491,7 @@ func (pc *pickedTableCompaction) maybeGrow(
 	}
 	inputLevel.files = expandedInputLevel
 	// inputLevel was expanded, adjust key range if necessary.
-	pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds, inputLevel.files.All())
+	pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds, inputLevel.files.All())
 	return true
 }
 
@@ -512,7 +512,7 @@ func (pc *pickedTableCompaction) maybeGrow(
 // will expand the compaction to include c-d and g-h from L0. The
 // bounds passed in are exclusive; the compaction cannot be expanded
 // to include files that "touch" it.
-func (pc *pickedTableCompaction) maybeGrowL0ForBase(cmp base.Compare, maxExpandedBytes uint64) {
+func (pc *pickedTableCompaction) maybeGrowL0ForBase(compare base.Compare, maxExpandedBytes uint64) {
 	if invariants.Enabled {
 		if pc.startLevel.level != 0 {
 			panic(errors.AssertionFailedf("pc.startLevel.level is %d, expected 0", errors.Safe(pc.startLevel.level)))
@@ -544,9 +544,9 @@ func (pc *pickedTableCompaction) maybeGrowL0ForBase(cmp base.Compare, maxExpande
 	}
 
 	var newStartLevelFiles []*manifest.TableMetadata
-	iter := pc.version.Levels[0].Iter()
+	files := pc.version.Levels[0].Iter()
 	var sizeSum uint64
-	for j, f := 0, iter.First(); f != nil; j, f = j+1, iter.Next() {
+	for j, f := 0, files.First(); f != nil; j, f = j+1, files.Next() {
 		if _, ok := pc.lcf.FilesIncluded[f.TableNum]; ok {
 			newStartLevelFiles = append(newStartLevelFiles, f)
 			sizeSum += f.Size
@@ -559,7 +559,7 @@ func (pc *pickedTableCompaction) maybeGrowL0ForBase(cmp base.Compare, maxExpande
 	}
 
 	pc.startLevel.files = manifest.NewLevelSliceSeqSorted(newStartLevelFiles)
-	pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds,
+	pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds,
 		pc.startLevel.files.All(), pc.outputLevel.files.All())
 }
 
@@ -709,9 +709,9 @@ func tableCompensatedSize(t *manifest.TableMetadata) uint64 {
 // iterator. Note that this function is linear in the files available to the
 // iterator. Use the compensatedSizeAnnotator if querying the total
 // compensated size of a level.
-func totalCompensatedSize(iter iter.Seq[*manifest.TableMetadata]) uint64 {
+func totalCompensatedSize(tables iter.Seq[*manifest.TableMetadata]) uint64 {
 	var sz uint64
-	for f := range iter {
+	for f := range tables {
 		sz += tableCompensatedSize(f)
 	}
 	return sz
@@ -1178,7 +1178,7 @@ func pickCompactionSeedFile(
 	// pick a seed file whose resulting compaction bounds do not overlap with
 	// an in-progress compaction.
 
-	cmp := opts.Comparer.Compare
+	compare := opts.Comparer.Compare
 	startIter := vers.Levels[level].Iter()
 	outputIter := vers.Levels[outputLevel].Iter()
 
@@ -1201,12 +1201,12 @@ func pickCompactionSeedFile(
 		}
 
 		// Trim any output-level files smaller than f.
-		for outputFile != nil && sstableKeyCompare(cmp, outputFile.Largest(), f.Smallest()) < 0 {
+		for outputFile != nil && sstableKeyCompare(compare, outputFile.Largest(), f.Smallest()) < 0 {
 			outputFile = outputIter.Next()
 		}
 
 		skip := false
-		for outputFile != nil && sstableKeyCompare(cmp, outputFile.Smallest(), f.Largest()) <= 0 {
+		for outputFile != nil && sstableKeyCompare(compare, outputFile.Smallest(), f.Largest()) <= 0 {
 			overlappingBytes += outputFile.Size
 			if outputFile.IsCompacting() {
 				// If one of the overlapping files is compacting, we're not going to be
@@ -1262,7 +1262,7 @@ func pickCompactionSeedFile(
 			// nothing in the second level and is cheap to compact, when in
 			// reality we'd need to expand the compaction to include all 5
 			// files.
-			if sstableKeyCompare(cmp, outputFile.Largest(), f.Largest()) > 0 {
+			if sstableKeyCompare(compare, outputFile.Largest(), f.Largest()) > 0 {
 				break
 			}
 			outputFile = outputIter.Next()
@@ -1859,8 +1859,8 @@ func (p *compactionPickerByScore) pickTombstoneDensityCompaction(
 	// handle that case.
 	lastNonEmptyLevel := numLevels - 1
 	for l := numLevels - 2; l >= 0; l-- {
-		iter := p.vers.Levels[l].Iter()
-		for f := iter.First(); f != nil; f = iter.Next() {
+		files := p.vers.Levels[l].Iter()
+		for f := files.First(); f != nil; f = files.Next() {
 			if f.IsCompacting() || f.Size == 0 {
 				continue
 			}
@@ -2118,7 +2118,7 @@ func pickL0(
 				opts.Logger.Fatalf("empty compaction chosen")
 			}
 			// A single-file intra-L0 compaction is unproductive.
-			if iter := pc.startLevel.files.Iter(); iter.First() != nil && iter.Next() != nil {
+			if files := pc.startLevel.files.Iter(); files.First() != nil && files.Next() != nil {
 				pc.bounds = manifest.KeyRange(opts.Comparer.Compare, pc.startLevel.files.All())
 				return pc
 			}
@@ -2287,7 +2287,7 @@ func (p *compactionPickerByScore) forceBaseLevel1() {
 // outputKeyRangeAlreadyCompacting checks if the input range of the picked
 // compaction is already being written to by an in-progress compaction.
 func outputKeyRangeAlreadyCompacting(
-	cmp base.Compare, inProgressCompactions []compactionInfo, pc *pickedTableCompaction,
+	compare base.Compare, inProgressCompactions []compactionInfo, pc *pickedTableCompaction,
 ) bool {
 	// Look for active compactions outputting to the same region of the key
 	// space in the same output level. Two potential compactions may conflict
@@ -2322,7 +2322,7 @@ func outputKeyRangeAlreadyCompacting(
 			if pc.outputLevel.level != c.outputLevel {
 				continue
 			}
-			if !c.bounds.Overlaps(cmp, pc.bounds) {
+			if !c.bounds.Overlaps(compare, pc.bounds) {
 				continue
 			}
 			// The picked compaction and the in-progress compaction c are
@@ -2336,22 +2336,22 @@ func outputKeyRangeAlreadyCompacting(
 
 // conflictsWithInProgress checks if there are any in-progress compactions with overlapping keyspace.
 func conflictsWithInProgress(
-	manual *manualCompaction, outputLevel int, inProgressCompactions []compactionInfo, cmp Compare,
+	manual *manualCompaction, outputLevel int, inProgressCompactions []compactionInfo, compare Compare,
 ) bool {
 	for _, c := range inProgressCompactions {
 		if (c.outputLevel == manual.level || c.outputLevel == outputLevel) &&
-			areUserKeysOverlapping(manual.start, manual.end, c.bounds.Start, c.bounds.End.Key, cmp) {
+			areUserKeysOverlapping(manual.start, manual.end, c.bounds.Start, c.bounds.End.Key, compare) {
 			return true
 		}
 		for _, in := range c.inputs {
 			if in.files.Empty() {
 				continue
 			}
-			iter := in.files.Iter()
-			smallest := iter.First().Smallest().UserKey
-			largest := iter.Last().Largest().UserKey
+			files := in.files.Iter()
+			smallest := files.First().Smallest().UserKey
+			largest := files.Last().Largest().UserKey
 			if (in.level == manual.level || in.level == outputLevel) &&
-				areUserKeysOverlapping(manual.start, manual.end, smallest, largest, cmp) {
+				areUserKeysOverlapping(manual.start, manual.end, smallest, largest, compare) {
 				return true
 			}
 		}
@@ -2359,6 +2359,6 @@ func conflictsWithInProgress(
 	return false
 }
 
-func areUserKeysOverlapping(x1, x2, y1, y2 []byte, cmp Compare) bool {
-	return cmp(x1, y2) <= 0 && cmp(y1, x2) <= 0
+func areUserKeysOverlapping(x1, x2, y1, y2 []byte, compare Compare) bool {
+	return compare(x1, y2) <= 0 && compare(y1, x2) <= 0
 }

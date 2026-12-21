@@ -105,32 +105,32 @@ func exampleMetrics() Metrics {
 
 	for i := range m.Levels {
 		l := &m.Levels[i]
-		base := uint64((i + 1) * 100)
+		offset := uint64((i + 1) * 100)
 		l.Sublevels = int32(i + 1)
-		l.Tables = cs(base + 1)
-		l.VirtualTables = cs(base + 2)
-		l.EstimatedReferencesSize = base + 14
+		l.Tables = cs(offset + 1)
+		l.VirtualTables = cs(offset + 2)
+		l.EstimatedReferencesSize = offset + 14
 		if i < numLevels-1 {
 			l.Score = 1.0 + float64(i+1)*0.1
 		}
 		l.FillFactor = 2.0 + float64(i+1)*0.1
 		l.CompensatedFillFactor = 3.0 * +float64(i+1) * 0.1
-		l.TableBytesIn = base + 4
-		l.TablesIngested = cs(base + 5)
-		l.TablesMoved = cs(base + 6)
-		l.TableBytesRead = base + 7
-		l.TablesCompacted = cs(base + 8)
-		l.TablesFlushed = cs(base + 9)
-		l.Additional.ValueBlocksSize = base + 10
-		l.BlobBytesCompacted = base + 11
-		l.BlobBytesFlushed = base + 12
-		l.BlobBytesRead = base + 13
-		l.Additional.ValueBlocksSize = base + 14
-		l.Additional.BytesWrittenDataBlocks = base + 15
-		l.Additional.BytesWrittenValueBlocks = base + 16
-		l.MultiLevel.TableBytesInTop = base + 16
-		l.MultiLevel.TableBytesIn = base + 17
-		l.MultiLevel.TableBytesRead = base + 18
+		l.TableBytesIn = offset + 4
+		l.TablesIngested = cs(offset + 5)
+		l.TablesMoved = cs(offset + 6)
+		l.TableBytesRead = offset + 7
+		l.TablesCompacted = cs(offset + 8)
+		l.TablesFlushed = cs(offset + 9)
+		l.Additional.ValueBlocksSize = offset + 10
+		l.BlobBytesCompacted = offset + 11
+		l.BlobBytesFlushed = offset + 12
+		l.BlobBytesRead = offset + 13
+		l.Additional.ValueBlocksSize = offset + 14
+		l.Additional.BytesWrittenDataBlocks = offset + 15
+		l.Additional.BytesWrittenValueBlocks = offset + 16
+		l.MultiLevel.TableBytesInTop = offset + 16
+		l.MultiLevel.TableBytesIn = offset + 17
+		l.MultiLevel.TableBytesRead = offset + 18
 	}
 
 	m.MemTable.Size = 2 * GB

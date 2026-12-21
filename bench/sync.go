@@ -55,7 +55,7 @@ func RunSync(dir string, common *CommonConfig, cfg *SyncConfig) {
 			for range common.Concurrency {
 				latency := reg.Register("ops")
 				wg.Go(func() {
-					rand := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
+					rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 					var raw []byte
 					var buf []byte
 					var block []byte
@@ -65,16 +65,16 @@ func RunSync(dir string, common *CommonConfig, cfg *SyncConfig) {
 						start := time.Now()
 						b := d.NewBatch()
 						var n uint64
-						count := int(batchDist.Uint64(rand))
+						count := int(batchDist.Uint64(rng))
 						for range count {
-							block = cfg.Values.Bytes(rand, block)
+							block = cfg.Values.Bytes(rng, block)
 
 							if cfg.WALOnly {
 								if err := b.LogData(block, nil); err != nil {
 									log.Fatal(err)
 								}
 							} else {
-								raw = encodeUint32Ascending(raw[:0], rand.Uint32())
+								raw = encodeUint32Ascending(raw[:0], rng.Uint32())
 								key := cockroachkvs.EncodeMVCCKey(buf[:0], raw, 0, 0)
 								buf = key[:0]
 								if err := b.Set(key, block, nil); err != nil {

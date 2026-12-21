@@ -550,9 +550,9 @@ const (
 // canDeleteOrExciseTable returns the eligibility of a table for deletion or
 // excise, given the tombstone bounds and the table bounds.
 func canDeleteOrExciseTable(
-	cmp base.Compare, tombBounds, tableBounds base.UserKeyBounds,
+	compare base.Compare, tombBounds, tableBounds base.UserKeyBounds,
 ) tableEligibility {
-	if tombBounds.ContainsBounds(cmp, tableBounds) {
+	if tombBounds.ContainsBounds(compare, tableBounds) {
 		// The table is completely contained within the tombstone's
 		// bounds. The table can be deleted outright.
 		//
@@ -562,8 +562,8 @@ func canDeleteOrExciseTable(
 		return tableEligibilityDelete
 	}
 
-	if cmp(tombBounds.Start, tableBounds.Start) <= 0 ||
-		tombBounds.End.CompareUpperBounds(cmp, tableBounds.End) >= 0 {
+	if compare(tombBounds.Start, tableBounds.Start) <= 0 ||
+		tombBounds.End.CompareUpperBounds(compare, tableBounds.End) >= 0 {
 		// The tombstone straddles the left or right boundary of the
 		// table, making the table eligible for an excise.
 		//
