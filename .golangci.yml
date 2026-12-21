@@ -55,6 +55,12 @@ linters:
     #   registries that must live at package level.
     - gochecknoglobals
   settings:
+    modernize:
+      disable:
+        # Dropping embedded field types from struct literals needs newer Go
+        # syntax than upstream uses, so every rewrite would conflict in
+        # backports.
+        - embedlit
     errcheck:
       exclude-functions:
         # fmt.Formatter.Format has no way to return an error.
