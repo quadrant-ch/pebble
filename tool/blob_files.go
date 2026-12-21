@@ -104,7 +104,7 @@ func newBlobFileMappings(
 			if err != nil {
 				return err
 			}
-			defer mf.Close()
+			defer func() { _ = mf.Close() }()
 
 			rr := record.NewReader(mf, fl.DiskFileNum)
 			for {

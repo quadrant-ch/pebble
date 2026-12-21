@@ -384,7 +384,7 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 			return
 		}
 		iterCloser := base.CloseHelper(iter)
-		defer iterCloser.Close()
+		defer func() { _ = iterCloser.Close() }()
 		var kv *base.InternalKV
 		if s.start == nil {
 			kv = iter.First()

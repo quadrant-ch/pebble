@@ -201,7 +201,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		_, _ = fmt.Fprintf(l.Root.OutOrStderr(), "%s\n", err)
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	l.state.Manifest = path
 

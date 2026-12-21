@@ -120,7 +120,7 @@ func (w *walT) runDump(cmd *cobra.Command, args []string) {
 				_, _ = fmt.Fprintf(stderr, "%s\n", err)
 				return
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 
 			_, _ = fmt.Fprintf(stdout, "%s\n", arg)
 

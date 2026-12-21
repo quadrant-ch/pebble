@@ -422,7 +422,7 @@ func (d *dbT) loadOptions(dir string) error {
 				if err != nil {
 					return err
 				}
-				defer f.Close()
+				defer func() { _ = f.Close() }()
 
 				data, err := io.ReadAll(f)
 				if err != nil {
@@ -607,7 +607,7 @@ func (d *dbT) runGet(cmd *cobra.Command, args []string) {
 	}
 	defer func() {
 		if closer != nil {
-			closer.Close()
+			_ = closer.Close()
 		}
 	}()
 	if val != nil {
@@ -927,7 +927,7 @@ func (d *dbT) readCurrentVersion(dirname string) (*manifest.Version, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "pebble: could not open MANIFEST file %q", manifestFilename)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	cmp := base.DefaultComparer
 	var bve manifest.BulkVersionEdit

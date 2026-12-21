@@ -169,7 +169,7 @@ func (l *ycsbLoader) loadRaw(dir string) {
 			fmt.Fprintf(os.Stderr, "%+v\n", err)
 			return nil // stumble forward on error.
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 
 		r := io.Reader(f)
 		if strings.HasSuffix(path, ".bz2") {

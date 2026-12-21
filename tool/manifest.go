@@ -112,7 +112,7 @@ func (m *manifestT) runDump(cmd *cobra.Command, args []string) {
 				_, _ = fmt.Fprintf(stderr, "%s\n", err)
 				return
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 
 			_, _ = fmt.Fprintf(stdout, "%s\n", arg)
 
@@ -230,7 +230,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, _ = fmt.Fprintf(stdout, "%s\n", arg)
 
 	type summaryBucket struct {
@@ -492,7 +492,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 				ok = false
 				return
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 
 			var l0Organizer *manifest.L0Organizer
 			var v *manifest.Version

@@ -246,7 +246,7 @@ func (f *findT) readManifests(stdout io.Writer) {
 				_, _ = fmt.Fprintf(stdout, "%s\n", err)
 				return
 			}
-			defer mf.Close()
+			defer func() { _ = mf.Close() }()
 
 			if f.verbose {
 				_, _ = fmt.Fprintf(stdout, "%s\n", fl.path)

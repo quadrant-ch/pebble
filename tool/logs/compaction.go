@@ -1190,7 +1190,7 @@ func parseLog(path string, b *logEventCollector) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	s := bufio.NewScanner(f)
 	for s.Scan() {
