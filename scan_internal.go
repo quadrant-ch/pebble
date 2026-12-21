@@ -933,7 +933,7 @@ func scanInternalImpl(
 					if skip {
 						continue
 					}
-					if err = opts.VisitSharedFile(sst); err != nil {
+					if err := opts.VisitSharedFile(sst); err != nil {
 						return err
 					}
 				} else if objMeta.IsExternal() {

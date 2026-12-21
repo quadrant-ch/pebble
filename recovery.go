@@ -650,7 +650,7 @@ func (d *DB) replayWAL(
 					return nil, 0, err
 				}
 			}
-			if err = mem.apply(&b, seqNum); err != nil {
+			if err := mem.apply(&b, seqNum); err != nil {
 				return nil, 0, err
 			}
 			mem.writerUnref()

@@ -488,7 +488,7 @@ func (es *EventuallyFileOnlySnapshot) Get(key []byte) (value []byte, closer io.C
 		return nil, nil, err
 	}
 	if !iter.SeekPrefixGE(key) {
-		if err = firstError(iter.Error(), iter.Close()); err != nil {
+		if err := firstError(iter.Error(), iter.Close()); err != nil {
 			return nil, nil, err
 		}
 		return nil, nil, ErrNotFound

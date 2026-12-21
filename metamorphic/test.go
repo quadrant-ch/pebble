@@ -226,9 +226,8 @@ func (t *Test) init(
 		h.log.Printf("// db%d.Open() %v", i+1, err)
 	}
 
-	var err error
 	t.tmpDir = t.opts.FS.PathJoin(t.dir, "tmp")
-	if err = t.opts.FS.MkdirAll(t.tmpDir, 0o755); err != nil {
+	if err := t.opts.FS.MkdirAll(t.tmpDir, 0o755); err != nil {
 		return err
 	}
 	if t.testOpts.strictFS {
@@ -242,10 +241,10 @@ func (t *Test) init(
 			if err != nil {
 				return err
 			}
-			if err = f.Sync(); err != nil {
+			if err := f.Sync(); err != nil {
 				return err
 			}
-			if err = f.Close(); err != nil {
+			if err := f.Close(); err != nil {
 				return err
 			}
 			if len(dir) == 1 {

@@ -181,7 +181,7 @@ func (r *ValueFetcher) retrieve(ctx context.Context, vh Handle) (val []byte, err
 		cr = &r.cached.readers[oldestFetchIndex]
 		// Release the previous reader, if any.
 		if cr.r != nil {
-			if err = cr.Close(); err != nil {
+			if err := cr.Close(); err != nil {
 				return nil, err
 			}
 		}

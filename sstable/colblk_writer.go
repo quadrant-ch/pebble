@@ -881,7 +881,7 @@ func (w *RawColumnWriter) enqueuePhysicalBlock(
 		// data block's props first.
 		dataBlockProps = slices.Clone(dataBlockProps)
 
-		if err = w.finishIndexBlock(w.indexBlock.Rows() - 1); err != nil {
+		if err := w.finishIndexBlock(w.indexBlock.Rows() - 1); err != nil {
 			return err
 		}
 		// finishIndexBlock reset the index block builder, and we can
@@ -1190,7 +1190,7 @@ func (w *RawColumnWriter) Close() (err error) {
 			// is always read sequentially and cached in a heap located object. This
 			// reduces table size without a significant impact on performance.
 			raw.RestartInterval = propertiesBlockRestartInterval
-			if err = w.props.saveToRowWriter(w.opts.TableFormat, &raw); err != nil {
+			if err := w.props.saveToRowWriter(w.opts.TableFormat, &raw); err != nil {
 				return err
 			}
 			toWrite = raw.Finish()

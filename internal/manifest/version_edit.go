@@ -957,7 +957,7 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if err = e.WriteByte(b); err != nil {
+			if err := e.WriteByte(b); err != nil {
 				return err
 			}
 			// Write point key bounds (if present).

@@ -2180,12 +2180,12 @@ func (d *DB) pickAnyCompaction(env compactionEnv) (pc pickedCompaction) {
 		if pc := d.mu.versions.picker.pickHighPrioritySpaceCompaction(env); pc != nil {
 			return pc
 		}
-		if pc = d.mu.versions.picker.pickAutoScore(env); pc != nil {
+		if pc := d.mu.versions.picker.pickAutoScore(env); pc != nil {
 			return pc
 		}
 	}
 	// Pick a manual compaction, if any.
-	if pc = d.pickManualCompaction(env); pc != nil {
+	if pc := d.pickManualCompaction(env); pc != nil {
 		return pc
 	}
 	if !d.opts.DisableAutomaticCompactions {

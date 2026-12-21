@@ -88,7 +88,7 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 		// handled correctly. On the other hand, a change to the file size
 		// (st_size, as made by say ftruncate(2)), would require a metadata
 		// flush.
-		if err = unix.Fdatasync(int(f.fd)); err != nil {
+		if err := unix.Fdatasync(int(f.fd)); err != nil {
 			return false, err
 		}
 		return true, nil

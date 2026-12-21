@@ -88,7 +88,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 			}
 		}
 
-		if err = w.Close(); err != nil {
+		if err := w.Close(); err != nil {
 			return nil, err
 		}
 		w = nil

@@ -116,7 +116,7 @@ func newBlobFileMappings(
 					break
 				}
 				var ve manifest.VersionEdit
-				if err = ve.Decode(r); err != nil {
+				if err := ve.Decode(r); err != nil {
 					return err
 				}
 				for _, nf := range ve.NewTables {

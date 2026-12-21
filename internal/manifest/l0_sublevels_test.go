@@ -48,7 +48,7 @@ func readManifest(filename string) (*Version, error) {
 			return nil, err
 		}
 		var ve VersionEdit
-		if err = ve.Decode(r); err != nil {
+		if err := ve.Decode(r); err != nil {
 			return nil, err
 		}
 		var bve BulkVersionEdit

@@ -628,7 +628,7 @@ func TestInjectedErrors(t *testing.T) {
 					break
 				}
 			}
-			if err = iter.Error(); err != nil {
+			if err := iter.Error(); err != nil {
 				return err
 			}
 			return nil

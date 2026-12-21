@@ -1329,7 +1329,7 @@ func (w *RawRowWriter) writeTwoLevelIndex() (block.Handle, error) {
 		return block.Handle{}, err
 	}
 	// Add the final unfinished index.
-	if err = w.finishIndexBlock(w.indexBlock, props); err != nil {
+	if err := w.finishIndexBlock(w.indexBlock, props); err != nil {
 		return block.Handle{}, err
 	}
 
@@ -1642,7 +1642,7 @@ func (w *RawRowWriter) Close() (err error) {
 
 	// Check that the features present in the table are compatible with the format
 	// configured for the table.
-	if err = w.assertFormatCompatibility(); err != nil {
+	if err := w.assertFormatCompatibility(); err != nil {
 		return err
 	}
 
@@ -1873,7 +1873,7 @@ func (w *RawRowWriter) rewriteSuffixes(
 		if i+1 < len(blocks) {
 			nextKey = blocks[i+1].start
 		}
-		if err = w.addIndexEntrySync(blocks[i].end, nextKey, bhp, w.dataBlockBuf.tmp[:]); err != nil {
+		if err := w.addIndexEntrySync(blocks[i].end, nextKey, bhp, w.dataBlockBuf.tmp[:]); err != nil {
 			return err
 		}
 	}
