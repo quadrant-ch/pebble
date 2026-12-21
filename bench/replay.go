@@ -110,7 +110,7 @@ func (c *ReplayConfig) RunReplay(stdout io.Writer, verbose bool, workloadPath st
 		fmt.Printf("%d runs remaining.", c.Count)
 		executable, err := os.Executable()
 		if err != nil {
-			return err
+			return errors.Wrap(err, "finding the program to re-run")
 		}
 		execArgs := append(append([]string{executable, "bench", "replay"}, c.args()...), workloadPath)
 		//nolint:gosec // G204: the program re-runs itself with its own arguments.
@@ -177,11 +177,11 @@ func (c *ReplayConfig) initRunDir(r *replay.Runner) error {
 	if r.RunDir == "" {
 		wd, err := os.Getwd()
 		if err != nil {
-			return err
+			return errors.Wrap(err, "finding the working directory")
 		}
 		r.RunDir, err = os.MkdirTemp(wd, "replay-")
 		if err != nil {
-			return err
+			return errors.Wrap(err, "creating the run directory")
 		}
 		c.cleanUpFuncs = append(c.cleanUpFuncs, func() error {
 			return os.RemoveAll(r.RunDir)
@@ -228,10 +228,10 @@ func (c *ReplayConfig) initOptions(r *replay.Runner) error {
 		}
 		o, err := io.ReadAll(f)
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "reading %q", optionsFilepath)
 		}
 		if err := f.Close(); err != nil {
-			return err
+			return errors.Wrapf(err, "closing %q", optionsFilepath)
 		}
 		if err := r.Opts.Parse(string(o), c.parseHooks()); err != nil {
 			return err

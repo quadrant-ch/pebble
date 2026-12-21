@@ -373,6 +373,7 @@ func (f *findT) searchLogs(stdout *errprint.Printer, searchKey []byte, refs []fi
 					_, err = io.Copy(&buf, r)
 				}
 				if err != nil {
+					//nolint:wrapcheck // The deferred function compares the record sentinels with ==.
 					return err
 				}
 

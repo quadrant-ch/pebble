@@ -232,7 +232,7 @@ func parseIOSizes(sizes string) ([]int, error) {
 	for s := range strings.SplitSeq(sizes, ",") {
 		n, err := strconv.Atoi(s)
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrapf(err, "parsing IO size %q", s)
 		}
 		ioSize := n * 1024
 		if ioSize > maxIOSize {

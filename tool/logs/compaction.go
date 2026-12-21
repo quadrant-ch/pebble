@@ -1187,7 +1187,7 @@ func (a *aggregator) aggregate() []windowSummary {
 func parseLog(path string, b *logEventCollector) error {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "opening log")
 	}
 	defer func() { _ = f.Close() }()
 
@@ -1232,7 +1232,7 @@ func parseLog(path string, b *logEventCollector) error {
 			continue
 		}
 	}
-	return s.Err()
+	return errors.Wrapf(s.Err(), "reading %q", path)
 }
 
 // parseLogContext extracts contextual information from the log line (e.g. the
@@ -1501,12 +1501,12 @@ func runCompactionLogs(cmd *cobra.Command, args []string) error {
 
 	window, err := cmd.Flags().GetDuration("window")
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading flag window")
 	}
 
 	longRunningLimit, err := cmd.Flags().GetDuration("long-running-limit")
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading flag long-running-limit")
 	}
 	if longRunningLimit == 0 {
 		// Off by default. Set to infinite duration.

@@ -83,7 +83,7 @@ func (k *key) Set(v string) error {
 		v = strings.TrimPrefix(v, "hex:")
 		b, err := hex.DecodeString(v)
 		if err != nil {
-			return err
+			return errors.Wrap(err, "decoding hex key")
 		}
 		*k = key(b)
 

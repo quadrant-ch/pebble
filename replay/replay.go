@@ -267,7 +267,7 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 			Values: grp.values,
 		})
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "writing benchmark result %s", grp.label)
 		}
 	}
 	return nil
@@ -427,7 +427,7 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 		if !alreadyCompleted {
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return errors.Wrap(ctx.Err(), "waiting for compactions")
 			case <-compactionCh:
 				// A compaction or flush completed. Fall through to
 				// refreshing dbMetrics.
@@ -728,7 +728,7 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 		var step workloadStep
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return errors.Wrap(ctx.Err(), "applying workload steps")
 		case step, ok = <-r.steps:
 			if !ok {
 				// Exhausted the workload. Exit.

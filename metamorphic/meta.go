@@ -398,7 +398,7 @@ func buildOptions(
 		for _, o := range options {
 			o.initialStatePath, err = filepath.Abs(runOpts.initialStatePath)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, errors.Wrap(err, "resolving initial state path")
 			}
 			o.initialStateDesc = runOpts.initialStateDesc
 		}
@@ -688,7 +688,7 @@ func Execute(m *Test) error {
 			return nil
 		})
 	}
-	return eg.Wait()
+	return errors.Wrap(eg.Wait(), "executing operations")
 }
 
 func hashThread(objID objID, numThreads int) int {

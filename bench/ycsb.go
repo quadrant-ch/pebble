@@ -107,7 +107,7 @@ func ycsbParseWorkload(w string) (ycsbWeights, error) {
 		}
 		weight, err := strconv.Atoi(parts[1])
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrapf(err, "parsing weight of %q", errors.Safe(p))
 		}
 		switch parts[0] {
 		case "insert":

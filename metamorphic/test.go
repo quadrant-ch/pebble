@@ -245,7 +245,7 @@ func (t *Test) init(
 				return err
 			}
 			if err := f.Close(); err != nil {
-				return err
+				return errors.Wrapf(err, "closing directory %q", dir)
 			}
 			if len(dir) == 1 {
 				break
@@ -388,7 +388,7 @@ func (t *Test) saveInMemoryDataInternal() error {
 	if rootFS := vfs.Root(t.opts.FS); rootFS != vfs.Default {
 		// t.opts.FS is an in-memory system; copy it to disk.
 		if err := os.RemoveAll(t.dir); err != nil {
-			return err
+			return errors.Wrapf(err, "removing %q", t.dir)
 		}
 		if _, err := vfs.Clone(rootFS, vfs.Default, t.dir, t.dir); err != nil {
 			return err

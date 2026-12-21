@@ -106,7 +106,7 @@ func writeSSTForIngestion(
 		}
 	}
 	if err := pointIterCloser.Close(); err != nil {
-		return nil, err
+		return nil, errors.Wrap(err, "closing point iterator")
 	}
 
 	if syntheticSuffix.IsSet() && rangeDelIter != nil {
@@ -261,7 +261,7 @@ func buildForIngestWithBlobs(
 		}
 	}
 	if err := iterCloser.Close(); err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, errors.Wrap(err, "closing point iterator")
 	}
 
 	// Write range deletions using the underlying SST writer.
@@ -283,7 +283,7 @@ func buildForIngestWithBlobs(
 	}
 
 	if err := writerCloser.Close(); err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, errors.Wrap(err, "closing sstable writer")
 	}
 
 	meta, err := writer.SSTWriter.Raw().Metadata()

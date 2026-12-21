@@ -426,7 +426,7 @@ func (d *dbT) loadOptions(dir string) error {
 
 				data, err := io.ReadAll(f)
 				if err != nil {
-					return err
+					return errors.Wrapf(err, "reading %q", filename)
 				}
 
 				if err := dbOpts.Parse(string(data), hooks); err != nil {

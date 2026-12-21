@@ -61,7 +61,7 @@ func (f *rateFlag) Set(spec string) error {
 	if len(parts) == 2 {
 		fluctuateDurationFloat, err := strconv.ParseFloat(parts[1], 64)
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "invalid ratevar spec: %s", errors.Safe(spec))
 		}
 		f.fluctuateDuration = time.Duration(fluctuateDurationFloat) * time.Second
 	}

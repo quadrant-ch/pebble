@@ -1001,7 +1001,7 @@ func setupInitialState(dataDir string, testOpts *TestOptions) error {
 	data, err := io.ReadAll(f)
 	_ = f.Close()
 	if err != nil {
-		return err
+		return errors.Wrapf(err, "reading %s/%s", dataDir, lastOptionsFilename)
 	}
 
 	var opts pebble.Options
