@@ -34,6 +34,8 @@ func RandomLatency(pred Predicate, mean time.Duration, seed int64, limit time.Du
 	return rl
 }
 
+// parseRandomLatency parses the arguments of RandomLatency. It panics if they
+// are malformed; Parser.Parse recovers the panic and returns it as an error.
 func parseRandomLatency(p *Parser, s *dsl.Scanner) Injector {
 	dur, err := time.ParseDuration(s.ConsumeString())
 	if err != nil {
@@ -135,12 +137,9 @@ func (p *keyedPrng) withKey(key string, fn func(*rand.Rand)) {
 		p.mu.h.Reset()
 		var b [8]byte
 		binary.LittleEndian.PutUint64(b[:], uint64(p.rootSeed))
-		if _, err := p.mu.h.Write(b[:]); err != nil {
-			panic(err)
-		}
-		if _, err := p.mu.h.WriteString(key); err != nil {
-			panic(err)
-		}
+		// Writes to a maphash.Hash never fail.
+		_, _ = p.mu.h.Write(b[:])
+		_, _ = p.mu.h.WriteString(key)
 		seed := p.mu.h.Sum64()
 		//nolint:gosec // G404: the latency must be reproducible from the seed.
 		prng = rand.New(rand.NewPCG(0, seed))

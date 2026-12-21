@@ -1186,6 +1186,8 @@ func (fk formatKeySuffix) Format(f fmt.State, _ rune) {
 //     d. <WALLTIME-SECONDS>.<WALLTIME-NANOS>,<LOGICAL>
 //  2. A lock table key in the format: <STRENGTH-BYTE>,<TXNUUID>
 //  3. A raw hex-encoded string prefixed with "hex:".
+//
+// ParseFormattedKey panics if the key is malformed.
 func ParseFormattedKey(formattedKey string) []byte {
 	if strings.HasPrefix(formattedKey, "hex:") {
 		decoded, err := hex.DecodeString(formattedKey[4:])
@@ -1212,6 +1214,8 @@ func ParseFormattedKey(formattedKey string) []byte {
 //     c. <WALLTIME-SECONDS>,<LOGICAL>
 //     d. <WALLTIME-SECONDS>.<WALLTIME-NANOS>,<LOGICAL>
 //  2. A lock table key in the format: <STRENGTH-BYTE>,<TXN-UUID>
+//
+// ParseFormattedKeySuffix panics if the suffix is malformed.
 func ParseFormattedKeySuffix(formattedSuffix string) []byte {
 	switch len(formattedSuffix) {
 	case 0:

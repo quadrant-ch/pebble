@@ -521,7 +521,7 @@ func newFailoverWriter(
 	err := ww.switchToNewDir(initialDir)
 	if err != nil {
 		// Switching limit cannot be exceeded when creating.
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "creating the first log writer"))
 	}
 	return ww
 }

@@ -914,7 +914,8 @@ func (wm *failoverManager) logCreator(
 			recycleLog, recycleOK = wm.recycler.Peek()
 			if recycleOK {
 				if err = wm.recycler.Pop(recycleLog.FileNum); err != nil {
-					panic(err)
+					panic(errors.NewAssertionErrorWithWrappedErrf(err,
+						"popping WAL %s that the recycler just returned", recycleLog.FileNum))
 				}
 			}
 		}()

@@ -264,6 +264,8 @@ func (a *Marker) RemoveObsolete() error {
 // SyncDir syncs the directory to ensure that any file creations or removals
 // within the directory are durable. This can be used to ensure atomicity
 // when multiple files need to be created before updating the marker.
+//
+// If an error occurs while syncing the directory, SyncDir panics.
 func (a *Marker) SyncDir() error {
 	if err := a.dirFD.Sync(); err != nil {
 		// Fsync errors are unrecoverable.

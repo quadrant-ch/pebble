@@ -274,6 +274,8 @@ func (le LabelledError) If(p Predicate) Injector {
 	return le
 }
 
+// parseFileReadAtOp parses the arguments of OpFileReadAt. It panics if they are
+// malformed; Parser.Parse recovers the panic and returns it as an error.
 func parseFileReadAtOp(s *dsl.Scanner) *opFileReadAt {
 	lit := s.Consume(token.INT).Lit
 	off, err := strconv.ParseInt(lit, 10, 64)
@@ -284,6 +286,8 @@ func parseFileReadAtOp(s *dsl.Scanner) *opFileReadAt {
 	return &opFileReadAt{offset: off}
 }
 
+// parseRandomly parses the arguments of Randomly. It panics if they are
+// malformed; Parser.Parse recovers the panic and returns it as an error.
 func parseRandomly(s *dsl.Scanner) Predicate {
 	lit := s.Consume(token.FLOAT).Lit
 	p, err := strconv.ParseFloat(lit, 64)
