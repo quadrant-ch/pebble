@@ -117,15 +117,15 @@ func scanFileWriterOptions(t *testing.T, td *datadriven.TestData) FileWriterOpti
 func printFileWriterStats(
 	w io.Writer, stats FileWriterStats, counters *block.ByKind[block.LogicalBytesCompressed],
 ) {
-	fmt.Fprintf(w, "Stats:\n")
-	fmt.Fprintf(w, "  BlockCount: %d\n", stats.BlockCount)
-	fmt.Fprintf(w, "  ValueCount: %d\n", stats.ValueCount)
-	fmt.Fprintf(w, "  UncompressedValueBytes: %s\n",
+	_, _ = fmt.Fprintf(w, "Stats:\n")
+	_, _ = fmt.Fprintf(w, "  BlockCount: %d\n", stats.BlockCount)
+	_, _ = fmt.Fprintf(w, "  ValueCount: %d\n", stats.ValueCount)
+	_, _ = fmt.Fprintf(w, "  UncompressedValueBytes: %s\n",
 		crhumanize.Bytes(stats.UncompressedValueBytes, crhumanize.Exact, crhumanize.Compact),
 	)
-	fmt.Fprintf(w, "  FileLen: %s\n", crhumanize.Bytes(stats.FileLen, crhumanize.Exact, crhumanize.Compact))
+	_, _ = fmt.Fprintf(w, "  FileLen: %s\n", crhumanize.Bytes(stats.FileLen, crhumanize.Exact, crhumanize.Compact))
 	if counters != nil {
-		fmt.Fprintf(w, "Compression counters: value: %s  other: %s\n",
+		_, _ = fmt.Fprintf(w, "Compression counters: value: %s  other: %s\n",
 			crhumanize.Bytes(counters.ValueBlocks.Load(), crhumanize.Exact, crhumanize.Compact),
 			crhumanize.Bytes(counters.OtherBlocks.Load(), crhumanize.Exact, crhumanize.Compact),
 		)

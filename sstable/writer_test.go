@@ -1434,7 +1434,7 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 										b.Fatal(err)
 									}
 								}
-								fmt.Fprint(io.Discard, sum)
+								_, _ = fmt.Fprint(io.Discard, sum)
 								if err := w.Close(); err != nil {
 									b.Fatal(err)
 								}

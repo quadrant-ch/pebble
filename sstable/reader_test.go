@@ -2050,7 +2050,7 @@ func BenchmarkTableIterNext(b *testing.B) {
 					kv = it.Next()
 				}
 				if testing.Verbose() {
-					fmt.Fprint(io.Discard, sum)
+					_, _ = fmt.Fprint(io.Discard, sum)
 				}
 
 				b.StopTimer()
@@ -2085,7 +2085,7 @@ func BenchmarkTableIterPrev(b *testing.B) {
 					kv = it.Prev()
 				}
 				if testing.Verbose() {
-					fmt.Fprint(io.Discard, sum)
+					_, _ = fmt.Fprint(io.Discard, sum)
 				}
 
 				b.StopTimer()

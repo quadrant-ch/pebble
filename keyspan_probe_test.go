@@ -210,20 +210,20 @@ type loggingProbe struct {
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *keyspanProbeContext) {
 	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
-	fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
+	_, _ = fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
 	if pctx.SeekKey != nil {
-		fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
+		_, _ = fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
 	}
-	fmt.Fprint(pctx.log, ") = ")
+	_, _ = fmt.Fprint(pctx.log, ") = ")
 	if pctx.Span == nil {
-		fmt.Fprint(pctx.log, "nil")
+		_, _ = fmt.Fprint(pctx.log, "nil")
 		if pctx.Err != nil {
-			fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
+			_, _ = fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
 		}
 	} else {
-		fmt.Fprint(pctx.log, pctx.Span.String())
+		_, _ = fmt.Fprint(pctx.log, pctx.Span.String())
 	}
-	fmt.Fprintln(pctx.log)
+	_, _ = fmt.Fprintln(pctx.log)
 }
 
 // dsl.Predicate[*probeContext] implementations.

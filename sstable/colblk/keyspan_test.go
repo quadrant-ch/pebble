@@ -186,7 +186,7 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 		}
 		b.StopTimer()
 		b.ReportMetric(avgRowSize, "bytes/row")
-		fmt.Fprint(io.Discard, sum)
+		_, _ = fmt.Fprint(io.Discard, sum)
 	})
 	b.Run("Next", func(b *testing.B) {
 		_, _ = it.First()
@@ -203,6 +203,6 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 		}
 		b.StopTimer()
 		b.ReportMetric(avgRowSize, "bytes/row")
-		fmt.Fprint(io.Discard, sum)
+		_, _ = fmt.Fprint(io.Discard, sum)
 	})
 }

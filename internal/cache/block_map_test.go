@@ -96,7 +96,7 @@ func BenchmarkGoMapLookupHit(b *testing.B) {
 	}
 
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 }
 
@@ -124,7 +124,7 @@ func BenchmarkSwissMapLookupHit(b *testing.B) {
 
 	b.StopTimer()
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 	runtime.KeepAlive(e)
 	m.Close()
@@ -155,7 +155,7 @@ func BenchmarkGoMapLookupMiss(b *testing.B) {
 	}
 
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 }
 
@@ -185,7 +185,7 @@ func BenchmarkSwissMapLookupMiss(b *testing.B) {
 
 	b.StopTimer()
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 	runtime.KeepAlive(e)
 	m.Close()

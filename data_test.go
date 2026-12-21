@@ -353,23 +353,23 @@ func printIterState(
 		switch {
 		case iter.opts.pointKeys():
 			hasPoint, hasRange := iter.HasPointAndRange()
-			fmt.Fprintf(b, "%s:%s (", iter.Key(), validityStateStr)
+			_, _ = fmt.Fprintf(b, "%s:%s (", iter.Key(), validityStateStr)
 			if hasPoint {
-				fmt.Fprintf(b, "%s, ", formatASCIIValue(iter.Value()))
+				_, _ = fmt.Fprintf(b, "%s, ", formatASCIIValue(iter.Value()))
 			} else {
-				fmt.Fprint(b, "., ")
+				_, _ = fmt.Fprint(b, "., ")
 			}
 			if hasRange {
 				start, end := iter.RangeBounds()
-				fmt.Fprintf(b, "[%s-%s)", formatASCIIKey(start), formatASCIIKey(end))
+				_, _ = fmt.Fprintf(b, "[%s-%s)", formatASCIIKey(start), formatASCIIKey(end))
 				writeRangeKeys(b, iter)
 			} else {
-				fmt.Fprint(b, ".")
+				_, _ = fmt.Fprint(b, ".")
 			}
 			if iter.RangeKeyChanged() {
-				fmt.Fprint(b, " UPDATED")
+				_, _ = fmt.Fprint(b, " UPDATED")
 			}
-			fmt.Fprint(b, ")")
+			_, _ = fmt.Fprint(b, ")")
 		default:
 			if iter.Valid() {
 				hasPoint, hasRange := iter.HasPointAndRange()
@@ -377,21 +377,21 @@ func printIterState(
 					panic(errors.AssertionFailedf("pebble: unexpected HasPointAndRange (%t, %t)", hasPoint, hasRange))
 				}
 				start, end := iter.RangeBounds()
-				fmt.Fprintf(b, "%s [%s-%s)", iter.Key(), formatASCIIKey(start), formatASCIIKey(end))
+				_, _ = fmt.Fprintf(b, "%s [%s-%s)", iter.Key(), formatASCIIKey(start), formatASCIIKey(end))
 				writeRangeKeys(b, iter)
 			} else {
-				fmt.Fprint(b, ".")
+				_, _ = fmt.Fprint(b, ".")
 			}
 			if iter.RangeKeyChanged() {
-				fmt.Fprint(b, " UPDATED")
+				_, _ = fmt.Fprint(b, " UPDATED")
 			}
 		}
-		fmt.Fprintln(b)
+		_, _ = fmt.Fprintln(b)
 	} else {
 		if err := iter.Error(); err != nil {
-			fmt.Fprintf(b, "err=%v\n", err)
+			_, _ = fmt.Fprintf(b, "err=%v\n", err)
 		} else {
-			fmt.Fprintf(b, ".%s\n", validityStateStr)
+			_, _ = fmt.Fprintf(b, ".%s\n", validityStateStr)
 		}
 	}
 }
@@ -419,9 +419,9 @@ func writeRangeKeys(b io.Writer, iter *Iterator) {
 	rangeKeys := iter.RangeKeys()
 	for j := range rangeKeys {
 		if j > 0 {
-			fmt.Fprint(b, ",")
+			_, _ = fmt.Fprint(b, ",")
 		}
-		fmt.Fprintf(b, " %s=%s", rangeKeys[j].Suffix, formatASCIIValue(rangeKeys[j].Value))
+		_, _ = fmt.Fprintf(b, " %s=%s", rangeKeys[j].Suffix, formatASCIIValue(rangeKeys[j].Value))
 	}
 }
 

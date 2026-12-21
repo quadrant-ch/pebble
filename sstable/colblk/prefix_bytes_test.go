@@ -316,7 +316,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 			b.ResetTimer()
 			for range b.N {
 				data := build(len(userKeys))
-				fmt.Fprint(io.Discard, string(data))
+				_, _ = fmt.Fprint(io.Discard, string(data))
 			}
 		})
 
@@ -371,10 +371,10 @@ func (b *PrefixBytesBuilder) debugString(offset uint32) string {
 func wrapStr(w io.Writer, s string, width int) {
 	for len(s) > 0 {
 		n := min(width, len(s))
-		fmt.Fprint(w, s[:n])
+		_, _ = fmt.Fprint(w, s[:n])
 		s = s[n:]
 		if len(s) > 0 {
-			fmt.Fprintln(w)
+			_, _ = fmt.Fprintln(w)
 		}
 	}
 }

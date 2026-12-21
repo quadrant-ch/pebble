@@ -575,13 +575,13 @@ BenchmarkBenchmarkReplay/tpcc/WriteStall/memtable 1 1 stalls 60 stallsec/op`),
 func listFiles(t *testing.T, fs vfs.FS, w io.Writer, name string) {
 	ls, err := fs.List(name)
 	if err != nil {
-		fmt.Fprintf(w, "%s: %s\n", name, err)
+		_, _ = fmt.Fprintf(w, "%s: %s\n", name, err)
 		return
 	}
 	sort.Strings(ls)
-	fmt.Fprintf(w, "%s:\n", name)
+	_, _ = fmt.Fprintf(w, "%s:\n", name)
 	for _, dirent := range ls {
-		fmt.Fprintf(w, "  %s\n", dirent)
+		_, _ = fmt.Fprintf(w, "  %s\n", dirent)
 	}
 }
 

@@ -56,7 +56,7 @@ func (fs vfsTestFS) stripBase(path string) string {
 
 func (fs vfsTestFS) Create(name string, category DiskWriteCategory) (File, error) {
 	f, err := fs.FS.Create(name, category)
-	fmt.Fprintf(fs.w, "create: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "create: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return vfsTestFSFile{f, fs.PathBase(name), fs.w}, err
 }
 
@@ -65,7 +65,7 @@ func (fs vfsTestFS) Link(oldname, newname string) error {
 	if err == nil {
 		err = fs.FS.Link(oldname, newname)
 	}
-	fmt.Fprintf(fs.w, "link: %s -> %s [%v]\n",
+	_, _ = fmt.Fprintf(fs.w, "link: %s -> %s [%v]\n",
 		fs.stripBase(oldname), fs.stripBase(newname), normalizeError(err))
 	return err
 }
@@ -77,32 +77,32 @@ func (fs vfsTestFS) ReuseForWrite(
 	if err == nil {
 		f = vfsTestFSFile{f, fs.PathBase(newname), fs.w}
 	}
-	fmt.Fprintf(fs.w, "reuseForWrite: %s -> %s [%v]\n",
+	_, _ = fmt.Fprintf(fs.w, "reuseForWrite: %s -> %s [%v]\n",
 		fs.stripBase(oldname), fs.stripBase(newname), normalizeError(err))
 	return f, err
 }
 
 func (fs vfsTestFS) MkdirAll(dir string, perm os.FileMode) error {
 	err := fs.FS.MkdirAll(dir, perm)
-	fmt.Fprintf(fs.w, "mkdir: %s [%v]\n", fs.stripBase(dir), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "mkdir: %s [%v]\n", fs.stripBase(dir), normalizeError(err))
 	return err
 }
 
 func (fs vfsTestFS) Open(name string, opts ...OpenOption) (File, error) {
 	f, err := fs.FS.Open(name, opts...)
-	fmt.Fprintf(fs.w, "open: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "open: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return vfsTestFSFile{f, fs.stripBase(name), fs.w}, err
 }
 
 func (fs vfsTestFS) Remove(name string) error {
 	err := fs.FS.Remove(name)
-	fmt.Fprintf(fs.w, "remove: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "remove: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return err
 }
 
 func (fs vfsTestFS) RemoveAll(name string) error {
 	err := fs.FS.RemoveAll(name)
-	fmt.Fprintf(fs.w, "remove-all: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "remove-all: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return err
 }
 
@@ -114,31 +114,31 @@ type vfsTestFSFile struct {
 
 func (f vfsTestFSFile) Close() error {
 	err := f.File.Close()
-	fmt.Fprintf(f.w, "close: %s [%v]\n", f.name, err)
+	_, _ = fmt.Fprintf(f.w, "close: %s [%v]\n", f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) Preallocate(off, n int64) error {
 	err := f.File.Preallocate(off, n)
-	fmt.Fprintf(f.w, "preallocate(off=%d,n=%d): %s [%v]\n", off, n, f.name, err)
+	_, _ = fmt.Fprintf(f.w, "preallocate(off=%d,n=%d): %s [%v]\n", off, n, f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) Sync() error {
 	err := f.File.Sync()
-	fmt.Fprintf(f.w, "sync: %s [%v]\n", f.name, err)
+	_, _ = fmt.Fprintf(f.w, "sync: %s [%v]\n", f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) SyncData() error {
 	err := f.File.SyncData()
-	fmt.Fprintf(f.w, "sync-data: %s [%v]\n", f.name, err)
+	_, _ = fmt.Fprintf(f.w, "sync-data: %s [%v]\n", f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) SyncTo(length int64) (fullSync bool, err error) {
 	fullSync, err = f.File.SyncTo(length)
-	fmt.Fprintf(f.w, "sync-to(%d): %s [%t,%v]\n", length, f.name, fullSync, err)
+	_, _ = fmt.Fprintf(f.w, "sync-to(%d): %s [%t,%v]\n", length, f.name, fullSync, err)
 	return fullSync, err
 }
 

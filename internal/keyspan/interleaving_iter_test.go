@@ -44,9 +44,9 @@ type maskingHooks struct {
 func (m *maskingHooks) SpanChanged(s *Span) {
 	if m.log != nil {
 		if s == nil {
-			fmt.Fprint(m.log, "# SpanChanged(nil)\n")
+			_, _ = fmt.Fprint(m.log, "# SpanChanged(nil)\n")
 		} else {
-			fmt.Fprintf(m.log, "# SpanChanged(%s)\n", s)
+			_, _ = fmt.Fprintf(m.log, "# SpanChanged(%s)\n", s)
 		}
 	}
 

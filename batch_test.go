@@ -1652,17 +1652,17 @@ func TestFlushableBatchDeleteRange(t *testing.T) {
 
 func scanInternalIter(w io.Writer, ii internalIterator) {
 	for kv := ii.First(); kv != nil; kv = ii.Next() {
-		fmt.Fprintf(w, "%s:%s\n", kv.K, kv.InPlaceValue())
+		_, _ = fmt.Fprintf(w, "%s:%s\n", kv.K, kv.InPlaceValue())
 	}
 }
 
 func scanKeyspanIterator(w io.Writer, ki keyspan.FragmentIterator) {
 	s, err := ki.First()
 	for ; s != nil; s, err = ki.Next() {
-		fmt.Fprintln(w, s)
+		_, _ = fmt.Fprintln(w, s)
 	}
 	if err != nil {
-		fmt.Fprintf(w, "err=%q", err.Error())
+		_, _ = fmt.Fprintf(w, "err=%q", err.Error())
 	}
 }
 

@@ -66,16 +66,16 @@ func mustParseObjID(s string) objID {
 
 func printKeys(w io.Writer, keys [][]byte) {
 	if len(keys) == 0 {
-		fmt.Fprintln(w, "(none)")
+		_, _ = fmt.Fprintln(w, "(none)")
 		return
 	}
 	for i, key := range keys {
 		if i > 0 {
-			fmt.Fprint(w, ", ")
+			_, _ = fmt.Fprint(w, ", ")
 		}
-		fmt.Fprintf(w, "%q", key)
+		_, _ = fmt.Fprintf(w, "%q", key)
 	}
-	fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w)
 }
 
 // TestKeyManager runs data-driven tests of the key manager.

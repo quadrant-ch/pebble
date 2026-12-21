@@ -313,7 +313,7 @@ func TestVersionSetSeqNums(t *testing.T) {
 		buf.Lock()
 		defer buf.Unlock()
 		fmt.Fprintf(&buf.Buffer, format, args...)
-		fmt.Fprintln(&buf)
+		_, _ = fmt.Fprintln(&buf)
 	})
 	defer func() {
 		if t.Failed() {

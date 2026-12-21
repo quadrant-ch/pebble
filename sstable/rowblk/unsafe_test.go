@@ -61,6 +61,6 @@ func BenchmarkDecodeVarint(b *testing.B) {
 		}
 	}
 	if testing.Verbose() {
-		fmt.Fprint(io.Discard, ptr)
+		_, _ = fmt.Fprint(io.Discard, ptr)
 	}
 }

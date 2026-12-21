@@ -1140,7 +1140,7 @@ func (bl *boundLimitedWrapper) Intersects(prop []byte) (bool, error) {
 
 	v, err := bl.inner.Intersects(prop)
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.Intersects(%s) = (%t, %v)\n", propString, v, err)
+		_, _ = fmt.Fprintf(bl.w, "    filter.Intersects(%s) = (%t, %v)\n", propString, v, err)
 	}
 	return v, err
 }
@@ -1155,7 +1155,7 @@ func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop []byte, suffix []b
 
 	v, err := bl.inner.SyntheticSuffixIntersects(prop, suffix)
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.SyntheticSuffixIntersects(%s) = (%t, %v)\n", propString, v, err)
+		_, _ = fmt.Fprintf(bl.w, "    filter.SyntheticSuffixIntersects(%s) = (%t, %v)\n", propString, v, err)
 	}
 	return v, err
 }
@@ -1167,7 +1167,7 @@ func (bl *boundLimitedWrapper) KeyIsWithinLowerBound(key []byte) (ret bool) {
 		ret = bl.cmp(key, bl.lower.UserKey) >= 0
 	}
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.KeyIsWithinLowerBound(%s) = %t\n", key, ret)
+		_, _ = fmt.Fprintf(bl.w, "    filter.KeyIsWithinLowerBound(%s) = %t\n", key, ret)
 	}
 	return ret
 }
@@ -1179,7 +1179,7 @@ func (bl *boundLimitedWrapper) KeyIsWithinUpperBound(key []byte) (ret bool) {
 		ret = bl.cmp(key, bl.upper.UserKey) <= 0
 	}
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.KeyIsWithinUpperBound(%s) = %t\n", key, ret)
+		_, _ = fmt.Fprintf(bl.w, "    filter.KeyIsWithinUpperBound(%s) = %t\n", key, ret)
 	}
 	return ret
 }

@@ -118,7 +118,7 @@ func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRa
 			result ^= uint8(s.At(reads[i&255]))
 		}
 		b.StopTimer()
-		fmt.Fprint(io.Discard, result)
+		_, _ = fmt.Fprint(io.Discard, result)
 	})
 }
 
@@ -151,6 +151,6 @@ func benchmarkUnsafeOffsets(b *testing.B, rng *rand.Rand, rows int, intRange int
 			result ^= uint8(s.At(reads[i&255]))
 		}
 		b.StopTimer()
-		fmt.Fprint(io.Discard, result)
+		_, _ = fmt.Fprint(io.Discard, result)
 	})
 }

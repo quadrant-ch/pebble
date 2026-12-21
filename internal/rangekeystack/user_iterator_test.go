@@ -336,14 +336,14 @@ func runIterOp(w io.Writer, it keyspan.FragmentIterator, op string) {
 	default:
 		panic(errors.AssertionFailedf("unrecognized iter op %q", fields[0]))
 	}
-	fmt.Fprintf(w, "%-10s", op)
+	_, _ = fmt.Fprintf(w, "%-10s", op)
 	switch {
 	case err != nil:
-		fmt.Fprintf(w, "<err=%q>", err)
+		_, _ = fmt.Fprintf(w, "<err=%q>", err)
 	case s == nil:
-		fmt.Fprintln(w, ".")
+		_, _ = fmt.Fprintln(w, ".")
 	default:
-		fmt.Fprintln(w, s)
+		_, _ = fmt.Fprintln(w, s)
 	}
 }
 
