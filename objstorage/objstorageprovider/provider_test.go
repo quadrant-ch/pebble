@@ -707,6 +707,7 @@ func TestParallelSync(t *testing.T) {
 			mustExist := make(map[base.DiskFileNum]struct{})
 			// "Crash" at a random time.
 			var crashFS *vfs.MemFS
+			//nolint:forbidigo // The crash has to hit the running goroutines at a random moment.
 			time.AfterFunc(time.Duration(rand.Int64N(int64(10*time.Millisecond))), func() {
 				defer wg.Done()
 				if shared {

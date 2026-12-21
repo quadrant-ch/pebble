@@ -72,6 +72,7 @@ func NewMemFile(data []byte) File {
 	n := &memNode{}
 	n.refs.Store(1)
 	n.mu.data = data
+	//nolint:forbidigo // Like an operating system file, a new file is stamped with the wall clock.
 	n.mu.modTime = time.Now()
 	return &memFile{
 		n:    n,
@@ -825,6 +826,7 @@ func (f *memFile) Write(p []byte) (int, error) {
 	}
 	f.n.mu.Lock()
 	defer f.n.mu.Unlock()
+	//nolint:forbidigo // Like an operating system file, a write is stamped with the wall clock.
 	f.n.mu.modTime = time.Now()
 	if f.pos+len(p) <= len(f.n.mu.data) {
 		n := copy(f.n.mu.data[f.pos:f.pos+len(p)], p)
@@ -864,6 +866,7 @@ func (f *memFile) WriteAt(p []byte, ofs int64) (int, error) {
 	}
 	f.n.mu.Lock()
 	defer f.n.mu.Unlock()
+	//nolint:forbidigo // Like an operating system file, a write is stamped with the wall clock.
 	f.n.mu.modTime = time.Now()
 
 	for len(f.n.mu.data) < int(ofs)+len(p) {

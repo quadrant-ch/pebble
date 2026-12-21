@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -230,9 +231,9 @@ func (c *Cache) ReadAt(
 	// TODO(radu): for compaction reads, we may not want to read from the cache at
 	// all.
 	{
-		start := time.Now()
+		start := crtime.NowMono()
 		n, err := c.get(fileNum, p, ofs)
-		c.metrics.getLatency.Observe(float64(time.Since(start)))
+		c.metrics.getLatency.Observe(float64(start.Elapsed()))
 		if err != nil {
 			return err
 		}
@@ -286,9 +287,9 @@ func (c *Cache) ReadAt(
 	}
 	copy(p, adjustedP[sizeOfOffAdjustment:])
 
-	start := time.Now()
+	start := crtime.NowMono()
 	c.writeWorkers.QueueWrite(fileNum, adjustedP, adjustedOfs)
-	c.metrics.queuePutLatency.Observe(float64(time.Since(start)))
+	c.metrics.queuePutLatency.Observe(float64(start.Elapsed()))
 
 	return nil
 }
@@ -601,15 +602,15 @@ func (s *shard) get(fileNum base.DiskFileNum, p []byte, ofs int64) (n int, _ err
 		}
 
 		if len(p[n:]) <= readSize {
-			start := time.Now()
+			start := crtime.NowMono()
 			numRead, err := s.file.ReadAt(p[n:], readAt)
-			s.cache.metrics.diskReadLatency.Observe(float64(time.Since(start)))
+			s.cache.metrics.diskReadLatency.Observe(float64(start.Elapsed()))
 			s.dropReadLock(cacheBlockIdx)
 			return n + numRead, err
 		}
-		start := time.Now()
+		start := crtime.NowMono()
 		numRead, err := s.file.ReadAt(p[n:n+readSize], readAt)
-		s.cache.metrics.diskReadLatency.Observe(float64(time.Since(start)))
+		s.cache.metrics.diskReadLatency.Observe(float64(start.Elapsed()))
 		s.dropReadLock(cacheBlockIdx)
 		if err != nil {
 			return 0, err
@@ -708,9 +709,9 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 
 		writeSize := min(len(p[n:]), s.bm.BlockSize())
 
-		start := time.Now()
+		start := crtime.NowMono()
 		_, err := s.file.WriteAt(p[n:n+writeSize], writeAt)
-		s.cache.metrics.diskWriteLatency.Observe(float64(time.Since(start)))
+		s.cache.metrics.diskWriteLatency.Observe(float64(start.Elapsed()))
 		if err != nil {
 			// Free the block.
 			s.mu.Lock()
@@ -873,9 +874,9 @@ func (w *writeWorkers) Start(c *Cache, numWorkers int) {
 					}
 					// TODO(radu): set() can perform multiple writes; perhaps each one
 					// should be its own task.
-					start := time.Now()
+					start := crtime.NowMono()
 					err := c.set(task.fileNum, task.p, task.offset)
-					c.metrics.putLatency.Observe(float64(time.Since(start)))
+					c.metrics.putLatency.Observe(float64(start.Elapsed()))
 					if err != nil {
 						c.metrics.writeBackFailures.Add(1)
 						// TODO(radu): throttle logs.

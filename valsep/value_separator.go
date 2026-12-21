@@ -398,9 +398,10 @@ func (vs *ValueSeparator) closeWriters(
 		}
 		vs.blobTiers[i].writer.fileWriter = nil
 		meta := &manifest.PhysicalBlobFile{
-			FileNum:      writer.objMeta.DiskFileNum,
-			Size:         stats.FileLen,
-			ValueSize:    stats.UncompressedValueBytes,
+			FileNum:   writer.objMeta.DiskFileNum,
+			Size:      stats.FileLen,
+			ValueSize: stats.UncompressedValueBytes,
+			//nolint:forbidigo // The manifest records the wall-clock creation time of the file.
 			CreationTime: uint64(time.Now().Unix()),
 		}
 		meta.PopulateProperties(&stats.Properties)

@@ -573,6 +573,7 @@ func NewLogWriter(
 		// sufficient for that purpose.
 		logNum: uint32(logNum),
 		afterFunc: func(d time.Duration, f func()) syncTimer {
+			//nolint:forbidigo // This is the production timer behind the injectable afterFunc.
 			return time.AfterFunc(d, f)
 		},
 	}

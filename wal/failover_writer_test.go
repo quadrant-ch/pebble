@@ -130,15 +130,12 @@ func TestFailoverWriter(t *testing.T) {
 		}
 		var w *failoverWriter
 		waitForQueueLen := func(t *testing.T, qlen int) {
-			for {
-				n := w.q.length()
-				require.LessOrEqual(t, qlen, n)
-				if qlen != n {
-					time.Sleep(10 * time.Millisecond)
-				} else {
-					return
-				}
-			}
+			var n int
+			require.Eventually(t, func() bool {
+				n = w.q.length()
+				return n <= qlen
+			}, time.Minute, time.Millisecond)
+			require.Equal(t, qlen, n)
 		}
 		checkLogWriters := func(t *testing.T, b *strings.Builder) {
 			if w == nil {
@@ -416,6 +413,7 @@ func TestFailoverWriter(t *testing.T) {
 					if td.HasArg("none") {
 						expectedOngoing = false
 					}
+					//nolint:forbidigo // The test needs real time to pass so that an ongoing operation shows a latency.
 					time.Sleep(5 * time.Millisecond)
 					var d time.Duration
 					returnStr := func() string {
@@ -430,6 +428,7 @@ func TestFailoverWriter(t *testing.T) {
 						if (d > 0) == expectedOngoing {
 							return returnStr()
 						}
+						//nolint:forbidigo // The test needs real time to pass so that an ongoing operation shows a latency.
 						time.Sleep(5 * time.Millisecond)
 					}
 					return returnStr()
@@ -473,6 +472,7 @@ func TestFailoverWriter(t *testing.T) {
 					return ""
 
 				case "sleep":
+					//nolint:forbidigo // No event marks how far a background close got; give it time to block.
 					time.Sleep(time.Millisecond)
 					return ""
 
@@ -748,6 +748,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 			<-logWriterCreated
 		}
 	}
+	//nolint:forbidigo // No event marks that all writers are blocked; give them time to get there.
 	time.Sleep(5 * time.Millisecond)
 	for i := range numLogWriters {
 		bFS.setConf(makeLogFilename(0, LogNameIndex(i)), 0)
@@ -755,15 +756,9 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 	_, err := ww.Close()
 	require.NoError(t, err)
 	wg.Wait()
-	func() {
-		for range 100 {
-			if len(queueSemChan) == 0 {
-				return
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-		require.Empty(t, queueSemChan)
-	}()
+	require.Eventually(t, func() bool {
+		return len(queueSemChan) == 0
+	}, 10*time.Second, time.Millisecond)
 	stopper.stop()
 	type indexInterval struct {
 		first, last int

@@ -260,17 +260,6 @@ func (t *fakeTimer) Stop() bool {
 	return false
 }
 
-func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
-	totalSleep := time.Duration(0)
-	for d := initialSleep; ; d *= 2 {
-		time.Sleep(d)
-		totalSleep += d
-		if err := f(); err == nil || totalSleep >= maxTotalSleep {
-			return err
-		}
-	}
-}
-
 // TestMinSyncInterval tests that syncs are spaced by the minimum sync interval.
 func TestMinSyncInterval(t *testing.T) {
 	const minSyncInterval = 100 * time.Millisecond
@@ -326,14 +315,9 @@ func TestMinSyncInterval(t *testing.T) {
 		}
 	}
 
-	err := try(time.Millisecond, 5*time.Second, func() error {
-		v := f.writePos.Load()
-		if v > startWritePos {
-			return nil
-		}
-		return errors.Errorf("expected writePos > %d, but found %d", startWritePos, v)
-	})
-	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		return f.writePos.Load() > startWritePos
+	}, 5*time.Second, time.Millisecond, "expected writePos > %d", startWritePos)
 
 	// Fire the timer, and then wait for the last record to sync.
 	timer.f()
@@ -490,6 +474,7 @@ func TestMetricsWithSync(t *testing.T) {
 
 	const syncLatency = 100 * time.Millisecond
 	go func() {
+		//nolint:forbidigo // The sleep is the sync latency that the test measures.
 		time.Sleep(syncLatency)
 		// Unblock the flush loop. It may have run once or twice for these writes,
 		// plus may run one more time due to the Close, so up to 3 runs. So 100
@@ -669,6 +654,7 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 			// doesn't overwrite everything. With this, we see some sparseness of
 			// indices in pops, but we get enough popped indices.
 			if rand.IntN(2) == 0 {
+				//nolint:forbidigo // The random pauses vary how far the popping goroutine lags behind.
 				time.Sleep(time.Millisecond)
 			}
 		}
@@ -712,6 +698,7 @@ func TestSyncRecordGeneralized(t *testing.T) {
 
 	offset, err = w.SyncRecordGeneralized([]byte("world"), &PendingSyncIndex{Index: NoSyncIndex})
 	require.NoError(t, err)
+	//nolint:forbidigo // No event marks that a sync did not happen; give a wrong one time to appear.
 	time.Sleep(5 * time.Millisecond)
 	select {
 	case <-cbChan:
@@ -771,6 +758,7 @@ func TestSyncRecordGeneralizedWithCloseError(t *testing.T) {
 	f.err = errorfs.ErrInjected
 	offset, err = w.SyncRecordGeneralized([]byte("world"), &PendingSyncIndex{Index: NoSyncIndex})
 	require.NoError(t, err)
+	//nolint:forbidigo // No event marks that a sync did not happen; give a wrong one time to appear.
 	time.Sleep(5 * time.Millisecond)
 	select {
 	case <-cbChan:

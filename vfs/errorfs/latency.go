@@ -100,6 +100,7 @@ func (rl *randomLatency) MaybeError(op Op) error {
 		}
 	}
 
+	//nolint:forbidigo // Injecting real latency is the purpose of this type.
 	time.Sleep(dur)
 	return nil
 }

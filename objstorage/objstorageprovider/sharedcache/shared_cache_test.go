@@ -132,7 +132,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 	require.NoError(t, err)
 
 	seed := uint64(time.Now().UnixNano())
-	fmt.Printf("seed: %v\n", seed)
+	t.Logf("seed: %v", seed)
 	rng := rand.New(rand.NewPCG(0, seed))
 
 	helper := func(

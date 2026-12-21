@@ -257,6 +257,7 @@ func (d *diskHealthCheckingFile) startTicker() {
 	}
 
 	go func() {
+		//nolint:forbidigo // The check polls real disk operations, and tests set tickInterval.
 		ticker := time.NewTicker(d.tickInterval)
 		defer ticker.Stop()
 
@@ -679,6 +680,7 @@ func (d *diskHealthCheckingFS) startTickerLocked() {
 	d.mu.tickerRunning = true
 	stopper := d.mu.stopper
 	go func() {
+		//nolint:forbidigo // The check polls real disk operations, and tests set tickInterval.
 		ticker := time.NewTicker(d.tickInterval)
 		defer ticker.Stop()
 		type exceededSlot struct {

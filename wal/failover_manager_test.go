@@ -280,18 +280,10 @@ func TestManagerFailover(t *testing.T) {
 		return "ok"
 	}
 	waitForOngoingLatencyOrErr := func(t *testing.T, td *datadriven.TestData, ww *failoverWriter) {
-		const sleepDur = time.Millisecond
-		for range 20000 {
+		require.Eventually(t, func() bool {
 			r := ww.recorderForCurDir()
-			if r.ongoingOperationStart.Load() != 0 {
-				return
-			}
-			if r.error.Load() != nil {
-				return
-			}
-			time.Sleep(sleepDur)
-		}
-		t.Fatalf("waitForOngoingLatencyOrErr expired at %s", td.Pos)
+			return r.ongoingOperationStart.Load() != 0 || r.error.Load() != nil
+		}, 20*time.Second, time.Millisecond, "waitForOngoingLatencyOrErr expired at %s", td.Pos)
 	}
 	var proberIterationForTesting chan struct{}
 	var monitorIterationForTesting chan struct{}
@@ -558,6 +550,7 @@ func TestManagerFailover(t *testing.T) {
 }
 
 func sendWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch chan<- struct{}) {
+	//nolint:forbidigo // The timeout only ends a run that hangs.
 	timer := time.NewTimer(20 * time.Second)
 	select {
 	case ch <- struct{}{}:
@@ -568,6 +561,7 @@ func sendWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch 
 }
 
 func recvWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch <-chan struct{}) {
+	//nolint:forbidigo // The timeout only ends a run that hangs.
 	timer := time.NewTimer(20 * time.Second)
 	select {
 	case <-ch:

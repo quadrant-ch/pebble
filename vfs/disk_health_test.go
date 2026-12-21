@@ -26,6 +26,12 @@ type mockFile struct {
 	syncAndWriteDuration time.Duration
 }
 
+// stall blocks for as long as the simulated disk operation takes.
+func (m mockFile) stall() {
+	//nolint:forbidigo // The sleep simulates a slow disk for the health check, which measures real time.
+	time.Sleep(m.syncAndWriteDuration)
+}
+
 func (m mockFile) Close() error {
 	return nil
 }
@@ -39,12 +45,12 @@ func (m mockFile) ReadAt(_ []byte, _ int64) (n int, err error) {
 }
 
 func (m mockFile) Write(p []byte) (n int, err error) {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return len(p), nil
 }
 
 func (m mockFile) WriteAt(p []byte, _ int64) (n int, err error) {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return len(p), nil
 }
 
@@ -53,7 +59,7 @@ func (m mockFile) Prefetch(_, _ int64) error {
 }
 
 func (m mockFile) Preallocate(int64, int64) error {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return nil
 }
 
@@ -66,17 +72,17 @@ func (m mockFile) Fd() uintptr {
 }
 
 func (m mockFile) Sync() error {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return nil
 }
 
 func (m mockFile) SyncData() error {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return nil
 }
 
 func (m mockFile) SyncTo(int64) (fullSync bool, err error) {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return false, nil
 }
 
@@ -301,11 +307,10 @@ func TestDiskHealthChecking_File(t *testing.T) {
 
 	fiveKB := make([]byte, 5*writeSizePrecision)
 	testCases := []struct {
-		op               OpType
-		writeSize        int
-		writeDuration    time.Duration
-		fn               func(f File)
-		createWriteDelta time.Duration
+		op            OpType
+		writeSize     int
+		writeDuration time.Duration
+		fn            func(f File)
 	}{
 		{
 			op:            OpTypeWrite,
@@ -334,10 +339,6 @@ func TestDiskHealthChecking_File(t *testing.T) {
 			dhFile, _ := fs.Create("test", WriteCategoryUnspecified)
 			defer func() { _ = dhFile.Close() }()
 
-			// Writing after file creation tests computation of delta between file
-			// creation time & write time.
-			time.Sleep(tc.createWriteDelta)
-
 			tc.fn(dhFile)
 
 			select {
@@ -348,6 +349,7 @@ func TestDiskHealthChecking_File(t *testing.T) {
 				}
 				require.Equal(t, tc.writeSize, i.WriteSize)
 				require.Equal(t, tc.op, i.OpType)
+			//nolint:forbidigo // The timeout only ends a run that hangs.
 			case <-time.After(10 * time.Second):
 				t.Fatal("disk stall detector did not detect slow disk operation")
 			}
@@ -635,6 +637,7 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 		select {
 		case stalledPath := <-stalled:
 			require.Equal(t, filename, stalledPath)
+		//nolint:forbidigo // The timeout only ends a run that hangs.
 		case <-time.After(10 * time.Second):
 			t.Fatalf("timed out waiting for stall")
 		}

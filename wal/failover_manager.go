@@ -573,7 +573,7 @@ func (wm *failoverManager) init(o Options, initial Logs) error {
 	}
 	if _, err := fmt.Fprintf(f, "primary: %s\nprocess start: %s\n",
 		o.Primary.Dirname,
-		time.Now()); err != nil {
+		o.now()); err != nil {
 		return errors.Newf("failed to write metadata to WAL secondary dir: %v", err)
 	}
 	if err := errors.CombineErrors(f.Sync(), f.Close()); err != nil {
@@ -1037,10 +1037,12 @@ type defaultTime struct{}
 var _ timeSource = defaultTime{}
 
 func (defaultTime) now() time.Time {
+	//nolint:forbidigo // This is the production implementation of timeSource.
 	return time.Now()
 }
 
 func (defaultTime) newTicker(duration time.Duration) tickerI {
+	//nolint:forbidigo // This is the production implementation of timeSource.
 	return (*defaultTicker)(time.NewTicker(duration))
 }
 
