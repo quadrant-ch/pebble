@@ -72,7 +72,8 @@ func IsCorruptionError(err error) bool {
 
 // ErrCorruption is a marker to indicate that data in a file (WAL, MANIFEST,
 // sstable) isn't in the expected format.
-// DEPRECATED: should use IsCorruptionError() instead.
+//
+// Deprecated: use IsCorruptionError instead.
 var ErrCorruption = base.ErrCorruption
 
 // AttributeAndLen exports the base.AttributeAndLen type.

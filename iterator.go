@@ -2422,8 +2422,8 @@ func (i *Iterator) Key() []byte {
 // caller should not modify the contents of the returned slice, and its
 // contents may change on the next call to Next.
 //
-// Only valid if HasPointAndRange() returns true for hasPoint.
-// Deprecated: use ValueAndErr instead.
+// Only valid if HasPointAndRange() returns true for hasPoint. Prefer
+// ValueAndErr, which also returns the error.
 func (i *Iterator) Value() []byte {
 	val, _ := i.ValueAndErr()
 	return val
