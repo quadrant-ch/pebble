@@ -97,7 +97,9 @@ with its base revision and rejects any finding that the change introduces.
 CI runs it on every push and pull request. Fix findings rather than
 suppressing them. If a suppression is unavoidable, scope it to one statement
 with a `//nolint:<linter> // <reason>` comment so that `git grep nolint`
-finds it, and do not add exclusions to `.golangci.yml`.
+finds it. Exceptions in `.golangci.yml` need a stated reason: the fix would
+make the code worse, would make upstream backports hard, or the code can not
+change. They are scoped to the v2 fork; a v3 package starts without them.
 
 ## Release evidence
 

@@ -39,7 +39,11 @@ so run it locally before you push.
 
 Fix findings rather than suppressing them. If a suppression is unavoidable,
 scope it to one statement with a `//nolint:<linter> // <reason>` comment on its
-own line and never add exclusions to `.golangci.yml`.
+own line. Add an exception to `.golangci.yml` only for a real reason that the
+comment next to it states: the fix would make the code worse, would make
+upstream backports hard, or the code can not change. Convenience is not a
+reason. These exceptions keep the v2 fork close to upstream; a v3 package
+starts from the strict profile without them.
 
 To regenerate expected output for a data-driven test, run
 `go test -tags invariants ./<package> --rewrite` and inspect the resulting diff.

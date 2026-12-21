@@ -2,7 +2,6 @@
 // code is governed by a BSD-style license that can be found in the LICENSE
 // file.
 
-//nolint:testpackage // The schedules below need the DB's private testing hooks.
 package pebble
 
 import (
@@ -117,8 +116,6 @@ func readValue(t *testing.T, r Reader) string {
 // before it pins the LSM, overwrites the key, then flushes and compacts. The
 // read must return the old or the new value, never no value, for Get, scans
 // and indexed batch reads.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestReadDuringOverwriteFlushAndCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -192,8 +189,6 @@ func ingestKey(t *testing.T, d *DB, fs vfs.FS, k string) {
 // iterator must see an ordered prefix of the completed writes: it may miss the
 // ingest and the write, or only the write, but it must not see the write
 // without the ingest.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestIterDuringIngestThenWrite(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -233,8 +228,6 @@ func TestIterDuringIngestThenWrite(t *testing.T) {
 // to the memtable that also holds the old value, and before its seqnum is
 // published, then flushes concurrently and opens a snapshot. The snapshot must
 // keep the old value, and the writer and the flush must finish once the overwrite is published.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestSnapshotBetweenApplyAndPublish(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

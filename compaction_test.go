@@ -3040,8 +3040,6 @@ func TestCompactionValueBlockReadError(t *testing.T) {
 // with a cold cache, until the compaction finishes without reaching the failing
 // read. With a point read after reopening, the compaction only has to read the
 // range key blocks; without it, it also reads the point blocks.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestCompactionInputReadError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3052,7 +3050,6 @@ func TestCompactionInputReadError(t *testing.T) {
 			{format: format, rangeKeys: false, warm: false},
 		} {
 			name := fmt.Sprintf("format=%d/rangekeys=%t/warm=%t", format, tc.rangeKeys, tc.warm)
-			//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 			t.Run(name, func(t *testing.T) {
 				const maxReads = 1000
 				failures := 0

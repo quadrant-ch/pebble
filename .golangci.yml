@@ -15,7 +15,61 @@ linters:
     - nlreturn
     - noinlineerr
     - nonamedreturns
+    # The exceptions below keep the v2 fork close to upstream Pebble. They are
+    # scoped to v2 compatibility; a v3 package starts from the strict profile.
+    #
+    # Fixing these would make the code worse:
+    # - Pebble relies on meaningful zero values: Options.EnsureDefaults fills
+    #   unset fields, and table literals would only gain zero fields.
+    - exhaustruct_v5
+    # - Most literals belong to the binary formats (varint bits, trailer sizes,
+    #   masks), which the code and format docs define; naming each hides them.
+    - mnd
+    # - Short names in iterator and encoder loops are idiomatic Go.
+    - varnamelen
+    # - Field order in engine structs is chosen for memory layout and cache
+    #   lines; moving embedded fields changes that layout.
+    - embeddedstructfieldcheck
+    # Fixing these would make upstream backports hard:
+    # - Reordering methods rewrites whole files, so every upstream fix to
+    #   them would conflict.
+    - funcorder
+    # - The flagged functions are upstream's core engine logic; splitting them
+    #   is an engine refactor and breaks backports.
+    - cyclop
+    - gocognit
+    - gocyclo
+    - funlen
+    - nestif
+    - maintidx
+    # - The TODOs are upstream's notes and tracking references.
+    - godox
+    # - Tests deliberately check unexported state, as upstream's do.
+    - testpackage
+    # These can not change:
+    # - Tests use leaktest, global testing hooks and shared state, which
+    #   t.Parallel would turn into false leak reports and races.
+    - paralleltest
+    - tparallel
+    # - The globals are sync.Pools, lookup tables, sentinel errors and
+    #   registries that must live at package level.
+    - gochecknoglobals
   settings:
+    gosec:
+      excludes:
+        # Block decoding, pools and arenas depend on unsafe by design.
+        - G103
+    ireturn:
+      # The engine is built from its own interfaces (vfs, iterators,
+      # objstorage); returning them is the design. Foreign ones stay checked.
+      allow: [anon, error, empty, stdlib, generic, '^github\.com/quadrant-ch/pebble/v2[./]']
+    wrapcheck:
+      ignore-package-globs:
+        # Errors from this module's own packages already carry their context.
+        - github.com/quadrant-ch/pebble/v2/*
+        # The error library is the wrapping mechanism itself.
+        - github.com/cockroachdb/errors
+        - github.com/cockroachdb/errors/*
     gocritic:
       enable-all: true
     godoclint:
@@ -28,6 +82,10 @@ linters:
         ignore-unexported: false
     godot:
       scope: all
+      # Block comments that name an argument, like nil /* snapshot */, label
+      # a value; they are not sentences. godot passes their text with the
+      # surrounding spaces, which line comments do not have.
+      exclude: ['^ .* $']
     gomoddirectives:
       replace-local: true
     lll:
@@ -37,12 +95,10 @@ linters:
     thelper:
       test:
         begin: false
-    varnamelen:
-      min-name-length: 2
-      ignore-names: [i, j, n, w, r, b, f, ok, tx, tw, gz, wg, id]
     forbidigo:
       analyze-types: true
-      exclude-godoc-examples: false
+      # Examples print because their // Output: comment checks stdout.
+      exclude-godoc-examples: true
       forbid:
         - pattern: ^(fmt\.Print(|f|ln)?|print|println)$
         - pattern: ^time\.Now$
@@ -75,6 +131,14 @@ linters:
       - path: ^scripts/
         linters: [forbidigo]
         text: "`(fmt\\.Print(f|ln)?|print|println)`"
+      # Command-line programs write their output to stdout.
+      - path: ^(bench|cmd|tool|internal/pacertoy)/
+        linters: [forbidigo]
+        text: "`(fmt\\.Print(f|ln)?|print|println)`"
+      # Tests need seeded random numbers to be reproducible.
+      - path: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/|^internal/testutils/)
+        linters: [gosec]
+        text: G404
       - path: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/)
         linters: [forbidigo]
         text: use an injectable time source

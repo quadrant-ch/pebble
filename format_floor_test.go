@@ -105,8 +105,6 @@ func makeFormatVersion1Layout(t *testing.T, dir string) {
 // TestOpenBelowFormatFloor checks that stores below the minimum supported
 // format fail to open with a clear error, without being upgraded, truncated
 // or replaced.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestOpenBelowFormatFloor(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -127,7 +125,6 @@ func TestOpenBelowFormatFloor(t *testing.T) {
 			errMsg: "format major version 1, which is no longer supported",
 		},
 	} {
-		//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeFloorStore(t, dir)
@@ -227,8 +224,6 @@ func checkContents(t *testing.T, d *pebble.DB, want map[string]string) {
 // supported format keeps reading a table written in the oldest table format it
 // accepts, across reopen, checkpoint restore and compaction, without changing
 // the store's format.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestOlderTableFormatInSupportedStore(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

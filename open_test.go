@@ -2511,16 +2511,12 @@ func (s *unregisterHookScheduler) Unregister() {
 // holds that job at its first read until Open starts to shut down, then fails
 // the creation of the next WAL. Open must wait for the job before it releases
 // the file cache, and a later Open must recover every synced write.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestOpenErrorAfterRangeDelReplay(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 	t.Run("owned-file-cache", func(t *testing.T) {
 		testOpenErrorAfterRangeDelReplay(t, false)
 	})
-	//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 	t.Run("shared-file-cache", func(t *testing.T) {
 		testOpenErrorAfterRangeDelReplay(t, true)
 	})

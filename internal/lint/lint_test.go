@@ -75,8 +75,6 @@ func importAllFiles(dir string) (*build.Package, error) {
 }
 
 // TestLint runs static checks over the source code of the module.
-//
-//nolint:tparallel // The top level runs go vet first and skips the parallel subtests if it fails.
 func TestLint(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("lint checks skipped on Windows")

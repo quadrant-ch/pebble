@@ -908,13 +908,10 @@ func TestExciseBounds(t *testing.T) {
 // ingestion with an excise in turn, each time in a fresh store that was
 // reopened with a cold cache, until the ingestion finishes without reaching the
 // failing read.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestExciseReadError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	for _, format := range []FormatMajorVersion{FormatMinForSharedObjects, FormatNewest} {
-		//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 		t.Run(fmt.Sprintf("format=%d", format), func(t *testing.T) {
 			// A run without injected errors gives the contents after a successful
 			// ingestion.

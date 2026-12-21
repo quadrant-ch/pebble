@@ -383,7 +383,6 @@ func parseCompactionType(s string) (t compactionType, err error) {
 	default:
 		err = errors.Newf("unknown compaction type: %s", s)
 	}
-	//nolint:wrapcheck // The error is created above, not returned by another package.
 	return t, err
 }
 

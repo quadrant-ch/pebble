@@ -436,7 +436,6 @@ func (f *findT) searchTables(stdout io.Writer, searchKey []byte, refs []findRef)
 			tf, err := f.opts.FS.Open(fl.path)
 			if err != nil {
 				_, _ = fmt.Fprintf(stdout, "%s\n", err)
-				//nolint:wrapcheck // The error is already printed and the caller discards it.
 				return err
 			}
 

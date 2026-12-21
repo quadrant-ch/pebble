@@ -173,14 +173,11 @@ func crashTrial(t *testing.T, rng *rand.Rand, trial int) {
 // commit made before the last synced write. Commits include overwrites, point
 // and range deletions and multi-operation batches, written with and without
 // sync, and empty synced LogData barriers.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestCrashKeepsSyncedPrefix(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed %d", seed)
-	//nolint:gosec // G404: a seeded generator makes failures reproducible.
 	rng := rand.New(rand.NewPCG(seed, seed))
 	for trial := range 20 {
 		crashTrial(t, rng, trial)
@@ -190,8 +187,6 @@ func TestCrashKeepsSyncedPrefix(t *testing.T) {
 // TestCheckpointFlushedWALIncludesUnsynced checks that a checkpoint taken with
 // WithFlushedWAL contains writes committed without sync, and that the
 // checkpoint survives a crash immediately after it is created.
-//
-//nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestCheckpointFlushedWALIncludesUnsynced(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -253,8 +248,6 @@ func isWALSync(op errorfs.Op) bool {
 // TestWALSyncFailureIsSticky checks that once a WAL sync fails, no later
 // synced commit reports success. Pebble may return an error or report a fatal
 // error, which this test turns into a panic.
-//
-//nolint:paralleltest // The database cannot be closed after a fatal commit error.
 func TestWALSyncFailureIsSticky(t *testing.T) {
 	// The database cannot be closed after a fatal commit error, so this test
 	// does not check for leaked goroutines.

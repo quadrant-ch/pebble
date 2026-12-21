@@ -33,6 +33,5 @@ func finishValueMerger(
 	} else {
 		value, closer, err = valueMerger.Finish(includesBase)
 	}
-	//nolint:wrapcheck // Callers receive the merger's own error.
 	return value, needDelete, closer, err
 }

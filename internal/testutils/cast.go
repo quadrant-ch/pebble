@@ -12,8 +12,6 @@ import (
 )
 
 // CheckedCast returns v as a T. It fails the test if v has another type.
-//
-//nolint:ireturn // The caller chooses the type.
 func CheckedCast[T any](tb testing.TB, v any) T {
 	tb.Helper()
 	typed, ok := v.(T)

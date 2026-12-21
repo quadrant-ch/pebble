@@ -2799,7 +2799,7 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
 	// All sst and log creation is blocked.
-	primaryFS := newBlockingFS(mem, true /*blockWAL.*/, true /*blockSST*/)
+	primaryFS := newBlockingFS(mem, true /* blockWAL */, true /* blockSST */)
 	// Secondary for WAL failover can do log creation.
 	secondary := wal.Dir{FS: mem, Dirname: "secondary"}
 	walFailover := &WALFailoverOptions{Secondary: secondary, FailoverOptions: wal.FailoverOptions{
@@ -2848,7 +2848,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
 	// All sst writes are blocked.
-	blockingFS := newBlockingFS(mem, false /*blockWAL.*/, true /*blockSST*/)
+	blockingFS := newBlockingFS(mem, false /* blockWAL */, true /* blockSST */)
 	writeStallBeginCh := make(chan struct{}, 1)
 	el := EventListener{
 		WriteStallBegin: func(_ WriteStallBeginInfo) {
