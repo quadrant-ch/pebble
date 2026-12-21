@@ -37,7 +37,7 @@ func TestDecodeVarint(t *testing.T) {
 		binary.PutUvarint(buf, uint64(v))
 		u, _ := decodeVarint(unsafe.Pointer(&buf[0]))
 		if v != u {
-			fmt.Printf("%d %d\n", v, u)
+			t.Errorf("decodeVarint = %d, want %d", u, v)
 		}
 	}
 }
