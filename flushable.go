@@ -524,7 +524,7 @@ func computePossibleOverlapsGenericImpl[F flushable](
 		if err := iter.Close(); err != nil {
 			// This implementation must be used in circumstances where
 			// reading through the iterator is infallible.
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "expected iterator to be infallible"))
 		}
 	}
 	if rangeDelIter != nil {

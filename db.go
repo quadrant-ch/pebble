@@ -998,7 +998,7 @@ type iterAlloc struct {
 func (i *iterAlloc) assertZeroed() {
 	v := reflect.ValueOf(i).Elem()
 	if err := assertZeroed(v); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "iterator allocation is not zeroed"))
 	}
 }
 
@@ -1074,7 +1074,7 @@ type iterV2Alloc struct {
 func (i *iterV2Alloc) assertZeroed() {
 	v := reflect.ValueOf(i).Elem()
 	if err := assertZeroed(v); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "iterator allocation is not zeroed"))
 	}
 }
 

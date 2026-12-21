@@ -1534,7 +1534,7 @@ func (b *Batch) initRangeKeyIter(_ *IterOptions, iter *keyspan.Iter, batchSnapsh
 		snapshot: batchSnapshot,
 	}
 	if err := fragmentRangeKeys(frag, it, int(b.countRangeKeys)); err != nil {
-		panic(errors.Wrap(err, "cannot init range key iter"))
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot init range key iter"))
 	}
 
 	iter.Init(b.comparer.Compare, rangeKeys)
@@ -2618,7 +2618,7 @@ func batchSort(
 	}
 	f, err := newFlushableBatch(b, b.db.opts.Comparer)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot sort batch"))
 	}
 	return f.newIter(nil), f.newRangeDelIter(nil), f.newRangeKeyIter(nil)
 }

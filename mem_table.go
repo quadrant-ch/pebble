@@ -296,7 +296,8 @@ func (m *memTable) newRangeDelIter(*IterOptions) keyspan.FragmentIterator {
 			for j := range tombstones[i].Keys {
 				switch tombstones[i].Keys[j].Kind() {
 				case InternalKeyKindRangeKeySet, InternalKeyKindRangeKeyUnset, InternalKeyKindRangeKeyDelete:
-					panic(errors.Newf("memTable.newRangeDelIter: tombstones contain range key kind: %s in span [%s, %s)",
+					panic(errors.AssertionFailedf(
+						"memTable.newRangeDelIter: tombstones contain range key kind: %s in span [%s, %s)",
 						tombstones[i].Keys[j].Kind(), tombstones[i].Start, tombstones[i].End))
 				default:
 					// Any other kind is fine here.
@@ -412,14 +413,14 @@ func (f *keySpanFrags) get(
 			s, err := constructSpan(kv.K, kv.InPlaceValue(), keysDst)
 			if err != nil {
 				_ = it.Close()
-				panic(err)
+				panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot decode a span in the memtable"))
 			}
 			frag.Add(s)
 			keysDst = s.Keys[len(s.Keys):]
 		}
 		// The arenaskl iterator never returns errors; assert in case this changes.
 		if err := firstError(it.Error(), it.Close()); err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "expected iterator to be infallible"))
 		}
 		frag.Finish()
 	})

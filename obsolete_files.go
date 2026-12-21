@@ -259,7 +259,7 @@ func (d *DB) deleteObsoleteFiles(jobID JobID) {
 	// log that has not had its contents flushed to an sstable.
 	obsoleteLogs, err := d.mu.log.manager.Obsolete(wal.NumWAL(d.mu.versions.minUnflushedLogNum), noRecycle)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot list the obsolete WALs"))
 	}
 
 	obsoleteTables := slices.Clone(d.mu.versions.obsoleteTables)
