@@ -140,6 +140,18 @@ type fileCacheHandle struct {
 // Assert that *fileCacheHandle implements blob.ReaderProvider.
 var _ blob.ReaderProvider = (*fileCacheHandle)(nil)
 
+// FileCache is a shareable cache for open files. Open files are exclusively
+// sstable files today.
+type FileCache struct {
+	refs   atomic.Int64
+	counts struct {
+		sstables  atomic.Int64
+		blobFiles atomic.Int64
+	}
+
+	c genericcache.Cache[fileCacheKey, fileCacheValue, initFileOpts]
+}
+
 // newHandle creates a handle for the FileCache which has its own options. Each
 // handle has its own set of files in the cache, separate from those of other
 // handles.
@@ -418,18 +430,6 @@ func (h *fileCacheHandle) GetValueReader(
 	// closure.
 	closeHook := h.addReference(v)
 	return r, closeHook, nil
-}
-
-// FileCache is a shareable cache for open files. Open files are exclusively
-// sstable files today.
-type FileCache struct {
-	refs   atomic.Int64
-	counts struct {
-		sstables  atomic.Int64
-		blobFiles atomic.Int64
-	}
-
-	c genericcache.Cache[fileCacheKey, fileCacheValue, initFileOpts]
 }
 
 // Ref adds a reference to the file cache. Once a file cache is constructed, the

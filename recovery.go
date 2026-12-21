@@ -42,6 +42,26 @@ func recoverState(opts *Options, dirname string) (s *recoveredState, err error) 
 	return rs, nil
 }
 
+// recoveredState encapsulates state recovered from reading the database
+// directory.
+type recoveredState struct {
+	dirname                 string
+	dirs                    *resolvedDirs
+	fmv                     FormatMajorVersion
+	fmvMarker               *atomicfs.Marker
+	fs                      vfs.FS
+	ls                      []string
+	manifestMarker          *atomicfs.Marker
+	manifestFileNum         base.DiskFileNum
+	maxFilenumUsed          base.DiskFileNum
+	obsoleteTempFilenames   []string
+	objProvider             objstorage.Provider
+	previousOptionsFilename string
+	recoveredVersion        *recoveredVersion
+	walsObsolete            wal.Logs
+	walsReplay              wal.Logs
+}
+
 func (rs *recoveredState) init(opts *Options, dirname string) error {
 	dirs, err := prepareOpenAndLockDirs(dirname, opts)
 	if err != nil {
@@ -193,26 +213,6 @@ func (rs *recoveredState) init(opts *Options, dirname string) error {
 		}
 	}
 	return nil
-}
-
-// recoveredState encapsulates state recovered from reading the database
-// directory.
-type recoveredState struct {
-	dirname                 string
-	dirs                    *resolvedDirs
-	fmv                     FormatMajorVersion
-	fmvMarker               *atomicfs.Marker
-	fs                      vfs.FS
-	ls                      []string
-	manifestMarker          *atomicfs.Marker
-	manifestFileNum         base.DiskFileNum
-	maxFilenumUsed          base.DiskFileNum
-	obsoleteTempFilenames   []string
-	objProvider             objstorage.Provider
-	previousOptionsFilename string
-	recoveredVersion        *recoveredVersion
-	walsObsolete            wal.Logs
-	walsReplay              wal.Logs
 }
 
 // RemoveObsolete removes obsolete files uncovered during recovery.
