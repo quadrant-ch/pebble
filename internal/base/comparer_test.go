@@ -5,7 +5,6 @@
 package base
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -171,6 +170,6 @@ func BenchmarkAbbreviatedKey(b *testing.B) {
 
 	if testing.Verbose() {
 		// Ensure the compiler doesn't optimize away our benchmark.
-		fmt.Println(sum)
+		b.Log(sum)
 	}
 }

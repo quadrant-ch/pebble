@@ -8,7 +8,7 @@ import "testing"
 
 // TestWeighted draws values from Weighted and prints their distribution in
 // verbose mode.
-func TestWeighted(_ *testing.T) {
+func TestWeighted(t *testing.T) {
 	w := NewWeighted(nil, 1, 2, 2, 0, 3)
 
 	x := make([]int, 10000)
@@ -17,6 +17,6 @@ func TestWeighted(_ *testing.T) {
 	}
 
 	if testing.Verbose() {
-		dumpSamples(x)
+		dumpSamples(t, x)
 	}
 }

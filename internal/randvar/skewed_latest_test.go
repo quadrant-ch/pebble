@@ -18,12 +18,14 @@ package randvar
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func dumpSamples(x []int) {
+func dumpSamples(tb testing.TB, x []int) {
+	tb.Helper()
 	sort.Ints(x)
 
 	maxValue := x[len(x)-1]
@@ -31,6 +33,7 @@ func dumpSamples(x []int) {
 	if step == 0 {
 		step = 1
 	}
+	var buf strings.Builder
 	index := 0
 	for i := 0; i <= maxValue; i += step {
 		count := 0
@@ -41,14 +44,15 @@ func dumpSamples(x []int) {
 			index++
 			count++
 		}
-		fmt.Printf("[%3d-%3d) ", i, i+step)
+		fmt.Fprintf(&buf, "[%3d-%3d) ", i, i+step)
 		for j := range count {
 			if j%50 == 0 {
-				fmt.Printf("%c", '∎')
+				buf.WriteRune('∎')
 			}
 		}
-		fmt.Println()
+		buf.WriteByte('\n')
 	}
+	tb.Logf("distribution:\n%s", buf.String())
 }
 
 // TestSkewedLatest draws values from SkewedLatest and prints their distribution
@@ -64,7 +68,7 @@ func TestSkewedLatest(t *testing.T) {
 	}
 
 	if testing.Verbose() {
-		dumpSamples(x)
+		dumpSamples(t, x)
 	}
 }
 
