@@ -1086,26 +1086,10 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 	// Point key validation.
 
 	if m.HasPointKeys {
-		if base.InternalCompare(cmp, m.PointKeyBounds.Smallest(), m.PointKeyBounds.Largest()) > 0 {
-			return base.CorruptionErrorf("file %s has inconsistent point key bounds: %s vs %s",
-				errors.Safe(m.TableNum), m.PointKeyBounds.Smallest().Pretty(formatKey),
-				m.PointKeyBounds.Largest().Pretty(formatKey))
-		}
-		if base.InternalCompare(cmp, m.PointKeyBounds.Smallest(), m.Smallest()) < 0 ||
-			base.InternalCompare(cmp, m.PointKeyBounds.Largest(), m.Largest()) > 0 {
-			return base.CorruptionErrorf(
-				"file %s has inconsistent point key bounds relative to overall bounds: "+
-					"overall = [%s-%s], point keys = [%s-%s]",
-				errors.Safe(m.TableNum),
-				m.Smallest().Pretty(formatKey), m.Largest().Pretty(formatKey),
-				m.PointKeyBounds.Smallest().Pretty(formatKey), m.PointKeyBounds.Largest().Pretty(formatKey),
-			)
-		}
-		if !isValidPointBoundKeyKind[m.PointKeyBounds.Smallest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid smallest point key kind", m)
-		}
-		if !isValidPointBoundKeyKind[m.PointKeyBounds.Largest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid largest point key kind", m)
+		if err := m.validateKeyBounds(
+			cmp, formatKey, "point", &m.PointKeyBounds, &isValidPointBoundKeyKind,
+		); err != nil {
+			return err
 		}
 	}
 
@@ -1121,26 +1105,10 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 			errors.Safe(m.TableNum), m.HasRangeKeys, m.RangeKeyKinds)
 	}
 	if m.HasRangeKeys {
-		if base.InternalCompare(cmp, m.RangeKeyBounds.Smallest(), m.RangeKeyBounds.Largest()) > 0 {
-			return base.CorruptionErrorf("file %s has inconsistent range key bounds: %s vs %s",
-				errors.Safe(m.TableNum), m.RangeKeyBounds.Smallest().Pretty(formatKey),
-				m.RangeKeyBounds.Largest().Pretty(formatKey))
-		}
-		if base.InternalCompare(cmp, m.RangeKeyBounds.Smallest(), m.Smallest()) < 0 ||
-			base.InternalCompare(cmp, m.RangeKeyBounds.Largest(), m.Largest()) > 0 {
-			return base.CorruptionErrorf(
-				"file %s has inconsistent range key bounds relative to overall bounds: "+
-					"overall = [%s-%s], range keys = [%s-%s]",
-				errors.Safe(m.TableNum),
-				m.Smallest().Pretty(formatKey), m.Largest().Pretty(formatKey),
-				m.RangeKeyBounds.Smallest().Pretty(formatKey), m.RangeKeyBounds.Largest().Pretty(formatKey),
-			)
-		}
-		if !isValidRangeKeyBoundKeyKind[m.RangeKeyBounds.Smallest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid smallest range key kind", m)
-		}
-		if !isValidRangeKeyBoundKeyKind[m.RangeKeyBounds.Largest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid largest range key kind", m)
+		if err := m.validateKeyBounds(
+			cmp, formatKey, "range", m.RangeKeyBounds, &isValidRangeKeyBoundKeyKind,
+		); err != nil {
+			return err
 		}
 	}
 
@@ -1175,6 +1143,40 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 		}
 	}
 
+	return nil
+}
+
+// validateKeyBounds checks that the bounds of one type of keys, "point" or
+// "range", are consistent, lie within the table's overall bounds, and start and
+// end with one of the valid key kinds.
+func (m *TableMetadata) validateKeyBounds(
+	cmp Compare,
+	formatKey base.FormatKey,
+	keyType redact.SafeString,
+	bounds *InternalKeyBounds,
+	validKinds *[base.InternalKeyKindMax + 1]bool,
+) error {
+	smallest, largest := bounds.Smallest(), bounds.Largest()
+	if base.InternalCompare(cmp, smallest, largest) > 0 {
+		return base.CorruptionErrorf("file %s has inconsistent %s key bounds: %s vs %s",
+			errors.Safe(m.TableNum), keyType, smallest.Pretty(formatKey), largest.Pretty(formatKey))
+	}
+	if base.InternalCompare(cmp, smallest, m.Smallest()) < 0 ||
+		base.InternalCompare(cmp, largest, m.Largest()) > 0 {
+		return base.CorruptionErrorf(
+			"file %s has inconsistent %s key bounds relative to overall bounds: "+
+				"overall = [%s-%s], %s keys = [%s-%s]",
+			errors.Safe(m.TableNum), keyType,
+			m.Smallest().Pretty(formatKey), m.Largest().Pretty(formatKey),
+			keyType, smallest.Pretty(formatKey), largest.Pretty(formatKey),
+		)
+	}
+	if !validKinds[smallest.Kind()] {
+		return base.CorruptionErrorf("file %s has invalid smallest %s key kind", m, keyType)
+	}
+	if !validKinds[largest.Kind()] {
+		return base.CorruptionErrorf("file %s has invalid largest %s key kind", m, keyType)
+	}
 	return nil
 }
 
