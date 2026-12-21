@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -2066,7 +2067,7 @@ func TestBatchSpanCaching(t *testing.T) {
 		case p < .10: /* 10 % */
 			// Write a new range deletion and range key.
 			start := testkeys.Key(ks, nextWriteKey)
-			end := append(start, 0x00)
+			end := append(slices.Clone(start), 0x00)
 			require.NoError(t, b.DeleteRange(start, end, nil))
 			require.NoError(t, b.RangeKeySet(start, end, nil, []byte("foo"), nil))
 			nextWriteKey++

@@ -201,7 +201,8 @@ func makeTestkeySSTable(
 	w := NewWriter(f, writerOpts)
 	for i := range keys {
 		n := testkeys.WriteKey(keyBuf[len(sharedPrefix):], alphabet, uint64(i))
-		key := append(keyBuf[:len(sharedPrefix)+n], suffix...)
+		key := keyBuf[:len(sharedPrefix)+n]
+		key = append(key, suffix...)
 		err := w.Raw().Add(
 			base.MakeInternalKey(key, 0, InternalKeyKindSet), key, false, base.KVMeta{})
 		if err != nil {

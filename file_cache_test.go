@@ -428,8 +428,7 @@ func TestVirtualReadsWiring(t *testing.T) {
 
 	ve.DeletedTables = make(map[manifest.DeletedTableEntry]*manifest.TableMetadata)
 	ve.DeletedTables[d1] = parentFile
-	ve.NewTables = append(ve.NewTables, n1)
-	ve.NewTables = append(ve.NewTables, n2)
+	ve.NewTables = append(ve.NewTables, n1, n2)
 	ve.CreatedBackingTables = append(ve.CreatedBackingTables, parentFile.TableBacking)
 
 	require.NoError(t, applyVE(&ve))

@@ -95,10 +95,12 @@ func testSuffixes(t *testing.T) [][]byte {
 		}
 	}
 	// Add some lock table suffixes.
-	suffixes = append(suffixes, append(make([]byte, engineKeyVersionLockTableLen), suffixLenWithLockTable))
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{1}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{2}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{0xFF}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
+	suffixes = append(suffixes,
+		append(make([]byte, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+		append(bytes.Repeat([]byte{1}, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+		append(bytes.Repeat([]byte{2}, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+		append(bytes.Repeat([]byte{0xFF}, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+	)
 	for range 5 {
 		v := make([]byte, engineKeyVersionLockTableLen+1)
 		for i := range engineKeyVersionLockTableLen {

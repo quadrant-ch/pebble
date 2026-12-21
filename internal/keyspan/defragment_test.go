@@ -28,9 +28,9 @@ func TestDefragmentingIter(t *testing.T) {
 	alwaysEqual := DefragmentMethodFunc(func(_ base.CompareRangeSuffixes, _, _ *Span) bool { return true })
 	staticReducer := StaticDefragmentReducer
 	collectReducer := func(cur, next []Key) []Key {
-		c := append(cur, next...)
-		SortKeysByTrailer(c)
-		return c
+		cur = append(cur, next...)
+		SortKeysByTrailer(cur)
+		return cur
 	}
 
 	var buf bytes.Buffer

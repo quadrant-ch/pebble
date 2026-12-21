@@ -1444,8 +1444,7 @@ func MakeStaticSpanPolicyFunc(cmp base.Compare, inputPolicies ...SpanPolicy) Spa
 		if len(r.Start) == 0 || len(r.End) == 0 || cmp(r.Start, r.End) >= 0 {
 			panic(errors.AssertionFailedf("invalid key range in input policy"))
 		}
-		uniqueKeys = append(uniqueKeys, r.Start)
-		uniqueKeys = append(uniqueKeys, r.End)
+		uniqueKeys = append(uniqueKeys, r.Start, r.End)
 	}
 	slices.SortFunc(uniqueKeys, cmp)
 	uniqueKeys = slices.CompactFunc(uniqueKeys, func(a, b []byte) bool { return cmp(a, b) == 0 })

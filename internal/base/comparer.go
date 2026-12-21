@@ -414,8 +414,7 @@ func (p FormatBytes) Format(s fmt.State, c rune) {
 			continue
 		}
 		buf = append(buf, `\x`...)
-		buf = append(buf, lowerhex[b>>4])
-		buf = append(buf, lowerhex[b&0xF])
+		buf = append(buf, lowerhex[b>>4], lowerhex[b&0xF])
 	}
 	_, _ = s.Write(buf)
 }

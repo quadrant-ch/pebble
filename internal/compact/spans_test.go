@@ -6,6 +6,7 @@ package compact
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -142,7 +143,7 @@ func TestSplitAndEncodeSpan(t *testing.T) {
 			require.NoError(t, err)
 			require.LessOrEqual(t, len(rangeDels)+len(rangeKeys), 1)
 			s := "."
-			if all := append(rangeDels, rangeKeys...); len(all) == 1 {
+			if all := slices.Concat(rangeDels, rangeKeys); len(all) == 1 {
 				s = all[0].String()
 			}
 			remaining := "."

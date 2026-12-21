@@ -252,8 +252,7 @@ func (l *lsmT) buildKeys(edits []*manifest.VersionEdit) {
 	for _, ve := range edits {
 		for i := range ve.NewTables {
 			nf := &ve.NewTables[i]
-			keys = append(keys, nf.Meta.Smallest())
-			keys = append(keys, nf.Meta.Largest())
+			keys = append(keys, nf.Meta.Smallest(), nf.Meta.Largest())
 		}
 	}
 

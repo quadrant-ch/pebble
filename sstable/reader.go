@@ -823,8 +823,7 @@ func (r *Reader) ValidateBlockChecksums() error {
 	blocks = append(blocks, blk{
 		bh:     l.RangeDel,
 		readFn: r.readRangeDelBlock,
-	})
-	blocks = append(blocks, blk{
+	}, blk{
 		bh:     l.RangeKey,
 		readFn: r.readRangeKeyBlock,
 	})
@@ -834,12 +833,10 @@ func (r *Reader) ValidateBlockChecksums() error {
 	blocks = append(blocks, blk{
 		bh:     l.Properties,
 		readFn: readNoInit,
-	})
-	blocks = append(blocks, blk{
+	}, blk{
 		bh:     l.MetaIndex,
 		readFn: readNoInit,
-	})
-	blocks = append(blocks, blk{
+	}, blk{
 		bh:     l.BlobReferenceIndex,
 		readFn: r.readBlobRefIndexBlock,
 	})

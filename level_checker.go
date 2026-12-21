@@ -150,8 +150,9 @@ func (m *simpleMergingIter) step() bool {
 			return false
 		}
 		userKeyBuf := item.kv.K.UserKey[:0]
+		userKeyBuf = append(userKeyBuf, l.iterKV.K.UserKey...)
 		item.kv = *l.iterKV
-		item.kv.K.UserKey = append(userKeyBuf, l.iterKV.K.UserKey...)
+		item.kv.K.UserKey = userKeyBuf
 		if m.heap.len() > 1 {
 			m.heap.fix(0)
 		}

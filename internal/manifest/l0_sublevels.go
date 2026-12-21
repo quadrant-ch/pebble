@@ -282,8 +282,7 @@ func newL0Sublevels(
 			fileMeta:    f,
 			fileState:   fs,
 			isEndKey:    false,
-		})
-		keys = append(keys, intervalKeyTemp{
+		}, intervalKeyTemp{
 			intervalKey: intervalKey{
 				key:                 f.Largest().UserKey,
 				isInclusiveEndBound: !f.Largest().IsExclusiveSentinel(),
