@@ -5,12 +5,12 @@
 package vfstest
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"runtime"
 	"sync"
 
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
@@ -40,11 +40,13 @@ func (fs *openFilesFS) dumpStacks(w io.Writer) {
 	if len(fs.files) == 0 {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "%d open files:\n", len(fs.files))
+	p := errprint.New(w)
+	p.Printf("%d open files:\n", len(fs.files))
 	for f := range fs.files {
-		f.dumpStack(w)
-		_, _ = fmt.Fprintln(w)
+		f.dumpStack(p)
+		p.Println()
 	}
+	_ = p.Err() // dumpStacks has no way to return an error.
 }
 
 func (fs *openFilesFS) Create(name string, category vfs.DiskWriteCategory) (vfs.File, error) {
@@ -140,11 +142,11 @@ type openFile struct {
 	n      int
 }
 
-func (f *openFile) dumpStack(w io.Writer) {
+func (f *openFile) dumpStack(p *errprint.Printer) {
 	frames := runtime.CallersFrames(f.pcs[:f.n])
 	for {
 		frame, more := frames.Next()
-		_, _ = fmt.Fprintf(w, "%s\n %s:%d\n", frame.Function, frame.File, frame.Line)
+		p.Printf("%s\n %s:%d\n", frame.Function, frame.File, frame.Line)
 		if !more {
 			break
 		}

@@ -24,6 +24,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/replay"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
 	"github.com/quadrant-ch/pebble/v2/vfs"
@@ -117,7 +118,9 @@ func (c *ReplayConfig) RunReplay(stdout io.Writer, verbose bool, workloadPath st
 	return nil
 }
 
-func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath string) error {
+func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath string) (err error) {
+	p := errprint.New(stdout)
+	defer func() { err = errors.CombineErrors(err, p.Err()) }()
 	defer func() { _ = c.cleanUp() }()
 	if c.Name == "" {
 		c.Name = vfs.Default.PathBase(workloadPath)
@@ -140,8 +143,8 @@ func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath stri
 		return err
 	}
 	if verbose {
-		_, _ = fmt.Fprintln(stdout, "Options:")
-		_, _ = fmt.Fprintln(stdout, r.Opts.String())
+		p.Println("Options:")
+		p.Println(r.Opts.String())
 	}
 
 	ctx := context.Background()
@@ -156,16 +159,16 @@ func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath stri
 	if err := r.Close(); err != nil {
 		return errors.Wrapf(err, "cleaning up")
 	}
-	_, _ = fmt.Fprintln(stdout, "Workload complete.")
-	if err := m.WriteBenchmarkString(c.Name, stdout); err != nil {
+	p.Println("Workload complete.")
+	if err := m.WriteBenchmarkString(c.Name, p); err != nil {
 		return err
 	}
 	for _, plot := range m.Plots(120 /* width */, 30 /* height */) {
-		_, _ = fmt.Fprintln(stdout, plot.Name)
-		_, _ = fmt.Fprintln(stdout, plot.Plot)
-		_, _ = fmt.Fprintln(stdout)
+		p.Println(plot.Name)
+		p.Println(plot.Plot)
+		p.Println()
 	}
-	_, _ = fmt.Fprintln(stdout, m.Final.String())
+	p.Println(m.Final.String())
 	return nil
 }
 

@@ -126,7 +126,7 @@ func BenchmarkMayContainLarge(
 							}
 						}
 					}
-					_, _ = fmt.Fprint(io.Discard, hits)
+					_, _ = fmt.Fprint(io.Discard, hits) // io.Discard never fails.
 				}()
 			}
 			for n := b.N * p; n > 0; {

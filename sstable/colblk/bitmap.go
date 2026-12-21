@@ -426,7 +426,7 @@ func (b *BitmapBuilder) Finish(_, nRows int, offset uint32, buf []byte) uint32 {
 // WriteDebug implements the ColumnWriter interface.
 func (b *BitmapBuilder) WriteDebug(w io.Writer, _ int) {
 	// TODO(jackson): Add more detailed debugging information.
-	_, _ = fmt.Fprint(w, "bitmap")
+	_, _ = fmt.Fprint(w, "bitmap") // WriteDebug cannot return an error.
 }
 
 func bitmapToBinFormatter(f *binfmt.Formatter, tp treeprinter.Node, rows int) {

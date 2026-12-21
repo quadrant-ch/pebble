@@ -433,7 +433,7 @@ func uintColumnFinish(
 
 // WriteDebug implements Encoder.
 func (b *UintBuilder) WriteDebug(w io.Writer, rows int) {
-	_, _ = fmt.Fprintf(w, "%s: %d rows", DataTypeUint, rows)
+	_, _ = fmt.Fprintf(w, "%s: %d rows", DataTypeUint, rows) // WriteDebug cannot return an error.
 }
 
 // reduceUints reduces the bit-width of a slice of unsigned by subtracting a

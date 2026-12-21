@@ -11,6 +11,7 @@ import (
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
@@ -127,25 +128,27 @@ type loggingProbe struct {
 
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) Probe(pctx *ProbeContext) {
+	p := errprint.New(pctx.Log)
 	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
-	_, _ = fmt.Fprintf(pctx.Log, "%s%s(", lp.prefix, opStr)
+	p.Printf("%s%s(", lp.prefix, opStr)
 	if pctx.SeekKey != nil {
-		_, _ = fmt.Fprintf(pctx.Log, "%q", pctx.SeekKey)
+		p.Printf("%q", pctx.SeekKey)
 	}
-	_, _ = fmt.Fprint(pctx.Log, ") = ")
+	p.Print(") = ")
 	if pctx.Return.KV == nil {
-		_, _ = fmt.Fprint(pctx.Log, "nil")
+		p.Print("nil")
 		if pctx.Return.Err != nil {
-			_, _ = fmt.Fprintf(pctx.Log, " <err=%q>", pctx.Return.Err)
+			p.Printf(" <err=%q>", pctx.Return.Err)
 		}
 	} else {
 		v, _, err := pctx.Return.KV.Value(nil)
 		if err != nil {
 			panic(err)
 		}
-		_, _ = fmt.Fprintf(pctx.Log, "(%s,%q)", pctx.Return.KV.K, v)
+		p.Printf("(%s,%q)", pctx.Return.KV.K, v)
 	}
-	_, _ = fmt.Fprintln(pctx.Log)
+	p.Println()
+	_ = p.Err() // Probe has no way to return an error.
 }
 
 // UserKey implements a predicate that evaluates to true if the returned

@@ -700,12 +700,12 @@ func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ..
 	for i := range runDirs {
 		historyPath := filepath.Join(rootDir, runDirs[i]+"-"+time.Now().Format("060102-150405.000"))
 		runDirs[i] = filepath.Join(rootDir, runDirs[i])
-		_ = os.Remove(historyPath)
+		_ = os.Remove(historyPath) // The file does not normally exist.
 		historyPaths[i] = historyPath
 	}
 	defer func() {
 		for _, path := range historyPaths {
-			_ = os.Remove(path)
+			_ = os.Remove(path) // A leftover history does not affect the result.
 		}
 	}()
 

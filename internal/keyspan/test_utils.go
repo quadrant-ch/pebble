@@ -18,6 +18,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
@@ -217,21 +218,23 @@ type loggingProbe struct {
 
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *probeContext) {
+	p := errprint.New(pctx.log)
 	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
-	_, _ = fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
+	p.Printf("%s%s(", lp.prefix, opStr)
 	if pctx.SeekKey != nil {
-		_, _ = fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
+		p.Printf("%q", pctx.SeekKey)
 	}
-	_, _ = fmt.Fprint(pctx.log, ") = ")
+	p.Print(") = ")
 	if pctx.Span == nil {
-		_, _ = fmt.Fprint(pctx.log, "nil")
+		p.Print("nil")
 		if pctx.Err != nil {
-			_, _ = fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
+			p.Printf(" <err=%q>", pctx.Err)
 		}
 	} else {
-		_, _ = fmt.Fprint(pctx.log, pctx.Span.String())
+		p.Print(pctx.Span.String())
 	}
-	_, _ = fmt.Fprintln(pctx.log)
+	p.Println()
+	_ = p.Err() // probe has no way to return an error.
 }
 
 // dsl.Predicate[*probeContext] implementations.
@@ -397,10 +400,11 @@ func (p *probeIterator) TreeStepsNode() treesteps.NodeInfo {
 // keyspan.FragmentIterator, writing the results of the iterator operations to
 // the provided writer.
 func RunIterCmd(tdInput string, iter FragmentIterator, w io.Writer) {
+	p := errprint.New(w)
 	lines := strings.Split(strings.TrimSpace(tdInput), "\n")
 	for i, line := range lines {
 		if i > 0 {
-			_, _ = fmt.Fprintln(w)
+			p.Println()
 		}
 		line = strings.TrimSpace(line)
 		i := strings.IndexByte(line, '#')
@@ -408,8 +412,9 @@ func RunIterCmd(tdInput string, iter FragmentIterator, w io.Writer) {
 		if i > 0 {
 			iterCmd = line[:i]
 		}
-		runIterOp(w, iter, iterCmd)
+		runIterOp(p, iter, iterCmd)
 	}
+	_ = p.Err() // RunIterCmd has no way to return an error.
 }
 
 var iterDelim = map[rune]bool{',': true, ' ': true, '(': true, ')': true, '"': true}
@@ -440,14 +445,16 @@ func runIterOp(w io.Writer, it FragmentIterator, op string) {
 	default:
 		panic(errors.AssertionFailedf("unrecognized iter op %q", fields[0]))
 	}
+	p := errprint.New(w)
 	switch {
 	case err != nil:
-		_, _ = fmt.Fprintf(w, "<nil> err=<%s>", err)
+		p.Printf("<nil> err=<%s>", err)
 	case s == nil:
-		_, _ = fmt.Fprint(w, "<nil>")
+		p.Print("<nil>")
 	default:
-		_, _ = fmt.Fprint(w, s)
+		p.Print(s)
 	}
+	_ = p.Err() // The caller's writer is a buffer or a Printer that keeps the error.
 }
 
 // RunFragmentIteratorCmd runs a command on an iterator; intended for testing.

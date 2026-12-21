@@ -21,6 +21,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
@@ -714,20 +715,22 @@ func (kw *cockroachKeyWriter) MaterializeKey(dst []byte, i int) []byte {
 }
 
 func (kw *cockroachKeyWriter) WriteDebug(dst io.Writer, rows int) {
-	_, _ = fmt.Fprint(dst, "prefixes: ")
-	kw.roachKeys.WriteDebug(dst, rows)
-	_, _ = fmt.Fprintln(dst)
-	_, _ = fmt.Fprint(dst, "wall times: ")
-	kw.wallTimes.WriteDebug(dst, rows)
-	_, _ = fmt.Fprintln(dst)
-	_, _ = fmt.Fprint(dst, "logical times: ")
-	kw.logicalTimes.WriteDebug(dst, rows)
-	_, _ = fmt.Fprintln(dst)
-	_, _ = fmt.Fprint(dst, "untyped suffixes: ")
-	kw.untypedVersions.WriteDebug(dst, rows)
-	_, _ = fmt.Fprintln(dst)
-	_, _ = fmt.Fprint(dst, "suffix types: ")
-	_, _ = fmt.Fprintln(dst, kw.suffixTypes.String())
+	p := errprint.New(dst)
+	p.Print("prefixes: ")
+	kw.roachKeys.WriteDebug(p, rows)
+	p.Println()
+	p.Print("wall times: ")
+	kw.wallTimes.WriteDebug(p, rows)
+	p.Println()
+	p.Print("logical times: ")
+	kw.logicalTimes.WriteDebug(p, rows)
+	p.Println()
+	p.Print("untyped suffixes: ")
+	kw.untypedVersions.WriteDebug(p, rows)
+	p.Println()
+	p.Print("suffix types: ")
+	p.Println(kw.suffixTypes.String())
+	_ = p.Err() // WriteDebug has no way to return an error.
 }
 
 func (kw *cockroachKeyWriter) NumColumns() int {

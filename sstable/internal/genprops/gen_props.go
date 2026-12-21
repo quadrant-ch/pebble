@@ -19,6 +19,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/cockroachdb/errors"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -276,7 +277,8 @@ func main() {
 
 	src, err := format.Source(buf.Bytes())
 	if err != nil {
-		_ = os.WriteFile(outputFile, buf.Bytes(), 0o644)
+		// Keep the unformatted source for debugging.
+		err = errors.Join(err, os.WriteFile(outputFile, buf.Bytes(), 0o644))
 		log.Fatalf("formatting source: %v\n", err)
 	}
 

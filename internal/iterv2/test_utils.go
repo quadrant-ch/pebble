@@ -18,6 +18,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
@@ -440,10 +441,11 @@ func RunIterOps(t TB, iter Iter, input string) string {
 	var lastKV *base.InternalKV
 	var buf bytes.Buffer
 	tw := tabwriter.NewWriter(&buf, 2, 1, 1, ' ', 0)
+	p := errprint.New(tw)
 	for line := range crstrings.LinesSeq(input) {
 		parts := strings.Fields(line)
 		cmd := parts[0]
-		_, _ = fmt.Fprintf(tw, "%s:\t", line)
+		p.Printf("%s:\t", line)
 
 		var kv *base.InternalKV
 		switch cmd {
@@ -498,22 +500,24 @@ func RunIterOps(t TB, iter Iter, input string) string {
 				upper = []byte(parts[2])
 			}
 			iter.SetBounds(lower, upper)
-			_, _ = fmt.Fprintf(tw, "ok\n")
+			p.Printf("ok\n")
 			continue
 		default:
 			t.Fatalf("ERROR: unknown op %q", cmd)
 		}
 		if err := iter.Error(); err != nil {
-			_, _ = fmt.Fprintf(tw, "err=%v\n", err)
+			p.Printf("err=%v\n", err)
 			continue
 		}
 		if kv == nil {
-			_, _ = fmt.Fprintf(tw, ".\n")
+			p.Printf(".\n")
 		} else {
-			_, _ = fmt.Fprintf(tw, "%s %s\n", kv.K, iter.Span())
+			p.Printf("%s %s\n", kv.K, iter.Span())
 		}
 		lastKV = kv
 	}
-	_ = tw.Flush()
+	if err := errors.CombineErrors(p.Err(), tw.Flush()); err != nil {
+		t.Fatalf("ERROR: writing results: %v", err)
+	}
 	return buf.String()
 }

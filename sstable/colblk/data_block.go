@@ -19,6 +19,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
@@ -318,12 +319,14 @@ func (w *defaultKeyWriter) Reset() {
 }
 
 func (w *defaultKeyWriter) WriteDebug(dst io.Writer, rows int) {
-	_, _ = fmt.Fprint(dst, "0: prefixes:       ")
-	w.prefixes.WriteDebug(dst, rows)
-	_, _ = fmt.Fprintln(dst)
-	_, _ = fmt.Fprint(dst, "1: suffixes:       ")
-	w.suffixes.WriteDebug(dst, rows)
-	_, _ = fmt.Fprintln(dst)
+	p := errprint.New(dst)
+	p.Print("0: prefixes:       ")
+	w.prefixes.WriteDebug(p, rows)
+	p.Println()
+	p.Print("1: suffixes:       ")
+	w.suffixes.WriteDebug(p, rows)
+	p.Println()
+	_ = p.Err() // WriteDebug has no way to return an error.
 }
 
 func (w *defaultKeyWriter) Size(rows int, offset uint32) uint32 {

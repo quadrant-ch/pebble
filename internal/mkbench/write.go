@@ -17,8 +17,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 )
 
 // A note to the reader on nomenclature used in this command.
@@ -311,6 +314,9 @@ type nameDay struct {
 }
 
 type writeLoader struct {
+	// stderr prints progress and skipped input.
+	stderr *errprint.Printer
+
 	// rootDir is the path to the root directory containing the data.
 	dataDir string
 
@@ -334,6 +340,7 @@ type writeLoader struct {
 // summary files for write-throughput benchmarking data.
 func newWriteLoader(dataDir, summaryDir string) *writeLoader {
 	return &writeLoader{
+		stderr:          errprint.New(os.Stderr),
 		dataDir:         dataDir,
 		summaryDir:      summaryDir,
 		workloads:       make(writeWorkloads),
@@ -392,7 +399,7 @@ func (l *writeLoader) loadRaw() error {
 
 		f, err := os.Open(path)
 		if err != nil {
-			_, _ = fmt.Fprintf(os.Stderr, "%+v\n", err)
+			l.stderr.Printf("%+v\n", err)
 			return nil // stumble forward on error.
 		}
 		defer func() { _ = f.Close() }()
@@ -404,7 +411,7 @@ func (l *writeLoader) loadRaw() error {
 			var err error
 			rd, err = gzip.NewReader(f)
 			if err != nil {
-				_, _ = fmt.Fprintf(os.Stderr, "%+v\n", err)
+				l.stderr.Printf("%+v\n", err)
 				return nil // stumble forward on error.
 			}
 		}
@@ -425,7 +432,7 @@ func (l *writeLoader) loadRaw() error {
 				&nameInner, &p.opsSec, &p.passed, &elapsed, &p.size, &p.levels, &p.writeAmp)
 			if err != nil || n != 7 {
 				// Stumble forward on error.
-				_, _ = fmt.Fprintf(os.Stderr, "%s: %v\n", s.Text(), err)
+				l.stderr.Printf("%s: %v\n", s.Text(), err)
 				continue
 			}
 
@@ -438,13 +445,13 @@ func (l *writeLoader) loadRaw() error {
 				// previously. Note that this relies on loadCooked having been
 				// called previously to seed the map with cooked data.
 				if ok := l.cooked[nameDay{name, day}]; ok {
-					_, _ = fmt.Fprintf(os.Stderr,
+					l.stderr.Printf(
 						"skipping previously cooked data in file %s (workload=%q, day=%q)\n",
 						pathRel, name, day)
 					return nil
 				}
 			} else if name != nameInner {
-				_, _ = fmt.Fprintf(os.Stderr,
+				l.stderr.Printf(
 					"WARN: benchmark name %q differs from previously seen name %q: %s",
 					nameInner, name, s.Text())
 			}
@@ -453,7 +460,7 @@ func (l *writeLoader) loadRaw() error {
 			secs, err := time.ParseDuration(elapsed)
 			if err != nil {
 				// Stumble forward on error.
-				_, _ = fmt.Fprintf(os.Stderr, "%s: %v\n", s.Text(), err)
+				l.stderr.Printf("%s: %v\n", s.Text(), err)
 				continue
 			}
 			p.elapsedSecs = int(secs.Seconds())
@@ -479,8 +486,8 @@ func (l *writeLoader) addRawRun(name, day, path string, raw rawWriteRun) {
 		return
 	}
 
-	_, _ = fmt.Fprintf(
-		os.Stderr, "adding raw run: (workload=%q, day=%q); nPoints=%d; file=%s\n",
+	l.stderr.Printf(
+		"adding raw run: (workload=%q, day=%q); nPoints=%d; file=%s\n",
 		name, day, len(raw.points), path)
 
 	w := l.workloads[name]
@@ -600,5 +607,5 @@ func parseWrite(dataDir, summaryDir string) error {
 		return err
 	}
 
-	return l.cookWriteRunSummaries()
+	return errors.CombineErrors(l.cookWriteRunSummaries(), l.stderr.Err())
 }

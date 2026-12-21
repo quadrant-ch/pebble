@@ -22,6 +22,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
 	"github.com/quadrant-ch/pebble/v2/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
@@ -295,9 +296,11 @@ func (l *Layout) Describe(
 					}
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
-					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, _ []byte, enc rowblk.KVEncoding) {
-						_, _ = fmt.Fprintf(w, "%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
-					})
+					iter.Describe(tpNode, describeKV(func(
+						w *errprint.Printer, key *base.InternalKey, _ []byte, enc rowblk.KVEncoding,
+					) {
+						w.Printf("%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
+					}))
 				}
 
 			case "meta-index":
@@ -340,7 +343,9 @@ func (l *Layout) Describe(
 					}
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
-					iter.Describe(tpNode, func(w io.Writer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+					iter.Describe(tpNode, describeKV(func(
+						w *errprint.Printer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding,
+					) {
 						var bh block.Handle
 						var n int
 						var vbih valblk.IndexHandle
@@ -353,7 +358,7 @@ func (l *Layout) Describe(
 							bh, n = block.DecodeHandle(value)
 						}
 						if n == 0 || n != len(value) {
-							_, _ = fmt.Fprintf(w, "%04d    [err: %s]\n", enc.Offset, err)
+							w.Printf("%04d    [err: %s]\n", enc.Offset, err)
 							return
 						}
 						var vbihStr string
@@ -361,9 +366,9 @@ func (l *Layout) Describe(
 							vbihStr = fmt.Sprintf(" value-blocks-index-lengths: %d(num), %d(offset), %d(length)",
 								vbih.BlockNumByteLength, vbih.BlockOffsetByteLength, vbih.BlockLengthByteLength)
 						}
-						_, _ = fmt.Fprintf(w, "%04d    %s block:%d/%d%s",
+						w.Printf("%04d    %s block:%d/%d%s",
 							uint64(enc.Offset), iter.Key().UserKey, bh.Offset, bh.Length, vbihStr)
-					})
+					}))
 				}
 
 			case "value-block":
@@ -549,22 +554,35 @@ func formatColblkKeyspanBlock(
 	return nil
 }
 
+// describeKV returns a rowblk.DescribeKV that prints with fn.
+func describeKV(
+	fn func(w *errprint.Printer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding),
+) rowblk.DescribeKV {
+	return func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+		p := errprint.New(w)
+		fn(p, key, value, enc)
+		_ = p.Err() // The block iterators pass a bytes.Buffer, which cannot fail.
+	}
+}
+
 func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, _ NamedBlockHandle, data []byte) error {
 	iter, err := rowblk.NewIter(r.Comparer.Compare, r.Comparer.ComparePointSuffixes, r.Comparer.Split, data, NoTransforms)
 	if err != nil {
 		return err
 	}
-	iter.Describe(tp, func(w io.Writer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+	iter.Describe(tp, describeKV(func(
+		w *errprint.Printer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding,
+	) {
 		bh, err := block.DecodeHandleWithProperties(value)
 		if err != nil {
-			_, _ = fmt.Fprintf(w, "%05d    [err: %s]\n", enc.Offset, err)
+			w.Printf("%05d    [err: %s]\n", enc.Offset, err)
 			return
 		}
-		_, _ = fmt.Fprintf(w, "%05d    block:%d/%d", enc.Offset, bh.Offset, bh.Length)
+		w.Printf("%05d    block:%d/%d", enc.Offset, bh.Offset, bh.Length)
 		if enc.IsRestart {
-			_, _ = fmt.Fprintf(w, " [restart]")
+			w.Printf(" [restart]")
 		}
-	})
+	}))
 	return nil
 }
 
@@ -579,7 +597,9 @@ func formatRowblkDataBlock(
 	if err != nil {
 		return err
 	}
-	iter.Describe(tp, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+	iter.Describe(tp, describeKV(func(
+		w *errprint.Printer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding,
+	) {
 		// The format of the numbers in the record line is:
 		//
 		//   (<total> = <length> [<shared>] + <unshared> + <value>)
@@ -590,29 +610,29 @@ func formatRowblkDataBlock(
 		// <shared>   is the number of key bytes shared with the previous key.
 		// <unshared> is the number of unshared key bytes.
 		// <value>    is the number of value bytes.
-		_, _ = fmt.Fprintf(w, "%05d    record (%d = %d [%d] + %d + %d)",
+		w.Printf("%05d    record (%d = %d [%d] + %d + %d)",
 			uint64(enc.Offset), enc.Length,
 			enc.Length-int32(enc.KeyUnshared+enc.ValueLen), enc.KeyShared, enc.KeyUnshared, enc.ValueLen)
 		if enc.IsRestart {
-			_, _ = fmt.Fprint(w, " [restart]")
+			w.Print(" [restart]")
 		}
 		if fmtRecord != nil {
 			if r.tableFormat < TableFormatPebblev3 || key.Kind() != InternalKeyKindSet {
-				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, value))
+				w.Printf("\n         %s", fmtRecord(key, value))
 				return
 			}
 			vp := block.ValuePrefix(value[0])
 			switch {
 			case vp.IsInPlaceValue():
-				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, value[1:]))
+				w.Printf("\n         %s", fmtRecord(key, value[1:]))
 			case vp.IsValueBlockHandle():
 				vh := valblk.DecodeHandle(value[1:])
-				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
+				w.Printf("\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
 			default:
 				panic(errors.AssertionFailedf("unknown value prefix: %d", errors.Safe(value[0])))
 			}
 		}
-	})
+	}))
 	return nil
 }
 
