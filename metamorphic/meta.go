@@ -245,7 +245,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 		if runOpts.innerBinary != "" {
 			binary = runOpts.innerBinary
 		}
-		cmd := exec.Command(binary, args...)
+		cmd := exec.CommandContext(t.Context(), binary, args...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			historyPath := filepath.Join(runDir, "history")

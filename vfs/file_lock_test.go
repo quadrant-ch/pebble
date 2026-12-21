@@ -6,6 +6,7 @@ package vfs_test
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"os"
 	"os/exec"
@@ -18,8 +19,8 @@ import (
 
 var lockFilename = flag.String("lockfile", "", "File to lock. A non-empty value implies a child process.")
 
-func spawn(prog, filename string) ([]byte, error) {
-	return exec.Command(prog, "-lockfile", filename, "-test.v",
+func spawn(ctx context.Context, prog, filename string) ([]byte, error) {
+	return exec.CommandContext(ctx, prog, "-lockfile", filename, "-test.v",
 		"-test.run=TestLock$").CombinedOutput()
 }
 
@@ -57,7 +58,7 @@ func TestLock(t *testing.T) {
 
 	if !child {
 		t.Logf("Spawning child, should fail to grab lock.")
-		out, err := spawn(os.Args[0], filename)
+		out, err := spawn(t.Context(), os.Args[0], filename)
 		if err == nil {
 			t.Fatalf("Attempt to grab open lock should have failed.\n%s", out)
 		}
@@ -74,7 +75,7 @@ func TestLock(t *testing.T) {
 
 	if !child {
 		t.Logf("Spawning child, should successfully grab lock.")
-		if out, err := spawn(os.Args[0], filename); err != nil {
+		if out, err := spawn(t.Context(), os.Args[0], filename); err != nil {
 			t.Fatalf("Attempt to re-open lock should have succeeded: %v\n%s",
 				err, out)
 		}

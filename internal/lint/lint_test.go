@@ -30,7 +30,7 @@ const (
 )
 
 func dirCmd(t *testing.T, dir string, name string, args ...string) stream.Filter {
-	cmd := exec.Command(name, args...)
+	cmd := exec.CommandContext(t.Context(), name, args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	// Non-zero exit is expected.
@@ -46,7 +46,7 @@ func ignoreGoMod() stream.Filter {
 }
 
 func installTool(t *testing.T, path string) {
-	cmd := exec.Command("go", "install", "-C", "../devtools", path)
+	cmd := exec.CommandContext(t.Context(), "go", "install", "-C", "../devtools", path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("cannot install %q: %v\n%s\n", path, err, out)
@@ -199,7 +199,7 @@ func TestLint(t *testing.T) {
 
 	t.Run("TestRoachVet", func(t *testing.T) {
 		installTool(t, roachvet)
-		out, err := exec.Command("which", "roachvet").Output()
+		out, err := exec.CommandContext(t.Context(), "which", "roachvet").Output()
 		if err != nil {
 			t.Fatal(err)
 		}
