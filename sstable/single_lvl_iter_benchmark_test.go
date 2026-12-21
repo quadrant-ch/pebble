@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
@@ -83,7 +85,9 @@ func BenchmarkIteratorConstruction(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -100,7 +104,9 @@ func BenchmarkIteratorFirst(b *testing.B) {
 		b.StartTimer()
 		_ = iter.First() // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -118,7 +124,9 @@ func BenchmarkIteratorSeekGE(b *testing.B) {
 		b.StartTimer()
 		_ = iter.SeekGE(key, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -152,7 +160,7 @@ func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 		b.StartTimer()
 		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		require.NoError(b, iter.Close())
 	}
 }
 
@@ -185,6 +193,6 @@ func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 		b.StartTimer()
 		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		require.NoError(b, iter.Close())
 	}
 }

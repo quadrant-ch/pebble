@@ -78,7 +78,7 @@ func setupTwoLevelBenchmarkData(b *testing.B, blockSize int) (*Reader, [][]byte)
 func BenchmarkTwoLevelIteratorConstruction(b *testing.B) {
 	b.Run("rowblk", func(b *testing.B) {
 		reader, _ := setupTwoLevelBenchmarkData(b, 1024)
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 
 		opts := IterOptions{}
 		b.ResetTimer()
@@ -92,7 +92,9 @@ func BenchmarkTwoLevelIteratorConstruction(b *testing.B) {
 			require.NoError(b, err)
 
 			// Close immediately to measure just construction.
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }
@@ -102,7 +104,7 @@ func BenchmarkTwoLevelIteratorConstruction(b *testing.B) {
 func BenchmarkTwoLevelIteratorFirst(b *testing.B) {
 	b.Run("rowblk", func(b *testing.B) {
 		reader, _ := setupTwoLevelBenchmarkData(b, 1024)
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 
 		opts := IterOptions{}
 		b.ResetTimer()
@@ -121,7 +123,9 @@ func BenchmarkTwoLevelIteratorFirst(b *testing.B) {
 				b.Fatal("Expected non-nil key-value from First()")
 			}
 
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }
@@ -131,7 +135,7 @@ func BenchmarkTwoLevelIteratorFirst(b *testing.B) {
 func BenchmarkTwoLevelIteratorSeekGE(b *testing.B) {
 	b.Run("rowblk", func(b *testing.B) {
 		reader, keys := setupTwoLevelBenchmarkData(b, 1024)
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 
 		opts := IterOptions{}
 		seekKey := keys[len(keys)/2]
@@ -150,7 +154,9 @@ func BenchmarkTwoLevelIteratorSeekGE(b *testing.B) {
 				b.Fatal("Expected non-nil key-value from SeekGE")
 			}
 
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }
@@ -211,7 +217,7 @@ func setupBloomFilterData(b *testing.B) (*Reader, []string) {
 func BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit(b *testing.B) {
 	b.Run("rowblk", func(b *testing.B) {
 		reader, _ := setupBloomFilterData(b)
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 
 		opts := IterOptions{}
 		// Use a prefix that doesn't exist to trigger bloom filter miss.
@@ -233,7 +239,9 @@ func BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit(b *testing.B) {
 				b.Fatal("Expected nil key-value from SeekPrefixGE with non-existent prefix")
 			}
 
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }
@@ -243,7 +251,7 @@ func BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit(b *testing.B) {
 func BenchmarkTwoLevelIteratorSeekPrefixGE_Hit(b *testing.B) {
 	b.Run("rowblk", func(b *testing.B) {
 		reader, keys := setupBloomFilterData(b)
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 
 		opts := IterOptions{}
 		// Use the first key from our generated keys to ensure it exists.
@@ -266,7 +274,9 @@ func BenchmarkTwoLevelIteratorSeekPrefixGE_Hit(b *testing.B) {
 				b.Fatalf("Expected non-nil key-value from SeekPrefixGE, prefix=%s, key=%s", string(prefix), string(fullKey))
 			}
 
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }
@@ -293,7 +303,7 @@ func BenchmarkTwoLevelLazyLoadingConstruction(b *testing.B) {
 			} else {
 				reader, _ = setupTwoLevelBenchmarkData(b, tc.blockSize)
 			}
-			defer reader.Close()
+			defer func() { _ = reader.Close() }()
 
 			opts := IterOptions{}
 			b.ResetTimer()
@@ -305,7 +315,9 @@ func BenchmarkTwoLevelLazyLoadingConstruction(b *testing.B) {
 					b.Fatal(err)
 				}
 				// Just construction, no access.
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
@@ -332,7 +344,7 @@ func BenchmarkTwoLevelLazyLoadingFirstAccess(b *testing.B) {
 			} else {
 				reader, _ = setupTwoLevelBenchmarkData(b, tc.blockSize)
 			}
-			defer reader.Close()
+			defer func() { _ = reader.Close() }()
 
 			opts := IterOptions{}
 			b.ResetTimer()
@@ -350,7 +362,9 @@ func BenchmarkTwoLevelLazyLoadingFirstAccess(b *testing.B) {
 					b.Fatal("Expected non-nil key-value from First()")
 				}
 
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
@@ -360,7 +374,7 @@ func BenchmarkTwoLevelLazyLoadingFirstAccess(b *testing.B) {
 // bloom filter misses should be much faster than hits because no index loading is needed.
 func BenchmarkTwoLevelLazyLoadingBloomFilterComparison(b *testing.B) {
 	reader, keys := setupBloomFilterData(b)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	// Get a valid prefix for hits.
 	fullKey := []byte(keys[0])
@@ -397,7 +411,9 @@ func BenchmarkTwoLevelLazyLoadingBloomFilterComparison(b *testing.B) {
 					b.Fatal("Expected miss but got hit")
 				}
 
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
@@ -407,7 +423,7 @@ func BenchmarkTwoLevelLazyLoadingBloomFilterComparison(b *testing.B) {
 // This validates that lazy state is properly reset between uses.
 func BenchmarkTwoLevelLazyLoadingIteratorReuse(b *testing.B) {
 	reader, keys := setupBloomFilterData(b)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	// Create a pool for testing reuse.
 	var pool sync.Pool
@@ -435,7 +451,9 @@ func BenchmarkTwoLevelLazyLoadingIteratorReuse(b *testing.B) {
 		}
 
 		// Clean up and return to pool.
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 		iter.secondLevel.resetForReuse()
 		pool.Put(iter)
 	}
@@ -445,7 +463,7 @@ func BenchmarkTwoLevelLazyLoadingIteratorReuse(b *testing.B) {
 // This validates thread safety and performance under concurrent load.
 func BenchmarkTwoLevelLazyLoadingConcurrentAccess(b *testing.B) {
 	reader, keys := setupTwoLevelBenchmarkData(b, 1024)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	opts := IterOptions{}
 	seekKey := []byte(keys[len(keys)/4])
@@ -465,7 +483,9 @@ func BenchmarkTwoLevelLazyLoadingConcurrentAccess(b *testing.B) {
 				b.Fatal("Expected non-nil key-value from SeekGE")
 			}
 
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }
@@ -474,7 +494,7 @@ func BenchmarkTwoLevelLazyLoadingConcurrentAccess(b *testing.B) {
 // to ensure lazy loading doesn't add overhead to normal operations.
 func BenchmarkTwoLevelLazyLoadingOperations(b *testing.B) {
 	reader, keys := setupTwoLevelBenchmarkData(b, 1024)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	operations := []struct {
 		name string
@@ -511,7 +531,9 @@ func BenchmarkTwoLevelLazyLoadingOperations(b *testing.B) {
 					b.Fatalf("Expected non-nil key-value from %s", op.name)
 				}
 
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
@@ -521,7 +543,7 @@ func BenchmarkTwoLevelLazyLoadingOperations(b *testing.B) {
 // This ensures lazy loading doesn't cause excessive allocations.
 func BenchmarkTwoLevelLazyLoadingMemoryUsage(b *testing.B) {
 	reader, keys := setupTwoLevelBenchmarkData(b, 1024)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	testCases := []struct {
 		name string
@@ -554,7 +576,9 @@ func BenchmarkTwoLevelLazyLoadingMemoryUsage(b *testing.B) {
 
 				tc.fn(iter, keys)
 
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
@@ -602,7 +626,7 @@ func BenchmarkTwoLevelLazyLoadingTableFormats(b *testing.B) {
 				Comparer: testkeys.Comparer,
 			})
 			require.NoError(b, err)
-			defer reader.Close()
+			defer func() { _ = reader.Close() }()
 
 			if !reader.Attributes.Has(AttributeTwoLevelIndex) {
 				b.Skip("Test data did not create two-level index")
@@ -630,7 +654,9 @@ func BenchmarkTwoLevelLazyLoadingTableFormats(b *testing.B) {
 					b.Fatal("Expected non-nil key-value from First()")
 				}
 
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}

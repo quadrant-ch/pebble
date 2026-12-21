@@ -113,12 +113,12 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			iter, err := r.NewIter(blockiter.NoTransforms, start, end, AssertNoBlobHandles)
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var result strings.Builder
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
 				fmt.Fprintf(&result, "%s: %s\n", kv.K, kv.InPlaceValue())
@@ -155,7 +155,7 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 
 			// CopySpan closes readable but not reader. We need to open a new readable for it.
 			f2, err := fs.Open(inputFile)
@@ -177,7 +177,7 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			l, err := r.Layout()
 			if err != nil {
 				return err.Error()
@@ -189,7 +189,7 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			props, err := r.ReadPropertiesBlock(context.TODO(), nil)
 			if err != nil {
 				return err.Error()

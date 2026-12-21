@@ -397,9 +397,9 @@ func TestBlockSyntheticSuffix(t *testing.T) {
 					synthPrefix = []byte(prefixStr)
 				}
 				for _, key := range keys {
-					suffixWriter.Add(ikey(key), nil)
+					require.NoError(t, suffixWriter.Add(ikey(key), nil))
 					replacedKey := strings.Split(key, "@")[0] + "@" + expectedSuffix
-					expectedSuffixWriter.Add(ikey(prefixStr+replacedKey), nil)
+					require.NoError(t, expectedSuffixWriter.Add(ikey(prefixStr+replacedKey), nil))
 				}
 
 				suffixReplacedBlock := suffixWriter.Finish()

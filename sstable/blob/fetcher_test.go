@@ -217,7 +217,7 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	t.Run("sequential", func(t *testing.T) {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		for i := range len(handles) {
 			val, err := fetcher.retrieve(ctx, handles[i])
 			require.NoError(t, err)
@@ -227,7 +227,7 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	t.Run("random", func(t *testing.T) {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		for _, i := range rng.Perm(len(handles)) {
 			val, err := fetcher.retrieve(ctx, handles[i])
 			require.NoError(t, err)
@@ -291,7 +291,7 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 		defer rp.Close()
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		b.ResetTimer()
 		for i := range b.N {
 			h := handles[i%len(handles)]
@@ -311,7 +311,7 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 		}
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		b.ResetTimer()
 		for i := range b.N {
 			h := handles[indices[i]]
@@ -349,7 +349,7 @@ func makeMockReaderProvider(
 	if cacheSize > 0 {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		for i, h := range handles {
 			if i > 0 && handles[i-1].BlockID == h.BlockID {
 				// Already retrieved this block.

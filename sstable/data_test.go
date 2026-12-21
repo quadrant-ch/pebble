@@ -116,7 +116,7 @@ func runBuildRawCmd(
 	if err != nil {
 		return nil, nil, err
 	}
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 
 	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
 	if err != nil {
@@ -188,7 +188,7 @@ func runIterCmd(
 		o(&opts)
 	}
 
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	var b bytes.Buffer
 	var prefix []byte
@@ -424,7 +424,9 @@ func runRewriteCmd(
 		KeySchemas:     KeySchemas{opts.KeySchema.Name: opts.KeySchema},
 		FilterDecoders: []base.TableFilterDecoder{bloom.Decoder},
 	}
-	r.Close()
+	if err := r.Close(); err != nil {
+		return nil, nil, err
+	}
 
 	r, err = NewMemReader(f.Data(), readerOpts)
 	if err != nil {

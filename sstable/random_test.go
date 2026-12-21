@@ -86,7 +86,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), readable, cfg.readerOpts())
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var filterer *BlockPropertiesFilterer
 	if rng.Float64() < 0.75 {
@@ -116,7 +116,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		BlobContext:          AssertNoBlobHandles,
 	})
 	require.NoError(t, err)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 
 	// Begin injecting errors.
 	toggle.On()

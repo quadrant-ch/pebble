@@ -726,7 +726,7 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 		}
 		defer func() {
 			if r != nil {
-				r.Close()
+				require.NoError(t, r.Close())
 				r = nil
 			}
 			closeCache()
@@ -736,7 +736,7 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 			switch d.Cmd {
 			case "build":
 				if r != nil {
-					r.Close()
+					require.NoError(t, r.Close())
 					r = nil
 				}
 				var cacheSize int
@@ -950,7 +950,7 @@ func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 	tmpDir := path.Join(t.TempDir())
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(vfs.Default, tmpDir))
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	blockSizes := []int{10, 100, 1000, 4096, math.MaxInt32}
 	for _, blockSize := range blockSizes {
 		for _, indexBlockSize := range blockSizes {
@@ -995,7 +995,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	tmpDir := path.Join(t.TempDir())
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(vfs.Default, tmpDir))
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
 	require.NoError(t, err)
 
@@ -1018,7 +1018,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), f1, ReaderOptions{Comparer: testkeys.Comparer})
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	{
 		var pool block.BufferPool
 		pool.Init(5, block.ForCompaction)
@@ -1027,7 +1027,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 			NoTransforms, ReadEnv{Block: block.ReadEnv{BufferPool: &pool}},
 			MakeTrivialReaderProvider(r), AssertNoBlobHandles)
 		require.NoError(t, err)
-		defer citer.Close()
+		defer func() { _ = citer.Close() }()
 		i := citer.(*singleLevelIteratorRowBlocks)
 		require.True(t, objstorageprovider.TestingCheckMaxReadahead(i.dataRH))
 		require.True(t, objstorageprovider.TestingCheckMaxReadahead(i.vbRH))
@@ -1035,7 +1035,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	{
 		iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		i := iter.(*singleLevelIteratorRowBlocks)
 		require.False(t, objstorageprovider.TestingCheckMaxReadahead(i.dataRH))
 		require.False(t, objstorageprovider.TestingCheckMaxReadahead(i.vbRH))
@@ -1727,7 +1727,7 @@ func TestValidateBlockChecksums(t *testing.T) {
 		pathCopy := path.Join(t.TempDir(), path.Base(file))
 		fCopy, err := vfs.Default.OpenReadWrite(pathCopy, vfs.WriteCategoryUnspecified)
 		require.NoError(t, err)
-		defer fCopy.Close()
+		defer func() { _ = fCopy.Close() }()
 
 		_, err = io.Copy(fCopy, f)
 		require.NoError(t, err)
@@ -1841,7 +1841,7 @@ func TestReader_TableFormat(t *testing.T) {
 			KeySchemas: MakeKeySchemas(opts.KeySchema),
 		})
 		require.NoError(t, err)
-		defer r.Close()
+		defer func() { _ = r.Close() }()
 
 		got, err := r.TableFormat()
 		require.NoError(t, err)
@@ -1992,8 +1992,12 @@ func BenchmarkTableIterSeekGE(b *testing.B) {
 				}
 
 				b.StopTimer()
-				it.Close()
-				r.Close()
+				if err := it.Close(); err != nil {
+					b.Fatal(err)
+				}
+				if err := r.Close(); err != nil {
+					b.Fatal(err)
+				}
 				ch.Close()
 				c.Unref()
 			})
@@ -2019,8 +2023,12 @@ func BenchmarkTableIterSeekLT(b *testing.B) {
 				}
 
 				b.StopTimer()
-				it.Close()
-				r.Close()
+				if err := it.Close(); err != nil {
+					b.Fatal(err)
+				}
+				if err := r.Close(); err != nil {
+					b.Fatal(err)
+				}
 				ch.Close()
 				c.Unref()
 			})
@@ -2054,8 +2062,12 @@ func BenchmarkTableIterNext(b *testing.B) {
 				}
 
 				b.StopTimer()
-				it.Close()
-				r.Close()
+				if err := it.Close(); err != nil {
+					b.Fatal(err)
+				}
+				if err := r.Close(); err != nil {
+					b.Fatal(err)
+				}
 				ch.Close()
 				c.Unref()
 			})
@@ -2089,8 +2101,12 @@ func BenchmarkTableIterPrev(b *testing.B) {
 				}
 
 				b.StopTimer()
-				it.Close()
-				r.Close()
+				if err := it.Close(); err != nil {
+					b.Fatal(err)
+				}
+				if err := r.Close(); err != nil {
+					b.Fatal(err)
+				}
 				ch.Close()
 				c.Unref()
 			})
@@ -2104,10 +2120,12 @@ func BenchmarkLayout(b *testing.B) {
 	r, _ := buildBenchmarkTable(b, WriterOptions{}, false, 0, ch)
 	b.ResetTimer()
 	for range b.N {
-		r.Layout()
+		if _, err := r.Layout(); err != nil {
+			b.Fatal(err)
+		}
 	}
 	b.StopTimer()
-	r.Close()
+	require.NoError(b, r.Close())
 	ch.Close()
 	c.Unref()
 }
@@ -2190,11 +2208,15 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 							}
 						}
 						b.StopTimer()
-						it.Close()
+						if err := it.Close(); err != nil {
+							b.Fatal(err)
+						}
 					})
 			}
 		}
-		reader.Close()
+		if err := reader.Close(); err != nil {
+			b.Fatal(err)
+		}
 		ch.Close()
 		c.Unref()
 	}
@@ -2687,7 +2709,7 @@ func TestReaderReportsCorruption(t *testing.T) {
 	settings.Remote.CreateOnShared = remote.CreateOnSharedAll
 	provider, err := objstorageprovider.Open(settings)
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	require.NoError(t, provider.SetCreatorID(1))
 
 	writable, objMeta, err := provider.Create(ctx, base.FileTypeTable, 1, objstorage.CreateOptions{
@@ -2707,7 +2729,7 @@ func TestReaderReportsCorruption(t *testing.T) {
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), readable, ReaderOptions{})
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var lastReportedCorruption error
 	env := ReadEnv{Block: block.ReadEnv{
@@ -2722,7 +2744,7 @@ func TestReaderReportsCorruption(t *testing.T) {
 		Env:        env,
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	kv := iter.First()
 	require.NotNil(t, kv)
 

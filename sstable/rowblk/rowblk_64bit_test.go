@@ -159,13 +159,13 @@ func TestMultipleKVBlockRestartsOverflow(t *testing.T) {
 	// grows past multiple GiB.
 	writer.buf = make([]byte, 0, numKVs*valueSize+fourGB+1<<20)
 	for _, KVPair := range kvTestPairs {
-		writer.Add(base.InternalKey{UserKey: KVPair.key}, KVPair.value)
+		require.NoError(t, writer.Add(base.InternalKey{UserKey: KVPair.key}, KVPair.value))
 	}
 
 	// Add the 4GiB KV, causing iter.restarts >= math.MaxUint32.
 	// Ensure that SeekGE() works thereafter without integer
 	// overflows.
-	writer.Add(base.InternalKey{UserKey: []byte("large-kv")}, bytes.Repeat([]byte("v"), fourGB))
+	require.NoError(t, writer.Add(base.InternalKey{UserKey: []byte("large-kv")}, bytes.Repeat([]byte("v"), fourGB)))
 
 	blockData := writer.Finish()
 	iter, err := NewIter(bytes.Compare, nil, nil, blockData, blockiter.NoTransforms)

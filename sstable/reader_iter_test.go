@@ -51,7 +51,7 @@ func TestIteratorErrorOnInit(t *testing.T) {
 		Merger:   base.DefaultMerger,
 	})
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var pool block.BufferPool
 	pool.Init(5, block.ForCompaction)
@@ -76,7 +76,7 @@ func TestIteratorErrorOnInit(t *testing.T) {
 			kv := iter.First()
 			require.Nil(t, kv, "First() should return nil due to error injection")
 			require.Error(t, iter.Error(), "Error() should return the injected error")
-			iter.Close()
+			_ = iter.Close()
 		} else {
 			iter, err := newRowBlockTwoLevelIterator(context.Background(), r, IterOptions{
 				Transforms:           NoTransforms,
@@ -91,7 +91,7 @@ func TestIteratorErrorOnInit(t *testing.T) {
 			kv := iter.First()
 			require.Nil(t, kv, "First() should return nil due to error injection")
 			require.Error(t, iter.Error(), "Error() should return the injected error")
-			iter.Close()
+			_ = iter.Close()
 		}
 	}
 }
@@ -117,7 +117,7 @@ func TestLazyLoadingBasicFunctionality(t *testing.T) {
 			// Generate test data.
 			keys := generateSimpleTestKeys(100)
 			reader := createSimpleTestSSTable(t, keys, tc.tableFormat, tc.useBloom)
-			defer reader.Close()
+			defer func() { _ = reader.Close() }()
 
 			// Test basic iterator operations.
 			testBasicIteratorOperations(t, reader, keys)
@@ -131,7 +131,7 @@ func TestLazyLoadingSeekOperations(t *testing.T) {
 
 	keys := generateSimpleTestKeys(200)
 	reader := createSimpleTestSSTable(t, keys, TableFormatPebblev5, true)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	testSeekOperations(t, reader, keys)
 }
@@ -142,7 +142,7 @@ func TestLazyLoadingResourceManagement(t *testing.T) {
 
 	keys := generateSimpleTestKeys(50)
 	reader := createSimpleTestSSTable(t, keys, TableFormatPebblev5, true)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	testResourceManagement(t, reader)
 }
@@ -207,7 +207,7 @@ func testBasicIteratorOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		ReaderProvider: MakeTrivialReaderProvider(reader),
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	if len(keys) == 0 {
 		kv := iter.First()
@@ -240,7 +240,7 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		ReaderProvider: MakeTrivialReaderProvider(reader),
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	if len(keys) == 0 {
 		return
@@ -307,7 +307,7 @@ func TestLazyLoadingConcurrentAccess(t *testing.T) {
 
 	keys := generateConcurrentTestKeys(1000)
 	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	const numGoroutines = 10
 	const operationsPerGoroutine = 50
@@ -338,7 +338,7 @@ func TestLazyLoadingResourceCleanup(t *testing.T) {
 
 	keys := generateConcurrentTestKeys(200)
 	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	// Test early termination cleanup.
 	testEarlyTermination(t, reader, keys)
@@ -356,7 +356,7 @@ func TestLazyLoadingErrorHandling(t *testing.T) {
 
 	keys := generateConcurrentTestKeys(100)
 	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
 		Transforms:     NoTransforms,
@@ -418,7 +418,7 @@ func TestLazyLoadingBoundaryConditions(t *testing.T) {
 				testEmptyTable(t)
 			} else {
 				reader := createConcurrentTestSSTable(t, bc.keys, TableFormatPebblev5)
-				defer reader.Close()
+				defer func() { _ = reader.Close() }()
 				testBoundaryConditions(t, reader, bc.keys)
 			}
 		})
@@ -431,7 +431,7 @@ func TestLazyLoadingStressOperations(t *testing.T) {
 
 	keys := generateConcurrentTestKeys(500)
 	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
 		Transforms:     NoTransforms,
@@ -439,7 +439,7 @@ func TestLazyLoadingStressOperations(t *testing.T) {
 		ReaderProvider: MakeTrivialReaderProvider(reader),
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	// Ensure iterator is positioned before operations.
 	iter.First()
@@ -521,7 +521,7 @@ func performConcurrentOps(reader *Reader, keys [][]byte, numOps int, goroutineID
 	if err != nil {
 		return err
 	}
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	// Ensure iterator is positioned before any operations.
 	iter.First()
@@ -665,7 +665,7 @@ func testEmptyTable(t *testing.T) {
 		Merger:   base.DefaultMerger,
 	})
 	require.NoError(t, err)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
 		Transforms:     NoTransforms,
@@ -673,7 +673,7 @@ func testEmptyTable(t *testing.T) {
 		ReaderProvider: MakeTrivialReaderProvider(reader),
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	// Test operations on empty table.
 	require.Nil(t, iter.First())
@@ -689,7 +689,7 @@ func testBoundaryConditions(t *testing.T, reader *Reader, keys [][]byte) {
 		ReaderProvider: MakeTrivialReaderProvider(reader),
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	// Test that all operations work with small datasets.
 	if len(keys) > 0 {
@@ -801,7 +801,7 @@ func createTestSSTWithOptions(
 	require.NoError(t, err)
 
 	return reader, func() {
-		reader.Close()
+		require.NoError(t, reader.Close())
 	}
 }
 
@@ -832,7 +832,7 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
@@ -876,7 +876,7 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
@@ -934,7 +934,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("key050"), base.SeekGEFlagsNone)
@@ -985,7 +985,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("key050"), base.SeekGEFlagsNone)
@@ -1033,7 +1033,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// Check initial state - no block should be loaded yet.
 		initialValid := iter.data.Valid()
@@ -1069,7 +1069,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// Load a data block first.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
@@ -1109,7 +1109,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 			ReaderProvider:       MakeTrivialReaderProvider(reader),
 		})
 		require.NoError(t, err)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 
 		// Load a data block first.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)

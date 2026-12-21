@@ -24,7 +24,7 @@ func TestReaderLazyLoading(t *testing.T) {
 	var r *Reader
 	defer func() {
 		if r != nil {
-			r.Close()
+			require.NoError(t, r.Close())
 			r = nil
 		}
 	}()
@@ -32,7 +32,7 @@ func TestReaderLazyLoading(t *testing.T) {
 		switch td.Cmd {
 		case "build":
 			if r != nil {
-				r.Close()
+				require.NoError(t, r.Close())
 				r = nil
 			}
 			r = runBuildForLazyTest(t, td)

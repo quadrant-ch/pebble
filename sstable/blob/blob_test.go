@@ -69,7 +69,7 @@ func TestBlobWriter(t *testing.T) {
 		case "open":
 			r, err := NewFileReader(context.Background(), obj, FileReaderOptions{})
 			require.NoError(t, err)
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			fmt.Fprintf(&buf, "FileFormat: %s\n", r.footer.format)
 			fmt.Fprintf(&buf, "ChecksumType: %s\n", r.footer.checksumType)
 			fmt.Fprintf(&buf, "IndexHandle: %s\n", r.footer.indexHandle.String())

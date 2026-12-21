@@ -139,7 +139,7 @@ func TestIndexIterInitHandle(t *testing.T) {
 		cv := ch.Get(base.DiskFileNum(1), 0, base.MakeLevel(0), cache.CategorySSTableData)
 		require.NotNil(t, cv)
 		require.NoError(t, it.InitHandle(testkeys.Comparer, block.CacheBufferHandle(cv), blockiter.NoTransforms))
-		defer it.Close()
+		defer func() { _ = it.Close() }()
 		require.True(t, it.First())
 		bh, err := it.BlockHandleWithProperties()
 		require.NoError(t, err)

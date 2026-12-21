@@ -62,9 +62,9 @@ func TestBlockFragmentIterator(t *testing.T) {
 			}
 			for _, s := range spans {
 				if s.Keys[0].Kind() == base.InternalKeyKindRangeDelete {
-					rangedel.Encode(s, emitFn)
+					require.NoError(t, rangedel.Encode(s, emitFn))
 				} else {
-					rangekey.Encode(s, emitFn)
+					require.NoError(t, rangekey.Encode(s, emitFn))
 				}
 			}
 			blockData := w.Finish()

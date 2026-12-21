@@ -1111,7 +1111,8 @@ func TestBlockProperties_BoundLimited(t *testing.T) {
 				// Copy the bound-limited-wrapper's accumulated output to the
 				// iterator's writer. This interleaves its output with the
 				// iterator output.
-				io.Copy(w, &buf)
+				_, err := io.Copy(w, &buf)
+				require.NoError(t, err)
 				buf.Reset()
 			}))
 		default:

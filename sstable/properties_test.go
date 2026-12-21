@@ -49,7 +49,7 @@ func TestPropertiesLoad(t *testing.T) {
 		r, err := newReader(f, ReaderOptions{})
 
 		require.NoError(t, err)
-		defer r.Close()
+		defer func() { _ = r.Close() }()
 
 		loadedProps, err := r.ReadPropertiesBlock(context.Background(), nil)
 		require.NoError(t, err)

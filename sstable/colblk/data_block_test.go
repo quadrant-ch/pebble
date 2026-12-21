@@ -417,7 +417,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 			if err := it.Init(&r, bd, transforms, NoTieringColumns()); err != nil {
 				t.Fatal(err)
 			}
-			defer it.Close()
+			defer func() { _ = it.Close() }()
 
 			// Each op picks a random seek key, calls SeekPrefixGE, then walks
 			// some NextWithSamePrefix calls.
@@ -554,6 +554,8 @@ func BenchmarkDataBlockDecoderInit(b *testing.B) {
 
 	b.ResetTimer()
 	for range b.N {
-		InitDataBlockMetadata(&testKeysSchema, &md, finished)
+		if err := InitDataBlockMetadata(&testKeysSchema, &md, finished); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

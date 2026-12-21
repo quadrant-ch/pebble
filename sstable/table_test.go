@@ -350,7 +350,7 @@ func TestBloomFilterFalsePositiveRate(t *testing.T) {
 	key := []byte("m!....")
 	for i := range n {
 		binary.LittleEndian.PutUint32(key[2:6], uint32(i))
-		r.get(key)
+		_, _ = r.get(key)
 	}
 
 	if c.truePositives != 0 {

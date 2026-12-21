@@ -209,7 +209,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 
 			var buf bytes.Buffer
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
@@ -226,7 +226,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			iterWithMeta := iter.(base.InternalIteratorWithKVMeta)
 
 			var buf bytes.Buffer
@@ -448,7 +448,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			default:
 				return fmt.Sprintf("unknown iterator type: %T", i)
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 
 			var buf bytes.Buffer
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
@@ -477,7 +477,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf bytes.Buffer
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
 				v, _, err := kv.Value(nil)
@@ -510,7 +510,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 				values = append(values, lvClone)
 			}
 			require.NoError(t, iter.Error())
-			iter.Close()
+			require.NoError(t, iter.Close())
 			var buf bytes.Buffer
 			for i := range values {
 				fmt.Fprintf(&buf, "%d", i)
@@ -798,8 +798,8 @@ func TestDoubleClose(t *testing.T) {
 				BlockSize:   1,
 				TableFormat: format,
 			})
-			w.Set(ikey("a").UserKey, nil)
-			w.Set(ikey("b").UserKey, nil)
+			require.NoError(t, w.Set(ikey("a").UserKey, nil))
+			require.NoError(t, w.Set(ikey("b").UserKey, nil))
 			err := w.Close()
 			require.NoError(t, err)
 			err = w.Close()
@@ -823,8 +823,8 @@ func TestParallelWriterErrorProp(t *testing.T) {
 	// Directly testing this, because it's difficult to get the Writer to
 	// encounter an error, precisely when the writeQueue is doing block writes.
 	w.rw.(*RawRowWriter).coordination.writeQueue.err = errors.New("write queue write error")
-	w.Set(ikey("a").UserKey, nil)
-	w.Set(ikey("b").UserKey, nil)
+	_ = w.Set(ikey("a").UserKey, nil)
+	_ = w.Set(ikey("b").UserKey, nil)
 	err = w.Close()
 	require.Equal(t, "write queue write error", err.Error())
 }
@@ -1262,10 +1262,10 @@ func TestWriterRace(t *testing.T) {
 			require.Equal(t, w.meta.LargestPoint.UserKey, keys[len(keys)-1])
 			r, err := NewMemReader(f.Data(), readerOpts)
 			require.NoError(t, err)
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			it, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 			require.NoError(t, err)
-			defer it.Close()
+			defer func() { _ = it.Close() }()
 			ki := 0
 			for kv := it.First(); kv != nil; kv = it.Next() {
 				require.Equal(t, kv.K.UserKey, keys[ki])

@@ -90,7 +90,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 			}
 			r, err := NewMemReader(sst, readerOpts)
 			require.NoError(t, err)
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 
 			var sstBytes [2][]byte
 			for i, byBlocks := range []bool{false, true} {
@@ -113,7 +113,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 						// Check that a reader on the rewritten STT has the expected props.
 						rRewritten, err := NewMemReader(rewrittenSST.Data(), readerOpts)
 						require.NoError(t, err)
-						defer rRewritten.Close()
+						defer func() { _ = rRewritten.Close() }()
 
 						foundValues := make(map[string][]byte)
 						for k, v := range rRewritten.UserProperties {

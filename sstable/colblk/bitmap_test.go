@@ -136,12 +136,12 @@ func TestNextPrevBitInWord(t *testing.T) {
 func dumpBitmap(w io.Writer, b Bitmap) {
 	for i := range b.bitCount {
 		if i > 0 && i%64 == 0 {
-			w.Write([]byte{'\n'})
+			_, _ = w.Write([]byte{'\n'})
 		}
 		if b.At(i) {
-			w.Write([]byte{'1'})
+			_, _ = w.Write([]byte{'1'})
 		} else {
-			w.Write([]byte{'0'})
+			_, _ = w.Write([]byte{'0'})
 		}
 	}
 }
