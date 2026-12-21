@@ -74,6 +74,8 @@ var (
 // Reader is a readable key/value store.
 //
 // It is safe to call Get and NewIter from concurrent goroutines.
+//
+//nolint:iface // Reader is public API; a test declares the same method set locally.
 type Reader interface {
 	// Get gets the value for the given key. It returns ErrNotFound if the DB
 	// does not contain the key.

@@ -228,7 +228,7 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 }
 
 // Create implements FS.Create.
-func (y *MemFS) Create(fullname string, category DiskWriteCategory) (File, error) {
+func (y *MemFS) Create(fullname string, _ DiskWriteCategory) (File, error) {
 	if y.crashable {
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()

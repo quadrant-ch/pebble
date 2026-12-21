@@ -3466,7 +3466,7 @@ func deleteGapSetup(ks testkeys.Keyspace, gapLength int) func(testing.TB, *DB) {
 	}
 }
 
-func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, valueSize int) {
+func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps, valueSize int) {
 	b.Helper()
 
 	const queueCount = 8

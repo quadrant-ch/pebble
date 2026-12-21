@@ -290,7 +290,7 @@ func ParseTestSST(w RawWriter, input string, bv *blobtest.Values) error {
 }
 
 // optionString returns the text of an option given as a string or a
-// fmt.Stringer.
+// [fmt.Stringer].
 func optionString(arg any) (string, error) {
 	switch arg := arg.(type) {
 	case string:

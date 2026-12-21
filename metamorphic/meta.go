@@ -158,7 +158,7 @@ func buildRunAndCompareOpts(rOpts []RunOption) runAndCompareOptions {
 // to hold test data.
 func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	runOpts := buildRunAndCompareOpts(rOpts)
-	require.NoError(t, os.MkdirAll(rootDir, 0755))
+	require.NoError(t, os.MkdirAll(rootDir, 0o755))
 	//nolint:usetesting // The directory of a failed run must outlive the test.
 	metaDir, err := os.MkdirTemp(rootDir, time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
@@ -645,8 +645,7 @@ func Execute(m *Test) error {
 
 	// Run in parallel using an errgroup.
 	eg, ctx := errgroup.WithContext(context.Background())
-	for t := 0; t < m.testOpts.Threads; t++ {
-		t := t // bind loop var to scope.
+	for t := range m.testOpts.Threads {
 		eg.Go(func() error {
 			for idx := range len(m.ops) {
 				// Skip any operations whose receiver object hashes to a

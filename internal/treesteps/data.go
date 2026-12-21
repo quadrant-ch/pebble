@@ -107,6 +107,7 @@ func (s Steps) URL() *url.URL {
 	}
 
 	var jsonBuf bytes.Buffer
+	//nolint:musttag // The output format uses the Go field names.
 	if err := json.NewEncoder(&jsonBuf).Encode(&output); err != nil {
 		panic(err)
 	}

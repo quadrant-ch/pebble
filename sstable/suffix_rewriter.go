@@ -301,7 +301,7 @@ type copyFilterWriter struct {
 
 var _ base.TableFilterWriter = (*copyFilterWriter)(nil)
 
-func (*copyFilterWriter) AddKey(key []byte) { panic(errors.AssertionFailedf("unimplemented")) }
+func (*copyFilterWriter) AddKey(_ []byte) { panic(errors.AssertionFailedf("unimplemented")) }
 
 func (c *copyFilterWriter) Finish() (_ []byte, _ base.TableFilterFamily, ok bool) {
 	data, family := c.data, c.family

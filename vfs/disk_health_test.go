@@ -265,7 +265,7 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 			mockFS := &mockFS{create: func(_ string, _ DiskWriteCategory) (File, error) {
 				return mockFile{syncAndWriteDuration: 0}, nil
 			}}
-			fs, closer := WithDiskHealthChecks(mockFS, time.Millisecond, statsCollector, func(info DiskSlowInfo) {})
+			fs, closer := WithDiskHealthChecks(mockFS, time.Millisecond, statsCollector, func(_ DiskSlowInfo) {})
 			defer func() { _ = closer.Close() }()
 
 			for _, category := range tc.writeCategories {

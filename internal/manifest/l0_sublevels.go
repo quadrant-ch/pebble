@@ -1721,7 +1721,6 @@ func (s *l0Sublevels) intraL0CompactionUsingSeed(
 	interval := &s.orderedIntervals[intervalIndex]
 	slIndex := len(interval.files) - 1
 	for interval.files[slIndex] != f {
-
 		slIndex--
 	}
 	// The first iteration of this loop produces an intra-L0 compaction at the

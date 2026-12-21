@@ -143,19 +143,19 @@ func (s *inMemStore) Size(objName string) (int64, error) {
 }
 
 func (s *inMemStore) IsNotExistError(err error) bool {
-	return errors.Is(err, inMemStoreNotExistErr)
+	return errors.Is(err, errInMemStoreNotExist)
 }
 
 // We use a custom "not exists" error to make sure that callers correctly use
 // IsNotExistError.
-var inMemStoreNotExistErr = errors.Newf("in-mem remote storage object does not exist")
+var errInMemStoreNotExist = errors.Newf("in-mem remote storage object does not exist")
 
 func (s *inMemStore) getObj(name string) (*inMemObj, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	obj, ok := s.mu.objects[name]
 	if !ok {
-		return nil, inMemStoreNotExistErr
+		return nil, errInMemStoreNotExist
 	}
 	return obj, nil
 }

@@ -452,7 +452,7 @@ func TestLargeKeys(t *testing.T) {
 type formatAbbreviatedKey []byte
 
 // Format implements the [fmt.Formatter] interface.
-func (p formatAbbreviatedKey) Format(s fmt.State, c rune) {
+func (p formatAbbreviatedKey) Format(s fmt.State, _ rune) {
 	formattedStr := fmt.Sprint(testkeys.Comparer.FormatKey(p))
 	_, _ = s.Write(abbreviateLargeKey(unsafe.Slice(unsafe.StringData(formattedStr), len(formattedStr))))
 }

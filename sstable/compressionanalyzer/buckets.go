@@ -207,19 +207,19 @@ func (b *Buckets) String(minSamples int) string {
 					continue
 				}
 				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024, stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
-				for _, e := range (*b)[k][sz][c].Experiments {
+				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionRatio.Mean(), e.CompressionRatio.StdDev()
 					_, _ = fmt.Fprintf(tw, "\t%.2f %s", mean, stdDevStr(mean, stdDev))
 				}
 				_, _ = fmt.Fprintf(tw, "\n")
 				_, _ = fmt.Fprintf(tw, "\t\t\t\t\tComp")
-				for _, e := range (*b)[k][sz][c].Experiments {
+				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionTime.Mean(), e.CompressionTime.StdDev()
 					_, _ = fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
 				}
 				_, _ = fmt.Fprintf(tw, "\n")
 				_, _ = fmt.Fprintf(tw, "\t\t\t\t\tDecomp")
-				for _, e := range (*b)[k][sz][c].Experiments {
+				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.DecompressionTime.Mean(), e.DecompressionTime.StdDev()
 					_, _ = fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
 				}

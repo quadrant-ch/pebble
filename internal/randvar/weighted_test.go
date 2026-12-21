@@ -8,7 +8,7 @@ import "testing"
 
 // TestWeighted draws values from Weighted and prints their distribution in
 // verbose mode.
-func TestWeighted(t *testing.T) {
+func TestWeighted(_ *testing.T) {
 	w := NewWeighted(nil, 1, 2, 2, 0, 3)
 
 	x := make([]int, 10000)

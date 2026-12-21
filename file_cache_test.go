@@ -1423,6 +1423,7 @@ func TestFileCacheNoSuchFileError(t *testing.T) {
 	}
 	require.NoError(t, mem.Remove(path.Join(dirname, sst)))
 
+	//nolint:dogsled // Only the fatal log from the failed read matters.
 	_, _, _ = d.Get([]byte("a"))
 	require.NotEmpty(t, logger.fatalMsgs, "no fatal message emitted")
 	require.Len(t, logger.fatalMsgs, 1, "expected one fatal message; got: %v", logger.fatalMsgs)

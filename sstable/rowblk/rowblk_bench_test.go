@@ -38,6 +38,8 @@ func chooseOrigSuffix(rng *rand.Rand) []byte {
 // createBenchBlock writes a block of keys and outputs a list of keys that will
 // be surfaced from the block, and the expected synthetic suffix and prefix the
 // block should be read with.
+//
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func createBenchBlock(
 	w *Writer, rng *rand.Rand, withSyntheticPrefix, withSyntheticSuffix bool,
 ) ([][]byte, []byte, []byte) {

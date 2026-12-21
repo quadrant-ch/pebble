@@ -1604,6 +1604,7 @@ func TestReaderChecksumErrors(t *testing.T) {
 									if checkBitFlipErr(err) {
 										break
 									}
+									//nolint:revive // The loop only drives the iterator over the table.
 									for kv := iter.First(); kv != nil; kv = iter.Next() {
 									}
 									_ = checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close())
@@ -1611,6 +1612,7 @@ func TestReaderChecksumErrors(t *testing.T) {
 									if checkBitFlipErr(err) {
 										break
 									}
+									//nolint:revive // The loop only drives the iterator over the table.
 									for kv := iter.Last(); kv != nil; kv = iter.Prev() {
 									}
 									_ = checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close())
@@ -1902,6 +1904,7 @@ func buildTestTableWithProvider(
 	return r
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildBenchmarkTable(
 	b *testing.B, options WriterOptions, confirmTwoLevelIndex bool, offset int, ch *cache.Handle,
 ) (*Reader, [][]byte) {

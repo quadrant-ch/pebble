@@ -131,6 +131,7 @@ func TestMonotonicReads(t *testing.T) {
 	// Snapshot and EFOS readers. Each keeps a few open snapshots and re-reads
 	// them to check that their value doesn't change.
 	var closeSnapshots []func()
+	//nolint:iface // The test names the subset of Reader that snapshots share.
 	type snapReader interface {
 		Reader
 		Close() error

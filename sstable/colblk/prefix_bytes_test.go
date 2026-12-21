@@ -375,7 +375,7 @@ func wrapStr(w io.Writer, s string, width int) {
 		n := min(width, len(s))
 		_, _ = fmt.Fprint(w, s[:n])
 		s = s[n:]
-		if len(s) > 0 {
+		if s != "" {
 			_, _ = fmt.Fprintln(w)
 		}
 	}

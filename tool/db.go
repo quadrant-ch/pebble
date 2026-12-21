@@ -371,7 +371,7 @@ func (d *dbT) loadOptions(dir string) error {
 		// pebble.Open. Another way to put this is that a non-existent directory is
 		// not a failure in loading the options.
 		//
-		//nolint:returnerrcheck // pebble.Open reports the error.
+		//nolint:returnerrcheck,nilerr // pebble.Open reports the error.
 		return nil
 	}
 

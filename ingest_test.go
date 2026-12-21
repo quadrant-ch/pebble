@@ -881,7 +881,7 @@ func TestIngestLink(t *testing.T) {
 			opts.EnsureDefaults()
 			opts.WithFSDefaults()
 			defer func() { _ = opts.private.fsCloser.Close() }()
-			require.NoError(t, opts.FS.MkdirAll(dir, 0755))
+			require.NoError(t, opts.FS.MkdirAll(dir, 0o755))
 			objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(opts.FS, dir))
 			require.NoError(t, err)
 			defer func() { _ = objProvider.Close() }()

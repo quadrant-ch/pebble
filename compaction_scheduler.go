@@ -310,7 +310,7 @@ func NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest() *ConcurrencyLim
 }
 
 // Register implements the CompactionScheduler interface.
-func (s *ConcurrencyLimitScheduler) Register(numGoroutinesPerCompaction int, db DBForCompaction) {
+func (s *ConcurrencyLimitScheduler) Register(_ int, db DBForCompaction) {
 	s.db = db
 	if s.stopPeriodicGranterCh != nil {
 		go s.periodicGranter()
@@ -338,7 +338,7 @@ func (s *ConcurrencyLimitScheduler) Unregister() {
 }
 
 // TrySchedule implements the CompactionScheduler interface.
-func (s *ConcurrencyLimitScheduler) TrySchedule() (bool, CompactionGrantHandle) {
+func (s *ConcurrencyLimitScheduler) TrySchedule() (ok bool, handle CompactionGrantHandle) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.mu.unregistered {
@@ -359,7 +359,7 @@ func (s *ConcurrencyLimitScheduler) Started() {}
 func (s *ConcurrencyLimitScheduler) MeasureCPU(CompactionGoroutineKind) {}
 
 // CumulativeStats implements the CompactionGrantHandle interface.
-func (s *ConcurrencyLimitScheduler) CumulativeStats(stats base.CompactionGrantHandleStats) {}
+func (s *ConcurrencyLimitScheduler) CumulativeStats(_ base.CompactionGrantHandleStats) {}
 
 // Done implements the CompactionGrantHandle interface.
 func (s *ConcurrencyLimitScheduler) Done() {

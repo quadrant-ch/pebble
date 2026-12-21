@@ -406,7 +406,7 @@ type FormatBytes []byte
 const lowerhex = "0123456789abcdef"
 
 // Format implements the [fmt.Formatter] interface.
-func (p FormatBytes) Format(s fmt.State, c rune) {
+func (p FormatBytes) Format(s fmt.State, _ rune) {
 	buf := make([]byte, 0, len(p))
 	for _, b := range p {
 		if b < utf8.RuneSelf && strconv.IsPrint(rune(b)) {

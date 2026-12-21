@@ -295,7 +295,7 @@ func (l *Layout) Describe(
 					}
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
-					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, _ []byte, enc rowblk.KVEncoding) {
 						_, _ = fmt.Fprintf(w, "%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
 					})
 				}
@@ -602,12 +602,13 @@ func formatRowblkDataBlock(
 				return
 			}
 			vp := block.ValuePrefix(value[0])
-			if vp.IsInPlaceValue() {
+			switch {
+			case vp.IsInPlaceValue():
 				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, value[1:]))
-			} else if vp.IsValueBlockHandle() {
+			case vp.IsValueBlockHandle():
 				vh := valblk.DecodeHandle(value[1:])
 				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
-			} else {
+			default:
 				panic(errors.AssertionFailedf("unknown value prefix: %d", errors.Safe(value[0])))
 			}
 		}

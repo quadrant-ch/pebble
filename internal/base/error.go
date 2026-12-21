@@ -43,6 +43,8 @@ func CorruptionErrorf(format string, args ...any) error {
 // (Error() delegates to cause), does not implement SafeDetailer, and is not
 // registered with the error encoding system, ensuring the raw data does not
 // leak to Sentry or over the wire.
+//
+//nolint:errname // The name is part of the public API; renaming it would break callers.
 type CorruptBlockData struct {
 	cause error
 	Data  []byte

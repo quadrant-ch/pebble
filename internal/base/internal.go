@@ -113,12 +113,12 @@ const (
 	// correctness.
 	InternalKeyKindSingleDelete InternalKeyKind = 7
 	// InternalKeyKindColumnFamilySingleDelete InternalKeyKind = 8
-	//InternalKeyKindBeginPrepareXID          InternalKeyKind = 9
-	//InternalKeyKindEndPrepareXID            InternalKeyKind = 10
-	//InternalKeyKindCommitXID                InternalKeyKind = 11
-	//InternalKeyKindRollbackXID              InternalKeyKind = 12
-	//InternalKeyKindNoop                     InternalKeyKind = 13
-	//InternalKeyKindColumnFamilyRangeDelete  InternalKeyKind = 14.
+	// InternalKeyKindBeginPrepareXID          InternalKeyKind = 9
+	// InternalKeyKindEndPrepareXID            InternalKeyKind = 10
+	// InternalKeyKindCommitXID                InternalKeyKind = 11
+	// InternalKeyKindRollbackXID              InternalKeyKind = 12
+	// InternalKeyKindNoop                     InternalKeyKind = 13
+	// InternalKeyKindColumnFamilyRangeDelete  InternalKeyKind = 14.
 
 	// InternalKeyKindRangeDelete is a range deletion tombstone. It deletes the
 	// point keys within a key range.
@@ -616,7 +616,7 @@ type prettyInternalKey struct {
 	formatKey FormatKey
 }
 
-func (k prettyInternalKey) Format(s fmt.State, c rune) {
+func (k prettyInternalKey) Format(s fmt.State, _ rune) {
 	_, _ = fmt.Fprintf(s, "%s#%s,%s", k.formatKey(k.UserKey), k.SeqNum(), k.Kind())
 }
 
@@ -819,8 +819,8 @@ type InternalKeyBounds struct {
 }
 
 // Contains returns true if the given user key falls within the bounds.
-func (ikr *InternalKeyBounds) Contains(cmp Compare, key []byte) bool {
-	return cmp(key, ikr.SmallestUserKey()) >= 0 && ikr.Largest().IsUpperBoundFor(cmp, key)
+func (ikr *InternalKeyBounds) Contains(compare Compare, key []byte) bool {
+	return compare(key, ikr.SmallestUserKey()) >= 0 && ikr.Largest().IsUpperBoundFor(compare, key)
 }
 
 // SetInternalKeyBounds copies input keys rather than retaining aliases.

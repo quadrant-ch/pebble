@@ -5,6 +5,8 @@ import "github.com/quadrant-ch/pebble/v2/internal/base"
 
 // VirtualReaderParams are the parameters necessary for a reader to read virtual
 // sstables.
+//
+//nolint:revive // The name is part of the public API; renaming it would break callers.
 type VirtualReaderParams struct {
 	Lower   base.InternalKey
 	Upper   base.InternalKey

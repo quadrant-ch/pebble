@@ -15,16 +15,16 @@ const Enabled = false
 type RecordingOption struct{}
 
 // MaxTreeDepth does nothing in this build.
-func MaxTreeDepth(maxTreeDepth int) RecordingOption { return RecordingOption{} }
+func MaxTreeDepth(_ int) RecordingOption { return RecordingOption{} }
 
 // MaxOpDepth does nothing in this build.
-func MaxOpDepth(maxOpDepth int) RecordingOption { return RecordingOption{} }
+func MaxOpDepth(_ int) RecordingOption { return RecordingOption{} }
 
 // StartRecording does nothing in this build and returns nil.
-func StartRecording(root Node, name string, opts ...RecordingOption) *Recording { return nil }
+func StartRecording(_ Node, _ string, _ ...RecordingOption) *Recording { return nil }
 
 // NodeUpdated does nothing in this build.
-func NodeUpdated(n Node, reason string) {}
+func NodeUpdated(_ Node, _ string) {}
 
 // Node must be implemented by every node in the hierarchy.
 type Node interface {
@@ -35,13 +35,13 @@ type Node interface {
 type NodeInfo struct{}
 
 // NodeInfof returns an empty NodeInfo in this build.
-func NodeInfof(node Node, format string, args ...any) NodeInfo { return NodeInfo{} }
+func NodeInfof(_ Node, _ string, _ ...any) NodeInfo { return NodeInfo{} }
 
 // AddPropf does nothing in this build.
-func (ni *NodeInfo) AddPropf(key string, format string, args ...any) {}
+func (ni *NodeInfo) AddPropf(_, _ string, _ ...any) {}
 
 // AddChildren does nothing in this build.
-func (ni *NodeInfo) AddChildren(nodes ...Node) {}
+func (ni *NodeInfo) AddChildren(_ ...Node) {}
 
 // Recording is empty in this build.
 type Recording struct{}
@@ -50,23 +50,23 @@ type Recording struct{}
 func (r *Recording) Finish() Steps { return Steps{} }
 
 // IsRecording always returns false in this build.
-func IsRecording(n Node) bool { return false }
+func IsRecording(_ Node) bool { return false }
 
 // Op is empty in this build.
 type Op struct{}
 
 // StartOpf does nothing in this build and returns nil.
-func StartOpf(node Node, format string, args ...any) *Op { return nil }
+func StartOpf(_ Node, _ string, _ ...any) *Op { return nil }
 
 // Updatef does nothing in this build.
-func (op *Op) Updatef(format string, args ...any) {}
+func (op *Op) Updatef(_ string, _ ...any) {}
 
 // UpdateLastOpf does nothing in this build.
-func UpdateLastOpf(node Node, format string, args ...any) {}
+func UpdateLastOpf(_ Node, _ string, _ ...any) {}
 
 // Finishf does nothing in this build.
-func (op *Op) Finishf(format string, args ...any) {}
+func (op *Op) Finishf(_ string, _ ...any) {}
 
 // TreeToString returns a fixed message in this build, as trees are not
 // supported.
-func TreeToString(n Node) string { return "treesteps not supported in this build" }
+func TreeToString(_ Node) string { return "treesteps not supported in this build" }

@@ -172,7 +172,7 @@ func TestEvictFile(t *testing.T) {
 }
 
 // TestEvictAll tests that evicting all data from the cache does not panic.
-func TestEvictAll(t *testing.T) {
+func TestEvictAll(_ *testing.T) {
 	// Verify that it is okay to evict all of the data from a cache. Previously
 	// this would trigger a nil-pointer dereference.
 	cache := NewWithShards(100, 1)
@@ -214,7 +214,7 @@ func TestMultipleDBs(t *testing.T) {
 }
 
 // TestZeroSize tests that a cache with size zero does not retain blocks.
-func TestZeroSize(t *testing.T) {
+func TestZeroSize(_ *testing.T) {
 	c := New(0)
 	defer c.Unref()
 	h := c.NewHandle()
@@ -277,7 +277,7 @@ func TestReserveDoubleRelease(t *testing.T) {
 }
 
 // TestCacheStressSetExisting tests concurrently setting the same block.
-func TestCacheStressSetExisting(t *testing.T) {
+func TestCacheStressSetExisting(_ *testing.T) {
 	cache := NewWithShards(1, 1)
 	defer cache.Unref()
 	h := cache.NewHandle()

@@ -14,6 +14,8 @@ import (
 
 // serializedInt is the list of types we can serialize. Note that more types of
 // integers are encoded on top of the serialized ints.
+//
+//nolint:iface // The constraint names the encoded integer types separately from Uint.
 type serializedUint interface {
 	~uint8 | ~uint16 | ~uint32 | ~uint64
 }

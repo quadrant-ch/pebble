@@ -557,7 +557,7 @@ type mockDiskUsageFS struct {
 	usage atomic.Value // vfs.DiskUsage.
 }
 
-func (fs *mockDiskUsageFS) GetDiskUsage(path string) (vfs.DiskUsage, error) {
+func (fs *mockDiskUsageFS) GetDiskUsage(_ string) (vfs.DiskUsage, error) {
 	//nolint:forcetypeassert // usage only stores vfs.DiskUsage values.
 	return fs.usage.Load().(vfs.DiskUsage), nil
 }

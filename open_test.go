@@ -1730,14 +1730,14 @@ func TestCheckConsistency(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const dir = "./test"
 	mem := vfs.NewMem()
-	require.NoError(t, mem.MkdirAll(dir, 0755))
+	require.NoError(t, mem.MkdirAll(dir, 0o755))
 
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, dir))
 	require.NoError(t, err)
 	defer func() { _ = provider.Close() }()
 
 	parseMeta := func(s string) (*manifest.TableMetadata, error) {
-		if len(s) == 0 {
+		if s == "" {
 			//nolint:nilnil // A nil table means that the input is empty.
 			return nil, nil
 		}

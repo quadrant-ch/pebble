@@ -165,6 +165,8 @@ func (f *Formatter) HexTextln(n int) int {
 
 // Uvarint decodes the bytes at the current offset as a uvarint, formatting them
 // in hexadecimal and prefixing the comment with the encoded decimal value.
+//
+//nolint:goprintffuncname // The name matches the other encoding helpers of Formatter.
 func (f *Formatter) Uvarint(format string, args ...any) {
 	comment := fmt.Sprintf(format, args...)
 	v, n := binary.Uvarint(f.data[f.off:])

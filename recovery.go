@@ -166,7 +166,7 @@ func (rs *recoveredState) init(opts *Options, dirname string) error {
 		if opts.WALFailover != nil {
 			var secondaryIdentifier string
 			var oldSecondaryPath string
-			visitKeyValue := func(i, j int, section, key, value string) error {
+			visitKeyValue := func(_, _ int, section, key, value string) error {
 				if section == walFailoverSection {
 					switch key {
 					case "secondary_identifier":

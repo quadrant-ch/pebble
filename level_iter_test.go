@@ -523,6 +523,7 @@ func TestLevelIterSeek(t *testing.T) {
 	})
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildLevelIterTables(
 	b *testing.B, restartInterval, count int,
 ) ([]*sstable.Reader, manifest.LevelSlice, [][]byte, func()) {

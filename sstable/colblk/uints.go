@@ -23,6 +23,8 @@ import (
 
 // Uint is a constraint that permits any unsigned integer type with an
 // explicit size.
+//
+//nolint:iface // Uint is public API; the encoder keeps its own constraint.
 type Uint interface {
 	~uint8 | ~uint16 | ~uint32 | ~uint64
 }

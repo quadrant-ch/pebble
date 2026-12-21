@@ -37,6 +37,9 @@ type CompressionStats struct {
 	others map[compression.Setting]CompressionStatsForSetting
 }
 
+// CompressionStatsForSetting holds the byte counts for one compression
+// setting.
+//
 //nolint:recvcheck // The accessor works on copies; Add changes the receiver.
 type CompressionStatsForSetting struct {
 	CompressedBytes   uint64

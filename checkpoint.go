@@ -534,7 +534,7 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 			buf.Write(b[startOff:endOff])
 			return nil
 		},
-		visitKeyValue: func(startOff, endOff int, section, key, value string) error {
+		visitKeyValue: func(startOff, endOff int, section, _, _ string) error {
 			if section == walFailoverSection {
 				buf.WriteString("# ")
 			}

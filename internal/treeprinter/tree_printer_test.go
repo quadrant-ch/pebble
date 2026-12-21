@@ -160,6 +160,8 @@ root
 }
 
 // TestTreePrinterUTF tests printing trees with multi-line, non-ASCII text.
+//
+//nolint:gosmopolitan // The test checks the layout of multi-byte text.
 func TestTreePrinterUTF(t *testing.T) {
 	n := New()
 

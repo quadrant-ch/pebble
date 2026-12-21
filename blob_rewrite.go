@@ -386,13 +386,13 @@ func (d *DB) runBlobFileRewriteLocked(
 // referencing sstables for a particular blockID.
 type blockHeap []*sstable.BlobRefLivenessEncoding
 
-// Len implements sort.Interface.
+// Len implements [sort.Interface].
 func (h *blockHeap) Len() int { return len(*h) }
 
-// Less implements sort.Interface.
+// Less implements [sort.Interface].
 func (h *blockHeap) Less(i, j int) bool { return (*h)[i].BlockID < (*h)[j].BlockID }
 
-// Swap implements sort.Interface.
+// Swap implements [sort.Interface].
 func (h *blockHeap) Swap(i, j int) {
 	(*h)[i], (*h)[j] = (*h)[j], (*h)[i]
 }

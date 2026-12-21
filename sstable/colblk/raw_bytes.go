@@ -246,6 +246,6 @@ func (b *RawBytesBuilder) Size(rows int, offset uint32) uint32 {
 }
 
 // WriteDebug implements Encoder.
-func (b *RawBytesBuilder) WriteDebug(w io.Writer, rows int) {
+func (b *RawBytesBuilder) WriteDebug(w io.Writer, _ int) {
 	_, _ = fmt.Fprintf(w, "bytes: %d rows set; %d bytes in data", b.rows, len(b.data))
 }

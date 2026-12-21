@@ -330,8 +330,10 @@ func TestStatsAfterReopen(t *testing.T) {
 		var buf bytes.Buffer
 		m := d.Metrics()
 		fmt.Fprintf(&buf, "Table compression:\n")
+		//nolint:musttag // The expected output uses the Go field names.
 		fmt.Fprintf(&buf, "%s\n", testutils.CheckErr(json.MarshalIndent(m.Table.Compression, "  ", "  ")))
 		fmt.Fprintf(&buf, "Blob compression:\n")
+		//nolint:musttag // The expected output uses the Go field names.
 		fmt.Fprintf(&buf, "%s\n", testutils.CheckErr(json.MarshalIndent(m.BlobFiles.Compression, "  ", "  ")))
 		return buf.String()
 	}

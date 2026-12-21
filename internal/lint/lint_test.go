@@ -29,7 +29,7 @@ const (
 	roachvet    = "github.com/quadrant-ch/pebble/v2/internal/devtools/roachvet"
 )
 
-func dirCmd(t *testing.T, dir string, name string, args ...string) stream.Filter {
+func dirCmd(t *testing.T, dir, name string, args ...string) stream.Filter {
 	cmd := exec.CommandContext(t.Context(), name, args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
@@ -75,6 +75,8 @@ func importAllFiles(dir string) (*build.Package, error) {
 }
 
 // TestLint runs static checks over the source code of the module.
+//
+//nolint:tparallel // The top level runs go vet first and skips the parallel subtests if it fails.
 func TestLint(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("lint checks skipped on Windows")

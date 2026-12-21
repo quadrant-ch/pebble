@@ -45,7 +45,7 @@ type Value[V any] struct{}
 
 // MakeValue returns a Value that stores v in invariant builds and stores
 // nothing otherwise.
-func MakeValue[V any](v V) Value[V] {
+func MakeValue[V any](_ V) Value[V] {
 	return Value[V]{}
 }
 

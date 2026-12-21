@@ -69,7 +69,7 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 		for i < len(got) && i < len(want) && got[i] == want[i] {
 			i++
 		}
-		_ = os.WriteFile("fail.txt", got, 0644)
+		_ = os.WriteFile("fail.txt", got, 0o644)
 		return errors.Errorf("built table testdata/%s does not match pre-made table. From byte %d onwards,\ngot:\n% x\nwant:\n% x",
 			fixture.Filename, i, got[i:], want[i:])
 	}

@@ -8,7 +8,7 @@ import "testing"
 
 // TestDeck draws values from a Deck and prints their distribution in verbose
 // mode.
-func TestDeck(t *testing.T) {
+func TestDeck(_ *testing.T) {
 	d := NewDeck(nil, 10, 20, 20, 0, 30)
 
 	x := make([]int, 10000)

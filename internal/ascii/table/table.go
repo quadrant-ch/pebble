@@ -91,7 +91,7 @@ func MakeHorizontalDividers(rowIdx ...int) HorizontalDividers {
 
 // Contains returns true if there is a divider before the given row of a table
 // with numRows rows.
-func (hd HorizontalDividers) Contains(rowIdx int, numRows int) bool {
+func (hd HorizontalDividers) Contains(rowIdx, numRows int) bool {
 	if hd == nil {
 		// Special case the nil value.
 		return rowIdx == 0

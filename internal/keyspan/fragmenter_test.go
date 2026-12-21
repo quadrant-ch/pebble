@@ -76,7 +76,7 @@ func formatAlphabeticSpans(spans []Span) string {
 				fmt.Fprintf(&buf, "%d: %s-%s", k.SeqNum(), v.Start, v.End)
 				if len(k.Value) > 0 {
 					buf.WriteString(strings.Repeat(" ", int('z'-v.End[0]+1)))
-					buf.WriteString(string(k.Value))
+					buf.Write(k.Value)
 				}
 				fmt.Fprintln(&buf)
 			}
@@ -90,7 +90,7 @@ func formatAlphabeticSpans(spans []Span) string {
 					v.End)
 				if len(k.Value) > 0 {
 					buf.WriteString(strings.Repeat(" ", int('z'-v.End[0]+1)))
-					buf.WriteString(string(k.Value))
+					buf.Write(k.Value)
 				}
 				fmt.Fprintln(&buf)
 			}

@@ -348,6 +348,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 	})
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildMergingIterTables(
 	b *testing.B, ch *cache.Handle, blockSize, restartInterval, count int,
 ) ([]*sstable.Reader, [][]byte, func()) {

@@ -1939,6 +1939,7 @@ func (o *Options) Clone() *Options {
 // walFailoverSection names the OPTIONS section that configures WAL failover.
 const walFailoverSection = "WAL Failover"
 
+// String returns the options in the OPTIONS file format.
 func (o *Options) String() string {
 	var buf bytes.Buffer
 
@@ -2675,6 +2676,8 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 // ErrMissingWALRecoveryDir is an error returned when a database is attempted to be
 // opened without supplying a Options.WALRecoveryDir entry for a directory that
 // may contain WALs required to recover a consistent database state.
+//
+//nolint:errname // The name is part of the public API; renaming it would break callers.
 type ErrMissingWALRecoveryDir struct {
 	Dir       string
 	ExtraInfo string
@@ -2688,6 +2691,8 @@ func (e ErrMissingWALRecoveryDir) Error() string {
 // ErrSecondaryIdentifierMismatch is an error returned when the secondary directory
 // identifier doesn't match the expected identifier, indicating the wrong disk
 // may have been mounted at the expected path.
+//
+//nolint:errname // The name is part of the public API; renaming it would break callers.
 type ErrSecondaryIdentifierMismatch struct {
 	ExpectedIdentifier string
 	ActualIdentifier   string

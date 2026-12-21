@@ -91,7 +91,7 @@ func NewZipf(minValue, maxValue uint64, theta float64) (*Zipf, error) {
 // computeZetaIncrementally recomputes zeta(maxValue, theta), assuming
 // that sum = zeta(oldMax, theta). Returns zeta(maxValue, theta), computed
 // incrementally.
-func computeZetaIncrementally(oldMax, maxValue uint64, theta float64, sum float64) float64 {
+func computeZetaIncrementally(oldMax, maxValue uint64, theta, sum float64) float64 {
 	if maxValue < oldMax {
 		panic(errors.AssertionFailedf("unable to decrement max!"))
 	}

@@ -47,7 +47,7 @@ func findOptimalSplit(pass, fail []int) int {
 
 	// Iterate over the range in increments.
 	var result [][]int
-	for x := minValue; x <= maxValue; x = x + increment {
+	for x := minValue; x <= maxValue; x += increment {
 		// Reduce the count of incorrect passes as x increases (i.e. fewer pass
 		// values are incorrect as x increases).
 		for len(p) > 0 && p[0] <= x {

@@ -28,6 +28,8 @@ type deterministicStopwatchForTesting struct {
 }
 
 // MakeStopwatch returns a stopwatch that is started at the current time.
+//
+//nolint:revive // The unexported type keeps the testing hook out of the public API.
 func MakeStopwatch() deterministicStopwatchForTesting {
 	return deterministicStopwatchForTesting{startTime: crtime.NowMono()}
 }

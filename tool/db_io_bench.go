@@ -93,7 +93,7 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 	}
 	wg.Wait()
 
-	elapsed := make([]time.Duration, d.ioCount)
+	elapsed := make([]time.Duration, 0, d.ioCount)
 	for _, ioSize := range ioSizes {
 		elapsed = elapsed[:0]
 		for i := range ios {
