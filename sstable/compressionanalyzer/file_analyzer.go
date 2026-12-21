@@ -129,7 +129,7 @@ func (fa *FileAnalyzer) sstBlock(
 	}
 	if fa.readLimiter != nil {
 		if err := fa.readLimiter.WaitCtx(ctx, tokenbucket.Tokens(bh.Length)); err != nil {
-			return err
+			return errors.Wrap(err, "waiting for the read rate limiter")
 		}
 	}
 	h, err := r.Read(ctx, block.NoReadEnv, rh, bh, kind, func(*block.Metadata, []byte) error { return nil })

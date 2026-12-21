@@ -505,7 +505,7 @@ func (r *Reader) doRead(
 	if sema := r.opts.LoadBlockSema; sema != nil {
 		if err := sema.Acquire(ctx, 1); err != nil {
 			// An error here can only come from the context.
-			return Value{}, err
+			return Value{}, errors.Wrap(err, "waiting to load a block")
 		}
 		defer sema.Release(1)
 	}

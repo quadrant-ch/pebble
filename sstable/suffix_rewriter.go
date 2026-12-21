@@ -457,6 +457,7 @@ func (m *memReader) ReadAt(_ context.Context, p []byte, off int64) error {
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readable passes on bare read errors, such as io.EOF, like file-backed objects do.
 	return err
 }
 
