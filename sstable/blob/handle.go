@@ -112,6 +112,8 @@ func (h InlineHandle) Encode(b []byte) int {
 
 // DecodeInlineHandlePreface decodes the blob reference index and value length
 // from the beginning of a variable-width encoded InlineHandle.
+//
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func DecodeInlineHandlePreface(src []byte) (preface InlineHandlePreface, rest []byte) {
 	ptr := unsafe.Pointer(&src[0])
 	var refIdx uint32

@@ -335,6 +335,7 @@ func (i *Iter) IsDataInvalidated() bool {
 	return i.data == nil
 }
 
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) readEntry() {
 	ptr := unsafe.Add(i.ptr, i.offset)
 
@@ -420,6 +421,7 @@ func (i *Iter) readEntry() {
 	i.nextOffset = offsetInBlock(uintptr(ptr)-uintptr(i.ptr)) + offsetInBlock(value)
 }
 
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) readFirstKey() error {
 	ptr := i.ptr
 
@@ -617,6 +619,8 @@ func (i *Iter) SeekGEWithMeta(key []byte, flags base.SeekGEFlags) (*base.Interna
 
 // SeekGE implements internalIterator.SeekGE, as documented in the pebble
 // package.
+//
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 	i.prefixCopy = i.prefixCopy[:0]
 	if invariants.Enabled && i.IsDataInvalidated() {
@@ -795,6 +799,8 @@ func (i *Iter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 }
 
 // SeekLT implements blockiter.Data.
+//
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	i.prefixCopy = i.prefixCopy[:0]
 	if invariants.Enabled && i.IsDataInvalidated() {
@@ -1238,6 +1244,7 @@ func (i *Iter) NextPrefix(succKey []byte) *base.InternalKV {
 	return kv
 }
 
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 	// Doing nexts that involve a key comparison can be expensive (and the cost
 	// depends on the key length), so we use the same threshold of 3 that we use

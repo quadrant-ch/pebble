@@ -1916,6 +1916,8 @@ func (i *DataBlockIter) TreeStepsNode() treesteps.NodeInfo {
 }
 
 // decodeRow decodes i.row into i.kv. If i.row is invalid, it returns nil.
+//
+//nolint:dupl // The key is decoded inline per row; decodeKey is not inlined by the compiler.
 func (i *DataBlockIter) decodeRow() *base.InternalKV {
 	switch {
 	case i.row < 0 || i.row > i.maxRow:
@@ -1961,6 +1963,8 @@ func (i *DataBlockIter) decodeRow() *base.InternalKV {
 // decodeKey updates i.kv.K to the key for i.row (which must be valid).
 // This function does not inline, so we copy its code verbatim. For any updates
 // to this code, all code preceded by "Inline decodeKey" must be updated.
+//
+//nolint:dupl // The key is decoded inline per row; decodeKey is not inlined by the compiler.
 func (i *DataBlockIter) decodeKey() {
 	if i.noTransforms {
 		// Fast path.

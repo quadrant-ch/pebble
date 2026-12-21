@@ -297,6 +297,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekGEWithMeta(
 	return i.internalSeekGE(key, flags, true /* shouldReturnMeta */)
 }
 
+//nolint:dupl // The seek variants stay separate hot paths and match upstream.
 func (i *twoLevelIterator[I, PI, D, PD]) internalSeekGE(
 	key []byte, flags base.SeekGEFlags, shouldReturnMeta bool,
 ) (kv *base.InternalKV, kvMeta base.KVMeta) {
@@ -563,6 +564,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 	return kv
 }
 
+//nolint:dupl // The seek variants stay separate hot paths and match upstream.
 func (i *twoLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	prefix, key []byte, flags base.SeekGEFlags, shouldReturnMeta bool,
 ) (*base.InternalKV, base.KVMeta) {
