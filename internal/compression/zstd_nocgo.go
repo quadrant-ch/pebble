@@ -50,7 +50,7 @@ func (z *zstdCompressor) Compress(compressedBuf, b []byte) ([]byte, Setting) {
 
 func (z *zstdCompressor) Close() {
 	if err := z.encoder.Close(); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "closing zstd encoder"))
 	}
 	z.encoder = nil
 	zstdCompressorPool.Put(z)
@@ -59,7 +59,7 @@ func (z *zstdCompressor) Close() {
 func getZstdCompressor(level int) *zstdCompressor {
 	encoder, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(level)))
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "creating zstd encoder"))
 	}
 	z := zstdCompressorPool.Get().(*zstdCompressor)
 	z.level = level

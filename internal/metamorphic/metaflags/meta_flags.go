@@ -221,7 +221,7 @@ func (r *RunFlags) registerRunFlags(flagSet *flag.FlagSet) {
 		ops = "uniform:1000-2000"
 	}
 	if err := r.Ops.Set(ops); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid default for --ops"))
 	}
 	flagSet.Var(&r.Ops, "ops", "uniform:min-max")
 

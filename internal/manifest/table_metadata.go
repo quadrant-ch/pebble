@@ -600,7 +600,7 @@ func (m *TableMetadata) ValidateVirtual(createdFrom *TableMetadata) {
 func (m *TableMetadata) SetCompactionState(to CompactionState) {
 	if invariants.Enabled {
 		transitionErr := func() error {
-			return errors.Newf("pebble: invalid compaction state transition: %s -> %s", m.CompactionState, to)
+			return errors.AssertionFailedf("pebble: invalid compaction state transition: %s -> %s", m.CompactionState, to)
 		}
 		switch m.CompactionState {
 		case CompactionStateNotCompacting:

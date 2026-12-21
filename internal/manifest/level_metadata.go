@@ -66,7 +66,7 @@ func makeBTree[M fileMetadata](bcmp btreeCmp[M], files []M) btree[M] {
 	t := btree[M]{bcmp: bcmp}
 	for _, f := range files {
 		if err := t.Insert(f); err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting file into B-tree"))
 		}
 	}
 	return t

@@ -9,7 +9,6 @@ package compact
 import (
 	"encoding/binary"
 	"io"
-	"strconv"
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/redact"
@@ -740,7 +739,7 @@ func (i *Iter) skipInStripe() {
 	// in this case of nextInStripe, since we are skipping all of them anyway.
 	for i.nextInStripe() == sameStripe {
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 	}
 	// We landed outside the original stripe, so reset skip.
@@ -914,7 +913,7 @@ func (i *Iter) setNext() {
 				i.err = base.CorruptionErrorf("invalid internal key kind: %d", errors.Safe(i.iterKV.Kind()))
 			}
 		default:
-			panic("pebble: unexpected stripeChangeType: " + strconv.Itoa(int(i.iterStripeChange)))
+			panic(errors.AssertionFailedf("pebble: unexpected stripeChangeType: %d", errors.Safe(i.iterStripeChange)))
 		}
 	}
 }
@@ -931,7 +930,7 @@ func (i *Iter) mergeNext(valueMerger base.ValueMerger) {
 			return
 		}
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 		// NB: MERGE#10+RANGEDEL#9 stays a MERGE, since nextInStripe skips
 		// sameStripe keys that are visibly covered by a RANGEDEL. There may be
@@ -1036,7 +1035,7 @@ func (i *Iter) singleDeleteNext() bool {
 			return i.err == nil
 		}
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 		// INVARIANT: sameStripe.
 		key := i.iterKV
@@ -1221,7 +1220,7 @@ func (i *Iter) deleteSizedNext() *base.InternalKV {
 	i.pos = iterPosNext
 	for i.nextInStripe() == sameStripe {
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 		switch i.iterKV.Kind() {
 		case base.InternalKeyKindDelete, base.InternalKeyKindDeleteSized, base.InternalKeyKindSingleDelete:

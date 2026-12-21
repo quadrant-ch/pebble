@@ -9,6 +9,8 @@ import (
 	"go/token"
 	"strings"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/dsl"
 	"github.com/quadrant-ch/pebble/v2/internal/errprint"
@@ -143,7 +145,7 @@ func (lp loggingProbe) Probe(pctx *ProbeContext) {
 	} else {
 		v, _, err := pctx.Return.KV.Value(nil)
 		if err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "retrieving the value to log"))
 		}
 		p.Printf("(%s,%q)", pctx.Return.KV.K, v)
 	}

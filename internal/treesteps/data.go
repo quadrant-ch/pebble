@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/crlib/crstrings"
+	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
@@ -109,22 +110,22 @@ func (s Steps) URL() *url.URL {
 	var jsonBuf bytes.Buffer
 	//nolint:musttag // The output format uses the Go field names.
 	if err := json.NewEncoder(&jsonBuf).Encode(&output); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "encoding steps"))
 	}
 	var compressed bytes.Buffer
 	encoder := base64.NewEncoder(base64.URLEncoding, &compressed)
 	compressor, err := zlib.NewWriterLevel(encoder, zlib.BestCompression)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "creating compressor"))
 	}
 	if _, err := jsonBuf.WriteTo(compressor); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "compressing steps"))
 	}
 	if err := compressor.Close(); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "compressing steps"))
 	}
 	if err := encoder.Close(); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "encoding steps as base64"))
 	}
 	return &url.URL{
 		Scheme:   "https",

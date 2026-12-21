@@ -28,7 +28,7 @@ func (c *minlzCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 
 	compressed, err := minlz.Encode(dst, src, c.level)
 	if err != nil {
-		panic(errors.Wrap(err, "minlz compression"))
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "minlz compression"))
 	}
 	msanWrite(compressed)
 	return compressed, Setting{Algorithm: MinLZ, Level: uint8(c.level)}

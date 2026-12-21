@@ -24,11 +24,12 @@ type Flag struct {
 	spec string
 }
 
-// NewFlag creates a new Flag initialized with the specified spec.
+// NewFlag creates a new Flag initialized with the specified spec. It panics if
+// the spec is invalid; use Flag.Set for specs that come from the user.
 func NewFlag(spec string) *Flag {
 	f := &Flag{}
 	if err := f.Set(spec); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid default spec %q", errors.Safe(spec)))
 	}
 	return f
 }
@@ -95,11 +96,13 @@ type BytesFlag struct {
 var _ StaticBytes = (*BytesFlag)(nil)
 var _ flag.Value = (*BytesFlag)(nil)
 
-// NewBytesFlag creates a new BytesFlag initialized with the specified spec.
+// NewBytesFlag creates a new BytesFlag initialized with the specified spec. It
+// panics if the spec is invalid; use BytesFlag.Set for specs that come from the
+// user.
 func NewBytesFlag(spec string) *BytesFlag {
 	f := &BytesFlag{}
 	if err := f.Set(spec); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid default spec %q", errors.Safe(spec)))
 	}
 	return f
 }

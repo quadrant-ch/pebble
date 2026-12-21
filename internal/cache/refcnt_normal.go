@@ -7,10 +7,9 @@
 package cache
 
 import (
-	"fmt"
 	"sync/atomic"
 
-	"github.com/cockroachdb/redact"
+	"github.com/cockroachdb/errors"
 )
 
 // refcnt provides an atomic reference count. This version is used when the
@@ -31,7 +30,7 @@ func (v *refcnt) refs() int32 {
 
 func (v *refcnt) acquire() {
 	if v := v.val.Add(1); v <= 1 {
-		panic(redact.Safe(fmt.Sprintf("pebble: inconsistent reference count: %d", v)))
+		panic(errors.AssertionFailedf("pebble: inconsistent reference count: %d", errors.Safe(v)))
 	}
 }
 
@@ -40,7 +39,7 @@ func (v *refcnt) acquire() {
 func (v *refcnt) release() bool {
 	switch v := v.val.Add(-1); {
 	case v < 0:
-		panic(redact.Safe(fmt.Sprintf("pebble: inconsistent reference count: %d", v)))
+		panic(errors.AssertionFailedf("pebble: inconsistent reference count: %d", errors.Safe(v)))
 	case v == 0:
 		return true
 	default:

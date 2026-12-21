@@ -8,7 +8,6 @@ import (
 	"context"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
-	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
@@ -134,11 +133,8 @@ func (i *truncatingIter) nextSpanWithinBounds(
 	var err error
 	for span != nil {
 		if i.bounds.End.Kind == base.Inclusive && span.Contains(i.cmp, i.bounds.End.Key) {
-			err := base.AssertionFailedf("inclusive upper bound %q inside span %s", i.bounds.End.Key, span)
-			if invariants.Enabled {
-				panic(err)
-			}
-			return nil, false, err
+			return nil, false, base.AssertionFailedf(
+				"inclusive upper bound %q inside span %s", i.bounds.End.Key, span)
 		}
 		// Intersect [span.Start, span.End) with [i.bounds.Start, i.bounds.End.Key).
 		spanBoundsChanged = false

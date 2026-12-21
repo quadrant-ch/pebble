@@ -73,7 +73,7 @@ func fakeIkey(s string) InternalKey {
 	j := strings.Index(s, ":")
 	seqNum, err := strconv.Atoi(s[j+1:])
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid sequence number in key %q", s))
 	}
 	return MakeInternalKey([]byte(s[:j]), SeqNum(seqNum), InternalKeyKindSet)
 }

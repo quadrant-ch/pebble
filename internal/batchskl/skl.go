@@ -177,11 +177,11 @@ func (s *Skiplist) Init(storage *[]byte, cmp base.Compare, abbreviatedKey base.A
 	var err error
 	s.head, err = s.newNode(maxHeight, 0, 0, 0, 0)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: allocating skiplist sentinel node"))
 	}
 	s.tail, err = s.newNode(maxHeight, 0, 0, 0, 0)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: allocating skiplist sentinel node"))
 	}
 
 	// Link all head/tail levels together.

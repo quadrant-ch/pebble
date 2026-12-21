@@ -100,7 +100,7 @@ func NewVersionWithFiles(
 		for _, f := range files[l] {
 			if f.HasRangeKeys {
 				if err := v.RangeKeyLevels[l].insert(f); err != nil {
-					panic(err)
+					panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting table into B-tree"))
 				}
 				if f.RangeKeyKinds == AnyRangeKeys {
 					addToRangeKeySetRegions(&v.RangeKeySetRegions, f)
@@ -145,7 +145,7 @@ func NewVersionForTesting(
 			}
 			if f.HasRangeKeys {
 				if err := v.RangeKeyLevels[l].insert(f); err != nil {
-					panic(err)
+					panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting table into B-tree"))
 				}
 				if f.RangeKeyKinds == AnyRangeKeys {
 					addToRangeKeySetRegions(&v.RangeKeySetRegions, f)
@@ -666,7 +666,7 @@ func (v *Version) Overlaps(level int, bounds base.UserKeyBounds) LevelSlice {
 					if selectedIndices[i] {
 						err := tr.Insert(meta)
 						if err != nil {
-							panic(err)
+							panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting table into B-tree"))
 						}
 					}
 				}
