@@ -7,7 +7,6 @@ package tool
 import (
 	"context"
 	"fmt"
-	"io"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
@@ -119,8 +119,9 @@ func makeMetadataStats() metadataStats {
 }
 
 func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
-	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
-	isTTY := isTTY(stdout)
+	stdout, stderr := errprint.New(cmd.OutOrStdout()), errprint.New(cmd.ErrOrStderr())
+	defer reportWriteError(stdout, stderr)
+	isTTY := isTTY(cmd.OutOrStdout())
 	dirname := args[0]
 
 	err := func() error {
@@ -148,12 +149,12 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 		}
 
 		if totalTables == 0 {
-			_, _ = fmt.Fprintln(stderr, "no sstables found")
+			stderr.Println("no sstables found")
 			return nil
 		}
 
 		if isTTY {
-			_, _ = fmt.Fprintf(stdout, "Found %d sstables across %d levels.\n", totalTables, manifest.NumLevels)
+			stdout.Printf("Found %d sstables across %d levels.\n", totalTables, manifest.NumLevels)
 		}
 
 		// Sampling loop.
@@ -225,7 +226,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 			// Read and process metadata.
 			if err := d.processSSTableMetadata(objProvider, v.Comparer(), table, &stats, levelIdx); err != nil {
 				// Continue on individual file errors.
-				_, _ = fmt.Fprintf(stderr, "error reading file %s: %s\n", table.TableBacking.DiskFileNum, err)
+				stderr.Printf("error reading file %s: %s\n", table.TableBacking.DiskFileNum, err)
 			} else {
 				sampledFiles++
 			}
@@ -235,7 +236,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 	}()
 
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
+		stderr.Println(err)
 	}
 }
 
@@ -298,8 +299,8 @@ func (d *dbT) processSSTableMetadata(
 	return nil
 }
 
-func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
-	_, _ = fmt.Fprintf(w, "Sampled %d / %d files (%.1f%%)\n\n", sampled, total, float64(sampled)*100/float64(total))
+func printMetadataStats(w *errprint.Printer, stats *metadataStats, sampled, total int) {
+	w.Printf("Sampled %d / %d files (%.1f%%)\n\n", sampled, total, float64(sampled)*100/float64(total))
 
 	formatBytes := func(v float64) string {
 		if v < 9.5 {
@@ -453,5 +454,5 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 	tab.Render(wb.At(0, 0), table.RenderOptions{
 		HorizontalDividers: table.MakeHorizontalDividers(dividerIndices...),
 	}, rows...)
-	_, _ = fmt.Fprintln(w, wb.String())
+	w.Println(wb.String())
 }

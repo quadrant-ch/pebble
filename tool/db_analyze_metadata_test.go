@@ -10,6 +10,7 @@ import (
 
 	"github.com/cockroachdb/datadriven"
 
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
@@ -119,7 +120,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			}
 
 			var buf bytes.Buffer
-			printMetadataStats(&buf, &stats, sampledFiles, totalFiles)
+			printMetadataStats(errprint.New(&buf), &stats, sampledFiles, totalFiles)
 			return buf.String()
 
 		default:

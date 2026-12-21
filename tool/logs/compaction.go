@@ -616,7 +616,7 @@ func (c *logEventCollector) addCompactionEnd(end compactionEnd) {
 	key := nodeStoreJob{c.ctx.node, c.ctx.store, end.jobID}
 	start, ok := c.m[key]
 	if !ok {
-		_, _ = fmt.Fprintf(
+		_, _ = fmt.Fprintf( // A lost warning does not change the summary.
 			os.Stderr,
 			"compaction end event missing start event for %s; skipping\n", key,
 		)

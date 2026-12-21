@@ -5,13 +5,13 @@
 package tool
 
 import (
-	"fmt"
 	"io"
 	"slices"
 
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
 	"github.com/quadrant-ch/pebble/v2/record"
@@ -30,7 +30,7 @@ import (
 // contains this metadata. The blobFileMappings type contains this state, loaded
 // from the manifest.
 type blobFileMappings struct {
-	stderr        io.Writer
+	stderr        *errprint.Printer
 	references    map[base.TableNum]*manifest.BlobReferences
 	physicalFiles map[base.BlobFileID][]base.DiskFileNum
 	fetcher       blob.ValueFetcher
@@ -56,7 +56,7 @@ func (m *blobFileMappings) Lookup(fileID base.BlobFileID) (base.ObjectInfo, bool
 	// TODO(jackson): Consider checking for the existence of each file and using
 	// the most recent existing file (and log the missing files).
 	if len(files) > 1 {
-		_, _ = fmt.Fprintf(m.stderr, "warning: multiple physical files for blob file %s: %v\n", fileID, files)
+		m.stderr.Printf("warning: multiple physical files for blob file %s: %v\n", fileID, files)
 	}
 	return base.ObjectInfoLiteral{
 		FileType:    base.FileTypeBlob,
@@ -80,7 +80,7 @@ func (m *blobFileMappings) Close() error {
 //
 // The returned blobFileMappings must be closed to release resources.
 func newBlobFileMappings(
-	stderr io.Writer, fs vfs.FS, dir string, manifests []fileLoc,
+	stderr *errprint.Printer, fs vfs.FS, dir string, manifests []fileLoc,
 ) (*blobFileMappings, error) {
 	settings := objstorageprovider.DefaultSettings(fs, dir)
 	provider, err := objstorageprovider.Open(settings)
@@ -135,7 +135,7 @@ func newBlobFileMappings(
 			return nil
 		}()
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "error reading manifest %s: %v\n", fl.path, err)
+			stderr.Printf("error reading manifest %s: %v\n", fl.path, err)
 		}
 	}
 	return mappings, nil

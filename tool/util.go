@@ -8,11 +8,12 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/cockroachdb/errors"
@@ -21,12 +22,50 @@ import (
 	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var timeNow = time.Now
+
+// reportWriteError ends a command: it reports a failed write to stdout on
+// stderr, and returns false if there was one. Each command calls it once, after
+// its last output.
+func reportWriteError(stdout, stderr *errprint.Printer) bool {
+	err := stdout.Err()
+	if err != nil {
+		stderr.Printf("error writing output: %s\n", err)
+	}
+	_ = stderr.Err() // There is no other stream to report a stderr failure on.
+	return err == nil
+}
+
+// exitFailure ends a command that has printed an error and exits with a
+// non-zero status.
+func exitFailure(stdout, stderr *errprint.Printer) {
+	reportWriteError(stdout, stderr)
+	os.Exit(1)
+}
+
+// tablePrinter prints tab-separated cells and aligns them in columns.
+type tablePrinter struct {
+	*errprint.Printer
+	tw *tabwriter.Writer
+}
+
+// newTablePrinter returns a tablePrinter that writes to stdout and puts padding
+// spaces between columns.
+func newTablePrinter(stdout *errprint.Printer, padding int) tablePrinter {
+	tw := tabwriter.NewWriter(stdout, 2, 1, padding, ' ', 0)
+	return tablePrinter{Printer: errprint.New(tw), tw: tw}
+}
+
+// flush writes the table to the stdout passed to newTablePrinter.
+func (t tablePrinter) flush() {
+	_ = errors.CombineErrors(t.Err(), t.tw.Flush()) // The stdout printer under tw keeps the error.
+}
 
 type key []byte
 
@@ -270,31 +309,31 @@ func formatValueSize(_, v []byte) fmt.Formatter {
 	return sizeFormatter(v)
 }
 
-func formatKey(w io.Writer, fmtKey keyFormatter, key *base.InternalKey) bool {
+func formatKey(w *errprint.Printer, fmtKey keyFormatter, key *base.InternalKey) bool {
 	if fmtKey.spec == formatNull {
 		return false
 	}
-	_, _ = fmt.Fprintf(w, "%s", key.Pretty(fmtKey.fn))
+	w.Printf("%s", key.Pretty(fmtKey.fn))
 	return true
 }
 
-func formatSeqNumRange(w io.Writer, seqNums base.SeqNumRange) {
-	_, _ = fmt.Fprintf(w, "<#%d-#%d>", seqNums.Low, seqNums.High)
+func formatSeqNumRange(w *errprint.Printer, seqNums base.SeqNumRange) {
+	w.Printf("<#%d-#%d>", seqNums.Low, seqNums.High)
 }
 
-func formatKeyRange(w io.Writer, fmtKey keyFormatter, start, end *base.InternalKey) {
+func formatKeyRange(w *errprint.Printer, fmtKey keyFormatter, start, end *base.InternalKey) {
 	if fmtKey.spec == formatNull {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
+	w.Printf("[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
 }
 
 func formatKeyValue(
-	w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, key *base.InternalKey, value []byte,
+	w *errprint.Printer, fmtKey keyFormatter, fmtValue valueFormatter, key *base.InternalKey, value []byte,
 ) {
 	if key.Kind() == base.InternalKeyKindRangeDelete {
 		if fmtKey.spec != formatNull {
-			_, _ = fmt.Fprintf(w, "%s-%s#%d,%s",
+			w.Printf("%s-%s#%d,%s",
 				fmtKey.fn(key.UserKey), fmtKey.fn(value),
 				key.SeqNum(), key.Kind())
 		}
@@ -302,36 +341,36 @@ func formatKeyValue(
 		needDelimiter := formatKey(w, fmtKey, key)
 		if fmtValue.spec != formatNull {
 			if needDelimiter {
-				_, _ = w.Write([]byte{' '})
+				w.Print(" ")
 			}
-			_, _ = fmt.Fprintf(w, "%s", fmtValue.fn(key.UserKey, value))
+			w.Printf("%s", fmtValue.fn(key.UserKey, value))
 		}
 	}
-	_, _ = w.Write([]byte{'\n'})
+	w.Print("\n")
 }
 
-func formatSpan(w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, s *keyspan.Span) {
+func formatSpan(w *errprint.Printer, fmtKey keyFormatter, fmtValue valueFormatter, s *keyspan.Span) {
 	if fmtKey.spec != formatNull {
-		_, _ = fmt.Fprintf(w, "[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
+		w.Printf("[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
 		for _, k := range s.Keys {
-			_, _ = fmt.Fprintf(w, "  #%d,%s", k.SeqNum(), k.Kind())
+			w.Printf("  #%d,%s", k.SeqNum(), k.Kind())
 			switch k.Kind() {
 			case base.InternalKeyKindRangeKeySet:
-				_, _ = fmt.Fprintf(w, ": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
+				w.Printf(": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
 			case base.InternalKeyKindRangeKeyUnset:
-				_, _ = fmt.Fprintf(w, ": %s", k.Suffix)
+				w.Printf(": %s", k.Suffix)
 			}
-			_, _ = w.Write([]byte{'\n'})
+			w.Print("\n")
 		}
 	}
 }
 
 // walk calls fn for each file in dir and its subdirectories (or just on the
 // path if it is not a directory),.
-func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
+func walk(stderr *errprint.Printer, fs vfs.FS, path string, fn func(path string)) {
 	info, err := fs.Stat(path)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "%s: %v\n", path, err)
+		stderr.Printf("%s: %v\n", path, err)
 		return
 	}
 	if !info.IsDir() {
@@ -340,7 +379,7 @@ func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 	}
 	paths, err := fs.List(path)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "%s: %v\n", path, err)
+		stderr.Printf("%s: %v\n", path, err)
 		return
 	}
 	sort.Strings(paths)
@@ -352,7 +391,7 @@ func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 // processFiles walks through the given arguments and processes files with
 // matching extensions using the provided processor.
 func processFiles[T any](
-	stderr io.Writer,
+	stderr *errprint.Printer,
 	fs vfs.FS,
 	args []string,
 	allowedExts []string,
@@ -363,7 +402,7 @@ func processFiles[T any](
 	pathFn := func(path string) {
 		f, err := fs.Open(path)
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "%s\n", err)
+			stderr.Printf("%s\n", err)
 			return
 		}
 
@@ -375,7 +414,7 @@ func processFiles[T any](
 
 		r, err := newReaderFn(f, ch, path)
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "%s: %s\n", path, err)
+			stderr.Printf("%s: %s\n", path, err)
 			return
 		}
 		defer func() {
@@ -383,7 +422,7 @@ func processFiles[T any](
 		}()
 
 		if err := processFileFn(path, r); err != nil {
-			_, _ = fmt.Fprintf(stderr, "%s\n", err)
+			stderr.Printf("%s\n", err)
 		}
 	}
 

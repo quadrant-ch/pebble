@@ -17,6 +17,7 @@ import (
 
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/record"
 	"github.com/quadrant-ch/pebble/v2/sstable"
@@ -140,12 +141,19 @@ func (l *lsmT) validateFlags() error {
 }
 
 func (l *lsmT) runLSM(_ *cobra.Command, args []string) error {
+	stdout, stderr := errprint.New(l.Root.OutOrStdout()), errprint.New(l.Root.OutOrStderr())
+	err := l.writeLSM(stdout, stderr, args[0])
+	return errors.CombineErrors(err, errors.CombineErrors(stdout.Err(), stderr.Err()))
+}
+
+// writeLSM writes the visualization of the manifest at the given path to w.
+func (l *lsmT) writeLSM(w, stderr *errprint.Printer, path string) error {
 	err := l.validateFlags()
 	if err != nil {
 		return err
 	}
 
-	edits := l.readManifest(args[0])
+	edits := l.readManifest(w, stderr, path)
 	if edits == nil {
 		return nil
 	}
@@ -169,42 +177,40 @@ func (l *lsmT) runLSM(_ *cobra.Command, args []string) error {
 		return err
 	}
 
-	w := l.Root.OutOrStdout()
-
-	_, _ = fmt.Fprintf(w, `<!DOCTYPE html>
+	w.Printf(`<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 `)
 	if l.embed {
-		_, _ = fmt.Fprintf(w, "<style>%s</style>\n", lsmDataCSS)
+		w.Printf("<style>%s</style>\n", lsmDataCSS)
 	} else {
-		_, _ = fmt.Fprintf(w, "<link rel=\"stylesheet\" href=\"data/lsm.css\">\n")
+		w.Printf("<link rel=\"stylesheet\" href=\"data/lsm.css\">\n")
 	}
-	_, _ = fmt.Fprintf(w, "</head>\n<body>\n")
+	w.Printf("</head>\n<body>\n")
 	if l.embed {
-		_, _ = fmt.Fprintf(w, "<script src=\"https://d3js.org/d3.v5.min.js\"></script>\n")
+		w.Printf("<script src=\"https://d3js.org/d3.v5.min.js\"></script>\n")
 	} else {
-		_, _ = fmt.Fprintf(w, "<script src=\"data/d3.v5.min.js\"></script>\n")
+		w.Printf("<script src=\"data/d3.v5.min.js\"></script>\n")
 	}
-	_, _ = fmt.Fprintf(w, "<script type=\"text/javascript\">\n")
-	_, _ = fmt.Fprintf(w, "data = %s\n", l.formatJSON(l.state))
-	_, _ = fmt.Fprintf(w, "</script>\n")
+	w.Printf("<script type=\"text/javascript\">\n")
+	w.Printf("data = %s\n", l.formatJSON(l.state))
+	w.Printf("</script>\n")
 	if l.embed {
-		_, _ = fmt.Fprintf(w, "<script type=\"text/javascript\">%s</script>\n", lsmDataJS)
+		w.Printf("<script type=\"text/javascript\">%s</script>\n", lsmDataJS)
 	} else {
-		_, _ = fmt.Fprintf(w, "<script src=\"data/lsm.js\"></script>\n")
+		w.Printf("<script src=\"data/lsm.js\"></script>\n")
 	}
-	_, _ = fmt.Fprintf(w, "</body>\n</html>\n")
+	w.Printf("</body>\n</html>\n")
 
 	return nil
 }
 
-func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
+func (l *lsmT) readManifest(w, stderr *errprint.Printer, path string) []*manifest.VersionEdit {
 	f, err := l.opts.FS.Open(path)
 	if err != nil {
-		_, _ = fmt.Fprintf(l.Root.OutOrStderr(), "%s\n", err)
+		stderr.Printf("%s\n", err)
 		return nil
 	}
 	defer func() { _ = f.Close() }()
@@ -212,13 +218,12 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 	l.state.Manifest = path
 
 	var edits []*manifest.VersionEdit
-	w := l.Root.OutOrStdout()
 	rr := record.NewReader(f, 0 /* logNum */)
 	for i := 0; ; i++ {
 		r, err := rr.Next()
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
-				_, _ = fmt.Fprintf(w, "%s\n", err)
+				w.Printf("%s\n", err)
 			}
 			break
 		}
@@ -226,7 +231,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		ve := &manifest.VersionEdit{}
 		err = ve.Decode(r)
 		if err != nil {
-			_, _ = fmt.Fprintf(w, "%s\n", err)
+			w.Printf("%s\n", err)
 			break
 		}
 		edits = append(edits, ve)
@@ -234,7 +239,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		if ve.ComparerName != "" {
 			l.cmp = l.comparers[ve.ComparerName]
 			if l.cmp == nil {
-				_, _ = fmt.Fprintf(w, "%d: unknown comparer %q\n", i, ve.ComparerName)
+				w.Printf("%d: unknown comparer %q\n", i, ve.ComparerName)
 				return nil
 			}
 			l.fmtKey.setForComparer(ve.ComparerName, l.comparers)

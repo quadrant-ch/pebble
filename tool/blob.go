@@ -6,8 +6,6 @@ package tool
 
 import (
 	"context"
-	"fmt"
-	"io"
 
 	"github.com/cockroachdb/errors"
 	"github.com/spf13/cobra"
@@ -15,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/sstable/blob"
@@ -79,7 +78,7 @@ func (b *blobT) newReader(
 // foreachBlob opens each blob file specified in the args (if an arg is a
 // directory, it is walked for blob files) and calls the given function.
 func (b *blobT) foreachBlob(
-	stderr io.Writer, args []string, fn func(path string, r *blob.FileReader),
+	stderr *errprint.Printer, args []string, fn func(path string, r *blob.FileReader),
 ) {
 	processFileFn := func(path string, r *blob.FileReader) error {
 		fn(path, r)
@@ -92,15 +91,16 @@ func (b *blobT) foreachBlob(
 }
 
 func (b *blobT) runLayout(cmd *cobra.Command, args []string) {
-	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
+	stdout, stderr := errprint.New(cmd.OutOrStdout()), errprint.New(cmd.OutOrStderr())
+	defer reportWriteError(stdout, stderr)
 	b.foreachBlob(stderr, args, func(path string, r *blob.FileReader) {
-		_, _ = fmt.Fprintf(stdout, "%s\n", path)
+		stdout.Printf("%s\n", path)
 
 		l, err := r.Layout()
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "%s\n", err)
+			stderr.Printf("%s\n", err)
 			return
 		}
-		_, _ = fmt.Fprintf(stdout, "%s\n", l)
+		stdout.Printf("%s\n", l)
 	})
 }
