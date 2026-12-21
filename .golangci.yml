@@ -190,6 +190,15 @@ linters:
       - path: ^(bench|tool|metamorphic)/
         linters: [gosec]
         text: G304
+      # The benchmark summarizer reads and copies the files its operator names.
+      - path: ^internal/mkbench/
+        linters: [gosec]
+        text: G304
+      # The pacer simulators need fast pseudo-random sizes and rates; nothing
+      # depends on unpredictability.
+      - path: ^internal/pacertoy/
+        linters: [gosec]
+        text: G404
       # Command-line programs write their output to stdout.
       - path: ^(bench|cmd|tool|internal/pacertoy)/
         linters: [forbidigo]

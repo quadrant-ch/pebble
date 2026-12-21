@@ -1005,6 +1005,216 @@
       "rule": "ANY_DENSITY",
       "path": "tool/db.go",
       "reason": "The values go straight to Printf, whose arguments are any."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/base/comparer.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/base/test_utils.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/batchskl/skl.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/cache/refcnt_normal.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compression/minlz.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compression/zstd_nocgo.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/itertest/dsl.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/keyspan/interleaving_iter.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/manifest/level_metadata.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/manifest/table_metadata.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/manifest/version.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/metamorphic/metaflags/meta_flags.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/randvar/flag.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/treesteps/data.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.Next",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.skipInStripe",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.nextInStripeHelper",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.setNext",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.mergeNext",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.singleDeleteNext",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.deleteSizedNext",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.tombstoneCovers",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/compact/iterator.go",
+      "symbol": "Iter.setLastRangeDelSpan",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/base/error.go",
+      "reason": "Documented to panic in invariant builds.",
+      "symbol": "AssertionFailedf"
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/base/error.go",
+      "reason": "Re-raises panics that do not carry an error.",
+      "symbol": "CatchErrorPanic"
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/datadrivenutil/datadrivenutil.go",
+      "reason": "Test-input accessors are documented to panic on malformed values."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/dsl/dsl.go",
+      "reason": "The parser reports syntax errors by panicking; Parser.Parse recovers them into errors."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/dsl/predicates.go",
+      "reason": "The parser reports syntax errors by panicking; Parser.Parse recovers them into errors."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/keyspan/test_utils.go",
+      "reason": "Test DSL: Parser.Parse recovers parse panics, and the others report malformed test input."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/iterv2/op_check_iter.go",
+      "reason": "Documented contract: illegal calls panic with IllegalOpError, which CheckIter recovers."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/iterv2/test_utils.go",
+      "reason": "Test harness: asserts its arguments and re-raises unexpected panics.",
+      "symbol": "CheckIter"
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/strparse/strparse.go",
+      "reason": "Documented to panic; the debug parsers recover it into an error.",
+      "symbol": "Parser.Errf"
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "internal/testutils/errors.go",
+      "reason": "CheckErr and CheckErr2 are test helpers that fail by panicking."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "internal/ascii/table/table.go",
+      "reason": "any is the constraint of type parameters, not an untyped value."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "internal/dsl/predicates.go",
+      "reason": "any is the constraint of type parameters, not an untyped value."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "internal/genericcache/cache.go",
+      "reason": "any is the constraint of type parameters, not an untyped value."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "internal/base/logger.go",
+      "reason": "Printf-style logger methods take ...any."
+    },
+    {
+      "rule": "GOROUTINE_NO_STOP",
+      "path": "internal/pacertoy/pebble/main.go",
+      "symbol": "simulateWrite",
+      "reason": "The simulator goroutine runs for the life of the process."
+    },
+    {
+      "rule": "GOROUTINE_NO_STOP",
+      "path": "internal/pacertoy/rocksdb/main.go",
+      "symbol": "simulateWrite",
+      "reason": "The simulator goroutine runs for the life of the process."
     }
   ]
 }
