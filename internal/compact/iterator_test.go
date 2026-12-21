@@ -527,3 +527,46 @@ func TestIterFirstEmptyInput(t *testing.T) {
 	require.NoError(t, iter.Error())
 	require.NoError(t, iter.Close())
 }
+
+// nextErrorIter fails at a selected advance during single-delete elision.
+type nextErrorIter struct {
+	base.InternalIterator
+	remaining int
+	err       error
+}
+
+func (i *nextErrorIter) Next() *base.InternalKV {
+	i.remaining--
+	if i.remaining == 0 {
+		return nil
+	}
+	return i.InternalIterator.Next()
+}
+
+func (i *nextErrorIter) Error() error {
+	if i.remaining == 0 {
+		return i.err
+	}
+	return i.InternalIterator.Error()
+}
+
+func TestSingleDeleteElisionInputError(t *testing.T) {
+	t.Parallel()
+	cfg := inputErrorTestConfig()
+	cfg.TombstoneElision = ElideTombstonesOutsideOf(nil)
+	fault := errors.New("read failed during single-delete elision")
+	for _, advance := range []int{1, 2} {
+		points := base.NewFakeIter(base.DefaultComparer, []base.InternalKV{
+			base.ParseInternalKV("a#2,SINGLEDEL:"),
+			base.ParseInternalKV("a#1,SET:value"),
+			base.ParseInternalKV("b#3,SET:other"),
+		})
+		input := &nextErrorIter{InternalIterator: points, remaining: advance, err: fault}
+		iter := NewIter(cfg, input, nil, nil)
+		var runnerCfg RunnerConfig
+		runner := NewRunner(runnerCfg, iter)
+		require.False(t, runner.MoreDataToWrite())
+		require.ErrorIs(t, iter.Error(), fault)
+		require.ErrorIs(t, runner.Finish().Err, fault)
+	}
+}

@@ -1114,7 +1114,7 @@ func (i *Iter) skipDueToSingleDeleteElision() {
 	for {
 		stripeChange := i.nextInStripe()
 		if i.err != nil {
-			panic(i.err)
+			return
 		}
 		switch stripeChange {
 		case newStripeNewKey:
@@ -1164,7 +1164,7 @@ func (i *Iter) skipDueToSingleDeleteElision() {
 				// that was single deleted.
 				change := i.nextInStripe()
 				if i.err != nil {
-					panic(i.err)
+					return
 				}
 				switch change {
 				case newStripeSameKey:
