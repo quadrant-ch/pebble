@@ -48,7 +48,7 @@ func TestNumFilesAnnotator(t *testing.T) {
 	v, _ := makeTestVersion(0)
 
 	for i := 1; i <= count; i++ {
-		v.Levels[6].tree.Insert(newItem(key(i)))
+		require.NoError(t, v.Levels[6].tree.Insert(newItem(key(i))))
 		numFiles := NumFilesAnnotator.LevelAnnotation(v.Levels[6])
 		require.EqualValues(t, i, numFiles)
 	}
@@ -59,7 +59,9 @@ func TestNumFilesAnnotator(t *testing.T) {
 func BenchmarkNumFilesAnnotator(b *testing.B) {
 	v, _ := makeTestVersion(0)
 	for i := 1; i <= b.N; i++ {
-		v.Levels[6].tree.Insert(newItem(key(i)))
+		if err := v.Levels[6].tree.Insert(newItem(key(i))); err != nil {
+			b.Fatal(err)
+		}
 		numFiles := NumFilesAnnotator.LevelAnnotation(v.Levels[6])
 		require.Equal(b, uint64(i), numFiles)
 	}
@@ -81,7 +83,7 @@ func TestPickFileAggregator(t *testing.T) {
 	v, files := makeTestVersion(1)
 
 	for i := 1; i <= count; i++ {
-		v.Levels[6].tree.Insert(newItem(key(i)))
+		require.NoError(t, v.Levels[6].tree.Insert(newItem(key(i))))
 		pickedFile := a.LevelAnnotation(v.Levels[6])
 		// The picked file should always be the one with the smallest key.
 		require.Same(t, files[0], pickedFile)
@@ -164,15 +166,17 @@ func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, 0))
 	b.Run("annotator", func(b *testing.B) {
 		for range b.N {
-			b := randomBounds(rng, count*11)
+			bounds := randomBounds(rng, count*11)
 			// Randomly delete and reinsert a file to verify that range
 			// annotations are still fast despite small mutations.
 			toDelete := rng.IntN(count)
 			v.Levels[6].tree.Delete(files[toDelete], ignoreObsoleteFiles{})
 
-			NumFilesAnnotator.LevelRangeAnnotation(v.cmp.Compare, v.Levels[6], b)
+			NumFilesAnnotator.LevelRangeAnnotation(v.cmp.Compare, v.Levels[6], bounds)
 
-			v.Levels[6].tree.Insert(files[toDelete])
+			if err := v.Levels[6].tree.Insert(files[toDelete]); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 
@@ -180,16 +184,18 @@ func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 	// the difference in performance.
 	b.Run("overlaps", func(b *testing.B) {
 		for range b.N {
-			b := randomBounds(rng, count*11)
+			bounds := randomBounds(rng, count*11)
 			toDelete := rng.IntN(count)
 			v.Levels[6].tree.Delete(files[toDelete], ignoreObsoleteFiles{})
 
 			numFiles := 0
-			for range v.Overlaps(6, b).All() {
+			for range v.Overlaps(6, bounds).All() {
 				numFiles++
 			}
 
-			v.Levels[6].tree.Insert(files[toDelete])
+			if err := v.Levels[6].tree.Insert(files[toDelete]); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 }

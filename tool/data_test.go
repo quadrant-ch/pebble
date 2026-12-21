@@ -91,7 +91,7 @@ func runTests(t *testing.T, path string) {
 					if err != nil {
 						d.Fatalf(t, "%v", err)
 					}
-					db.Close()
+					require.NoError(t, db.Close())
 					return ""
 				}
 

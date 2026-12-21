@@ -264,7 +264,7 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 				return mockFile{syncAndWriteDuration: 0}, nil
 			}}
 			fs, closer := WithDiskHealthChecks(mockFS, time.Millisecond, statsCollector, func(info DiskSlowInfo) {})
-			defer closer.Close()
+			defer func() { _ = closer.Close() }()
 
 			for _, category := range tc.writeCategories {
 				f, err := fs.Create("test", category)
@@ -309,13 +309,13 @@ func TestDiskHealthChecking_File(t *testing.T) {
 			op:            OpTypeWrite,
 			writeSize:     5 * writeSizePrecision, // five KB.
 			writeDuration: 100 * time.Millisecond,
-			fn:            func(f File) { f.Write(fiveKB) },
+			fn:            func(f File) { _, _ = f.Write(fiveKB) },
 		},
 		{
 			op:            OpTypeSync,
 			writeSize:     0,
 			writeDuration: 100 * time.Millisecond,
-			fn:            func(f File) { f.Sync() },
+			fn:            func(f File) { _ = f.Sync() },
 		},
 	}
 	for _, tc := range testCases {
@@ -328,9 +328,9 @@ func TestDiskHealthChecking_File(t *testing.T) {
 				func(info DiskSlowInfo) {
 					diskSlow <- info
 				})
-			defer closer.Close()
+			defer func() { _ = closer.Close() }()
 			dhFile, _ := fs.Create("test", WriteCategoryUnspecified)
-			defer dhFile.Close()
+			defer func() { _ = dhFile.Close() }()
 
 			// Writing after file creation tests computation of delta between file
 			// creation time & write time.
@@ -442,7 +442,7 @@ func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 			// We expect to panic before sending the event.
 			t.Fatalf("unexpected slow disk event")
 		})
-	defer hcFile.Close()
+	defer func() { _ = hcFile.Close() }()
 
 	t.Run("too large delta leads to panic", func(t *testing.T) {
 		// Given the packing scheme, 35 years of process uptime will lead to a delta
@@ -515,7 +515,7 @@ func stallFilesystemOperations(fs FS) []filesystemOperation {
 			"create", OpTypeCreate, func() {
 				f, _ := fs.Create("foo", WriteCategoryUnspecified)
 				if f != nil {
-					f.Close()
+					_ = f.Close()
 				}
 			},
 		},
@@ -572,7 +572,7 @@ func TestDiskHealthChecking_Filesystem(t *testing.T) {
 			}
 		})
 
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	fs.(*diskHealthCheckingFS).tickInterval = 5 * time.Millisecond
 	ops := stallFilesystemOperations(fs)
 	for _, o := range ops {
@@ -624,7 +624,9 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 		wg.Go(func() {
 			f, _ := fs.Create(filename, WriteCategoryUnspecified)
 			if f != nil {
-				f.Close()
+				if err := f.Close(); err != nil {
+					t.Error(err)
+				}
 			}
 		})
 

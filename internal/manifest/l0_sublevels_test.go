@@ -33,7 +33,7 @@ func readManifest(filename string) (*Version, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	rr := record.NewReader(f, 0 /* logNum */)
 
 	l0Organizer := NewL0Organizer(base.DefaultComparer, 10<<20 /* flushSplitBytes */)

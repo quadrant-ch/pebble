@@ -40,7 +40,7 @@ func TestLock(t *testing.T) {
 		// NB: On Windows, locking will fail if the file is already open by the
 		// current process, so we close the lockfile here.
 		require.NoError(t, f.Close())
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 	}
 
 	// Avoid truncating an existing, non-empty file.
@@ -92,7 +92,7 @@ func TestLockSameProcess(t *testing.T) {
 	// NB: On Windows, locking will fail if the file is already open by the
 	// current process, so we close the lockfile here.
 	require.NoError(t, f.Close())
-	defer os.Remove(filename)
+	defer func() { _ = os.Remove(filename) }()
 
 	lock1, err := vfs.Default.Lock(filename)
 	require.NoError(t, err)

@@ -248,9 +248,10 @@ func TestProvider(t *testing.T) {
 				log.Infof("size: %d", r.Size())
 				for l := range crstrings.LinesSeq(d.Input) {
 					var offset, size int
-					fmt.Sscanf(l, "%d %d", &offset, &size)
+					_, err := fmt.Sscanf(l, "%d %d", &offset, &size)
+					require.NoError(t, err)
 					data := make([]byte, size)
-					err := rh.ReadAt(ctx, data, int64(offset))
+					err = rh.ReadAt(ctx, data, int64(offset))
 					if err != nil {
 						log.Infof("%d %d: %v", offset, size, err)
 					} else {
@@ -391,7 +392,7 @@ func TestSharedMultipleLocators(t *testing.T) {
 		require.NoError(t, err)
 		data := make([]byte, r.Size())
 		require.NoError(t, r.ReadAt(ctx, data, 0))
-		r.Close()
+		require.NoError(t, r.Close())
 		require.Equal(t, salt, checkData(t, 0, data))
 	}
 
@@ -466,7 +467,7 @@ func TestAttachExternalObject(t *testing.T) {
 	st1.Remote.StorageFactory = sharedFactory
 	p1, err := Open(st1)
 	require.NoError(t, err)
-	defer p1.Close()
+	defer func() { _ = p1.Close() }()
 	require.NoError(t, p1.SetCreatorID(1))
 
 	w, err := storage.CreateObject("some-obj-name")
@@ -512,7 +513,7 @@ func TestAttachExternalObject(t *testing.T) {
 	st2.Remote.StorageFactory = sharedFactory
 	p2, err := Open(st2)
 	require.NoError(t, err)
-	defer p2.Close()
+	defer func() { _ = p2.Close() }()
 	require.NoError(t, p2.SetCreatorID(2))
 
 	_, err = p2.AttachRemoteObjects([]objstorage.RemoteObjectToAttach{{

@@ -13,6 +13,7 @@ import (
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
@@ -69,7 +70,8 @@ func TestTriggerIter(t *testing.T) {
 				parts2 := strings.SplitN(rest, ")=", 2)
 				end := []byte(strings.TrimSpace(parts2[0]))
 				var count int
-				fmt.Sscanf(strings.TrimSpace(parts2[1]), "%d", &count)
+				_, err := fmt.Sscanf(strings.TrimSpace(parts2[1]), "%d", &count)
+				require.NoError(t, err)
 				for range count {
 					tree.Update(start, end, func(p int) int { return p + 1 })
 				}

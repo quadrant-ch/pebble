@@ -20,12 +20,12 @@ func TestFileWrappersHaveFd(t *testing.T) {
 	tmpf, err := os.CreateTemp(t.TempDir(), "pebble-db-fd-file")
 	require.NoError(t, err)
 	filename := tmpf.Name()
-	defer os.Remove(filename)
+	defer func() { _ = os.Remove(filename) }()
 
 	// File wrapper case 1: Check if diskHealthCheckingFile has Fd().
 	fs2, closer := WithDiskHealthChecks(Default, 10*time.Second, nil, func(info DiskSlowInfo) {})
 
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	f2, err := fs2.Open(filename)
 	require.NoError(t, err)
 	require.NotZero(t, f2.Fd())

@@ -125,7 +125,7 @@ func TestErrorWhenObjectDisappears(t *testing.T) {
 	settings.Remote.CreateOnShared = remote.CreateOnSharedAll
 	provider, err := Open(settings)
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	require.NoError(t, provider.SetCreatorID(1))
 
 	ctx := context.Background()

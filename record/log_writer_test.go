@@ -52,7 +52,9 @@ func TestSyncQueue(t *testing.T) {
 				return
 			}
 			head, tail, _ := q.load()
-			q.pop(head, tail, nil, nil)
+			if err := q.pop(head, tail, nil, nil); err != nil {
+				t.Error(err)
+			}
 		}
 	})
 
@@ -106,7 +108,9 @@ func TestFlusherCond(t *testing.T) {
 			}
 
 			head, tail, _ := q.load()
-			q.pop(head, tail, nil, nil)
+			if err := q.pop(head, tail, nil, nil); err != nil {
+				t.Error(err)
+			}
 		}
 	})
 
@@ -443,7 +447,7 @@ func TestMetricsWithoutSync(t *testing.T) {
 	// plus may run one more time due to the Close, so up to 3 runs. So ~14
 	// blocks flushed over up to 3 runs.
 	f.writeWG.Done()
-	w.Close()
+	require.NoError(t, w.Close())
 	m := w.Metrics()
 	// Mean is >= 4 filled blocks.
 	require.LessOrEqual(t, float64(4), m.PendingBufferLen.Mean())

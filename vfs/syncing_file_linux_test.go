@@ -61,7 +61,7 @@ func BenchmarkDirectIOWrite(b *testing.B) {
 			}
 			filename := tmpf.Name()
 			_ = tmpf.Close()
-			defer os.Remove(filename)
+			defer func() { _ = os.Remove(filename) }()
 
 			var f *os.File
 			var size int

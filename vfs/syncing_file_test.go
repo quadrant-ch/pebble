@@ -23,7 +23,7 @@ func TestSyncingFile(t *testing.T) {
 
 	filename := tmpf.Name()
 	require.NoError(t, tmpf.Close())
-	defer os.Remove(filename)
+	defer func() { _ = os.Remove(filename) }()
 
 	f, err := Default.Create(filename, WriteCategoryUnspecified)
 	require.NoError(t, err)
@@ -82,7 +82,7 @@ close: test [<nil>]
 
 			filename := tmpf.Name()
 			require.NoError(t, tmpf.Close())
-			defer os.Remove(filename)
+			defer func() { _ = os.Remove(filename) }()
 
 			f, err := Default.Create(filename, WriteCategoryUnspecified)
 			require.NoError(t, err)
@@ -153,7 +153,7 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 
 			filename := tmpf.Name()
 			require.NoError(t, tmpf.Close())
-			defer os.Remove(filename)
+			defer func() { _ = os.Remove(filename) }()
 
 			f, err := Default.Create(filename, WriteCategoryUnspecified)
 			require.NoError(t, err)
@@ -207,7 +207,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 		}
 		filename := tmpf.Name()
 		_ = tmpf.Close()
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 
 		var f File
 		var size int
@@ -285,7 +285,9 @@ func BenchmarkSyncWrite(b *testing.B) {
 						if err := t.Sync(); err != nil {
 							b.Fatal(err)
 						}
-						t.Close()
+						if err := t.Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 
 					t, err := os.OpenFile(filename, os.O_RDWR, 0755)

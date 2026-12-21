@@ -211,10 +211,12 @@ func makeTestBlobFiles(numBlobFiles int) (BlobFileSet, []PhysicalBlobFile) {
 	}
 	set := MakeBlobFileSet(nil)
 	for i := range numBlobFiles {
-		set.insert(BlobFileMetadata{
+		if err := set.insert(BlobFileMetadata{
 			FileID:   base.BlobFileID(i % numBlobFiles),
 			Physical: &files[i],
-		})
+		}); err != nil {
+			panic(err)
+		}
 	}
 	return set, files
 }

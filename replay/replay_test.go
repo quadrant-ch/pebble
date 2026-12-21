@@ -48,7 +48,8 @@ func runReplayTest(t *testing.T, path string) {
 					fmt.Fprintf(&buf, "%s: %s\n", arg, err)
 					continue
 				}
-				io.Copy(&buf, f)
+				_, err = io.Copy(&buf, f)
+				require.NoError(t, err)
 				require.NoError(t, f.Close())
 			}
 			return buf.String()
@@ -117,7 +118,7 @@ func runReplayTest(t *testing.T, path string) {
 		case "scan-keys":
 			var buf bytes.Buffer
 			it, _ := r.d.NewIter(nil)
-			defer it.Close()
+			defer func() { _ = it.Close() }()
 			for valid := it.First(); valid; valid = it.Next() {
 				fmt.Fprintf(&buf, "%s: %s\n", it.Key(), it.Value())
 			}
@@ -203,7 +204,7 @@ func TestLoadFlushedSSTableKeys(t *testing.T) {
 	setDefaultTestOpts(opts)
 	d, err := pebble.Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	var flushBufs flushBuffers
 	datadriven.RunTest(t, "testdata/flushed_sstable_keys", func(t *testing.T, td *datadriven.TestData) string {
@@ -232,7 +233,7 @@ func TestLoadFlushedSSTableKeys(t *testing.T) {
 			err = loadFlushedSSTableKeys(b, opts.FS, "", diskFileNums, nil /* blobRefMap */, nil /* blobFileMap */, provider,
 				readerOpts, &flushBufs)
 			if err != nil {
-				b.Close()
+				_ = b.Close()
 				return err.Error()
 			}
 
@@ -611,7 +612,7 @@ func TestCompactionsQuiesce(t *testing.T) {
 			}
 			r.Opts.LevelMultiplier = 2
 			require.NoError(t, r.Run(context.Background()))
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 
 			var m Metrics
 			var err error
@@ -667,7 +668,7 @@ func TestFlushEndNotifiesRefreshMetrics(t *testing.T) {
 		},
 	}
 	require.NoError(t, r.Run(context.Background()))
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var m Metrics
 	var err error
@@ -703,7 +704,7 @@ func buildFlushOnlyWorkload(t *testing.T) vfs.FS {
 	wc.Attach(o)
 	d, err := pebble.Open("", o)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	destFS := vfs.NewMem()
 	require.NoError(t, destFS.MkdirAll("workload", os.ModePerm))
@@ -775,6 +776,6 @@ func buildHeavyWorkload(t *testing.T) vfs.FS {
 	}
 	wc.WaitAndStop()
 
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	return destFS
 }

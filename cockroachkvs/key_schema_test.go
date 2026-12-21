@@ -84,7 +84,7 @@ func runDataDrivenTest(t *testing.T, path string) {
 			var d colblk.DataBlockDecoder
 			bd := d.Init(&KeySchema, blockData)
 			require.NoError(t, iter.Init(&d, bd, blockiter.Transforms{}, colblk.NoTieringColumns()))
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf bytes.Buffer
 			var prevKey base.InternalKey
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
@@ -101,7 +101,7 @@ func runDataDrivenTest(t *testing.T, path string) {
 			var d colblk.DataBlockDecoder
 			bd := d.Init(&KeySchema, blockData)
 			require.NoError(t, iter.Init(&d, bd, blockiter.Transforms{}, colblk.NoTieringColumns()))
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf strings.Builder
 			for l := range crstrings.LinesSeq(td.Input) {
 				key := parseUserKey(l)

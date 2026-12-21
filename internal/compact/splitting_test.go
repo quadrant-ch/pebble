@@ -13,6 +13,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
@@ -59,7 +60,8 @@ func TestOutputSplitter(t *testing.T) {
 			for i, l := range strings.Split(d.Input, "\n") {
 				var key string
 				var estimatedSize uint64
-				fmt.Sscanf(l, "%s %d", &key, &estimatedSize)
+				_, err := fmt.Sscanf(l, "%s %d", &key, &estimatedSize)
+				require.NoError(t, err)
 				// Advance the frontier, except (sometimes) for the first key where the
 				// splitter allows for the frontier to already be at the next user key.
 				if i > 0 || rand.IntN(2) == 0 {

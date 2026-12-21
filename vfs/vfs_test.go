@@ -207,7 +207,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 						return "create <name>"
 					}
 					f, _ := fs.Create(fs.PathJoin(dir, parts[1]), WriteCategoryUnspecified)
-					f.Close()
+					require.NoError(t, f.Close())
 
 				case "link":
 					if len(parts) != 3 {

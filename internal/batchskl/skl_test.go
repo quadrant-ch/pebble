@@ -211,7 +211,7 @@ func TestIteratorPrev(t *testing.T) {
 	require.Nil(t, it.Last())
 
 	for i := range n {
-		l.Add(d.add(fmt.Sprintf("%05d", i)))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i))))
 	}
 
 	k := it.Last()

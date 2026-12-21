@@ -39,7 +39,7 @@ func TestSharedObjectBacking(t *testing.T) {
 					})
 					p, err := Open(st)
 					require.NoError(t, err)
-					defer p.Close()
+					defer func() { _ = p.Close() }()
 
 					const creatorID = objstorage.CreatorID(99)
 					require.NoError(t, p.SetCreatorID(creatorID))
@@ -121,7 +121,7 @@ func TestCreateSharedObjectBacking(t *testing.T) {
 			})
 			p, err := Open(st)
 			require.NoError(t, err)
-			defer p.Close()
+			defer func() { _ = p.Close() }()
 
 			require.NoError(t, p.SetCreatorID(1))
 
@@ -150,7 +150,7 @@ func TestAttachRemoteObjects(t *testing.T) {
 			})
 			p, err := Open(st)
 			require.NoError(t, err)
-			defer p.Close()
+			defer func(p objstorage.Provider) { _ = p.Close() }(p)
 			require.NoError(t, p.SetCreatorID(1))
 			backing, err := p.CreateExternalObjectBacking(remote.MakeLocator("foo"), "custom-obj-name")
 			require.NoError(t, err)
@@ -168,7 +168,7 @@ func TestAttachRemoteObjects(t *testing.T) {
 
 			p, err = Open(st)
 			require.NoError(t, err)
-			defer p.Close()
+			defer func() { _ = p.Close() }()
 			require.NoError(t, p.SetCreatorID(1))
 			objs := p.List()
 			require.Len(t, objs, 1)

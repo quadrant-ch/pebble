@@ -140,9 +140,9 @@ func TestBasic(t *testing.T) {
 			}
 
 			// Try adding values.
-			add(makeIkey("key1"), makeValue(1))
-			add(makeIkey("key3"), makeValue(3))
-			add(makeIkey("key2"), makeValue(2))
+			require.NoError(t, add(makeIkey("key1"), makeValue(1)))
+			require.NoError(t, add(makeIkey("key3"), makeValue(3)))
+			require.NoError(t, add(makeIkey("key2"), makeValue(2)))
 
 			kv := it.SeekGE(makeKey("key"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
@@ -165,9 +165,9 @@ func TestBasic(t *testing.T) {
 
 			key := makeIkey("a")
 			key.SetSeqNum(1)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 			key.SetSeqNum(2)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 
 			kv = it.SeekGE(makeKey("a"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
@@ -181,9 +181,9 @@ func TestBasic(t *testing.T) {
 
 			key = makeIkey("b")
 			key.SetSeqNum(2)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 			key.SetSeqNum(1)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 
 			kv = it.SeekGE(makeKey("b"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
@@ -213,9 +213,13 @@ func TestConcurrentBasic(t *testing.T) {
 				wg.Go(func() {
 					if inserter {
 						var ins Inserter
-						ins.Add(l, makeIntKey(i), makeValue(i))
+						if err := ins.Add(l, makeIntKey(i), makeValue(i)); err != nil {
+							t.Error(err)
+						}
 					} else {
-						l.Add(makeIntKey(i), makeValue(i))
+						if err := l.Add(makeIntKey(i), makeValue(i)); err != nil {
+							t.Error(err)
+						}
 					}
 				})
 			}
@@ -260,11 +264,12 @@ func TestConcurrentOneKey(t *testing.T) {
 						}
 					}()
 
+					// All but one of the writers fail with ErrRecordExists.
 					if inserter {
 						var ins Inserter
-						ins.Add(l, ikey, makeValue(i))
+						_ = ins.Add(l, ikey, makeValue(i))
 					} else {
-						l.Add(ikey, makeValue(i))
+						_ = l.Add(ikey, makeValue(i))
 					}
 				})
 			}
@@ -431,7 +436,7 @@ func TestIteratorNext(t *testing.T) {
 
 	require.Nil(t, it.First())
 	for i := n - 1; i >= 0; i-- {
-		l.Add(makeIntKey(i), makeValue(i))
+		require.NoError(t, l.Add(makeIntKey(i), makeValue(i)))
 	}
 
 	kv := it.First()
@@ -453,7 +458,7 @@ func TestIteratorPrev(t *testing.T) {
 	require.Nil(t, it.Last())
 	var ins Inserter
 	for i := range n {
-		ins.Add(l, makeIntKey(i), makeValue(i))
+		require.NoError(t, ins.Add(l, makeIntKey(i), makeValue(i)))
 	}
 
 	kv := it.Last()
@@ -497,7 +502,7 @@ func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	var ins Inserter
 	for i := n - 1; i >= 0; i-- {
 		v := i*10 + 1000
-		ins.Add(l, makeIntKey(v), makeValue(v))
+		require.NoError(t, ins.Add(l, makeIntKey(v), makeValue(v)))
 	}
 
 	mustSeekGEKV(t, it, makeKey(""), base.SeekGEFlagsNone, "01000", "v01000")
@@ -556,7 +561,7 @@ func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	}
 
 	// Test seek for empty key.
-	ins.Add(l, base.InternalKey{}, nil)
+	require.NoError(t, ins.Add(l, base.InternalKey{}, nil))
 	mustSeekGEKV(t, it, makeKey(""), base.SeekGEFlagsNone, "", "")
 }
 
@@ -573,7 +578,7 @@ func TestIteratorStrictPrefix(t *testing.T) {
 	}
 
 	it := l.NewIter(testkeys.Comparer.Split, nil, nil)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 
 	// SeekPrefixGE("a", "a") returns the smallest key with prefix "a", which
 	// in testkeys order is a@3. Next steps through a@2, a@1, then nil because
@@ -640,7 +645,7 @@ func TestIteratorPrefixExhaustedTrySeekUsingNext(t *testing.T) {
 	}
 
 	it := l.NewIter(testkeys.Comparer.Split, nil, nil)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 
 	// Walk the "a" prefix to its end.
 	kv := it.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone)
@@ -681,7 +686,7 @@ func TestIteratorSeekLT(t *testing.T) {
 	var ins Inserter
 	for i := n - 1; i >= 0; i-- {
 		v := i*10 + 1000
-		ins.Add(l, makeIntKey(v), makeValue(v))
+		require.NoError(t, ins.Add(l, makeIntKey(v), makeValue(v)))
 	}
 
 	require.Nil(t, it.SeekLT(makeKey(""), base.SeekLTFlagsNone))
@@ -708,7 +713,7 @@ func TestIteratorSeekLT(t *testing.T) {
 	require.EqualValues(t, "v01990", mustGetValue(t, kv.V))
 
 	// Test seek for empty key.
-	ins.Add(l, base.InternalKey{}, nil)
+	require.NoError(t, ins.Add(l, base.InternalKey{}, nil))
 	require.Nil(t, it.SeekLT([]byte{}, base.SeekLTFlagsNone))
 
 	kv = it.SeekLT(makeKey("\x01"), base.SeekLTFlagsNone)

@@ -111,7 +111,7 @@ func replayManifest(
 	// Replay the manifest to get the current version.
 	f, err := opts.FS.Open(desc.ManifestFilename)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	cmp := opts.Comparer
 	var bve manifest.BulkVersionEdit

@@ -36,7 +36,7 @@ func TestWorkloadCollector(t *testing.T) {
 		var buf bytes.Buffer
 		defer func() {
 			if currentManifest != nil {
-				currentManifest.Close()
+				require.NoError(t, currentManifest.Close())
 			}
 		}()
 		datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {

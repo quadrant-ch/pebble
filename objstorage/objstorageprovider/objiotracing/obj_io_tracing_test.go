@@ -62,10 +62,10 @@ func TestTracing(t *testing.T) {
 				file, err := fs.Open(f)
 				require.NoError(t, err)
 				data, err := io.ReadAll(file)
-				file.Close()
+				require.NoError(t, file.Close())
 				require.NoError(t, err)
 				// Remove the file so we don't read these events again later.
-				fs.Remove(f)
+				require.NoError(t, fs.Remove(f))
 				if len(data) == 0 {
 					continue
 				}
@@ -127,7 +127,7 @@ func TestTracing(t *testing.T) {
 			continue
 		}
 		require.NoError(t, err)
-		closer.Close()
+		require.NoError(t, closer.Close())
 	}
 	require.NoError(t, d.Close())
 	events = collectEvents()

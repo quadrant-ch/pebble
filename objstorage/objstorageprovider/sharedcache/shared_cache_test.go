@@ -37,7 +37,7 @@ func TestSharedCache(t *testing.T) {
 		var cache *sharedcache.Cache
 		defer func() {
 			if cache != nil {
-				cache.Close()
+				require.NoError(t, cache.Close())
 			}
 		}()
 
@@ -66,7 +66,7 @@ func TestSharedCache(t *testing.T) {
 
 				writable, _, err := provider.Create(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.CreateOptions{})
 				require.NoError(t, err)
-				defer writable.Finish()
+				defer func() { require.NoError(t, writable.Finish()) }()
 
 				// With invariants on, Write will modify its input buffer.
 				objData = make([]byte, size)
@@ -88,7 +88,7 @@ func TestSharedCache(t *testing.T) {
 
 				readable, err := provider.OpenForReading(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.OpenOptions{})
 				require.NoError(t, err)
-				defer readable.Close()
+				defer func() { _ = readable.Close() }()
 
 				got := make([]byte, size)
 				flags := sharedcache.ReadFlags{
@@ -148,7 +148,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 
 					cache, err := sharedcache.Open(fs, base.DefaultLogger, "", blockSize, shardingBlockSize, cacheSize, numShards)
 					require.NoError(t, err)
-					defer cache.Close()
+					defer func() { _ = cache.Close() }()
 
 					writable, _, err := provider.Create(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.CreateOptions{})
 					require.NoError(t, err)
@@ -168,7 +168,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 
 					readable, err := provider.OpenForReading(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.OpenOptions{})
 					require.NoError(t, err)
-					defer readable.Close()
+					defer func() { _ = readable.Close() }()
 
 					const numDistinctReads = 100
 					wg := sync.WaitGroup{}

@@ -184,10 +184,14 @@ func TestFlush(t *testing.T) {
 	w := NewWriter(buf)
 	// Write a couple of records. Everything should still be held
 	// in the record.Writer buffer, so that buf.Len should be 0.
-	w0, _ := w.Next()
-	w0.Write([]byte("0"))
-	w1, _ := w.Next()
-	w1.Write([]byte("11"))
+	w0, err := w.Next()
+	require.NoError(t, err)
+	_, err = w0.Write([]byte("0"))
+	require.NoError(t, err)
+	w1, err := w.Next()
+	require.NoError(t, err)
+	_, err = w1.Write([]byte("11"))
+	require.NoError(t, err)
 	if got, want := buf.Len(), 0; got != want {
 		t.Fatalf("buffer length #0: got %d want %d", got, want)
 	}
@@ -199,8 +203,10 @@ func TestFlush(t *testing.T) {
 	}
 	// Do another write, one that isn't large enough to complete the block.
 	// The write should not have flowed through to buf.
-	w2, _ := w.Next()
-	w2.Write(bytes.Repeat([]byte("2"), 10000))
+	w2, err := w.Next()
+	require.NoError(t, err)
+	_, err = w2.Write(bytes.Repeat([]byte("2"), 10000))
+	require.NoError(t, err)
 	if got, want := buf.Len(), 17; got != want {
 		t.Fatalf("buffer length #2: got %d want %d", got, want)
 	}
@@ -213,8 +219,10 @@ func TestFlush(t *testing.T) {
 	// Do a bigger write, one that completes the current block.
 	// We should now have 32768 bytes (a complete block), without
 	// an explicit flush.
-	w3, _ := w.Next()
-	w3.Write(bytes.Repeat([]byte("3"), 40000))
+	w3, err := w.Next()
+	require.NoError(t, err)
+	_, err = w3.Write(bytes.Repeat([]byte("3"), 40000))
+	require.NoError(t, err)
 	if got, want := buf.Len(), 32768; got != want {
 		t.Fatalf("buffer length #4: got %d want %d", got, want)
 	}
@@ -636,7 +644,7 @@ func TestLastRecordOffset(t *testing.T) {
 func TestNoLastRecordOffset(t *testing.T) {
 	buf := new(bytes.Buffer)
 	w := NewWriter(buf)
-	defer w.Close()
+	defer func() { _ = w.Close() }()
 
 	if _, err := w.LastRecordOffset(); err != ErrNoLastRecord {
 		t.Fatalf("Expected ErrNoLastRecord, got: %v", err)
@@ -1135,7 +1143,7 @@ func BenchmarkRecordWrite(b *testing.B) {
 			w := NewLogWriter(io.Discard, 0 /* logNum */, LogWriterConfig{
 				WriteWALSyncOffsets: func() bool { return false },
 			})
-			defer w.Close()
+			defer func() { _ = w.Close() }()
 			buf := make([]byte, size)
 
 			b.SetBytes(int64(len(buf)))

@@ -187,8 +187,10 @@ func testFragmenterEquivalenceOnce(t *testing.T, seed int64) {
 
 	// Position both so that it's okay to perform relative positioning
 	// operations immediately.
-	mergingIter.First()
-	fragmenterIter.First()
+	_, err := mergingIter.First()
+	require.NoError(t, err)
+	_, err = fragmenterIter.First()
+	require.NoError(t, err)
 
 	type opKind struct {
 		weight int

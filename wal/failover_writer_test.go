@@ -108,7 +108,7 @@ func TestFailoverWriter(t *testing.T) {
 				func() {
 					f, err := fn.fs.Open(fn.name)
 					require.NoError(t, err)
-					defer f.Close()
+					defer func() { _ = f.Close() }()
 					rr := record.NewReader(f, base.DiskFileNum(num))
 					for {
 						offset := rr.Offset()
@@ -745,7 +745,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 		require.NoError(t, err)
 		if i > 0 && i%switchInterval == 0 {
 			dirIndex = (dirIndex + 1) % 2
-			ww.switchToNewDir(dirs[dirIndex])
+			require.NoError(t, ww.switchToNewDir(dirs[dirIndex]))
 			// switchToNewDir does not synchronously create the new writer, so wait
 			// until the writer is created.
 			<-logWriterCreated
@@ -778,7 +778,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 				t.Logf("file %d: %s", i, err.Error())
 				return
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			rr := record.NewReader(f, base.DiskFileNum(0))
 			interval := indexInterval{}
 			for {

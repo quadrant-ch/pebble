@@ -140,7 +140,7 @@ func benchmarkRandSeekInSST(
 	}
 	reader, err := sstable.NewReader(ctx, obj, readerOpts)
 	require.NoError(b, err)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	// Iterate through the entire table to warm up the cache.
 	var stats base.InternalIteratorStats
@@ -406,6 +406,8 @@ func BenchmarkInitDataBlockMetadata(b *testing.B) {
 
 	b.ResetTimer()
 	for range b.N {
-		colblk.InitDataBlockMetadata(&KeySchema, &md, finished)
+		if err := colblk.InitDataBlockMetadata(&KeySchema, &md, finished); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
