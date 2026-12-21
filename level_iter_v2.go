@@ -71,6 +71,7 @@ type levelIterV2 struct {
 	// The context is stored here since (a) iterators are expected to be
 	// short-lived (since they pin sstables), and (b) plumbing a context into
 	// every method is very painful (and can hurt performance).
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx      context.Context
 	logger   Logger
 	comparer *Comparer

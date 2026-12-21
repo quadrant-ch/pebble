@@ -50,6 +50,7 @@ type LevelIter struct {
 	// key iterator if keyType is KeyTypeRange.
 	newIter TableNewSpanIter
 	// ctx is passed to TableNewSpanIter.
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx context.Context
 
 	// The options that were passed in.

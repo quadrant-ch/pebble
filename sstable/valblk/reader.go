@@ -41,8 +41,9 @@ type IteratorBlockReader interface {
 
 //nolint:recvcheck // The type is stored in an interface by value.
 type blockProviderWhenClosed struct {
-	rp    ReaderProvider
-	r     ExternalBlockReader
+	rp ReaderProvider
+	r  ExternalBlockReader
+	//nolint:containedctx // The context is only used for lazy reads of the same iterator.
 	ctx   context.Context
 	stats fetcherStats
 }

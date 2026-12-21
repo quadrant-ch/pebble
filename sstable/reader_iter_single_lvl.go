@@ -59,8 +59,7 @@ const (
 // pattern is taken from the pointer method example in the Go type parameters
 // proposal.
 type singleLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlockIterator[D]] struct {
-	// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
-
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx context.Context
 	cmp Compare
 	// Global lower/upper bound for the iterator.

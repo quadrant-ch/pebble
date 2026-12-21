@@ -324,6 +324,7 @@ type DB struct {
 	// bgCtx is cancelled when the DB is closing. Background goroutines
 	// (compactions, table stats loading) use this context so their I/O is
 	// unblocked during Close().
+	//nolint:containedctx // The context lives as long as the DB.
 	bgCtx       context.Context
 	bgCtxCancel context.CancelFunc
 	closedCh    chan struct{}

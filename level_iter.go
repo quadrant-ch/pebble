@@ -35,6 +35,7 @@ type levelIter struct {
 	// short-lived (since they pin sstables), (b) plumbing a context into every
 	// method is very painful, (c) they do not (yet) respect context
 	// cancellation and are only used for tracing.
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx      context.Context
 	logger   Logger
 	comparer *Comparer

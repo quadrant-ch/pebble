@@ -26,6 +26,7 @@ import (
 )
 
 type testReader struct {
+	//nolint:containedctx // The context belongs to the reader that the struct describes.
 	ctx context.Context
 	key key
 	re  *readEntry

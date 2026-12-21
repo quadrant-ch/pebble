@@ -237,6 +237,7 @@ type compaction interface {
 // tableCompaction is a table compaction from one level to the next, starting
 // from a given version. It implements the compaction interface.
 type tableCompaction struct {
+	//nolint:containedctx // The context lives as long as the compaction.
 	ctx context.Context
 	// cancel is a bool that can be used by other goroutines to signal a compaction
 	// to cancel, such as if a conflicting excise operation raced it to manifest

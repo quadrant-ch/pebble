@@ -594,6 +594,7 @@ type IteratorLevel struct {
 // *must* return the range delete as well as the range key unset/delete that did
 // the shadowing.
 type scanInternalIterator struct {
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx             context.Context
 	db              *DB
 	trackerHandle   inflight.Handle
