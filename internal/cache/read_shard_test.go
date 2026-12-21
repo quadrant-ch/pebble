@@ -305,6 +305,7 @@ func TestReadShardConcurrent(t *testing.T) {
 					return
 				}
 				if r.sleepDuration > 0 {
+					//nolint:forbidigo // The sleep stands for a slow read; nothing waits on it.
 					time.Sleep(r.sleepDuration)
 				}
 				if r.readerWithErrIndex == index {

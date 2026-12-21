@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/cockroachdb/errors"
@@ -200,10 +201,15 @@ func TestEvictPanic(t *testing.T) {
 // TestErrorHandling tests that initialization errors are returned to concurrent
 // callers and are not cached.
 func TestErrorHandling(t *testing.T) {
+	synctest.Test(t, testErrorHandling)
+}
+
+func testErrorHandling(t *testing.T) {
+	proceed := make(chan struct{})
 	var fail atomic.Int32
 	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		if errVal := fail.Load(); errVal != 0 {
-			time.Sleep(10 * time.Millisecond)
+			<-proceed
 			return errors.Newf("%d", errVal)
 		}
 		*v.Value() = int(k)
@@ -213,6 +219,7 @@ func TestErrorHandling(t *testing.T) {
 		*v = -1
 	}
 	c := New[intKey, int](20, 4, initFn, releaseFn)
+	defer c.Close()
 	ctx := t.Context()
 
 	fail.Store(1)
@@ -223,6 +230,9 @@ func TestErrorHandling(t *testing.T) {
 			require.ErrorContains(t, err, "1")
 		})
 	}
+	// Let the first caller fail only once all callers wait for the value.
+	synctest.Wait()
+	close(proceed)
 	wg.Wait()
 
 	fail.Store(2)

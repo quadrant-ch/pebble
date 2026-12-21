@@ -17,6 +17,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/crlib/crstrings"
+	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/datadriven/diagram"
 	"github.com/stretchr/testify/require"
@@ -114,6 +115,7 @@ func executeTest(t *testing.T, td *datadriven.TestData, ts *testState) {
 		case "sleep":
 			d, err := time.ParseDuration(words[1])
 			require.NoErrorf(t, err, "%s: %q", td.Pos, l)
+			//nolint:forbidigo // The test runs in a synctest bubble with a fake clock.
 			time.Sleep(d)
 
 		case "block-deletes":
@@ -180,6 +182,10 @@ func plot(startTime time.Time, log []logEntry, point string) string {
 // TestCloseWithPacing verifies that DeletePacer.Close() disables pacing so it
 // completes in a timely manner.
 func TestCloseWithPacing(t *testing.T) {
+	synctest.Test(t, testCloseWithPacing)
+}
+
+func testCloseWithPacing(t *testing.T) {
 	opts := Options{
 		FreeSpaceThresholdBytes: 1,
 		BaselineRate:            func() uint64 { return 1024 }, // 1 KB/s - slow pacing.
@@ -204,21 +210,19 @@ func TestCloseWithPacing(t *testing.T) {
 
 	dp.Enqueue(1, largeFiles...)
 
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		dp.Close()
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(30 * time.Second):
-		t.Fatalf("timed out waiting for cleanupManager.Close() to return")
-	}
+	// The clock of the synctest bubble only advances when all goroutines wait
+	// for it, so any pacing during Close would show up as elapsed time.
+	start := crtime.NowMono()
+	dp.Close()
+	require.Zero(t, start.Elapsed())
 }
 
 // TestFallingBehind verifies that we disable pacing when the queue gets too big.
 func TestFallingBehind(t *testing.T) {
+	synctest.Test(t, testFallingBehind)
+}
+
+func testFallingBehind(t *testing.T) {
 	var rate atomic.Uint64
 	rate.Store(10 * MB) // 10MB/s.
 
@@ -255,7 +259,7 @@ func TestFallingBehind(t *testing.T) {
 	// At 1MB, each job will take 100ms each. Note that the rate increase based on
 	// history won't make much difference, since the enqueued size is averaged
 	// over 5 minutes.
-	time.Sleep(50 * time.Millisecond)
+	synctest.Wait()
 	require.Greater(t, queueSize(), initial/2)
 
 	// Add enough jobs to exceed the threshold. We add small jobs so that the
@@ -264,15 +268,8 @@ func TestFallingBehind(t *testing.T) {
 		addJob(1)
 	}
 
-	const sleepTime = 10 * time.Millisecond
-	const timeout = 10 * time.Second
-	for i := 0; ; i++ {
-		time.Sleep(10 * time.Millisecond)
-		if queueSize() <= maxQueueSize {
-			break
-		}
-		if i == int(timeout/sleepTime) {
-			t.Fatalf("jobs channel length never dropped below threshold (%d vs %d)", queueSize(), maxQueueSize)
-		}
-	}
+	// Without pacing, the pacer deletes files until it only waits for time to
+	// pass, which synctest.Wait detects.
+	synctest.Wait()
+	require.LessOrEqual(t, queueSize(), maxQueueSize)
 }

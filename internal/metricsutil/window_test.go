@@ -15,6 +15,8 @@ import (
 )
 
 // TestWindow tests the metrics that are kept by Window over time.
+//
+//nolint:forbidigo // The test runs in a synctest bubble with a fake clock.
 func TestWindow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		startTime := crtime.NowMono()

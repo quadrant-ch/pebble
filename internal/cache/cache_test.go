@@ -288,6 +288,7 @@ func TestCacheStressSetExisting(_ *testing.T) {
 		wg.Go(func() {
 			for range 10000 {
 				setTestValue(h, 0, uint64(i), "a", 1)
+				//nolint:forbidigo // Yielding only varies the interleaving; nothing waits on it.
 				runtime.Gosched()
 			}
 		})
