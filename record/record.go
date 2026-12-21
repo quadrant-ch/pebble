@@ -185,19 +185,19 @@ type headerFormat struct {
 
 // headerFormatMappings translates encodings to headerFormats.
 var headerFormatMappings = [...]headerFormat{
-	invalidChunkEncoding:          {chunkPosition: invalidChunkPosition, wireFormat: invalidWireFormat, headerSize: 0},
-	fullChunkEncoding:             {chunkPosition: fullChunkPosition, wireFormat: legacyWireFormat, headerSize: legacyHeaderSize},
-	firstChunkEncoding:            {chunkPosition: firstChunkPosition, wireFormat: legacyWireFormat, headerSize: legacyHeaderSize},
-	middleChunkEncoding:           {chunkPosition: middleChunkPosition, wireFormat: legacyWireFormat, headerSize: legacyHeaderSize},
-	lastChunkEncoding:             {chunkPosition: lastChunkPosition, wireFormat: legacyWireFormat, headerSize: legacyHeaderSize},
-	recyclableFullChunkEncoding:   {chunkPosition: fullChunkPosition, wireFormat: recyclableWireFormat, headerSize: recyclableHeaderSize},
-	recyclableFirstChunkEncoding:  {chunkPosition: firstChunkPosition, wireFormat: recyclableWireFormat, headerSize: recyclableHeaderSize},
-	recyclableMiddleChunkEncoding: {chunkPosition: middleChunkPosition, wireFormat: recyclableWireFormat, headerSize: recyclableHeaderSize},
-	recyclableLastChunkEncoding:   {chunkPosition: lastChunkPosition, wireFormat: recyclableWireFormat, headerSize: recyclableHeaderSize},
-	walSyncFullChunkEncoding:      {chunkPosition: fullChunkPosition, wireFormat: walSyncWireFormat, headerSize: walSyncHeaderSize},
-	walSyncFirstChunkEncoding:     {chunkPosition: firstChunkPosition, wireFormat: walSyncWireFormat, headerSize: walSyncHeaderSize},
-	walSyncMiddleChunkEncoding:    {chunkPosition: middleChunkPosition, wireFormat: walSyncWireFormat, headerSize: walSyncHeaderSize},
-	walSyncLastChunkEncoding:      {chunkPosition: lastChunkPosition, wireFormat: walSyncWireFormat, headerSize: walSyncHeaderSize},
+	invalidChunkEncoding:          {invalidChunkPosition, invalidWireFormat, 0},
+	fullChunkEncoding:             {fullChunkPosition, legacyWireFormat, legacyHeaderSize},
+	firstChunkEncoding:            {firstChunkPosition, legacyWireFormat, legacyHeaderSize},
+	middleChunkEncoding:           {middleChunkPosition, legacyWireFormat, legacyHeaderSize},
+	lastChunkEncoding:             {lastChunkPosition, legacyWireFormat, legacyHeaderSize},
+	recyclableFullChunkEncoding:   {fullChunkPosition, recyclableWireFormat, recyclableHeaderSize},
+	recyclableFirstChunkEncoding:  {firstChunkPosition, recyclableWireFormat, recyclableHeaderSize},
+	recyclableMiddleChunkEncoding: {middleChunkPosition, recyclableWireFormat, recyclableHeaderSize},
+	recyclableLastChunkEncoding:   {lastChunkPosition, recyclableWireFormat, recyclableHeaderSize},
+	walSyncFullChunkEncoding:      {fullChunkPosition, walSyncWireFormat, walSyncHeaderSize},
+	walSyncFirstChunkEncoding:     {firstChunkPosition, walSyncWireFormat, walSyncHeaderSize},
+	walSyncMiddleChunkEncoding:    {middleChunkPosition, walSyncWireFormat, walSyncHeaderSize},
+	walSyncLastChunkEncoding:      {lastChunkPosition, walSyncWireFormat, walSyncHeaderSize},
 }
 
 var (
@@ -392,8 +392,10 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 					// Check if there was a bit flip.
 					found, indexFound, bitFound := bitflip.CheckSliceForBitFlip(data, computeChecksum, checksum)
 					if found {
-						err = errors.WithSafeDetails(err, ". bit flip found: block num %d. wal offset %d. byte index %d. got: 0x%x. want: 0x%x.",
-							errors.Safe(r.blockNum), errors.Safe(r.invalidOffset), errors.Safe(indexFound), errors.Safe(data[indexFound]), errors.Safe(data[indexFound]^(1<<bitFound)))
+						err = errors.WithSafeDetails(err,
+							". bit flip found: block num %d. wal offset %d. byte index %d. got: 0x%x. want: 0x%x.",
+							errors.Safe(r.blockNum), errors.Safe(r.invalidOffset), errors.Safe(indexFound),
+							errors.Safe(data[indexFound]), errors.Safe(data[indexFound]^(1<<bitFound)))
 					}
 				}
 
@@ -514,12 +516,14 @@ func (r *Reader) readAheadForCorruption() error {
 			chunkEncoding := r.buf[r.end+6]
 
 			if r.loggerForTesting != nil {
-				r.loggerForTesting.logf("\tBlock %d: Processing chunk at offset %d, checksum=%d, length=%d, encoding=%d\n", r.blockNum, r.end, checksum, length, chunkEncoding)
+				r.loggerForTesting.logf("\tBlock %d: Processing chunk at offset %d, checksum=%d, length=%d, encoding=%d\n",
+					r.blockNum, r.end, checksum, length, chunkEncoding)
 			}
 
 			if int(chunkEncoding) >= len(headerFormatMappings) {
 				if r.loggerForTesting != nil {
-					r.loggerForTesting.logf("\tInvalid chunk encoding encountered (value: %d); stopping chunk scan in block %d\n", chunkEncoding, r.blockNum)
+					r.loggerForTesting.logf("\tInvalid chunk encoding encountered (value: %d); stopping chunk scan in block %d\n",
+						chunkEncoding, r.blockNum)
 				}
 				break
 			}
@@ -528,7 +532,8 @@ func (r *Reader) readAheadForCorruption() error {
 			chunkPosition, wireFormat, headerSize := headerFormat.chunkPosition, headerFormat.wireFormat, headerFormat.headerSize
 			if checksum == 0 && length == 0 && chunkPosition == invalidChunkPosition {
 				if r.loggerForTesting != nil {
-					r.loggerForTesting.logf("\tFound invalid chunk marker at block %d offset %d; aborting this block scan\n", r.blockNum, r.end)
+					r.loggerForTesting.logf("\tFound invalid chunk marker at block %d offset %d; aborting this block scan\n",
+						r.blockNum, r.end)
 				}
 				break
 			}
@@ -548,7 +553,8 @@ func (r *Reader) readAheadForCorruption() error {
 				logNum := binary.LittleEndian.Uint32(r.buf[r.end+7 : r.end+11])
 				if logNum != r.logNum {
 					if r.loggerForTesting != nil {
-						r.loggerForTesting.logf("\tMismatch log number in block %d at offset %d (expected %d, got %d)\n", r.blockNum, r.end, r.logNum, logNum)
+						r.loggerForTesting.logf("\tMismatch log number in block %d at offset %d (expected %d, got %d)\n",
+							r.blockNum, r.end, r.logNum, logNum)
 					}
 					break
 				}
@@ -559,7 +565,8 @@ func (r *Reader) readAheadForCorruption() error {
 			if r.end > r.n {
 				// The chunk straddles a 32KB boundary (or the end of file).
 				if r.loggerForTesting != nil {
-					r.loggerForTesting.logf("\tChunk in block %d spans beyond block boundaries (begin=%d, end=%d, n=%d)\n", r.blockNum, r.begin, r.end, r.n)
+					r.loggerForTesting.logf("\tChunk in block %d spans beyond block boundaries (begin=%d, end=%d, n=%d)\n",
+						r.blockNum, r.begin, r.end, r.n)
 				}
 				break
 			}
@@ -574,13 +581,15 @@ func (r *Reader) readAheadForCorruption() error {
 			if wireFormat == walSyncWireFormat {
 				syncedOffset := binary.LittleEndian.Uint64(r.buf[r.begin-headerSize+11 : r.begin-headerSize+19])
 				if r.loggerForTesting != nil {
-					r.loggerForTesting.logf("\tBlock %d: Found WAL sync chunk with syncedOffset=%d (invalidOffset=%d)\n", r.blockNum, syncedOffset, r.invalidOffset)
+					r.loggerForTesting.logf("\tBlock %d: Found WAL sync chunk with syncedOffset=%d (invalidOffset=%d)\n",
+						r.blockNum, syncedOffset, r.invalidOffset)
 				}
 				// If the encountered chunk offset promises durability beyond the invalid offset,
 				// the invalid offset must have been corruption.
 				if syncedOffset > r.invalidOffset {
 					if r.loggerForTesting != nil {
-						r.loggerForTesting.logf("\tCorruption confirmed: syncedOffset %d exceeds invalidOffset %d\n", syncedOffset, r.invalidOffset)
+						r.loggerForTesting.logf("\tCorruption confirmed: syncedOffset %d exceeds invalidOffset %d\n",
+							syncedOffset, r.invalidOffset)
 					}
 					return r.err
 				}

@@ -33,7 +33,8 @@ func TestSharedObjectNames(t *testing.T) {
 			// Cross-check against cleaner implementations.
 			expObj := meta.Remote.CustomObjectName
 			if expObj == "" {
-				expObj = fmt.Sprintf("%04x-%s-%s", objHash(meta), meta.Remote.CreatorID, base.MakeFilename(meta.FileType, meta.Remote.CreatorFileNum))
+				expObj = fmt.Sprintf("%04x-%s-%s",
+					objHash(meta), meta.Remote.CreatorID, base.MakeFilename(meta.FileType, meta.Remote.CreatorFileNum))
 			}
 			require.Equal(t, expObj, obj)
 

@@ -336,7 +336,8 @@ func TestKeySchema_KeySeeker(t *testing.T) {
 				}
 				if syntheticSuffixOk {
 					key := ks.MaterializeUserKeyWithSyntheticSuffix(&kiter, syntheticSuffix, prevRow, row)
-					fmt.Fprintf(&buf, "MaterializeUserKeyWithSyntheticSuffix(%d, %d, %s) = hex:%x\n", prevRow, row, syntheticSuffixStr, key)
+					fmt.Fprintf(&buf, "MaterializeUserKeyWithSyntheticSuffix(%d, %d, %s) = hex:%x\n",
+						prevRow, row, syntheticSuffixStr, key)
 				} else {
 					key := ks.MaterializeUserKey(&kiter, prevRow, row)
 					fmt.Fprintf(&buf, "MaterializeUserKey(%d, %d) = hex:%x\n", prevRow, row, key)

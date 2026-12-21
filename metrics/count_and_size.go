@@ -66,5 +66,6 @@ func (cs CountAndSize) String() string {
 
 // SafeFormat implements redact.SafeFormatter.
 func (cs CountAndSize) SafeFormat(w redact.SafePrinter, _ rune) {
-	w.Printf("%s (%s)", crhumanize.Count(cs.Count, crhumanize.Compact), crhumanize.Bytes(cs.Bytes, crhumanize.Compact, crhumanize.OmitI))
+	w.Printf("%s (%s)",
+		crhumanize.Count(cs.Count, crhumanize.Compact), crhumanize.Bytes(cs.Bytes, crhumanize.Compact, crhumanize.OmitI))
 }

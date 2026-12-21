@@ -190,7 +190,9 @@ func NewParser() *Parser {
 	}
 	p.predicates.DefineConstant("Reads", func() dsl.Predicate[Op] { return Reads })
 	p.predicates.DefineConstant("Writes", func() dsl.Predicate[Op] { return Writes })
-	p.predicates.DefineConstant("OpFileWrite", func() dsl.Predicate[Op] { return OpKindIn("OpFileWrite", MakeOpKinds(OpFileWrite)) })
+	p.predicates.DefineConstant("OpFileWrite", func() dsl.Predicate[Op] {
+		return OpKindIn("OpFileWrite", MakeOpKinds(OpFileWrite))
+	})
 	p.predicates.DefineFunc("PathMatch",
 		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			pattern := s.ConsumeString()

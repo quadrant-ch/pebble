@@ -454,7 +454,8 @@ func (vs *ValueSeparator) maybeCheckInvariants() {
 			}
 			accumulatedPreservedValueSize := vs.blobTiers[base.HotTier].totalPreservedValueSize
 			if totalValueSize != accumulatedPreservedValueSize {
-				panic(errors.AssertionFailedf("totalPreservedValueSize mismatch: %d != %d", errors.Safe(totalValueSize), errors.Safe(accumulatedPreservedValueSize)))
+				panic(errors.AssertionFailedf("totalPreservedValueSize mismatch: %d != %d",
+					errors.Safe(totalValueSize), errors.Safe(accumulatedPreservedValueSize)))
 			}
 		}
 	}

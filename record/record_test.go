@@ -1034,12 +1034,14 @@ func TestWALSync(t *testing.T) {
 			for {
 				reader, err := r.Next()
 				if err != nil {
-					r.loggerForTesting.logf("error reading next: %v\nfinal blockNum: %d\nbytes read: %d\n", err, r.blockNum, len(result))
+					r.loggerForTesting.logf("error reading next: %v\nfinal blockNum: %d\nbytes read: %d\n",
+						err, r.blockNum, len(result))
 					return testutils.CheckedCast[*readerLogger](t, r.loggerForTesting).getLog()
 				}
 				data, err := io.ReadAll(reader)
 				if err != nil {
-					r.loggerForTesting.logf("error reading all: %v\nfinal blockNum: %d\nbytes read: %d\n", err, r.blockNum, len(result))
+					r.loggerForTesting.logf("error reading all: %v\nfinal blockNum: %d\nbytes read: %d\n",
+						err, r.blockNum, len(result))
 					return testutils.CheckedCast[*readerLogger](t, r.loggerForTesting).getLog()
 				}
 				result = append(result, data...)

@@ -279,7 +279,8 @@ func (p *provider) localInit() error {
 		p.mu.local.coldTier.metaFiles = make(map[fileTypeAndNum]metaFileInfo)
 		// Look through the hot tier files to find any metadata files.
 		for _, filename := range listing {
-			if metaFileType, fileNum, ok := base.ParseFilename(p.st.Local.FS, filename); ok && metaFileType == base.FileTypeBlobMeta {
+			metaFileType, fileNum, ok := base.ParseFilename(p.st.Local.FS, filename)
+			if ok && metaFileType == base.FileTypeBlobMeta {
 				startOffset, ok := offsetFromMetaPath(filename)
 				if !ok {
 					p.st.Logger.Errorf("could not parse offset component for %q", filename)

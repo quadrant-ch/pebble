@@ -141,7 +141,8 @@ func TestProvider(t *testing.T) {
 
 			case "create":
 				if fileNum == 0 || size == 0 || salt == 0 {
-					d.Fatalf(t, "usage: create file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] salt=<salt> size=<size> [no-ref-tracking] [meta-offset=<offset>]")
+					d.Fatalf(t, "usage: create file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] "+
+						"salt=<salt> size=<size> [no-ref-tracking] [meta-offset=<offset>]")
 				}
 				metaOffset := -1
 				d.MaybeScanArgs(t, "meta-offset", &metaOffset)
@@ -181,7 +182,8 @@ func TestProvider(t *testing.T) {
 
 			case "link-or-copy":
 				if fileNum == 0 || size == 0 || salt == 0 {
-					d.Fatalf(t, "usage: link-or-copy file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] salt=<salt> size=<size> [no-ref-tracking]")
+					d.Fatalf(t, "usage: link-or-copy file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] "+
+						"salt=<salt> size=<size> [no-ref-tracking]")
 				}
 				opts := objstorage.CreateOptions{
 					SharedCleanupMethod: objstorage.SharedRefTracking,
@@ -208,7 +210,8 @@ func TestProvider(t *testing.T) {
 
 			case "read":
 				if fileNum == 0 {
-					d.Fatalf(t, "usage: read file-num=<num> [file-type=sstable|blob] <file-num> [for-compaction] [readahead|speculative-overhead=off|sys-readahead|fadvise-sequential]")
+					d.Fatalf(t, "usage: read file-num=<num> [file-type=sstable|blob] <file-num> [for-compaction] "+
+						"[readahead|speculative-overhead=off|sys-readahead|fadvise-sequential]")
 				}
 				forCompaction := d.HasArg("for-compaction")
 				if arg, ok := d.Arg("readahead"); ok {

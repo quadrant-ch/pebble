@@ -146,7 +146,8 @@ func (p *provider) remoteInit() error {
 		}
 
 		p.remote.cache, err = sharedcache.Open(
-			p.st.Local.FS, p.st.Logger, p.st.Local.FSDirName, blockSize, shardingBlockSize, p.st.Remote.CacheSizeBytes, numShards)
+			p.st.Local.FS, p.st.Logger, p.st.Local.FSDirName, blockSize, shardingBlockSize,
+			p.st.Remote.CacheSizeBytes, numShards)
 		if err != nil {
 			return errors.Wrapf(err, "pebble: could not open remote object cache")
 		}

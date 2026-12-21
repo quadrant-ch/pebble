@@ -254,7 +254,8 @@ func (c *Cache) ReadAt(
 
 		if invariants.Enabled {
 			if n != 0 && c.bm.Remainder(ofs) != 0 {
-				panic(errors.AssertionFailedf("after non-zero read from cache, ofs is not block-aligned: %v %v", errors.Safe(ofs), errors.Safe(n)))
+				panic(errors.AssertionFailedf("after non-zero read from cache, ofs is not block-aligned: %v %v",
+					errors.Safe(ofs), errors.Safe(n)))
 			}
 		}
 	}
@@ -338,7 +339,8 @@ func (c *Cache) get(fileNum base.DiskFileNum, p []byte, ofs int64) (n int, _ err
 func (c *Cache) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 	if invariants.Enabled {
 		if c.bm.Remainder(ofs) != 0 || c.bm.Remainder(int64(len(p))) != 0 {
-			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v", errors.Safe(ofs), errors.Safe(len(p))))
+			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v",
+				errors.Safe(ofs), errors.Safe(len(p))))
 		}
 	}
 
@@ -449,7 +451,8 @@ func (s *shard) init(
 	}
 	s.bm = makeBlockMath(blockSize)
 	s.shardingBlockSize = shardingBlockSize
-	file, err := fs.OpenReadWrite(fs.PathJoin(fsDir, fmt.Sprintf("SHARED-CACHE-%03d", shardIdx)), vfs.WriteCategoryUnspecified)
+	path := fs.PathJoin(fsDir, fmt.Sprintf("SHARED-CACHE-%03d", shardIdx))
+	file, err := fs.OpenReadWrite(path, vfs.WriteCategoryUnspecified)
 	if err != nil {
 		return err
 	}
@@ -633,7 +636,8 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 			panic(errors.AssertionFailedf("set crosses shard boundary: %v %v", errors.Safe(ofs), errors.Safe(len(p))))
 		}
 		if s.bm.Remainder(ofs) != 0 || s.bm.Remainder(int64(len(p))) != 0 {
-			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v", errors.Safe(ofs), errors.Safe(len(p))))
+			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v",
+				errors.Safe(ofs), errors.Safe(len(p))))
 		}
 		s.assertShardStateIsConsistent()
 	}
@@ -726,7 +730,8 @@ func (s *shard) dropReadLock(cacheBlockInd cacheBlockIndex) {
 	s.mu.Lock()
 	s.mu.blocks[cacheBlockInd].lock -= readLockTakenInc
 	if invariants.Enabled && s.mu.blocks[cacheBlockInd].lock < 0 {
-		panic(errors.AssertionFailedf("unexpected lock state %v in dropReadLock", errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
+		panic(errors.AssertionFailedf("unexpected lock state %v in dropReadLock",
+			errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
 	}
 	s.mu.Unlock()
 }
@@ -735,7 +740,8 @@ func (s *shard) dropReadLock(cacheBlockInd cacheBlockIndex) {
 func (s *shard) dropWriteLock(cacheBlockInd cacheBlockIndex) {
 	s.mu.Lock()
 	if invariants.Enabled && s.mu.blocks[cacheBlockInd].lock != writeLockTaken {
-		panic(errors.AssertionFailedf("unexpected lock state %v in dropWriteLock", errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
+		panic(errors.AssertionFailedf("unexpected lock state %v in dropWriteLock",
+			errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
 	}
 	s.mu.blocks[cacheBlockInd].lock = unlocked
 	s.mu.Unlock()
@@ -759,7 +765,8 @@ func (s *shard) assertShardStateIsConsistent() {
 		}
 	}
 	if lruLen != len(s.mu.where) {
-		panic(errors.AssertionFailedf("lru list len is %d but where map has %d entries", errors.Safe(lruLen), errors.Safe(len(s.mu.where))))
+		panic(errors.AssertionFailedf("lru list len is %d but where map has %d entries",
+			errors.Safe(lruLen), errors.Safe(len(s.mu.where))))
 	}
 	freeLen := 0
 	for n := s.mu.freeHead; n != invalidBlockIndex; n = s.mu.blocks[n].next {
@@ -767,7 +774,8 @@ func (s *shard) assertShardStateIsConsistent() {
 	}
 
 	if lruLen+freeLen != int(s.sizeInBlocks) {
-		panic(errors.AssertionFailedf("%d lru blocks and %d free blocks don't add up to %d", errors.Safe(lruLen), errors.Safe(freeLen), errors.Safe(s.sizeInBlocks)))
+		panic(errors.AssertionFailedf("%d lru blocks and %d free blocks don't add up to %d",
+			errors.Safe(lruLen), errors.Safe(freeLen), errors.Safe(s.sizeInBlocks)))
 	}
 	for i := range s.mu.blocks {
 		if state := s.mu.blocks[i].lock; state < writeLockTaken {

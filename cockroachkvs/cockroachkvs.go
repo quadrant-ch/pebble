@@ -480,7 +480,8 @@ func normalizeVersionForCompare(a []byte) []byte {
 func normalizeEngineSuffixForCompare(a []byte) []byte {
 	// Check sentinel byte.
 	if invariants.Enabled && len(a) != int(a[len(a)-1]) {
-		panic(errors.AssertionFailedf("malformed suffix: %x (length byte is %d; but suffix is %d bytes)", errors.Safe(a), errors.Safe(a[len(a)-1]), errors.Safe(len(a))))
+		panic(errors.AssertionFailedf("malformed suffix: %x (length byte is %d; but suffix is %d bytes)",
+			errors.Safe(a), errors.Safe(a[len(a)-1]), errors.Safe(len(a))))
 	}
 	// Strip off sentinel byte.
 	a = a[:len(a)-1]
@@ -793,11 +794,17 @@ func (ks *cockroachKeySeeker) init(
 	// BlockDecoder's type-specific convenience methods (e.g. PrefixBytes,
 	// Uints, etc) to avoid bd from escaping to the heap.
 	rows := uint32(bd.Rows())
-	ks.roachKeys = colblk.DecodeColumn(&bd, cockroachColRoachKey, rows, colblk.DataTypePrefixBytes, colblk.DecodePrefixBytes)
+	ks.roachKeys = colblk.DecodeColumn(
+		&bd, cockroachColRoachKey, rows, colblk.DataTypePrefixBytes, colblk.DecodePrefixBytes,
+	)
 	ks.roachKeyChanged = d.PrefixChanged()
-	ks.mvccWallTimes = colblk.DecodeColumn(&bd, cockroachColMVCCWallTime, rows, colblk.DataTypeUint, colblk.DecodeUnsafeUints)
+	ks.mvccWallTimes = colblk.DecodeColumn(
+		&bd, cockroachColMVCCWallTime, rows, colblk.DataTypeUint, colblk.DecodeUnsafeUints,
+	)
 	ks.mvccLogical = colblk.DecodeColumn(&bd, cockroachColMVCCLogical, rows, colblk.DataTypeUint, colblk.DecodeUnsafeUints)
-	ks.untypedVersions = colblk.DecodeColumn(&bd, cockroachColUntypedVersion, rows, colblk.DataTypeBytes, colblk.DecodeRawBytes)
+	ks.untypedVersions = colblk.DecodeColumn(
+		&bd, cockroachColUntypedVersion, rows, colblk.DataTypeBytes, colblk.DecodeRawBytes,
+	)
 	header := bd.Header()
 	header = header[:len(header)-colblk.DataBlockCustomHeaderSize]
 	if len(header) != 1 {
@@ -922,7 +929,8 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 	// If suffixTypes == hasMVCCSuffixes, all keys in the block have MVCC
 	// suffixes. Note that blocks that contain both MVCC and non-MVCC should be
 	// very rare, so it's ok to use the more general path below in that case.
-	if ks.suffixTypes == hasMVCCSuffixes && (len(seekSuffix) == withWall || len(seekSuffix) == withLogical || len(seekSuffix) == withSynthetic) {
+	if ks.suffixTypes == hasMVCCSuffixes &&
+		(len(seekSuffix) == withWall || len(seekSuffix) == withLogical || len(seekSuffix) == withSynthetic) {
 		// Fast path: seeking among MVCC versions using a MVCC timestamp.
 		seekWallTime := binary.BigEndian.Uint64(seekSuffix)
 		var seekLogicalTime uint32
@@ -1214,7 +1222,8 @@ func ParseFormattedKeySuffix(formattedSuffix string) []byte {
 		// The lock strength is encoded as a hexadecimal digit (2 chars),
 		// followed by a comma.
 		_, _ = hex.Decode(k, unsafe.Slice(unsafe.StringData(formattedSuffix), 2))
-		if err := decodeUUID(k[1:], unsafe.Slice(unsafe.StringData(formattedSuffix[3:]), len(formattedSuffix)-3)); err != nil {
+		uuid := formattedSuffix[3:]
+		if err := decodeUUID(k[1:], unsafe.Slice(unsafe.StringData(uuid), len(uuid))); err != nil {
 			panic(errors.Newf("invalid lock table suffix: %w", err))
 		}
 		k[len(k)-1] = suffixLenWithLockTable

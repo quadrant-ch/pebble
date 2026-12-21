@@ -135,7 +135,11 @@ func (k OpKinds) Contains(kind OpKind) bool {
 var ReadOps = MakeOpKinds(OpOpen, OpOpenDir, OpList, OpStat, OpGetDiskUsage, OpFileRead, OpFileReadAt, OpFileStat)
 
 // WriteOps is the set of operations that are not in ReadOps.
-var WriteOps = MakeOpKinds(OpCreate, OpLink, OpRemove, OpRemoveAll, OpRename, OpReuseForWrite, OpMkdirAll, OpLock, OpFileClose, OpFileWrite, OpFileWriteAt, OpFileSync, OpFileSyncData, OpFileSyncTo, OpFileFlush, OpFilePreallocate)
+var WriteOps = MakeOpKinds(
+	OpCreate, OpLink, OpRemove, OpRemoveAll, OpRename, OpReuseForWrite, OpMkdirAll, OpLock,
+	OpFileClose, OpFileWrite, OpFileWriteAt, OpFileSync, OpFileSyncData, OpFileSyncTo, OpFileFlush,
+	OpFilePreallocate,
+)
 
 //nolint:gochecknoinits // The check rejects an op kind that no group lists.
 func init() {
