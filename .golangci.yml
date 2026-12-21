@@ -55,6 +55,10 @@ linters:
     #   registries that must live at package level.
     - gochecknoglobals
   settings:
+    exhaustive:
+      # A default branch states how the remaining values are handled. Enums
+      # such as InternalKeyKind also hold masks and sentinels that never occur.
+      default-signifies-exhaustive: true
     dupword:
       # Key-range notation in comments, like [b b b] h h h, repeats letters.
       ignore: [b, h, v]
