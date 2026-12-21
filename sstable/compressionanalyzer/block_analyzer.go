@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/crlib/crtime"
+	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/compression"
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
@@ -104,7 +105,7 @@ func (a *BlockAnalyzer) runExperiment(
 	runtime.Gosched()
 	t2 := crtime.NowMono()
 	if err := decompressors[ci.Algorithm()].DecompressInto(a.buf2, compressed); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "decompressing a block that was just compressed"))
 	}
 	decompressionTime := t2.Elapsed()
 

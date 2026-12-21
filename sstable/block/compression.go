@@ -219,7 +219,7 @@ func (i CompressionIndicator) String() string {
 	case 8:
 		return "minlz"
 	default:
-		panic(errors.Newf("sstable: unknown block type: %d", i))
+		panic(errors.AssertionFailedf("sstable: unknown block type: %d", i))
 	}
 }
 

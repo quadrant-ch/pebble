@@ -137,7 +137,7 @@ func testKeysSuffixToInterval(suffix []byte) BlockInterval {
 	}
 	n, err := testkeys.ParseSuffix(suffix)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid testkeys suffix %q", suffix))
 	}
 	return BlockInterval{uint64(n), uint64(n) + 1}
 }

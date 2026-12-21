@@ -150,7 +150,7 @@ func makeUintEncoding(width uint8, isDelta bool) UintEncoding {
 		e |= uintEncodingDeltaBit
 	}
 	if invariants.Enabled && !e.IsValid() {
-		panic(e)
+		panic(errors.AssertionFailedf("invalid uint encoding %d", errors.Safe(uint8(e))))
 	}
 	return e
 }

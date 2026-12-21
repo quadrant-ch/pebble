@@ -901,7 +901,7 @@ func (w *RawRowWriter) addRangeKey(key InternalKey, value []byte) error {
 		if err != nil {
 			// We panic here as we should have previously decoded and validated this
 			// key and value when it was first added to the range key block.
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "decoding the end key of the previous range key"))
 		}
 
 		curStartKey := key
@@ -968,7 +968,7 @@ func (w *RawRowWriter) addRangeKey(key InternalKey, value []byte) error {
 	case base.InternalKeyKindRangeKeyUnset:
 		w.props.NumRangeKeyUnsets++
 	default:
-		panic(errors.Errorf("pebble: invalid range key type: %s", key.Kind()))
+		panic(errors.AssertionFailedf("pebble: invalid range key type: %s", key.Kind()))
 	}
 
 	// Add the key to the block.

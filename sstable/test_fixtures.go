@@ -49,7 +49,7 @@ func hamletWordCount() testKVs {
 		wordCount := make(map[string]string)
 		f, err := os.Open(filepath.FromSlash("testdata/h.txt"))
 		if err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "opening testdata/h.txt"))
 		}
 		defer func() { _ = f.Close() }()
 		r := bufio.NewReader(f)
@@ -60,7 +60,7 @@ func hamletWordCount() testKVs {
 				break
 			}
 			if err != nil {
-				panic(err)
+				panic(errors.NewAssertionErrorWithWrappedErrf(err, "reading testdata/h.txt"))
 			}
 			k := strings.TrimSpace(string(s[8:]))
 			v := strings.TrimSpace(string(s[:8]))

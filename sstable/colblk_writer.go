@@ -164,7 +164,7 @@ func newColumnarWriter(
 		numBlockPropertyCollectors++
 	}
 	if numBlockPropertyCollectors > maxPropertyCollectors {
-		panic(errors.New("pebble: too many block property collectors"))
+		panic(errors.AssertionFailedf("pebble: too many block property collectors"))
 	}
 	w.blockPropCollectors = make([]BlockPropertyCollector, 0, numBlockPropertyCollectors)
 	for _, constructFn := range o.BlockPropertyCollectors {
@@ -331,7 +331,7 @@ func (w *RawColumnWriter) EncodeSpan(span keyspan.Span) error {
 			case base.InternalKeyKindRangeKeyUnset:
 				w.props.NumRangeKeyUnsets++
 			default:
-				panic(errors.Errorf("pebble: invalid range key type: %s", k.Kind()))
+				panic(errors.AssertionFailedf("pebble: invalid range key type: %s", k.Kind()))
 			}
 		}
 		for i := range w.blockPropCollectors {
@@ -852,7 +852,7 @@ func (w *RawColumnWriter) enqueueDataBlock(
 			w.validator.Set(v)
 		}
 		if err := v.Validate(serializedBlock, w.comparer, w.opts.KeySchema); err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "writer produced an invalid data block"))
 		}
 	}
 

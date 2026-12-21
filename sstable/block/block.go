@@ -129,7 +129,7 @@ func (t ChecksumType) String() string {
 	case ChecksumTypeXXHash64:
 		return "xxhash64"
 	default:
-		panic(errors.Newf("sstable: unknown checksum type: %d", t))
+		panic(errors.AssertionFailedf("sstable: unknown checksum type: %d", t))
 	}
 }
 
@@ -162,7 +162,7 @@ func (c *Checksummer) Checksum(block []byte, blockType byte) (checksum uint32) {
 		_, _ = c.xxHasher.Write(c.blockTypeBuf[:])
 		checksum = uint32(c.xxHasher.Sum64())
 	default:
-		panic(errors.Newf("unsupported checksum type: %d", c.Type))
+		panic(errors.AssertionFailedf("unsupported checksum type: %d", c.Type))
 	}
 	return checksum
 }
