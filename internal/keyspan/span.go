@@ -329,14 +329,13 @@ func (s *Span) VisibleAt(snapshot base.SeqNum) bool {
 		// Only visible batch keys are included when an Iterator's batch spans
 		// are fragmented. They must always be visible.
 		return true
-	} else {
-		// Otherwise we check the last key. Since keys are ordered decreasing in
-		// sequence number, the last key has the lowest sequence number of any
-		// of the span's keys. If any of the keys are visible, the last key must
-		// be visible. Or put differently: if the last key is not visible, then
-		// no key is visible.
-		return s.Keys[len(s.Keys)-1].SeqNum() < snapshot
 	}
+	// Otherwise we check the last key. Since keys are ordered decreasing in
+	// sequence number, the last key has the lowest sequence number of any
+	// of the span's keys. If any of the keys are visible, the last key must
+	// be visible. Or put differently: if the last key is not visible, then
+	// no key is visible.
+	return s.Keys[len(s.Keys)-1].SeqNum() < snapshot
 }
 
 // Clone clones the span, creating copies of all contained slices. Clone is

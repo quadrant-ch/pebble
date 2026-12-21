@@ -916,15 +916,13 @@ func (l *levelIter) internalNext(shouldReturnMeta bool) (kv *base.InternalKV, kv
 		if l.lower != nil {
 			if shouldReturnMeta {
 				return l.SeekGEWithMeta(l.lower, base.SeekGEFlagsNone)
-			} else {
-				return l.SeekGE(l.lower, base.SeekGEFlagsNone), base.KVMeta{}
 			}
+			return l.SeekGE(l.lower, base.SeekGEFlagsNone), base.KVMeta{}
 		}
 		if shouldReturnMeta {
 			return l.FirstWithMeta()
-		} else {
-			return l.First(), base.KVMeta{}
 		}
+		return l.First(), base.KVMeta{}
 	}
 	if l.err != nil || l.iter == nil {
 		return nil, base.KVMeta{}

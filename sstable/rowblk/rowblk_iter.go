@@ -2031,21 +2031,31 @@ func (i *RawIter) All() iter.Seq2[[]byte, []byte] {
 }
 
 func decodeVarint(ptr unsafe.Pointer) (uint32, unsafe.Pointer) {
-	if a := *((*uint8)(ptr)); a < 128 {
-		return uint32(a),
+	b0 := *((*uint8)(ptr))
+	if b0 < 128 {
+		return uint32(b0),
 			unsafe.Add(ptr, 1)
-	} else if a, b := a&0x7f, *((*uint8)(unsafe.Add(ptr, 1))); b < 128 {
-		return uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 2)
-	} else if b, c := b&0x7f, *((*uint8)(unsafe.Add(ptr, 2))); c < 128 {
-		return uint32(c)<<14 | uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 3)
-	} else if c, d := c&0x7f, *((*uint8)(unsafe.Add(ptr, 3))); d < 128 {
-		return uint32(d)<<21 | uint32(c)<<14 | uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 4)
-	} else {
-		d, e := d&0x7f, *((*uint8)(unsafe.Add(ptr, 4)))
-		return uint32(e)<<28 | uint32(d)<<21 | uint32(c)<<14 | uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 5)
 	}
+	b0 &= 0x7f
+	b1 := *((*uint8)(unsafe.Add(ptr, 1)))
+	if b1 < 128 {
+		return uint32(b1)<<7 | uint32(b0),
+			unsafe.Add(ptr, 2)
+	}
+	b1 &= 0x7f
+	b2 := *((*uint8)(unsafe.Add(ptr, 2)))
+	if b2 < 128 {
+		return uint32(b2)<<14 | uint32(b1)<<7 | uint32(b0),
+			unsafe.Add(ptr, 3)
+	}
+	b2 &= 0x7f
+	b3 := *((*uint8)(unsafe.Add(ptr, 3)))
+	if b3 < 128 {
+		return uint32(b3)<<21 | uint32(b2)<<14 | uint32(b1)<<7 | uint32(b0),
+			unsafe.Add(ptr, 4)
+	}
+	b3 &= 0x7f
+	b4 := *((*uint8)(unsafe.Add(ptr, 4)))
+	return uint32(b4)<<28 | uint32(b3)<<21 | uint32(b2)<<14 | uint32(b1)<<7 | uint32(b0),
+		unsafe.Add(ptr, 5)
 }

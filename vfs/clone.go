@@ -109,9 +109,8 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 			return false, nil
 		} else if err != nil {
 			return false, err
-		} else {
-			return true, nil
 		}
+		return true, nil
 	}
 
 	data, err := io.ReadAll(srcFile)

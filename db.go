@@ -1450,23 +1450,22 @@ func (i *Iterator) constructPointIter(
 		if i.batch.batch.index == nil {
 			// This isn't an indexed batch. We shouldn't have gotten this far.
 			panic(errors.AssertionFailedf("creating an iterator over an unindexed batch"))
-		} else {
-			i.batch.batch.initInternalIter(&i.opts, &i.batch.pointIter)
-			i.batch.batch.initRangeDelIter(&i.opts, &i.batch.rangeDelIter, i.batch.batchSeqNum)
-			// Only include the batch's rangedel iterator if it's non-empty.
-			// This requires some subtle logic in the case a rangedel is later
-			// written to the batch and the view of the batch is refreshed
-			// during a call to SetOptions—in this case, we need to reconstruct
-			// the point iterator to add the batch rangedel iterator.
-			var rangeDelIter keyspan.FragmentIterator
-			if i.batch.rangeDelIter.Count() > 0 {
-				rangeDelIter = &i.batch.rangeDelIter
-			}
-			mlevels = append(mlevels, mergingIterLevel{
-				iter:         &i.batch.pointIter,
-				rangeDelIter: rangeDelIter,
-			})
 		}
+		i.batch.batch.initInternalIter(&i.opts, &i.batch.pointIter)
+		i.batch.batch.initRangeDelIter(&i.opts, &i.batch.rangeDelIter, i.batch.batchSeqNum)
+		// Only include the batch's rangedel iterator if it's non-empty.
+		// This requires some subtle logic in the case a rangedel is later
+		// written to the batch and the view of the batch is refreshed
+		// during a call to SetOptions—in this case, we need to reconstruct
+		// the point iterator to add the batch rangedel iterator.
+		var rangeDelIter keyspan.FragmentIterator
+		if i.batch.rangeDelIter.Count() > 0 {
+			rangeDelIter = &i.batch.rangeDelIter
+		}
+		mlevels = append(mlevels, mergingIterLevel{
+			iter:         &i.batch.pointIter,
+			rangeDelIter: rangeDelIter,
+		})
 	}
 
 	if !i.batchOnlyIter {

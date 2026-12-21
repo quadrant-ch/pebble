@@ -28,11 +28,10 @@ func TestMergingIterHeap(t *testing.T) {
 			randStr(key, rng)
 			if _, ok := generatedKeys[string(key)]; ok {
 				continue
-			} else {
-				generatedKeys[string(key)] = struct{}{}
-				t.Logf("generated key: %s", string(key))
-				return key
 			}
+			generatedKeys[string(key)] = struct{}{}
+			t.Logf("generated key: %s", string(key))
+			return key
 		}
 	}
 	// Memtable + 5 populated levels = 6 is the baseline. All levels populated +
@@ -123,10 +122,9 @@ func TestMergingIterHeapInit(t *testing.T) {
 			randStr(key, rng)
 			if _, ok := generatedKeys[string(key)]; ok {
 				continue
-			} else {
-				generatedKeys[string(key)] = struct{}{}
-				return key
 			}
+			generatedKeys[string(key)] = struct{}{}
+			return key
 		}
 	}
 	for range 10000 {

@@ -867,13 +867,12 @@ func newFlush(
 			}
 			c.kind = compactionKindIngestedFlushable
 			return c, nil
-		} else {
-			// Make sure there's no ingestedFlushable after the first flushable
-			// in the list.
-			for _, f := range c.flush.flushables[1:] {
-				if _, ok := f.flushable.(*ingestedFlushable); ok {
-					panic(errors.AssertionFailedf("pebble: flushables shouldn't contain ingestedFlushable"))
-				}
+		}
+		// Make sure there's no ingestedFlushable after the first flushable
+		// in the list.
+		for _, f := range c.flush.flushables[1:] {
+			if _, ok := f.flushable.(*ingestedFlushable); ok {
+				panic(errors.AssertionFailedf("pebble: flushables shouldn't contain ingestedFlushable"))
 			}
 		}
 	}
@@ -1776,11 +1775,10 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 				inputs = len(f.files)
 				ingest = true
 				break
-			} else {
-				// There was some prefix of flushables which weren't of type
-				// ingestedFlushable. So, perform a flush for those.
-				break
 			}
+			// There was some prefix of flushables which weren't of type
+			// ingestedFlushable. So, perform a flush for those.
+			break
 		}
 		inputBytes += d.mu.mem.queue[n].inuseBytes()
 	}
@@ -2277,9 +2275,8 @@ func (d *DB) GetWaitingCompaction() (bool, WaitingCompaction) {
 			// return early.
 			d.mu.versions.pickedCompactionCache.setNotWaiting()
 			return false, WaitingCompaction{}
-		} else {
-			d.mu.versions.pickedCompactionCache.add(pc)
 		}
+		d.mu.versions.pickedCompactionCache.add(pc)
 	}
 	// INVARIANT: pc != nil and is in the cache.
 	return true, pc.WaitingCompaction()
@@ -3265,7 +3262,6 @@ func getDiskWriteCategoryForCompaction(opts *Options, kind compactionKind) vfs.D
 		return "pebble-memtable-flush"
 	} else if kind == compactionKindBlobFileRewrite {
 		return "pebble-blob-file-rewrite"
-	} else {
-		return "pebble-compaction"
 	}
+	return "pebble-compaction"
 }

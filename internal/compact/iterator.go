@@ -603,12 +603,11 @@ func (i *Iter) Next() *base.InternalKV {
 						panic(errors.AssertionFailedf("pebble: skipInStripe in last stripe found a new stripe within the same key"))
 					}
 					continue
-				} else {
-					// We're not at the last snapshot stripe, so the tombstone
-					// can NOT yet be elided. Mark it as pinned, so that it's
-					// included in table statistics appropriately.
-					i.snapshotPinned = true
 				}
+				// We're not at the last snapshot stripe, so the tombstone
+				// can NOT yet be elided. Mark it as pinned, so that it's
+				// included in table statistics appropriately.
+				i.snapshotPinned = true
 			}
 
 			switch i.iterKV.Kind() {

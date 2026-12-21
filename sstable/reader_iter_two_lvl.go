@@ -905,9 +905,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 	if i.secondLevel.lower != nil {
 		if shouldReturnMeta {
 			return i.SeekGEWithMeta(i.secondLevel.lower, base.SeekGEFlagsNone)
-		} else {
-			return i.SeekGE(i.secondLevel.lower, base.SeekGEFlagsNone), base.KVMeta{}
 		}
+		return i.SeekGE(i.secondLevel.lower, base.SeekGEFlagsNone), base.KVMeta{}
 	}
 	i.secondLevel.exhaustedBounds = notExhausted
 	i.secondLevel.err = nil // clear cached iteration error.

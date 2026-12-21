@@ -1939,9 +1939,8 @@ func streamFilterBetweenGrep(start, end string) stream.Filter {
 				}
 				arg.Out <- s
 				continue
-			} else {
-				passedStart = startRegexp.MatchString(s)
 			}
+			passedStart = startRegexp.MatchString(s)
 		}
 		return nil
 	})

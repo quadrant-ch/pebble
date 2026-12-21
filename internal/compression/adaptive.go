@@ -83,9 +83,8 @@ func (ac *AdaptiveCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 		ac.estimator.NoSample(int64(len(src)))
 		if estimate < ac.reductionCutoff {
 			return ac.fast.Compress(dst, src)
-		} else {
-			return ac.slow.Compress(dst, src)
 		}
+		return ac.slow.Compress(dst, src)
 	}
 	bufFast, fastSetting := ac.fast.Compress(ac.buf[:0], src)
 	ac.buf = bufFast[:0]

@@ -685,10 +685,9 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 			randStr(records[i], rng)
 			if _, ok := recordsMap[string(records[i])]; ok {
 				continue
-			} else {
-				recordsMap[string(records[i])] = i
-				break
 			}
+			recordsMap[string(records[i])] = i
+			break
 		}
 	}
 	const numLogWriters = 4

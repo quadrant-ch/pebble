@@ -35,15 +35,14 @@ func (i *Iterator) constructRangeKeyIter() {
 		if i.batch.batch.index == nil {
 			// This isn't an indexed batch. We shouldn't have gotten this far.
 			panic(errors.AssertionFailedf("creating an iterator over an unindexed batch"))
-		} else {
-			// Only include the batch's range key iterator if it has any keys.
-			// NB: This can force reconstruction of the rangekey iterator stack
-			// in SetOptions if subsequently range keys are added. See
-			// SetOptions.
-			if i.batch.batch.countRangeKeys > 0 {
-				i.batch.batch.initRangeKeyIter(&i.opts, &i.batch.rangeKeyIter, i.batch.batchSeqNum)
-				i.rangeKey.iterConfig.AddLevel(&i.batch.rangeKeyIter)
-			}
+		}
+		// Only include the batch's range key iterator if it has any keys.
+		// NB: This can force reconstruction of the rangekey iterator stack
+		// in SetOptions if subsequently range keys are added. See
+		// SetOptions.
+		if i.batch.batch.countRangeKeys > 0 {
+			i.batch.batch.initRangeKeyIter(&i.opts, &i.batch.rangeKeyIter, i.batch.batchSeqNum)
+			i.rangeKey.iterConfig.AddLevel(&i.batch.rangeKeyIter)
 		}
 	}
 
