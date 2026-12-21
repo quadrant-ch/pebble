@@ -32,16 +32,18 @@ import (
 
 // randomizeForTesting randomizes some default options. Currently, it's
 // used for testing under a random format major version in some tests.
-func (o *Options) randomizeForTesting(t testing.TB) {
+func (o *Options) randomizeForTesting(tb testing.TB) {
+	tb.Helper()
+
 	if o.Logger == nil {
-		o.Logger = testutils.Logger{T: t}
+		o.Logger = testutils.Logger{T: tb}
 	}
 	if o.FormatMajorVersion == FormatDefault {
 		// Pick a random format major version from the range
 		// [FormatMinSupported, FormatNewest].
 		n := rand.IntN(int(internalFormatNewest - FormatMinSupported + 1))
 		o.FormatMajorVersion = FormatMinSupported + FormatMajorVersion(n)
-		t.Logf("Running %s with format major version %s", t.Name(), o.FormatMajorVersion.String())
+		tb.Logf("Running %s with format major version %s", tb.Name(), o.FormatMajorVersion.String())
 	}
 	// Randomize value separation if using a format major version that supports it.
 	if o.FormatMajorVersion >= FormatValueSeparation && o.ValueSeparationPolicy == nil {
@@ -76,8 +78,10 @@ func (o *Options) randomizeForTesting(t testing.TB) {
 	o.EnsureDefaults()
 }
 
-func testingRandomized(t testing.TB, o *Options) *Options {
-	o.randomizeForTesting(t)
+func testingRandomized(tb testing.TB, o *Options) *Options {
+	tb.Helper()
+
+	o.randomizeForTesting(tb)
 	return o
 }
 

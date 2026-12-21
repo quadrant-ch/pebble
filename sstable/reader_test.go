@@ -1904,6 +1904,8 @@ func buildTestTableWithProvider(
 func buildBenchmarkTable(
 	b *testing.B, options WriterOptions, confirmTwoLevelIndex bool, offset int, ch *cache.Handle,
 ) (*Reader, [][]byte) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 	if err != nil {
@@ -2255,6 +2257,8 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 	// v2 sstable is 115,178,070 bytes. v3 sstable is 107,181,105 bytes with
 	// 99,049,269 bytes in value blocks.
 	setupBench := func(b *testing.B, tableFormat TableFormat, ch *cache.Handle) *Reader {
+		b.Helper()
+
 		mem := vfs.NewMem()
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
@@ -2418,6 +2422,8 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 		keyBuf[i] = 'A' + byte(i)
 	}
 	setupBench := func(b *testing.B, ch *cache.Handle, versCount int) (r *Reader, succKeys [][]byte) {
+		b.Helper()
+
 		mem := vfs.NewMem()
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
@@ -2584,6 +2590,8 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 	expectedKeyCount := keys.Count()
 	keyBuf := make([]byte, keyLen)
 	setupBench := func(b *testing.B, tableFormat TableFormat, ch *cache.Handle) *Reader {
+		b.Helper()
+
 		mem := vfs.NewMem()
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)

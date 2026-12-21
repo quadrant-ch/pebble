@@ -610,6 +610,8 @@ func BenchmarkRangeDelIterate(b *testing.B) {
 }
 
 func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompact bool) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	cache := NewCache(128 << 20) // 128 MB.
 	defer cache.Unref()

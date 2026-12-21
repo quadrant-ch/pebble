@@ -2534,6 +2534,8 @@ func BenchmarkDelete(b *testing.B) {
 	val := bytes.Repeat([]byte("x"), 10)
 
 	benchmark := func(b *testing.B, useSingleDelete bool) {
+		b.Helper()
+
 		d, err := Open(
 			"",
 			&Options{

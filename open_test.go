@@ -359,7 +359,9 @@ func TestOpenRecovery(t *testing.T) {
 		}
 	}
 	defer closeDB()
-	datadriven.RunTestAny(t, "testdata/open_recovery", func(t testing.TB, td *datadriven.TestData) string {
+	datadriven.RunTestAny(t, "testdata/open_recovery", func(tb testing.TB, td *datadriven.TestData) string {
+		tb.Helper()
+
 		switch td.Cmd {
 		case "batch":
 			writeBatch := newBatch(d)
@@ -382,7 +384,7 @@ func TestOpenRecovery(t *testing.T) {
 		case "reopen":
 			closeDB()
 			var err error
-			require.NoError(t, parseDBOptionsArgs(opts, td.CmdArgs))
+			require.NoError(tb, parseDBOptionsArgs(opts, td.CmdArgs))
 			d, err = Open("", opts)
 			if err != nil {
 				return err.Error()
@@ -2265,7 +2267,7 @@ func TestWALCorruptionBitFlip(t *testing.T) {
 	})
 	require.True(t, errors.Is(err, ErrCorruption))
 
-	checkBitFlipErr := func(err error, t *testing.T) bool {
+	checkBitFlipErr := func(t *testing.T, err error) bool {
 		if err != nil {
 			details := errors.GetAllSafeDetails(err)
 			re := regexp.MustCompile(`bit flip found.+byte index \d+\. got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
@@ -2278,7 +2280,7 @@ func TestWALCorruptionBitFlip(t *testing.T) {
 		}
 		return false
 	}
-	checkBitFlipErr(err, t)
+	checkBitFlipErr(t, err)
 }
 
 // TestCrashDuringOpenRandomized is a randomized test that simulates a hard crash

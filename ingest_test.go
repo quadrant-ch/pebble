@@ -3965,6 +3965,8 @@ func BenchmarkManySSTables(b *testing.B) {
 }
 
 func runBenchmarkManySSTablesIngest(b *testing.B, d *DB, fs vfs.FS, count int) {
+	b.Helper()
+
 	b.ResetTimer()
 	for i := range b.N {
 		n := fmt.Sprintf("%07d", count+i)
@@ -3978,6 +3980,8 @@ func runBenchmarkManySSTablesIngest(b *testing.B, d *DB, fs vfs.FS, count int) {
 }
 
 func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB, count int) {
+	b.Helper()
+
 	// This benchmark is pretty contrived, but it's not easy to write a
 	// microbenchmark for this in a more natural way. L6 has many files, and
 	// L5 has 1 file spanning the entire breadth of L5.

@@ -1396,6 +1396,8 @@ func BenchmarkWriterWithVersions(b *testing.B) {
 }
 
 func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format TableFormat) {
+	b.Helper()
+
 	compressions := []*block.CompressionProfile{
 		block.NoCompression,
 		block.SnappyCompression,

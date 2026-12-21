@@ -526,6 +526,8 @@ func TestLevelIterSeek(t *testing.T) {
 func buildLevelIterTables(
 	b *testing.B, blockSize, restartInterval, count int,
 ) ([]*sstable.Reader, manifest.LevelSlice, [][]byte, func()) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	files := make([]vfs.File, count)
 	for i := range files {

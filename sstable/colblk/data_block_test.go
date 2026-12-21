@@ -183,6 +183,8 @@ func BenchmarkDataBlockWriter(b *testing.B) {
 }
 
 func benchmarkDataBlockWriter(b *testing.B, prefixSize, valueSize int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))

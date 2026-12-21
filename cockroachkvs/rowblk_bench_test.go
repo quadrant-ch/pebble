@@ -29,6 +29,8 @@ func BenchmarkCockroachDataRowBlockWriter(b *testing.B) {
 }
 
 func benchmarkCockroachDataRowBlockWriter(b *testing.B, keyConfig KeyGenConfig, valueLen int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -70,6 +72,8 @@ func BenchmarkCockroachDataRowBlockIter(b *testing.B) {
 }
 
 func benchmarkCockroachDataRowBlockIter(b *testing.B, keyConfig KeyGenConfig, valueLen int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))

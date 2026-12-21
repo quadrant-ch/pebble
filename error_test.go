@@ -88,7 +88,7 @@ func (f corruptFile) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
-func expectLSM(expected string, d *DB, t *testing.T) {
+func expectLSM(t *testing.T, d *DB, expected string) {
 	t.Helper()
 	expected = strings.TrimSpace(expected)
 	d.mu.Lock()
@@ -214,12 +214,12 @@ func TestRequireReadError(t *testing.T) {
 		require.NoError(t, d.DeleteRange(key1, key2, nil))
 		require.NoError(t, d.Set(key1, value, nil))
 		require.NoError(t, d.Flush())
-		expectLSM(`
+		expectLSM(t, d, `
 L0.0:
   000007:[a1#13,SET-a2#inf,RANGEDEL]
 L6:
   000005:[a1#10,SET-a2#11,SET]
-`, d, t)
+`)
 
 		// Now perform foreground ops with error injection enabled.
 		ii.Store(index)
@@ -309,12 +309,12 @@ func TestCorruptReadError(t *testing.T) {
 		require.NoError(t, d.DeleteRange(key1, key2, nil))
 		require.NoError(t, d.Set(key1, value, nil))
 		require.NoError(t, d.Flush())
-		expectLSM(`
+		expectLSM(t, d, `
 L0.0:
   000007:[a1#13,SET-a2#inf,RANGEDEL]
 L6:
   000005:[a1#10,SET-a2#11,SET]
-`, d, t)
+`)
 
 		// Now perform foreground ops with corruption injection enabled.
 		fs.index.Store(index)

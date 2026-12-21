@@ -193,6 +193,8 @@ type buildSeparatedValuesDBOpts struct {
 func buildSeparatedValuesDB(
 	tb testing.TB, opts buildSeparatedValuesDBOpts,
 ) (db *pebble.DB, keys [][]byte) {
+	tb.Helper()
+
 	o := &pebble.Options{
 		Comparer:                &cockroachkvs.Comparer,
 		BlockPropertyCollectors: cockroachkvs.BlockPropertyCollectors,

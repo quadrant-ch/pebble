@@ -322,18 +322,20 @@ func (mockBlobValueFetcher) FetchHandle(
 // decodeBlobReference decodes a blob reference from a debug string. It expects
 // a value of the form: blobref(<filenum>, blk<blocknum>, <offset>, <valLen>).
 // For example: blobref(000124, blk255, 10, 9235).
-func decodeBlobReference(t testing.TB, ref string) base.InternalValue {
+func decodeBlobReference(tb testing.TB, ref string) base.InternalValue {
+	tb.Helper()
+
 	fields := strings.FieldsFunc(strings.TrimSuffix(strings.TrimPrefix(ref, "blobref("), ")"),
 		func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
-	require.Len(t, fields, 4)
+	require.Len(tb, fields, 4)
 	fileNum, err := strconv.ParseUint(fields[0], 10, 64)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	blockNum, err := strconv.ParseUint(strings.TrimPrefix(fields[1], "blk"), 10, 32)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	off, err := strconv.ParseUint(fields[2], 10, 32)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	valLen, err := strconv.ParseUint(fields[3], 10, 32)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 
 	// TODO(jackson): Support short (and long, when introduced) attributes.
 	return base.MakeLazyValue(base.LazyValue{

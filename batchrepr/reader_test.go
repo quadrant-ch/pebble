@@ -55,7 +55,9 @@ func TestReader(t *testing.T) {
 	})
 }
 
-func readRepr(t testing.TB, str string) []byte {
+func readRepr(tb testing.TB, str string) []byte {
+	tb.Helper()
+
 	var reprBuf bytes.Buffer
 	for l := range crstrings.LinesSeq(str) {
 		// Remove any trailing comments behind #.
@@ -71,7 +73,7 @@ func readRepr(t testing.TB, str string) []byte {
 		}, l)
 		b, err := hex.DecodeString(l)
 		if err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 		reprBuf.Write(b)
 	}

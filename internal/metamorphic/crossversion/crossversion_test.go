@@ -372,7 +372,9 @@ func (d *dirsToSave) add(path string, name string) {
 	d.dirs = append(d.dirs, dirToSave{path: path, name: name})
 }
 
-func saveDirs(t testing.TB, d dirsToSave) {
+func saveDirs(tb testing.TB, d dirsToSave) {
+	tb.Helper()
+
 	if len(d.dirs) == 0 {
 		return
 	}
@@ -381,27 +383,29 @@ func saveDirs(t testing.TB, d dirsToSave) {
 		var err error
 		outDir, err = os.Getwd()
 		if err != nil {
-			t.Errorf("failed to determine current working directory: %s", err)
+			tb.Errorf("failed to determine current working directory: %s", err)
 			return
 		}
 	}
-	t.Logf("Saving artifacts:")
+	tb.Logf("Saving artifacts:")
 	for _, dir := range d.dirs {
 		dst := filepath.Join(outDir, dir.name)
-		t.Logf("  %s", dir.name)
-		t.Logf("    src: %s", dir.path)
-		t.Logf("    dst: %s", dst)
+		tb.Logf("  %s", dir.name)
+		tb.Logf("    src: %s", dir.path)
+		tb.Logf("    dst: %s", dst)
 		_, err := vfs.Clone(vfs.Default, vfs.Default, dir.path, dst, vfs.CloneTryLink)
 		if err != nil {
-			t.Error(err)
+			tb.Error(err)
 		}
 	}
 }
 
-func fatalf(t testing.TB, fatalOnce *sync.Once, dirs dirsToSave, msg string, args ...any) {
+func fatalf(tb testing.TB, fatalOnce *sync.Once, dirs dirsToSave, msg string, args ...any) {
+	tb.Helper()
+
 	fatalOnce.Do(func() {
-		saveDirs(t, dirs)
-		t.Fatalf(msg, args...)
+		saveDirs(tb, dirs)
+		tb.Fatalf(msg, args...)
 	})
 }
 
@@ -501,10 +505,12 @@ func (f *pebbleVersions) Set(value string) error {
 	return nil
 }
 
-func getDirs(t testing.TB, dir string) (names []string) {
+func getDirs(tb testing.TB, dir string) (names []string) {
+	tb.Helper()
+
 	dirents, err := os.ReadDir(dir)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	for _, dirent := range dirents {
 		if dirent.IsDir() {
@@ -514,11 +520,13 @@ func getDirs(t testing.TB, dir string) (names []string) {
 	return names
 }
 
-func getRunDir(t testing.TB, dir string) string {
+func getRunDir(tb testing.TB, dir string) string {
+	tb.Helper()
+
 	metaDir := filepath.Join(dir, "_meta")
-	dirs := getDirs(t, metaDir)
+	dirs := getDirs(tb, metaDir)
 	if len(dirs) != 1 {
-		t.Fatalf("expected 1 directory, found %d", len(dirs))
+		tb.Fatalf("expected 1 directory, found %d", len(dirs))
 	}
 	return filepath.Join(metaDir, dirs[0])
 }

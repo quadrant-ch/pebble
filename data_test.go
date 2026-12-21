@@ -49,14 +49,16 @@ import (
 	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
-func runGetCmd(t testing.TB, td *datadriven.TestData, d *DB) string {
+func runGetCmd(tb testing.TB, td *datadriven.TestData, d *DB) string {
+	tb.Helper()
+
 	snap := Snapshot{
 		db:     d,
 		seqNum: base.SeqNumMax,
 	}
 	if td.HasArg("seq") {
 		var n uint64
-		td.ScanArgs(t, "seq", &n)
+		td.ScanArgs(tb, "seq", &n)
 		snap.seqNum = base.SeqNum(n)
 	}
 
@@ -67,7 +69,7 @@ func runGetCmd(t testing.TB, td *datadriven.TestData, d *DB) string {
 			fmt.Fprintf(&buf, "%s: %s\n", data, err)
 		} else {
 			fmt.Fprintf(&buf, "%s:%s\n", data, v)
-			require.NoError(t, closer.Close())
+			require.NoError(tb, closer.Close())
 		}
 	}
 	return buf.String()
@@ -1586,13 +1588,15 @@ func runIngestCmd(td *datadriven.TestData, d *DB) error {
 }
 
 func runIngestExternalCmd(
-	t testing.TB, td *datadriven.TestData, d *DB, st remote.Storage, locator string,
+	tb testing.TB, td *datadriven.TestData, d *DB, st remote.Storage, locator string,
 ) error {
+	tb.Helper()
+
 	var external []ExternalFile
 	for line := range crstrings.LinesSeq(td.Input) {
 		usageErr := func(info any) {
-			t.Helper()
-			td.Fatalf(t, "error parsing %q: %v; "+
+			tb.Helper()
+			td.Fatalf(tb, "error parsing %q: %v; "+
 				"usage: obj bounds=(smallest,largest) [size=x] [synthetic-prefix=prefix] [synthetic-suffix=suffix] [no-point-keys] [has-range-keys]",
 				line, info,
 			)
@@ -1633,7 +1637,7 @@ func runIngestExternalCmd(
 				ef.EndKeyIsInclusive = b
 			case "size":
 				nArgs(1)
-				arg.Scan(t, 0, &ef.Size)
+				arg.Scan(tb, 0, &ef.Size)
 
 			case "synthetic-prefix":
 				nArgs(1)

@@ -141,6 +141,8 @@ func BenchmarkKeyspanBlock_RangeDeletions(b *testing.B) {
 }
 
 func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, keySize int) {
+	b.Helper()
+
 	var w KeyspanBlockWriter
 	w.Init(bytes.Equal)
 	format := fmt.Sprintf("%%0%dd", keySize)

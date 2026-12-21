@@ -351,6 +351,8 @@ func TestMergingIterDataDriven(t *testing.T) {
 func buildMergingIterTables(
 	b *testing.B, ch *cache.Handle, blockSize, restartInterval, count int,
 ) ([]*sstable.Reader, [][]byte, func()) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	files := make([]vfs.File, count)
 	for i := range files {
@@ -573,6 +575,8 @@ func buildLevelsForMergingIterSeqSeek(
 	writeBloomFilters bool,
 	forceTwoLevelIndex bool,
 ) (readers [][]*sstable.Reader, levelSlices []manifest.LevelSlice, keys [][]byte) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	if writeRangeTombstoneToLowestLevel && levelCount != 1 {
 		panic("expect to write only 1 level")

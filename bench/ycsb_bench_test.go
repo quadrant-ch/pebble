@@ -82,6 +82,8 @@ func defaultYCSBFixtureDir() string {
 func ensureYCSBFixture(
 	b *testing.B, fixtureDir string, valueSize, initialKeys int, cacheBytes int64,
 ) error {
+	b.Helper()
+
 	marker := fixtureDir + ".ready"
 	if _, err := os.Stat(marker); err == nil {
 		b.Logf("reusing YCSB fixture at %s", fixtureDir)
@@ -135,6 +137,8 @@ func ensureYCSBFixture(
 // runYCSBWorkload checkpoints the fixture into b.TempDir(), opens the
 // checkpoint, and runs the requested workload for b.N operations.
 func runYCSBWorkload(b *testing.B, fixtureDir, workload string, valueSize, initialKeys int) {
+	b.Helper()
+
 	common := &CommonConfig{
 		CacheSize:   4 << 30,
 		Concurrency: 256,

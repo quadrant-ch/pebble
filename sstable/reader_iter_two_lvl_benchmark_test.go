@@ -22,6 +22,8 @@ import (
 
 // setupTwoLevelBenchmarkData creates test data designed for two-level indexes.
 func setupTwoLevelBenchmarkData(b *testing.B, blockSize int) (*Reader, [][]byte) {
+	b.Helper()
+
 	// Generate a large dataset to ensure two-level index creation
 	// Using smaller block size to force more blocks and two-level index.
 	numKeys := 50000
@@ -163,6 +165,8 @@ func BenchmarkTwoLevelIteratorSeekGE(b *testing.B) {
 
 // setupBloomFilterData creates test data with bloom filter.
 func setupBloomFilterData(b *testing.B) (*Reader, []string) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	f, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 	require.NoError(b, err)

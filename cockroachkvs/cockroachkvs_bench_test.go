@@ -114,6 +114,8 @@ func benchmarkRandSeekInSST(
 	valueLen int,
 	writerOpts sstable.WriterOptions,
 ) {
+	b.Helper()
+
 	keys, values := RandomKVs(rng, numKeys, keyCfg, valueLen)
 	obj := &objstorage.MemObj{}
 	w := sstable.NewWriter(obj, writerOpts)
@@ -191,6 +193,8 @@ func BenchmarkCockroachDataColBlockWriter(b *testing.B) {
 }
 
 func benchmarkCockroachDataColBlockWriter(b *testing.B, keyConfig KeyGenConfig, valueLen int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -315,6 +319,8 @@ func (cfg benchConfig) String() string {
 func benchmarkCockroachDataColBlockIter(
 	b *testing.B, cfg benchConfig, transforms blockiter.Transforms,
 ) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))

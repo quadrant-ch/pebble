@@ -105,6 +105,8 @@ func encodeRandUints(rng *rand.Rand, rows int, intRange intRange) []byte {
 }
 
 func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRange) {
+	b.Helper()
+
 	b.Run(intRange.ExpectedEncoding.String(), func(b *testing.B) {
 		buf := encodeRandUints(rng, rows, intRange)
 		s, _ := DecodeUnsafeUints(buf, 0, uint32(rows))
@@ -138,6 +140,8 @@ func BenchmarkUnsafeUintOffsets(b *testing.B) {
 }
 
 func benchmarkUnsafeOffsets(b *testing.B, rng *rand.Rand, rows int, intRange intRange) {
+	b.Helper()
+
 	b.Run(intRange.ExpectedEncoding.String(), func(b *testing.B) {
 		buf := encodeRandUints(rng, rows, intRange)
 		s, _ := DecodeUnsafeOffsets(buf, 0, uint32(rows))

@@ -474,6 +474,8 @@ func TestMemTable(t *testing.T) {
 }
 
 func buildMemTable(b *testing.B) (*memTable, [][]byte) {
+	b.Helper()
+
 	m := newMemTable(memTableOptions{})
 	var keys [][]byte
 	var ikey InternalKey

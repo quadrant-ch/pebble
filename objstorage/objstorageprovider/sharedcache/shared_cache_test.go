@@ -219,8 +219,10 @@ func TestSharedCacheRandomized(t *testing.T) {
 // parseBytesArg parses an optional argument that specifies a byte size; if the
 // argument is not specified the default value is used. K/M/G suffixes are
 // supported.
-func parseBytesArg(t testing.TB, d *datadriven.TestData, argName string, defaultValue int) int {
-	res, ok := tryParseBytesArg(t, d, argName)
+func parseBytesArg(tb testing.TB, d *datadriven.TestData, argName string, defaultValue int) int {
+	tb.Helper()
+
+	res, ok := tryParseBytesArg(tb, d, argName)
 	if !ok {
 		return defaultValue
 	}
@@ -229,21 +231,25 @@ func parseBytesArg(t testing.TB, d *datadriven.TestData, argName string, default
 
 // parseBytesArg parses a mandatory argument that specifies a byte size; K/M/G
 // suffixes are supported.
-func mustParseBytesArg(t testing.TB, d *datadriven.TestData, argName string) int {
-	res, ok := tryParseBytesArg(t, d, argName)
+func mustParseBytesArg(tb testing.TB, d *datadriven.TestData, argName string) int {
+	tb.Helper()
+
+	res, ok := tryParseBytesArg(tb, d, argName)
 	if !ok {
-		t.Fatalf("argument '%s' missing", argName)
+		tb.Fatalf("argument '%s' missing", argName)
 	}
 	return res
 }
 
-func tryParseBytesArg(t testing.TB, d *datadriven.TestData, argName string) (val int, ok bool) {
+func tryParseBytesArg(tb testing.TB, d *datadriven.TestData, argName string) (val int, ok bool) {
+	tb.Helper()
+
 	arg, ok := d.Arg(argName)
 	if !ok {
 		return 0, false
 	}
 	if len(arg.Vals) != 1 {
-		t.Fatalf("expected 1 value for '%s'", argName)
+		tb.Fatalf("expected 1 value for '%s'", argName)
 	}
 	v := arg.Vals[0]
 	factor := 1
@@ -260,7 +266,7 @@ func tryParseBytesArg(t testing.TB, d *datadriven.TestData, argName string) (val
 	}
 	res, err := strconv.Atoi(v)
 	if err != nil {
-		t.Fatalf("could not parse value '%s' for '%s'", arg.Vals[0], argName)
+		tb.Fatalf("could not parse value '%s' for '%s'", arg.Vals[0], argName)
 	}
 
 	return res * factor, true

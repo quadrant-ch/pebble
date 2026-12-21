@@ -185,8 +185,10 @@ func TestRewriteSuffixProps(t *testing.T) {
 }
 
 func makeTestkeySSTable(
-	t testing.TB, writerOpts WriterOptions, suffix []byte, keys int, rangeKeys int,
+	tb testing.TB, writerOpts WriterOptions, suffix []byte, keys int, rangeKeys int,
 ) []byte {
+	tb.Helper()
+
 	alphabet := testkeys.Alpha(8)
 
 	const sharedPrefix = `sharedprefixamongallkeys`
@@ -203,7 +205,7 @@ func makeTestkeySSTable(
 		err := w.Raw().Add(
 			base.MakeInternalKey(key, 0, InternalKeyKindSet), key, false, base.KVMeta{})
 		if err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 	}
 	for i := range rangeKeys {
@@ -214,11 +216,11 @@ func makeTestkeySSTable(
 		n = testkeys.WriteKey(endKeyBuf[len(sharedPrefix):], alphabet, uint64(i+1))
 		endKey := endKeyBuf[:len(sharedPrefix)+n]
 		if err := w.RangeKeySet(key, endKey, suffix, key); err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 	}
 	if err := w.Close(); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 
 	return f.Data()

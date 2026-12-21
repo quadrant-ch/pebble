@@ -268,6 +268,8 @@ func BenchmarkValueFetcherRetrieve(b *testing.B) {
 }
 
 func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64) {
+	b.Helper()
+
 	ctx := context.Background()
 	opts := FileWriterOptions{}
 	obj := &objstorage.MemObj{}
@@ -327,6 +329,8 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 func makeMockReaderProvider(
 	tb testing.TB, obj objstorage.Readable, cacheSize int64, handles []Handle,
 ) *mockReaderProvider {
+	tb.Helper()
+
 	ctx := context.Background()
 	rp := &mockReaderProvider{readers: map[base.DiskFileNum]*FileReader{}}
 	if cacheSize > 0 {

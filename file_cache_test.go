@@ -180,6 +180,8 @@ type fileCacheTest struct {
 func newFileCacheTest(
 	tb testing.TB, blockCacheSize int64, fileCacheSize int, fileCacheNumShards int,
 ) *fileCacheTest {
+	tb.Helper()
+
 	blockCache := NewCache(blockCacheSize)
 	blockCacheHandle := blockCache.NewHandle()
 	fileCache := NewFileCache(fileCacheNumShards, fileCacheSize)

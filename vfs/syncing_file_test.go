@@ -201,6 +201,8 @@ func BenchmarkSyncWrite(b *testing.B) {
 	}
 
 	run := func(b *testing.B, wsize int, newFile func(string) File) {
+		b.Helper()
+
 		tmpf, err := os.CreateTemp(b.TempDir(), "pebble-db-syncing-file-")
 		if err != nil {
 			b.Fatal(err)

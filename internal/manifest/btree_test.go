@@ -39,6 +39,8 @@ func cmpKey(a, b InternalKey) int {
 // Invariant verification.
 
 // Verify asserts that the tree's structural invariants all hold.
+//
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) Verify(tt *testing.T) {
 	if t.Count() == 0 {
 		require.Nil(tt, t.root)
@@ -50,6 +52,7 @@ func (t *btree[M]) Verify(tt *testing.T) {
 	t.root.verifyInvariants()
 }
 
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) verifyLeafSameDepth(tt *testing.T) {
 	h := t.height()
 	t.root.verifyDepthEqualToHeight(tt, 1, h)
@@ -64,6 +67,7 @@ func (n *node[M]) verifyDepthEqualToHeight(t *testing.T, depth, height int) {
 	})
 }
 
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) verifyCountAllowed(tt *testing.T) {
 	t.root.verifyCountAllowed(tt, true)
 }
@@ -108,6 +112,7 @@ func (n *node[M]) verifyCountAllowed(t *testing.T, root bool) {
 	})
 }
 
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) isSorted(tt *testing.T) {
 	t.root.isSorted(tt, t.bcmp)
 }
@@ -683,6 +688,8 @@ func strReprs(items []*TableMetadata) []string {
 }
 
 func forBenchmarkSizes(b *testing.B, f func(b *testing.B, count int)) {
+	b.Helper()
+
 	for _, count := range []int{16, 128, 1024, 8192, 65536} {
 		b.Run(fmt.Sprintf("count=%d", count), func(b *testing.B) {
 			f(b, count)
@@ -693,6 +700,8 @@ func forBenchmarkSizes(b *testing.B, f func(b *testing.B, count int)) {
 // BenchmarkBTreeInsert measures btree insertion performance.
 func BenchmarkBTreeInsert(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP := perm(count)
 		b.ResetTimer()
 		for i := 0; i < b.N; {
@@ -714,6 +723,8 @@ func BenchmarkBTreeInsert(b *testing.B) {
 // BenchmarkBTreeDelete measures btree deletion performance.
 func BenchmarkBTreeDelete(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP, removeP := perm(count), perm(count)
 		b.ResetTimer()
 		for i := 0; i < b.N; {
@@ -743,6 +754,8 @@ func BenchmarkBTreeDelete(b *testing.B) {
 // BenchmarkBTreeDeleteInsert measures btree deletion and insertion performance.
 func BenchmarkBTreeDeleteInsert(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP := perm(count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
@@ -766,6 +779,8 @@ func BenchmarkBTreeDeleteInsert(b *testing.B) {
 // performance after the tree has been copy-on-write cloned once.
 func BenchmarkBTreeDeleteInsertCloneOnce(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP := perm(count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
@@ -792,6 +807,8 @@ func BenchmarkBTreeDeleteInsertCloneEachTime(b *testing.B) {
 	for _, release := range []bool{false, true} {
 		b.Run(fmt.Sprintf("release=%t", release), func(b *testing.B) {
 			forBenchmarkSizes(b, func(b *testing.B, count int) {
+				b.Helper()
+
 				insertP := perm(count)
 				var tr, trRelease btree[*TableMetadata]
 				tr.bcmp = cmp
@@ -834,6 +851,8 @@ func BenchmarkBTreeIter(b *testing.B) {
 func BenchmarkBTreeIterSeekGE(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, rand.Uint64()))
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		var keys []InternalKey
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
@@ -868,6 +887,8 @@ func BenchmarkBTreeIterSeekGE(b *testing.B) {
 func BenchmarkBTreeIterSeekLT(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		var keys []InternalKey
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp

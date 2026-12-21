@@ -262,6 +262,8 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 // PrefixBytes.
 func BenchmarkPrefixBytes(b *testing.B) {
 	runBenchmark := func(b *testing.B, alphaLen int) {
+		b.Helper()
+
 		seed := uint64(205295296)
 		rng := rand.New(rand.NewPCG(0, seed))
 		randInt := func(lo, hi int) int {

@@ -2166,6 +2166,8 @@ func (s *twoLevelBloomTombstoneState) close() {
 }
 
 func setupForTwoLevelBloomTombstone(b *testing.B, keyOffset int) twoLevelBloomTombstoneState {
+	b.Helper()
+
 	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
@@ -2994,6 +2996,8 @@ func BenchmarkIteratorScan(b *testing.B) {
 func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	setupBench := func(
 		b *testing.B, maxKeysPerLevel, versCount, readAmp int, enableValueBlocks bool) *DB {
+		b.Helper()
+
 		keyBuf := make([]byte, readAmp+testkeys.MaxSuffixLen)
 		opts := &Options{
 			FS:                 vfs.NewMem(),
@@ -3186,7 +3190,9 @@ func BenchmarkCombinedIteratorSeekPrefix(b *testing.B) {
 	}
 }
 
-func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
+func buildFragmentedRangeKey(tb testing.TB, seed uint64) (d *DB, keys [][]byte) {
+	tb.Helper()
+
 	rng := rand.New(rand.NewPCG(0, seed))
 	ks := testkeys.Alpha(2)
 	opts := &Options{
@@ -3201,7 +3207,7 @@ func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
 	}
 	var err error
 	d, err = Open("", opts)
-	require.NoError(b, err)
+	require.NoError(tb, err)
 
 	keys = make([][]byte, ks.Count())
 	for i := range ks.Count() {
@@ -3212,11 +3218,11 @@ func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
 		for j := range val {
 			val[j] = byte(rng.Uint32())
 		}
-		require.NoError(b, d.Set(keys[i], val[:], nil))
+		require.NoError(tb, d.Set(keys[i], val[:], nil))
 		if i < len(keys)-1 {
-			require.NoError(b, d.RangeKeySet(keys[i], keys[i+1], []byte("@5"), nil, nil))
+			require.NoError(tb, d.RangeKeySet(keys[i], keys[i+1], []byte("@5"), nil, nil))
 		}
-		require.NoError(b, d.Flush())
+		require.NoError(tb, d.Flush())
 	}
 
 	d.mu.Lock()
@@ -3225,7 +3231,7 @@ func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
 	}
 	v := d.mu.versions.currentVersion()
 	d.mu.Unlock()
-	require.GreaterOrEqualf(b, v.Levels[numLevels-1].Len(),
+	require.GreaterOrEqualf(tb, v.Levels[numLevels-1].Len(),
 		700, "expect many (≥700) L6 files but found %d", v.Levels[numLevels-1].Len())
 	return d, keys
 }
@@ -3372,22 +3378,26 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 }
 
 func withStateSetup(
-	t testing.TB, initial vfs.FS, opts *Options, setup func(testing.TB, *DB),
+	tb testing.TB, initial vfs.FS, opts *Options, setup func(testing.TB, *DB),
 ) vfs.FS {
+	tb.Helper()
+
 	ok, err := vfs.Clone(initial, opts.FS, "", "", vfs.CloneSync)
-	require.NoError(t, err)
-	require.True(t, ok)
+	require.NoError(tb, err)
+	require.True(tb, ok)
 	d, err := Open("", opts)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, d.Close()) }()
-	setup(t, d)
+	require.NoError(tb, err)
+	defer func() { require.NoError(tb, d.Close()) }()
+	setup(tb, d)
 	return opts.FS
 }
 
 func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 	const valSize = 256
-	return func(t testing.TB, d *DB) {
-		t.Logf("Populating keyspace with %d keys, each with %d-byte values", ks.Count(), valSize)
+	return func(tb testing.TB, d *DB) {
+		tb.Helper()
+
+		tb.Logf("Populating keyspace with %d keys, each with %d-byte values", ks.Count(), valSize)
 		// Parallelize population by divvying up the keyspace.
 		var grp errgroup.Group
 		loadKeyspaces := testkeys.Divvy(ks, 20)
@@ -3408,9 +3418,9 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 					}
 					if batch.Len() >= 10<<10 /* 10 kib */ {
 						count := batch.Count()
-						require.NoError(t, batch.Commit(NoSync))
+						require.NoError(tb, batch.Commit(NoSync))
 						if newTotal := progress.Add(uint64(count)); (newTotal / (ks.Count() / 100)) != (newTotal-uint64(count))/(ks.Count()/100) {
-							t.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
+							tb.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
 						}
 						batch = d.NewBatch()
 						if _, err := d.AsyncFlush(); err != nil {
@@ -3424,12 +3434,14 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 				return nil
 			})
 		}
-		require.NoError(t, grp.Wait())
+		require.NoError(tb, grp.Wait())
 	}
 }
 
 func deleteGapSetup(ks testkeys.Keyspace, gapLength int) func(testing.TB, *DB) {
-	return func(t testing.TB, d *DB) {
+	return func(tb testing.TB, d *DB) {
+		tb.Helper()
+
 		midpoint := ks.Count() / 2
 		gapStart := midpoint - uint64(gapLength/2)
 		gapEnd := midpoint + uint64(gapLength/2+(gapLength%2))
@@ -3439,28 +3451,30 @@ func deleteGapSetup(ks testkeys.Keyspace, gapLength int) func(testing.TB, *DB) {
 		for i := gapStart; i <= gapEnd; i++ {
 			n := testkeys.WriteKey(key, ks, i)
 			if err := batch.Delete(key[:n], nil); err != nil {
-				t.Fatal(err)
+				tb.Fatal(err)
 			}
 			if batch.Len() >= 10<<10 /* 10 kib */ {
 				if err := batch.Commit(NoSync); err != nil {
-					t.Fatal(err)
+					tb.Fatal(err)
 				}
 				batch = d.NewBatch()
 			}
 		}
 		if !batch.Empty() {
 			if err := batch.Commit(NoSync); err != nil {
-				t.Fatal(err)
+				tb.Fatal(err)
 			}
 		}
 		if err := d.Flush(); err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 		waitForCompactionsAndTableStats(d)
 	}
 }
 
 func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, valueSize int) {
+	b.Helper()
+
 	const queueCount = 8
 	// These should be large enough to assign a unique key to each item in the
 	// queue.
