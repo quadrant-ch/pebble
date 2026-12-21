@@ -735,6 +735,79 @@
       "rule": "PROD_PANIC",
       "path": "vfs/syncing_file.go",
       "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/block/block.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/block/compression.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/block_property_test_utils.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/colblk/uints.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/colblk/value_liveness_block.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/colblk_writer.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/compressionanalyzer/block_analyzer.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/test_fixtures.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/colblk/keyspan.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/rowblk_writer.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. newRowWriter re-raises a recovered panic after it stops the write queue, so no goroutine leaks."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/reader.go",
+      "symbol": "errCorruptIndexEntry",
+      "reason": "Invariants builds stop on a corrupt index entry so tests catch it; other builds return the error."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "sstable/reader.go",
+      "symbol": "NewReader",
+      "reason": "A table whose key schema is missing from the options is a configuration error that upstream stops on; returning it would change behaviour for callers."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "sstable/reader_iter.go",
+      "reason": "The uses of any are type-parameter constraints, sync.Pool.New signatures and finalizer arguments that the language and standard library fix."
+    },
+    {
+      "rule": "INIT_SIDE_EFFECT",
+      "path": "sstable/reader_iter.go",
+      "symbol": "init",
+      "reason": "The pool constructors refer to the pools, so package-level initializers would form an initialization cycle; init only assigns the pools."
     }
   ]
 }
