@@ -571,8 +571,8 @@ srcloop:
 
 	// We need to examine the trailing key history on dst.
 	consecutiveValues := srcValuesBeforeSingleDelete
-	for i := len(dst.history) - 1; i >= 0; i-- {
-		switch dst.history[i].opType {
+	for _, item := range slices.Backward(dst.history) {
+		switch item.opType {
 		case OpWriterSet, OpWriterMerge:
 			// A SET/MERGE may conflict if there's more than 1 consecutive
 			// SET/MERGEs.
@@ -585,7 +585,7 @@ srcloop:
 			return false
 
 		default:
-			panic(errors.AssertionFailedf("unexpected optype %d", dst.history[i].opType))
+			panic(errors.AssertionFailedf("unexpected optype %d", item.opType))
 		}
 	}
 	return false
@@ -867,9 +867,9 @@ func (h keyHistory) collapsed() keyHistory {
 		}
 	}
 	// Among point keys, the most recently written key wins.
-	for i := len(h) - 1; i >= 0; i-- {
-		if h[i].opType != OpWriterDeleteRange {
-			ret = append(ret, h[i])
+	for _, op := range slices.Backward(h) {
+		if op.opType != OpWriterDeleteRange {
+			ret = append(ret, op)
 			break
 		}
 	}
