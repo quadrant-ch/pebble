@@ -1983,7 +1983,7 @@ func (d *DB) Close() error {
 
 	// If the options include a closer to 'close' the filesystem, close it.
 	if d.opts.private.fsCloser != nil {
-		d.opts.private.fsCloser.Close()
+		err = firstError(err, d.opts.private.fsCloser.Close())
 	}
 
 	// Return an error if the user failed to close all open snapshots.
