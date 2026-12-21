@@ -44,7 +44,7 @@ func checkDirectImports(pass *analysis.Pass, file *ast.File) {
 	}
 
 	for _, imp := range file.Imports {
-		importPath := imp.Path.Value[1 : len(imp.Path.Value)-1] // Remove quotes
+		importPath := imp.Path.Value[1 : len(imp.Path.Value)-1] // Remove quotes.
 		if reason, forbidden := forbiddenPackages[importPath]; forbidden {
 			pass.Reportf(imp.Pos(), "forbidden import %q: %s", importPath, reason)
 		}
@@ -71,7 +71,7 @@ func checkTransitiveImports(pass *analysis.Pass) {
 		}
 		visited[pkg.PkgPath] = true
 
-		// Skip test packages
+		// Skip test packages.
 		if strings.HasSuffix(pkg.PkgPath, "_test") {
 			return
 		}
@@ -97,18 +97,20 @@ func checkTransitiveImports(pass *analysis.Pass) {
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	// Only check allowed top-level packages
+	// Only check allowed top-level packages.
 	if !packagesToCheck[pass.Pkg.Path()] {
+		//nolint:nilnil // Analyzers without facts return no result and no error.
 		return nil, nil
 	}
 
-	// Check direct imports
+	// Check direct imports.
 	for _, file := range pass.Files {
 		checkDirectImports(pass, file)
 	}
 
-	// Check transitive imports
+	// Check transitive imports.
 	checkTransitiveImports(pass)
 
+	//nolint:nilnil // Analyzers without facts return no result and no error.
 	return nil, nil
 }

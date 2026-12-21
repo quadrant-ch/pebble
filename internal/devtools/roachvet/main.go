@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Command roachvet runs the vet analyzers that the legacy lint test uses:
+// deferloop, errcheck, nocopy, returnerrcheck and the forbidden-imports check.
 package main
 
 import (
@@ -40,15 +42,17 @@ func initErrCheck() (cleanup func()) {
 		panic(err)
 	}
 	path := f.Name()
-	if _, err := f.Write([]byte(errcheckExcludes)); err != nil {
+	if _, err := f.WriteString(errcheckExcludes); err != nil {
 		panic(err)
 	}
 	if err := f.Close(); err != nil {
 		panic(err)
 	}
-	errcheck.Analyzer.Flags.Set("exclude", path)
+	if err := errcheck.Analyzer.Flags.Set("exclude", path); err != nil {
+		panic(err)
+	}
 	return func() {
-		os.Remove(path)
+		_ = os.Remove(path) // A leftover temporary file is harmless.
 	}
 }
 
