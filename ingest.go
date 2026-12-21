@@ -1132,11 +1132,11 @@ func ingestUpdateSeqNum(
 	// numbers to the shared sstables that will be ingested into the lower
 	// (larger numbered) levels first. This ensures sequence number shadowing is
 	// correct.
-	for i := len(loadResult.shared) - 1; i >= 0; i-- {
-		if i-1 >= 0 && loadResult.shared[i-1].shared.Level > loadResult.shared[i].shared.Level {
-			panic(errors.AssertionFailedf("shared files %s, %s out of order", loadResult.shared[i-1], loadResult.shared[i]))
+	for i, sst := range slices.Backward(loadResult.shared) {
+		if i-1 >= 0 && loadResult.shared[i-1].shared.Level > sst.shared.Level {
+			panic(errors.AssertionFailedf("shared files %s, %s out of order", loadResult.shared[i-1], sst))
 		}
-		if err := setSeqNumInMetadata(loadResult.shared[i].TableMetadata, seqNum, cmp, format); err != nil {
+		if err := setSeqNumInMetadata(sst.TableMetadata, seqNum, cmp, format); err != nil {
 			return err
 		}
 		seqNum++
@@ -1903,8 +1903,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 		// last element in the slice. We want to wait for the newest table that
 		// overlaps.
 
-		for i := len(d.mu.mem.queue) - 1; i >= 0; i-- {
-			m := d.mu.mem.queue[i]
+		for _, m := range slices.Backward(d.mu.mem.queue) {
 			m.computePossibleOverlaps(func(b bounded) shouldContinue {
 				// If this is the first table to overlap a flushable, save
 				// the flushable. This ingest must be ingested or flushed

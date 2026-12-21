@@ -6,6 +6,7 @@ package pebble
 
 import (
 	"context"
+	"slices"
 
 	"github.com/cockroachdb/errors"
 
@@ -49,8 +50,7 @@ func (i *Iterator) constructRangeKeyIter() {
 	if !i.batchOnlyIter {
 		// Next are the flushables: memtables and large batches.
 		if i.readState != nil {
-			for j := len(i.readState.memtables) - 1; j >= 0; j-- {
-				mem := i.readState.memtables[j]
+			for _, mem := range slices.Backward(i.readState.memtables) {
 				// We only need to read from memtables which contain sequence numbers older
 				// than seqNum.
 				if logSeqNum := mem.logSeqNum; logSeqNum >= i.seqNum {

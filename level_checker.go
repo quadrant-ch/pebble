@@ -357,8 +357,8 @@ func checkRangeTombstones(c *checkConfig) error {
 	var err error
 
 	memtables := c.readState.memtables
-	for i := len(memtables) - 1; i >= 0; i-- {
-		rangeDelIter := memtables[i].newRangeDelIter(nil)
+	for _, mem := range slices.Backward(memtables) {
+		rangeDelIter := mem.newRangeDelIter(nil)
 		if rangeDelIter == nil {
 			continue
 		}
@@ -578,8 +578,7 @@ func checkLevelsInternal(c *checkConfig) (err error) {
 	}()
 
 	memtables := c.readState.memtables
-	for i := len(memtables) - 1; i >= 0; i-- {
-		mem := memtables[i]
+	for _, mem := range slices.Backward(memtables) {
 		var mil simpleMergingIterLevel
 		// For ingestedFlushable, we need to pass the blob value fetcher to allow
 		// reading values from blob files.

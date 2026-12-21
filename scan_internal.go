@@ -1082,8 +1082,7 @@ func (i *scanInternalIterator) constructPointIter(
 	}
 
 	// Next are the memtables.
-	for j := len(memtables) - 1; j >= 0; j-- {
-		mem := memtables[j]
+	for j, mem := range slices.Backward(memtables) {
 		var iter internalIterator
 		// For ingested flushables, use newIterInternal to pass the blob
 		// value fetcher so that blob values can be read.
@@ -1210,8 +1209,7 @@ func (i *scanInternalIterator) constructRangeKeyIter() error {
 
 	// Next are the flushables: memtables and large batches.
 	if i.readState != nil {
-		for j := len(i.readState.memtables) - 1; j >= 0; j-- {
-			mem := i.readState.memtables[j]
+		for _, mem := range slices.Backward(i.readState.memtables) {
 			// We only need to read from memtables which contain sequence numbers older
 			// than seqNum.
 			if logSeqNum := mem.logSeqNum; logSeqNum >= i.seqNum {

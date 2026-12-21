@@ -1474,13 +1474,12 @@ func (i *Iterator) constructPointIter(
 
 	if !i.batchOnlyIter {
 		// Next are the memtables.
-		for j := len(memtables) - 1; j >= 0; j-- {
-			mem := memtables[j]
+		//nolint:contextcheck // Iterators over an ingested flushable take no context.
+		for _, mem := range slices.Backward(memtables) {
 			var iter internalIterator
 			// For ingested flushables, use newIterInternal to pass the blob
 			// value fetcher so that blob values can be read.
 			if fi, ok := mem.flushable.(*ingestedFlushable); ok {
-				//nolint:contextcheck // Iterators over an ingested flushable take no context.
 				iter = fi.newIterInternal(&i.opts, internalOpts)
 			} else {
 				iter = mem.newIter(&i.opts)

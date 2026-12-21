@@ -68,9 +68,9 @@ type lsmViewBuilder struct {
 func (b *lsmViewBuilder) InitLevels(v *manifest.Version) {
 	var levelNames []string
 	var levels [][]*manifest.TableMetadata
-	for sublevel := len(v.L0SublevelFiles) - 1; sublevel >= 0; sublevel-- {
+	for sublevel, sublevelFiles := range slices.Backward(v.L0SublevelFiles) {
 		var files []*manifest.TableMetadata
-		for f := range v.L0SublevelFiles[sublevel].All() {
+		for f := range sublevelFiles.All() {
 			files = append(files, f)
 		}
 
