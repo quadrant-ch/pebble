@@ -601,6 +601,8 @@ func TestSharedFileCacheUsable(t *testing.T) {
 	require.NoError(t, db2.Compact(context.Background(), start, end, false))
 }
 
+// TestSharedTableConcurrent tests concurrent use of two databases that share a
+// file cache.
 func TestSharedTableConcurrent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fct := newFileCacheTest(t, 8<<20, 10, 1)
@@ -711,10 +713,15 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 	fs.validateAndCloseHandle(t, h, nil)
 }
 
+// TestFileCacheRandomAccessSequential tests random accesses to the file cache
+// from a single goroutine.
 func TestFileCacheRandomAccessSequential(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testFileCacheRandomAccess(t, false)
 }
+
+// TestFileCacheRandomAccessConcurrent tests random accesses to the file cache
+// from multiple goroutines.
 func TestFileCacheRandomAccessConcurrent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testFileCacheRandomAccess(t, true)
@@ -771,6 +778,8 @@ func testFileCacheFrequentlyUsedInternal(t *testing.T, rangeIter bool) {
 	})
 }
 
+// TestFileCacheFrequentlyUsed tests that frequently used files stay in the file
+// cache.
 func TestFileCacheFrequentlyUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i, iterType := range []string{"point", "range"} {
@@ -780,6 +789,8 @@ func TestFileCacheFrequentlyUsed(t *testing.T) {
 	}
 }
 
+// TestSharedFileCacheFrequentlyUsed tests that frequently used files stay in a
+// file cache that is shared by two handles.
 func TestSharedFileCacheFrequentlyUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const (
@@ -912,6 +923,8 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 	}
 }
 
+// TestFileCacheEvictions tests that files that are explicitly evicted are
+// reopened more often than other files.
 func TestFileCacheEvictions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i, iterType := range []string{"point", "range"} {
@@ -921,6 +934,9 @@ func TestFileCacheEvictions(t *testing.T) {
 	}
 }
 
+// TestSharedFileCacheEvictions tests that files that are explicitly evicted are
+// reopened more often than other files, with two handles that share a file
+// cache.
 func TestSharedFileCacheEvictions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const (
@@ -1016,6 +1032,8 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 	}
 }
 
+// TestFileCacheIterLeak tests that closing a file cache handle reports leaked
+// iterators.
 func TestFileCacheIterLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
@@ -1039,6 +1057,8 @@ func TestFileCacheIterLeak(t *testing.T) {
 	require.NoError(t, iters.Point().Close())
 }
 
+// TestSharedFileCacheIterLeak tests that leaked iterators are reported for the
+// handle that leaked them, when two handles share a file cache.
 func TestSharedFileCacheIterLeak(t *testing.T) {
 	// TODO(radu): figure out how we could test this without leaking goroutines.
 	// defer leaktest.AfterTest(t)().
@@ -1082,6 +1102,8 @@ func TestSharedFileCacheIterLeak(t *testing.T) {
 	require.NoError(t, iters.Point().Close())
 }
 
+// TestFileCacheRetryAfterFailure tests that a file can be opened after an
+// earlier attempt failed, so errors are not cached.
 func TestFileCacheRetryAfterFailure(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	ctx := context.Background()
@@ -1251,6 +1273,8 @@ func TestFileCacheContextCancellation(t *testing.T) {
 	fs.validateAndCloseHandle(t, h, nil)
 }
 
+// TestFileCacheErrorBadMagicNumber tests that opening a table with a bad magic
+// number returns an error.
 func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	obj := &objstorage.MemObj{}
@@ -1293,6 +1317,8 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 		err.Error())
 }
 
+// TestFileCacheEvictClose tests that obsolete tables are deleted without errors
+// when the database is closed.
 func TestFileCacheEvictClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	errs := make(chan error, 10)
@@ -1321,6 +1347,8 @@ func TestFileCacheEvictClose(t *testing.T) {
 	}
 }
 
+// BenchmarkNewItersAlloc measures the allocations of creating table iterators
+// through the file cache.
 func BenchmarkNewItersAlloc(b *testing.B) {
 	opts := &Options{
 		FS:                 vfs.NewMem(),
@@ -1396,6 +1424,8 @@ func TestFileCacheNoSuchFileError(t *testing.T) {
 	require.Contains(t, logger.fatalMsgs[0], "directory contains 7 files, 2 unknown, 0 tables, 2 logs, 1 manifests")
 }
 
+// BenchmarkFileCacheHotPath measures the performance of file cache lookups that
+// hit.
 func BenchmarkFileCacheHotPath(b *testing.B) {
 	mem := vfs.NewMem()
 	objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, ""))

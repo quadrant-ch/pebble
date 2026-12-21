@@ -130,6 +130,8 @@ func (p *compactionPickerForTesting) pickAutoNonScore(env compactionEnv) (pc pic
 	return nil
 }
 
+// TestPickCompaction tests picking compactions from versions with various files
+// in each level.
 func TestPickCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -567,6 +569,8 @@ func TestPickCompaction(t *testing.T) {
 	}
 }
 
+// TestAutomaticFlush tests that a memtable is flushed when it fills up, and the
+// resulting LSM.
 func TestAutomaticFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -712,6 +716,8 @@ func TestAutomaticFlush(t *testing.T) {
 	}
 }
 
+// TestValidateVersionEdit tests that a version edit with invalid user keys in
+// its new tables is rejected.
 func TestValidateVersionEdit(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1688,6 +1694,8 @@ func TestCompaction(t *testing.T) {
 	})
 }
 
+// TestCompactionOutputLevel runs data-driven tests of the output level of a
+// compaction, given its start level and the base level.
 func TestCompactionOutputLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1718,6 +1726,8 @@ func TestCompactionOutputLevel(t *testing.T) {
 		})
 }
 
+// TestCompactionTombstones runs data-driven tests of compactions that are
+// triggered by tombstones.
 func TestCompactionTombstones(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1891,6 +1901,8 @@ func closeAllSnapshots(d *DB) error {
 	return nil
 }
 
+// TestCompactionReadTriggeredQueue runs data-driven tests of the queue of
+// read-triggered compactions.
 func TestCompactionReadTriggeredQueue(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1968,6 +1980,8 @@ func (qu *readCompactionQueue) at(i int) *readCompaction {
 	return qu.queue[i]
 }
 
+// TestCompactionReadTriggered runs data-driven tests of read-triggered
+// compactions.
 func TestCompactionReadTriggered(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2088,6 +2102,8 @@ func TestCompactionReadTriggered(t *testing.T) {
 		})
 }
 
+// TestCompactionAllowZeroSeqNum runs data-driven tests of whether a compaction
+// can zero sequence numbers.
 func TestCompactionAllowZeroSeqNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2203,6 +2219,8 @@ func TestCompactionAllowZeroSeqNum(t *testing.T) {
 		})
 }
 
+// TestCompactionErrorOnUserKeyOverlap runs data-driven tests of detecting
+// compaction outputs that overlap in user keys.
 func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2335,6 +2353,8 @@ func TestCompactionErrorCleanup(t *testing.T) {
 	}
 }
 
+// TestCompactionCheckOrdering runs data-driven tests of checking the ordering
+// of compaction inputs.
 func TestCompactionCheckOrdering(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2476,6 +2496,9 @@ func TestCompactionCheckOrdering(t *testing.T) {
 		})
 }
 
+// TestCompactFlushQueuedMemTableAndFlushMetrics tests that a manual compaction
+// flushes an overlapping queued memtable, and that the flush metrics are
+// updated.
 func TestCompactFlushQueuedMemTableAndFlushMetrics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2541,6 +2564,8 @@ func TestCompactFlushQueuedMemTableAndFlushMetrics(t *testing.T) {
 	})
 }
 
+// TestCompactFlushQueuedLargeBatch tests that a manual compaction flushes an
+// overlapping queued large batch.
 func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2580,6 +2605,8 @@ func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestFlushError tests that a flush is retried after errors creating the
+// sstable.
 func TestFlushError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2609,6 +2636,8 @@ func TestFlushError(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestAdjustGrandparentOverlapBytesForFlush tests that the maximum grandparent
+// overlap is increased for small flushes, to limit the number of output files.
 func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2650,6 +2679,8 @@ func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	}
 }
 
+// TestCompactionInvalidBounds tests that a manual compaction with an empty or
+// inverted key range returns an error.
 func TestCompactionInvalidBounds(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2666,6 +2697,8 @@ func TestCompactionInvalidBounds(t *testing.T) {
 	require.Error(t, db.Compact(context.Background(), []byte("b"), []byte("a"), false))
 }
 
+// TestMarkedForCompaction runs data-driven tests of compactions of files that
+// are marked for compaction.
 func TestMarkedForCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3254,6 +3287,8 @@ func TestSharedObjectDeletePacing(t *testing.T) {
 	d.Close()
 }
 
+// WriteErrorInjector is an errorfs.Injector that, while enabled, fails file
+// writes.
 type WriteErrorInjector struct {
 	enabled atomic.Bool
 }
@@ -3261,6 +3296,7 @@ type WriteErrorInjector struct {
 // TODO(jackson): Replace WriteErrorInjector with use of primitives in errorfs,
 // adding new primitives as necessary.
 
+// String implements [fmt.Stringer].
 func (i *WriteErrorInjector) String() string { return "FileWrites(ErrInjected)" }
 
 // enable enables error injection for the vfs.FS.
@@ -3375,6 +3411,8 @@ func TestCompactionErrorStats(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestCompactionCorruption tests that compactions keep making progress on other
+// keys when a table is corrupt.
 func TestCompactionCorruption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

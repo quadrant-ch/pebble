@@ -54,6 +54,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
+// TestOpenSharedFileCache tests opening two databases that share a file cache.
 func TestOpenSharedFileCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	c := cache.New(cacheDefaultSize)
@@ -89,6 +90,7 @@ func TestOpenSharedFileCache(t *testing.T) {
 	)
 }
 
+// TestErrorIfExists tests the ErrorIfExists option.
 func TestErrorIfExists(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -111,6 +113,7 @@ func TestErrorIfExists(t *testing.T) {
 	require.NoError(t, d1.Close())
 }
 
+// TestErrorIfNotExists tests the ErrorIfNotExists option.
 func TestErrorIfNotExists(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -136,6 +139,7 @@ func TestErrorIfNotExists(t *testing.T) {
 	require.NoError(t, d1.Close())
 }
 
+// TestErrorIfNotPristine tests the ErrorIfNotPristine option.
 func TestErrorIfNotPristine(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -205,6 +209,8 @@ func TestOpenFormatVersion1NotSupported(t *testing.T) {
 	}
 }
 
+// TestOpen_WALFailover runs data-driven tests of opening databases that are
+// configured with WAL failover.
 func TestOpen_WALFailover(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	filesystems := map[string]vfs.FS{}
@@ -335,6 +341,7 @@ func TestOpen_WALFailover(t *testing.T) {
 	})
 }
 
+// TestOpenRecovery runs data-driven tests of recovery when opening a database.
 func TestOpenRecovery(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -609,6 +616,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 	})
 }
 
+// TestNewDBFilenames tests the names of the files in a newly created database.
 func TestNewDBFilenames(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	versions := map[FormatMajorVersion][]string{
@@ -749,6 +757,8 @@ func testOpenCloseOpenClose(t *testing.T, fs vfs.FS, root string) {
 	}
 }
 
+// TestOpenCloseOpenClose tests that data persists across repeatedly opening and
+// closing a database, on disk and in memory.
 func TestOpenCloseOpenClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fstype := range []string{"disk", "mem"} {
@@ -773,6 +783,8 @@ func TestOpenCloseOpenClose(t *testing.T) {
 	}
 }
 
+// TestOpenOptionsCheck tests that a database cannot be opened with an
+// incompatible comparer or merger.
 func TestOpenOptionsCheck(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -800,6 +812,8 @@ func TestOpenOptionsCheck(t *testing.T) {
 	require.Regexp(t, `merger name from file.*!=.*`, err)
 }
 
+// TestOpenCrashWritingOptions tests that a database can be opened after a crash
+// while writing the OPTIONS file.
 func TestOpenCrashWritingOptions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memFS := vfs.NewMem()
@@ -848,6 +862,7 @@ func (f optionsTornWriteFile) Write(b []byte) (int, error) {
 	return n, syscall.EIO
 }
 
+// TestOpenReadOnly tests opening a database in read-only mode.
 func TestOpenReadOnly(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -969,6 +984,8 @@ func TestOpenReadOnly(t *testing.T) {
 	}
 }
 
+// TestOpenWALReplay tests WAL replay of large values, in read-write and
+// read-only mode.
 func TestOpenWALReplay(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	largeValue := []byte(strings.Repeat("a", 100<<10))
@@ -1467,6 +1484,8 @@ func TestOpenWALReplayReadOnlySeqNums(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestOpenWALReplayMemtableGrowth tests that WAL replay handles batches that
+// exceed the small initial memtable.
 func TestOpenWALReplayMemtableGrowth(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1492,6 +1511,7 @@ func TestOpenWALReplayMemtableGrowth(t *testing.T) {
 	db.Close()
 }
 
+// TestPeek runs data-driven tests of Peek.
 func TestPeek(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// The file paths are UNIX-oriented. To avoid duplicating the test fixtures
@@ -1514,6 +1534,8 @@ func TestPeek(t *testing.T) {
 	})
 }
 
+// TestGetVersion tests reading the version from the OPTIONS files of a
+// database.
 func TestGetVersion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1607,6 +1629,8 @@ func TestOpenNeverFlushed(t *testing.T) {
 	require.NoError(t, db.Close())
 }
 
+// TestOpen_ErrorIfUnknownFormatVersion tests that opening a database with an
+// unknown format major version returns an error.
 func TestOpen_ErrorIfUnknownFormatVersion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -1702,6 +1726,8 @@ func (f *closeTrackingFile) Close() error {
 	return f.File.Close()
 }
 
+// TestCheckConsistency tests the check that the files in a version exist and
+// have the expected sizes.
 func TestCheckConsistency(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const dir = "./test"
@@ -1816,6 +1842,8 @@ func TestCheckConsistency(t *testing.T) {
 		})
 }
 
+// TestOpenRatchetsNextFileNum tests that opening a database with shared objects
+// advances the next file number past existing objects.
 func TestOpenRatchetsNextFileNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1861,6 +1889,8 @@ func TestOpenRatchetsNextFileNum(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestMkdirAllAndSyncParents runs data-driven tests of creating a directory and
+// syncing its new parents.
 func TestMkdirAllAndSyncParents(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if filepath.Separator != '/' {
@@ -2142,6 +2172,8 @@ func TestWALHardCrashRandomized(t *testing.T) {
 	}
 }
 
+// TestWALCorruption tests that opening a database with a corrupt WAL returns an
+// error.
 func TestWALCorruption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -2182,6 +2214,8 @@ func TestWALCorruption(t *testing.T) {
 	require.True(t, errors.Is(err, ErrCorruption))
 }
 
+// TestWALCorruptionBitFlip tests that a bit flip in the WAL is detected when
+// the database is opened.
 func TestWALCorruptionBitFlip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -2396,6 +2430,8 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 	require.NoError(t, recoveredDB.Close())
 }
 
+// TestDisableWAL tests that a database with a disabled WAL writes nothing to
+// the WAL, and that its flushed data persists.
 func TestDisableWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

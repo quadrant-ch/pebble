@@ -50,6 +50,8 @@ func writeAndIngest(t *testing.T, mem vfs.FS, d *DB, k InternalKey, v []byte, fi
 	require.NoError(t, d.Ingest(context.Background(), []string{path}))
 }
 
+// TestVersionSet runs data-driven tests of applying version updates to a
+// version set.
 func TestVersionSet(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{
@@ -263,6 +265,8 @@ func TestVersionSet(t *testing.T) {
 	})
 }
 
+// TestVersionSetCheckpoint tests that a database can be reopened after the
+// manifest rotates during ingestions.
 func TestVersionSetCheckpoint(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -297,6 +301,8 @@ func TestVersionSetCheckpoint(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestVersionSetSeqNums tests that the last sequence number is restored from
+// the manifest.
 func TestVersionSetSeqNums(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf struct {

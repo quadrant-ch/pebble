@@ -49,6 +49,7 @@ func iterateWithMeta(
 	}
 }
 
+// TestScanStatistics runs data-driven tests of ScanStatistics.
 func TestScanStatistics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -229,6 +230,7 @@ func TestScanStatistics(t *testing.T) {
 	})
 }
 
+// TestScanInternal runs data-driven tests of ScanInternal.
 func TestScanInternal(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -610,6 +612,8 @@ func TestScanInternal(t *testing.T) {
 	})
 }
 
+// TestPointCollapsingIter runs data-driven tests of the point collapsing
+// iterator.
 func TestPointCollapsingIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var def string

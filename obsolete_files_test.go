@@ -108,6 +108,7 @@ func (fs *statTrackingFS) Stat(name string) (vfs.FileInfo, error) {
 	return fs.FS.Stat(name)
 }
 
+// TestCleaner runs data-driven tests of how obsolete files are cleaned.
 func TestCleaner(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	dbs := make(map[string]*DB)

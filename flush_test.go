@@ -20,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestManualFlush runs data-driven tests of manual flushes.
 func TestManualFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	getOptions := func() *Options {

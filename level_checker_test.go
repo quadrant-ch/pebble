@@ -35,6 +35,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestCheckLevelsBasics tests that CheckLevels succeeds on databases created
+// ahead of time.
 func TestCheckLevelsBasics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []string{"db-stage-1", "db-stage-2", "db-stage-3", "db-stage-4"}
@@ -92,6 +94,8 @@ func (f *failMerger) Close() error {
 	return nil
 }
 
+// TestCheckLevelsCornerCases runs data-driven tests of the level checker over
+// levels that violate invariants.
 func TestCheckLevelsCornerCases(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if invariants.Enabled {
@@ -303,6 +307,9 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 		}
 	})
 }
+
+// TestPerformValidationForSSTableFailures tests the errors returned when the
+// blob value liveness encoding of a table does not match its references.
 func TestPerformValidationForSSTableFailures(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const tableNum = base.TableNum(1)

@@ -248,6 +248,8 @@ func TestEventListener(t *testing.T) {
 	})
 }
 
+// TestWriteStallEvents tests the events emitted for write stalls due to the
+// memtable count and the L0 file count.
 func TestWriteStallEvents(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const flushCount = 10
@@ -348,6 +350,8 @@ func (l redactLogger) Fatalf(format string, args ...any) {
 	l.logger.Fatalf("%s", redact.Sprintf(format, args...).Redact())
 }
 
+// TestEventListenerRedact tests that unsafe error details in events are marked
+// for redaction.
 func TestEventListenerRedact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// The vast majority of event listener fields logged are safe and do not
@@ -363,6 +367,8 @@ func TestEventListenerRedact(t *testing.T) {
 	require.Equal(t, "[JOB 5] WAL delete error: unredacted error: ‹×›\n", log.String())
 }
 
+// TestEventListenerEnsureDefaultsSetsAllCallbacks tests that EnsureDefaults
+// sets all callbacks.
 func TestEventListenerEnsureDefaultsSetsAllCallbacks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	e := EventListener{}
@@ -370,6 +376,8 @@ func TestEventListenerEnsureDefaultsSetsAllCallbacks(t *testing.T) {
 	testAllCallbacksSetInEventListener(t, e)
 }
 
+// TestMakeLoggingEventListenerSetsAllCallbacks tests that
+// MakeLoggingEventListener sets all callbacks.
 func TestMakeLoggingEventListenerSetsAllCallbacks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	e := MakeLoggingEventListener(nil)
@@ -415,6 +423,8 @@ func newCountingMockLogger(t *testing.T) (*mockLogger, *int, *int) {
 	}, &infoCount, &errorCount
 }
 
+// TestMakeLoggingEventListenerBackgroundErrorOtherError tests that the logging
+// event listener logs a background error as an error.
 func TestMakeLoggingEventListenerBackgroundErrorOtherError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mockLogger, infoCount, errorCount := newCountingMockLogger(t)
@@ -427,6 +437,8 @@ func TestMakeLoggingEventListenerBackgroundErrorOtherError(t *testing.T) {
 	testAllCallbacksSetInEventListener(t, e)
 }
 
+// TestTeeEventListenerSetsAllCallbacks tests that TeeEventListener sets all
+// callbacks.
 func TestTeeEventListenerSetsAllCallbacks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	e := TeeEventListener(EventListener{}, EventListener{})
@@ -444,6 +456,8 @@ func testAllCallbacksSetInEventListener(t *testing.T, e EventListener) {
 	}
 }
 
+// TestLowDiskReporter tests when the low disk space reporter reports, given the
+// available space and the time since earlier reports.
 func TestLowDiskReporter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const totalBytes = 1000
@@ -489,6 +503,8 @@ func TestLowDiskReporter(t *testing.T) {
 	}
 }
 
+// TestLowDiskSpaceEvent tests that a low disk space event is emitted when the
+// available space drops below a threshold.
 func TestLowDiskSpaceEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var lastInfo atomic.Value
@@ -545,6 +561,8 @@ func (fs *mockDiskUsageFS) GetDiskUsage(path string) (vfs.DiskUsage, error) {
 	return fs.usage.Load().(vfs.DiskUsage), nil
 }
 
+// TestSSTCorruptionEvent tests that a data corruption event is emitted for
+// missing and corrupt sstables.
 func TestSSTCorruptionEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, test := range []string{"missing-file", "missing-before-open", "meta-block-corruption", "data-block-corruption"} {
@@ -624,6 +642,8 @@ func TestSSTCorruptionEvent(t *testing.T) {
 	}
 }
 
+// TestBlobCorruptionEvent tests that a data corruption event is emitted for
+// missing blob files.
 func TestBlobCorruptionEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, test := range []string{"missing-file"} {

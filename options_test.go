@@ -81,6 +81,8 @@ func testingRandomized(t testing.TB, o *Options) *Options {
 	return o
 }
 
+// TestTargetFileSize tests the target file size of each level, given the base
+// level.
 func TestTargetFileSize(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -107,6 +109,7 @@ func TestTargetFileSize(t *testing.T) {
 	}
 }
 
+// TestDefaultOptionsString tests the string form of the default options.
 func TestDefaultOptionsString(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	n := runtime.GOMAXPROCS(8)
@@ -247,6 +250,8 @@ func TestDefaultOptionsString(t *testing.T) {
 	require.Equal(t, expected, opts.String())
 }
 
+// TestOptionsCheckCompatibility tests the check that options are compatible
+// with those in an existing OPTIONS file.
 func TestOptionsCheckCompatibility(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	storeDir := "/mnt/foo"
@@ -371,6 +376,8 @@ func TestOptionsCheckCompatibility(t *testing.T) {
 `))
 }
 
+// TestWALRecoveryDirValidation tests when the identifiers of WAL recovery
+// directories are validated.
 func TestWALRecoveryDirValidation(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	storeDir := "/mnt/foo"
@@ -446,6 +453,8 @@ func (testCleaner) String() string {
 	return "test-cleaner"
 }
 
+// TestOptionsParse tests that parsing the string form of options restores the
+// options.
 func TestOptionsParse(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testComparer := *DefaultComparer
@@ -529,6 +538,8 @@ func TestOptionsParse(t *testing.T) {
 	}
 }
 
+// TestOptionsParseLevelNoQuotes tests that level section names parse the same
+// with and without quotes.
 func TestOptionsParseLevelNoQuotes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	withQuotes := `
@@ -560,6 +571,8 @@ func TestOptionsParseLevelNoQuotes(t *testing.T) {
 	require.Equal(t, o1.String(), o2.String())
 }
 
+// TestOptionsParseInvalidLevel tests that parsing an invalid level section
+// returns an error.
 func TestOptionsParseInvalidLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	str := `
@@ -591,6 +604,8 @@ func TestOptionsParseInvalidLevel(t *testing.T) {
 	require.Error(t, o.Parse(str, nil))
 }
 
+// TestOptionsParseComparerOverwrite tests that an unrecognized comparer in the
+// OPTIONS file does not clear the Comparer field.
 func TestOptionsParseComparerOverwrite(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Test that an unrecognized comparer in the OPTIONS file does not nil out
@@ -602,6 +617,8 @@ comparer=unrecognized`, nil)
 	require.Equal(t, testkeys.Comparer, o.Comparer)
 }
 
+// TestOptionsParseKeySchema tests that malformed key schemas return an error
+// instead of panicking.
 func TestOptionsParseKeySchema(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// A malformed DefaultKeySchema(...) value must be reported as an error
@@ -647,6 +664,7 @@ func TestOptionsParseKeySchema(t *testing.T) {
 	require.NoError(t, (&Options{}).Parse(o.String(), nil))
 }
 
+// TestOptionsValidate tests the errors returned when validating options.
 func TestOptionsValidate(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -705,6 +723,7 @@ func TestOptionsValidate(t *testing.T) {
 	})
 }
 
+// TestKeyCategories tests finding the categories of keys and key ranges.
 func TestKeyCategories(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	kc := MakeUserKeyCategories(base.DefaultComparer.Compare, []UserKeyCategory{
@@ -768,6 +787,8 @@ func TestKeyCategories(t *testing.T) {
 	}
 }
 
+// TestApplyDBCompressionSettings tests that the compression of each level
+// follows changes to the settings returned by the callback.
 func TestApplyDBCompressionSettings(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var o Options
@@ -792,6 +813,8 @@ func TestApplyDBCompressionSettings(t *testing.T) {
 	require.Equal(t, block.FastestCompression, o.Levels[3].Compression())
 }
 
+// TestApplyDBTableFilterPolicy tests that the filter policy of each level
+// follows changes to the policy returned by the callback.
 func TestApplyDBTableFilterPolicy(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var o Options
@@ -816,6 +839,8 @@ func TestApplyDBTableFilterPolicy(t *testing.T) {
 	require.Equal(t, bloom.FilterPolicy(15), o.Levels[3].TableFilterPolicy())
 }
 
+// TestStaticSpanPolicyFunc runs data-driven tests of span policy functions that
+// are built from a fixed list of policies.
 func TestStaticSpanPolicyFunc(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf bytes.Buffer

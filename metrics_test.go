@@ -233,6 +233,7 @@ func init() {
 	block.RegisterCategory("c", block.NonLatencySensitiveQoSLevel)
 }
 
+// TestMetrics runs data-driven tests of the database metrics.
 func TestMetrics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if runtime.GOARCH == "386" {
@@ -637,6 +638,8 @@ func TestRemoteTablesTotalWithVirtualSSTables(t *testing.T) {
 	require.Equal(t, uint64(0), cs.Bytes, "expected zero remote table bytes")
 }
 
+// TestMetricsWAmpDisableWAL tests that the write amplification is sensible when
+// the WAL is disabled.
 func TestMetricsWAmpDisableWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", &Options{FS: vfs.NewMem(), DisableWAL: true, Logger: testutils.Logger{T: t}})
@@ -723,6 +726,8 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 	wg.Wait()
 }
 
+// TestCumulativeFlushableMemBytes tests the metric for the cumulative bytes of
+// flushables, with and without the WAL.
 func TestCumulativeFlushableMemBytes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

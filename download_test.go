@@ -24,6 +24,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestDownloadTask runs data-driven tests of download tasks.
 func TestDownloadTask(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cmp := bytes.Compare

@@ -22,6 +22,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestCompactionDeleteOnlyHints runs data-driven tests of delete-only
+// compactions.
 func TestCompactionDeleteOnlyHints(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

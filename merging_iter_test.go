@@ -37,6 +37,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestMergingIter tests the merging iterator over fake iterators.
 func TestMergingIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var stats base.InternalIteratorStats
@@ -57,6 +58,7 @@ func TestMergingIter(t *testing.T) {
 	})
 }
 
+// TestMergingIterSeek runs data-driven tests of seeks on the merging iterator.
 func TestMergingIterSeek(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var def string
@@ -91,6 +93,8 @@ func TestMergingIterSeek(t *testing.T) {
 	})
 }
 
+// TestMergingIterNextPrev runs data-driven tests of the merging iterator with
+// the same keys split among the child iterators in different ways.
 func TestMergingIterNextPrev(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// The data is the same in each of these cases, but divided up amongst the
@@ -152,6 +156,8 @@ func TestMergingIterNextPrev(t *testing.T) {
 	}
 }
 
+// TestMergingIterDataDriven runs data-driven tests of the merging iterator over
+// sstables.
 func TestMergingIterDataDriven(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memFS := vfs.NewMem()
@@ -416,6 +422,8 @@ func buildMergingIterTables(
 	}
 }
 
+// BenchmarkMergingIterSeekGE measures the performance of SeekGE on a merging
+// iterator.
 func BenchmarkMergingIterSeekGE(b *testing.B) {
 	const blockSize = 32 << 10
 
@@ -453,6 +461,8 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 	}
 }
 
+// BenchmarkMergingIterNext measures the performance of Next on a merging
+// iterator.
 func BenchmarkMergingIterNext(b *testing.B) {
 	const blockSize = 32 << 10
 
@@ -493,6 +503,8 @@ func BenchmarkMergingIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkMergingIterPrev measures the performance of Prev on a merging
+// iterator.
 func BenchmarkMergingIterPrev(b *testing.B) {
 	const blockSize = 32 << 10
 
@@ -771,6 +783,8 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 	}
 }
 
+// BenchmarkMergingIterSeqSeekPrefixGE measures the performance of SeekPrefixGE
+// to increasing keys on a merging iterator.
 func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 	const blockSize = 32 << 10
 	const restartInterval = 16

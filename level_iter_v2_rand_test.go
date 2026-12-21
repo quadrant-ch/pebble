@@ -21,6 +21,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestLevelIterV2Rand tests random operations on the v2 level iterator against
+// a reference iterator.
 func TestLevelIterV2Rand(t *testing.T) {
 	// To reproduce a test failure, use:
 	// runLevelIterV2RandomTest(t, <seed>).

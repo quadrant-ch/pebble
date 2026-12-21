@@ -24,6 +24,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestExternalIterator runs data-driven tests of iterators over external
+// sstables.
 func TestExternalIterator(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -126,6 +128,8 @@ func (ff *flakyFile) ReadAt(p []byte, off int64) (n int, err error) {
 
 func (ff *flakyFile) Close() error { return nil }
 
+// BenchmarkExternalIter_NonOverlapping_Scan measures the performance of
+// scanning non-overlapping external sstables.
 func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 	ks := testkeys.Alpha(6)
 	opts := &Options{Comparer: testkeys.Comparer}

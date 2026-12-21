@@ -15,6 +15,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestApproximateMidKey runs data-driven tests of finding an approximate middle
+// key of a key range.
 func TestApproximateMidKey(t *testing.T) {
 	opts := &Options{
 		FS:                          vfs.NewMem(),

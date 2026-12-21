@@ -32,6 +32,8 @@ import (
 // TODO(jackson): Add a range keys test with concurrency: the logic to cache
 // fragmented spans is susceptible to races.
 
+// TestIterHistories runs data-driven tests of iterator operations, interleaved
+// with writes, on various iterator configurations.
 func TestIterHistories(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.Walk(t, "testdata/iter_histories", func(t *testing.T, path string) {

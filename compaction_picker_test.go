@@ -259,6 +259,8 @@ func parseCompactionLines(
 	return inProgressCompactions, nil
 }
 
+// TestCompactionPickerByScoreLevelMaxBytes runs data-driven tests of the
+// maximum size computed for each level.
 func TestCompactionPickerByScoreLevelMaxBytes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.RunTest(t, "testdata/compaction_picker_level_max_bytes",
@@ -286,6 +288,8 @@ func TestCompactionPickerByScoreLevelMaxBytes(t *testing.T) {
 		})
 }
 
+// TestCompactionPickerTargetLevel runs data-driven tests of which level the
+// compaction picker chooses, given the in-progress compactions.
 func TestCompactionPickerTargetLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var vers *manifest.Version
@@ -539,6 +543,8 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 		})
 }
 
+// TestCompactionPickerEstimatedCompactionDebt runs data-driven tests of the
+// estimated compaction debt.
 func TestCompactionPickerEstimatedCompactionDebt(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.RunTest(t, "testdata/compaction_picker_estimated_debt",
@@ -560,6 +566,8 @@ func TestCompactionPickerEstimatedCompactionDebt(t *testing.T) {
 		})
 }
 
+// TestCompactionPickerL0 runs data-driven tests of picking compactions out of
+// L0.
 func TestCompactionPickerL0(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -731,6 +739,8 @@ func TestCompactionPickerL0(t *testing.T) {
 
 const noSharedStorage = false
 
+// TestCompactionPickerConcurrency runs data-driven tests of how the compaction
+// concurrency limits affect picking.
 func TestCompactionPickerConcurrency(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -841,6 +851,8 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 	})
 }
 
+// TestCompactionPickerPickReadTriggered runs data-driven tests of picking
+// read-triggered compactions.
 func TestCompactionPickerPickReadTriggered(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -977,6 +989,8 @@ func (d alwaysMultiLevel) pick(
 func (d alwaysMultiLevel) allowL0() bool  { return false }
 func (d alwaysMultiLevel) String() string { return "always" }
 
+// TestPickedCompactionSetupInputs runs data-driven tests of setting up the
+// inputs of a picked compaction.
 func TestPickedCompactionSetupInputs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -1155,6 +1169,8 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 		setupInputTest)
 }
 
+// TestPickedCompactionExpandInputs runs data-driven tests of expanding
+// compaction inputs to include tables that share user keys.
 func TestPickedCompactionExpandInputs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -1234,6 +1250,8 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 		})
 }
 
+// TestCompactionOutputFileSize runs data-driven tests of the target output file
+// size of a picked compaction.
 func TestCompactionOutputFileSize(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -1304,6 +1322,8 @@ func TestCompactionOutputFileSize(t *testing.T) {
 	})
 }
 
+// TestCompactionPickerCompensatedSize tests the compensated size of tables with
+// tombstones.
 func TestCompactionPickerCompensatedSize(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -1346,6 +1366,8 @@ func TestCompactionPickerCompensatedSize(t *testing.T) {
 	}
 }
 
+// TestCompactionPickerPickFile runs data-driven tests of which file in a level
+// is picked for compaction.
 func TestCompactionPickerPickFile(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var problemSpans *problemspans.ByLevel
@@ -1495,6 +1517,8 @@ func (c *pausableCleaner) resume() {
 	c.cond.Broadcast()
 }
 
+// TestCompactionPickerScores runs data-driven tests of the level scores
+// computed by the compaction picker.
 func TestCompactionPickerScores(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cleaner := newPausableCleaner(DeleteCleaner{})

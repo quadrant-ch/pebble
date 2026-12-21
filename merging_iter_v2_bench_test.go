@@ -12,6 +12,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// BenchmarkMergingIterV2Heap measures the performance of the heap used by the
+// v2 merging iterator.
 func BenchmarkMergingIterV2Heap(b *testing.B) {
 	// 8 is a typical number of levels: 6 levels plus one L0 sublevel plus a
 	// memtable.

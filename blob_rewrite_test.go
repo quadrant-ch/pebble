@@ -36,6 +36,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestBlobRewrite runs data-driven tests of blob file rewrites.
 func TestBlobRewrite(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var (

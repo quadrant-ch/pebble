@@ -34,6 +34,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestBatch tests that a batch encodes each kind of operation, with and without
+// preallocated space.
 func TestBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testBatch(t, 0)
@@ -205,6 +207,8 @@ func testBatch(t *testing.T, size int) {
 	verifyTestCases(b, testCases, true /* indexedKindsOnly */)
 }
 
+// TestBatchPreAlloc tests that the capacity of a batch honors the requested
+// preallocation size.
 func TestBatchPreAlloc(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var cases = []struct {
@@ -224,6 +228,8 @@ func TestBatchPreAlloc(t *testing.T) {
 	}
 }
 
+// TestBatchIngestSST tests the count, memtable size and contents of a batch
+// with ingested sstables.
 func TestBatchIngestSST(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that Batch.IngestSST has the correct batch count and memtable
@@ -237,6 +243,8 @@ func TestBatchIngestSST(t *testing.T) {
 	require.True(t, b.ingestedSSTBatch)
 }
 
+// TestBatchIngestSSTWithBlobs tests the encoding of ingested sstables that
+// reference blob files.
 func TestBatchIngestSSTWithBlobs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Helper to decode blob file IDs from value.
@@ -312,6 +320,9 @@ func TestBatchIngestSSTWithBlobs(t *testing.T) {
 	})
 }
 
+// TestBatchApplyPropagatesMinimumFormatMajorVersion tests that Batch.Apply
+// raises the minimum format major version of the destination batch to that of
+// the source.
 func TestBatchApplyPropagatesMinimumFormatMajorVersion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -343,6 +354,8 @@ func TestBatchApplyPropagatesMinimumFormatMajorVersion(t *testing.T) {
 	})
 }
 
+// TestBatchLen tests that Batch.Len matches the length of the batch's
+// representation as operations are added.
 func TestBatchLen(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
@@ -368,6 +381,8 @@ func TestBatchLen(t *testing.T) {
 	requireLenAndReprEq(43)
 }
 
+// TestBatchEmpty tests Batch.Empty for batches with various initial and
+// retained sizes.
 func TestBatchEmpty(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testBatchEmpty(t, 0)
@@ -436,6 +451,8 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 	require.NoError(t, iter3.Close())
 }
 
+// TestBatchApplyNoSyncWait tests that a batch applied with ApplyNoSyncWait is
+// visible before it is synced.
 func TestBatchApplyNoSyncWait(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	db, err := Open("", &Options{
@@ -464,6 +481,7 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 	}
 }
 
+// TestBatchReset tests that a batch is empty and can be reused after Reset.
 func TestBatchReset(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	db, err := Open("", &Options{
@@ -537,6 +555,8 @@ func TestBatchReset(t *testing.T) {
 	require.Equal(t, v, []byte(value))
 }
 
+// TestBatchReuse runs data-driven tests of batches that are reused after a
+// commit, reset or close.
 func TestBatchReuse(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	db, err := Open("", &Options{
@@ -621,6 +641,7 @@ func TestBatchReuse(t *testing.T) {
 	})
 }
 
+// TestIndexedBatchReset tests that Reset clears the index of an indexed batch.
 func TestIndexedBatchReset(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	indexCount := func(sl *batchskl.Skiplist) int {
@@ -823,6 +844,8 @@ func TestIndexedBatchMutation(t *testing.T) {
 	})
 }
 
+// TestIndexedBatch_GlobalVisibility tests that an indexed batch iterator does
+// not observe database commits made after it was created.
 func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{
@@ -882,6 +905,8 @@ func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	require.Equal(t, `foo: (foo,.)`, scanIter())
 }
 
+// TestFlushableBatchReset tests that Reset clears the flushable form of a
+// batch.
 func TestFlushableBatchReset(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
@@ -893,6 +918,8 @@ func TestFlushableBatchReset(t *testing.T) {
 	require.Nil(t, b.flushable)
 }
 
+// TestBatchIncrement tests that the count in the batch header is incremented
+// correctly, and that overflow is detected.
 func TestBatchIncrement(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []uint32{
@@ -958,6 +985,7 @@ func TestBatchIncrement(t *testing.T) {
 	}
 }
 
+// TestBatchOpDoesIncrement tests which operations increment the batch count.
 func TestBatchOpDoesIncrement(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
@@ -1001,6 +1029,8 @@ func TestBatchOpDoesIncrement(t *testing.T) {
 	}
 }
 
+// TestBatchGet tests Get on an indexed batch that is built directly or by
+// applying other batches.
 func TestBatchGet(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -1073,6 +1103,7 @@ func TestBatchGet(t *testing.T) {
 	}
 }
 
+// TestBatchIter runs data-driven tests of iterators over an indexed batch.
 func TestBatchIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *Batch
@@ -1256,6 +1287,8 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 	})
 }
 
+// TestBatchRangeOps runs data-driven tests of range deletions and range keys in
+// an indexed batch.
 func TestBatchRangeOps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *Batch
@@ -1335,6 +1368,8 @@ func TestBatchRangeOps(t *testing.T) {
 	})
 }
 
+// TestBatchTooLarge tests that growing a batch beyond the maximum size panics
+// with ErrBatchTooLarge.
 func TestBatchTooLarge(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
@@ -1350,6 +1385,8 @@ func TestBatchTooLarge(t *testing.T) {
 	require.EqualValues(t, ErrBatchTooLarge, result)
 }
 
+// TestFlushableBatchIter runs data-driven tests of iterators over a flushable
+// batch.
 func TestFlushableBatchIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *flushableBatch
@@ -1475,6 +1512,8 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 	})
 }
 
+// TestFlushableBatch runs data-driven tests of the contents of a flushable
+// batch.
 func TestFlushableBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *flushableBatch
@@ -1563,6 +1602,8 @@ func TestFlushableBatch(t *testing.T) {
 	})
 }
 
+// TestFlushableBatchDeleteRange runs data-driven tests of range deletions in a
+// flushable batch.
 func TestFlushableBatchDeleteRange(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var fb *flushableBatch
@@ -1625,6 +1666,8 @@ func scanKeyspanIterator(w io.Writer, ki keyspan.FragmentIterator) {
 	}
 }
 
+// TestEmptyFlushableBatch tests that a flushable batch can be created from an
+// empty batch.
 func TestEmptyFlushableBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that we can create a flushable batch on an empty batch.
@@ -1634,6 +1677,7 @@ func TestEmptyFlushableBatch(t *testing.T) {
 	require.Nil(t, it.First())
 }
 
+// TestBatchCommitStats tests the commit statistics that a batch reports.
 func TestBatchCommitStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testFunc := func() error {
@@ -1807,6 +1851,7 @@ func TestBatchLogDataMemtableSize(t *testing.T) {
 	})
 }
 
+// BenchmarkBatchSet measures the performance of Set on a batch.
 func BenchmarkBatchSet(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1831,6 +1876,7 @@ func BenchmarkBatchSet(b *testing.B) {
 	b.StopTimer()
 }
 
+// BenchmarkIndexedBatchSet measures the performance of Set on an indexed batch.
 func BenchmarkIndexedBatchSet(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1855,6 +1901,7 @@ func BenchmarkIndexedBatchSet(b *testing.B) {
 	b.StopTimer()
 }
 
+// BenchmarkBatchSetDeferred measures the performance of SetDeferred on a batch.
 func BenchmarkBatchSetDeferred(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1884,6 +1931,8 @@ func BenchmarkBatchSetDeferred(b *testing.B) {
 	b.StopTimer()
 }
 
+// BenchmarkIndexedBatchSetDeferred measures the performance of SetDeferred on
+// an indexed batch.
 func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1913,6 +1962,8 @@ func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 	b.StopTimer()
 }
 
+// TestBatchMemTableSizeOverflow tests that the memtable size of a batch can
+// exceed the range of a uint32.
 func TestBatchMemTableSizeOverflow(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -2036,6 +2087,7 @@ func TestBatchSpanCaching(t *testing.T) {
 	}
 }
 
+// TestBatchOption tests that batch options configure the batch.
 func TestBatchOption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, tc := range []struct {

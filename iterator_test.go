@@ -172,6 +172,8 @@ func testIterator(
 	}
 }
 
+// TestIterator runs data-driven tests of Iterator over a fake internal
+// iterator.
 func TestIterator(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var merge Merge
@@ -317,6 +319,7 @@ func (f *minSeqNumFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) 
 	panic("unimplemented")
 }
 
+// TestReadSampling runs data-driven tests of read sampling by iterators.
 func TestReadSampling(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -485,6 +488,8 @@ func TestReadSampling(t *testing.T) {
 	})
 }
 
+// TestIteratorTableFilter runs data-driven tests of iterators that skip tables
+// using block property filters.
 func TestIteratorTableFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -549,6 +554,8 @@ func TestIteratorTableFilter(t *testing.T) {
 	})
 }
 
+// TestIteratorNextPrev runs data-driven tests of iterators over ingested
+// tables.
 func TestIteratorNextPrev(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -611,6 +618,7 @@ func TestIteratorNextPrev(t *testing.T) {
 	})
 }
 
+// TestIteratorStats runs data-driven tests of iterator statistics.
 func TestIteratorStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -690,6 +698,8 @@ func (i *iterSeekOptWrapper) SeekPrefixGE(
 	return i.internalIterator.SeekPrefixGE(prefix, key, flags)
 }
 
+// TestIteratorSeekOpt runs data-driven tests of the seek optimizations of
+// iterators.
 func TestIteratorSeekOpt(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -860,6 +870,8 @@ func (i *errorSeekIter) Error() error {
 	return i.internalIterator.Error()
 }
 
+// TestIteratorSeekOptErrors runs data-driven tests of seek optimizations when a
+// seek returns an error.
 func TestIteratorSeekOptErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var kvs []base.InternalKV
@@ -953,6 +965,9 @@ func (bi *testBlockIntervalMapper) MapPointKey(
 func (bi *testBlockIntervalMapper) MapRangeKeys(span sstable.Span) (sstable.BlockInterval, error) {
 	return sstable.BlockInterval{}, nil
 }
+
+// TestIteratorBlockIntervalFilter runs data-driven tests of iterators with
+// block interval filters.
 func TestIteratorBlockIntervalFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -1096,6 +1111,8 @@ func randKey(n int, rng *rand.Rand) ([]byte, int) {
 	return append(keyPrefix, []byte(fmt.Sprintf("%02d", suffix))...), suffix
 }
 
+// TestIteratorRandomizedBlockIntervalFilter tests iterators with block interval
+// filters over random keys and bounds.
 func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1169,6 +1186,8 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 	require.Empty(t, matchingKeyValues)
 }
 
+// TestIteratorGuaranteedDurable tests the OnlyReadGuaranteedDurable iterator
+// option.
 func TestIteratorGuaranteedDurable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1576,6 +1595,8 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	}
 }
 
+// TestIteratorBoundsLifetimes runs data-driven tests that iterators copy their
+// bounds, so that callers can reuse their buffers.
 func TestIteratorBoundsLifetimes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
@@ -1712,6 +1733,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 	})
 }
 
+// TestIteratorStatsMerge tests merging iterator statistics.
 func TestIteratorStatsMerge(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	s := IteratorStats{
@@ -1805,6 +1827,8 @@ func TestIteratorStatsMerge(t *testing.T) {
 	require.Equal(t, expected, s)
 }
 
+// TestIteratorValueRetrievalProfile tests recording a profile of separated
+// value retrievals.
 func TestIteratorValueRetrievalProfile(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{}
@@ -2068,6 +2092,7 @@ func newPointTestkeysDatabase(t *testing.T, ks testkeys.Keyspace) *DB {
 	return d
 }
 
+// BenchmarkIteratorSeekGE measures the performance of SeekGE over a memtable.
 func BenchmarkIteratorSeekGE(b *testing.B) {
 	m, keys := buildMemTable(b)
 	iter := &Iterator{
@@ -2083,6 +2108,7 @@ func BenchmarkIteratorSeekGE(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorNext measures the performance of Next over a memtable.
 func BenchmarkIteratorNext(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := &Iterator{
@@ -2099,6 +2125,7 @@ func BenchmarkIteratorNext(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorPrev measures the performance of Prev over a memtable.
 func BenchmarkIteratorPrev(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := &Iterator{
@@ -2366,6 +2393,8 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorSeekGENoop measures the performance of seeks to increasing
+// keys that precede all keys in the tables, with and without a limit.
 func BenchmarkIteratorSeekGENoop(b *testing.B) {
 	const blockSize = 32 << 10
 	const restartInterval = 16
@@ -2413,6 +2442,8 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 	}
 }
 
+// BenchmarkBlockPropertyFilter measures the performance of iterating with a
+// block property filter, for filters that match various fractions of the keys.
 func BenchmarkBlockPropertyFilter(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	for _, matchInterval := range []int{1, 10, 100, 1000} {
@@ -2470,6 +2501,8 @@ func BenchmarkBlockPropertyFilter(b *testing.B) {
 	}
 }
 
+// TestRangeKeyMaskingRandomized tests that range key masking returns the same
+// keys for databases with different block sizes and filters.
 func TestRangeKeyMaskingRandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := *seed
@@ -2694,6 +2727,8 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	}
 }
 
+// TestIteratorSeekPrefixGERandomized tests SeekPrefixGE against the expected
+// keys of a random database.
 func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := uint64(time.Now().UnixNano())
@@ -2876,6 +2911,8 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScan measures the performance of a full scan, for various
+// numbers of keys and read amplifications.
 func BenchmarkIteratorScan(b *testing.B) {
 	const maxPrefixLen = 8
 	keyBuf := make([]byte, maxPrefixLen+testkeys.MaxSuffixLen)
@@ -2936,6 +2973,8 @@ func BenchmarkIteratorScan(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanNextPrefix measures the performance of scanning with
+// NextPrefix over keys with multiple versions.
 func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	setupBench := func(
 		b *testing.B, maxKeysPerLevel, versCount, readAmp int, enableValueBlocks bool) *DB {
@@ -3024,6 +3063,8 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	}
 }
 
+// BenchmarkCombinedIteratorSeek measures the performance of SeekGE over point
+// and range keys, with and without an indexed batch.
 func BenchmarkCombinedIteratorSeek(b *testing.B) {
 	for _, withRangeKey := range []bool{false, true} {
 		b.Run(fmt.Sprintf("range-key=%t", withRangeKey), func(b *testing.B) {

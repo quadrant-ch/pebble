@@ -29,6 +29,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestTableStats runs data-driven tests of loading table statistics.
 func TestTableStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// loadedInfo is protected by d.mu.
@@ -203,6 +204,8 @@ func TestTableStats(t *testing.T) {
 	})
 }
 
+// TestTableRangeDeletionIter runs data-driven tests of the iterator over a
+// table's range deletions and range key deletions.
 func TestTableRangeDeletionIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var m *manifest.TableMetadata

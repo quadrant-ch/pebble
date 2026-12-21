@@ -89,6 +89,8 @@ func (d *testDBForCompaction) compactionDone(index int) {
 	d.t.Fatalf("compactionDone: index %d not found", index)
 }
 
+// TestConcurrencyLimitScheduler runs data-driven tests of the
+// ConcurrencyLimitScheduler.
 func TestConcurrencyLimitScheduler(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var tts testTimeSource

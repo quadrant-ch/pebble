@@ -12,6 +12,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// ExampleIterator demonstrates iterating over all keys.
 func ExampleIterator() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {
@@ -41,6 +42,8 @@ func ExampleIterator() {
 	// world
 }
 
+// ExampleIterator_prefixIteration demonstrates iterating over keys with a given
+// prefix.
 func ExampleIterator_prefixIteration() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {
@@ -88,6 +91,7 @@ func ExampleIterator_prefixIteration() {
 	// hello world
 }
 
+// ExampleIterator_SeekGE demonstrates seeking an iterator to a key.
 func ExampleIterator_SeekGE() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {

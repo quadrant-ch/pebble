@@ -132,6 +132,8 @@ func TestIteratorErrors(t *testing.T) {
 	}
 }
 
+// BenchmarkPointLookupSeparatedValues measures the performance of point lookups
+// of values that are stored in blob files.
 func BenchmarkPointLookupSeparatedValues(b *testing.B) {
 	type config struct {
 		name string
@@ -420,6 +422,8 @@ func checkKVs(
 	}
 }
 
+// TestReadOnlyRecovery tests that a randomly generated database can be opened
+// in read-only mode without modifying the filesystem.
 func TestReadOnlyRecovery(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()
@@ -471,6 +475,8 @@ func TestReadOnlyRecovery(t *testing.T) {
 	require.Equal(t, before, after)
 }
 
+// TestOptionsClone tests that modifying a clone of Options does not modify the
+// original, and vice versa.
 func TestOptionsClone(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()

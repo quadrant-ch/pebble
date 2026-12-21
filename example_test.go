@@ -12,6 +12,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// Example demonstrates opening a database, and setting and getting a key.
 func Example() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {

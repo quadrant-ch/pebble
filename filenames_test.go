@@ -114,6 +114,8 @@ func (l noFatalLogger) Fatalf(format string, args ...any) {
 	l.t.Logf(format, args...)
 }
 
+// BenchmarkMakeFilename measures the performance of constructing table and blob
+// file names.
 func BenchmarkMakeFilename(b *testing.B) {
 	for i := range b.N {
 		typ := base.FileTypeTable

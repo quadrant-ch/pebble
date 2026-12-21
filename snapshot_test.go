@@ -31,6 +31,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSnapshotListToSlice tests converting the list of snapshots to a slice of
+// sequence numbers.
 func TestSnapshotListToSlice(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -207,6 +209,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 	})
 }
 
+// TestSnapshot runs data-driven tests of snapshots.
 func TestSnapshot(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testSnapshotImpl(t, func(d *DB) Reader {
@@ -214,6 +217,8 @@ func TestSnapshot(t *testing.T) {
 	})
 }
 
+// TestEventuallyFileOnlySnapshot runs the data-driven snapshot tests with
+// eventually file-only snapshots.
 func TestEventuallyFileOnlySnapshot(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testSnapshotImpl(t, func(d *DB) Reader {
@@ -222,6 +227,8 @@ func TestEventuallyFileOnlySnapshot(t *testing.T) {
 	})
 }
 
+// TestSnapshotClosed tests that operations on a closed snapshot panic with
+// ErrClosed.
 func TestSnapshotClosed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", &Options{
@@ -264,6 +271,8 @@ func TestSnapshotClosed(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestSnapshotRangeDeletionStress tests that each of many snapshots sees the
+// expected keys as progressively wider range deletions are written.
 func TestSnapshotRangeDeletionStress(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const runs = 50
@@ -605,6 +614,8 @@ func TestNewSnapshotIngestRace(t *testing.T) {
 	runIngestSnapshotRace(t, false /* useEFOS */)
 }
 
+// TestEFOSIngestRace tests creating an eventually file-only snapshot while an
+// ingestion is applied but not yet published.
 func TestEFOSIngestRace(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	runIngestSnapshotRace(t, true /* useEFOS */)

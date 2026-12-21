@@ -50,6 +50,8 @@ func TestFormatMajorVersionStableValues(t *testing.T) {
 	require.Equal(t, internalFormatNewest, FormatMajorVersion(30))
 }
 
+// TestFormatMajorVersion_MigrationDefined tests that every supported format
+// major version has a migration.
 func TestFormatMajorVersion_MigrationDefined(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for v := FormatMinSupported; v <= FormatNewest; v++ {
@@ -59,6 +61,8 @@ func TestFormatMajorVersion_MigrationDefined(t *testing.T) {
 	}
 }
 
+// TestRatchetFormat tests ratcheting a database through the supported format
+// major versions.
 func TestRatchetFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -124,6 +128,8 @@ func testBasicDB(d *DB) error {
 	return nil
 }
 
+// TestFormatMajorVersions tests opening, writing and ratcheting databases at
+// each supported format major version.
 func TestFormatMajorVersions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for vers := FormatMinSupported; vers <= FormatNewest; vers++ {
@@ -217,6 +223,8 @@ func TestFormatMajorVersions(t *testing.T) {
 	}
 }
 
+// TestFormatMajorVersions_TableFormat tests the range of table formats for each
+// format major version.
 func TestFormatMajorVersions_TableFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// NB: This test is intended to validate the mapping between every
@@ -259,6 +267,8 @@ func TestFormatMajorVersions_TableFormat(t *testing.T) {
 	require.Panics(t, func() { _ = fmv.MinTableFormat() })
 }
 
+// TestFormatMajorVersions_BlobFileFormat tests the blob file format for each
+// format major version.
 func TestFormatMajorVersions_BlobFileFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// NB: This test is intended to validate the mapping between every
@@ -287,6 +297,8 @@ func TestFormatMajorVersions_BlobFileFormat(t *testing.T) {
 	require.Panics(t, func() { _ = (FormatValueSeparation - 1).MaxBlobFileFormat() })
 }
 
+// TestFormatMajorVersions_MaxTableFormat tests the maximum table format for
+// specific format major versions.
 func TestFormatMajorVersions_MaxTableFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	type testCase struct {

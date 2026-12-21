@@ -63,6 +63,8 @@ func (e *testCommitEnv) write(b *Batch, wg *sync.WaitGroup, _ *error) (*memTable
 	return nil, nil
 }
 
+// TestCommitQueue tests that batches are dequeued in order, and only once they
+// are applied.
 func TestCommitQueue(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var q commitQueue
@@ -88,6 +90,7 @@ func TestCommitQueue(t *testing.T) {
 	}
 }
 
+// TestCommitPipeline tests concurrent commits through the commit pipeline.
 func TestCommitPipeline(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var e testCommitEnv
@@ -127,6 +130,7 @@ func TestCommitPipeline(t *testing.T) {
 	}
 }
 
+// TestCommitPipelineSync tests concurrent commits that sync the WAL.
 func TestCommitPipelineSync(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	n := 10000
@@ -173,6 +177,8 @@ func TestCommitPipelineSync(t *testing.T) {
 	}
 }
 
+// TestCommitPipelineAllocateSeqNum tests concurrent sequence number
+// allocations.
 func TestCommitPipelineAllocateSeqNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var e testCommitEnv
@@ -222,6 +228,8 @@ func (f *syncDelayFile) Sync() error {
 	return nil
 }
 
+// TestCommitPipelineWALClose tests that commits waiting for a sync complete
+// when the WAL is concurrently rotated and closed.
 func TestCommitPipelineWALClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// This test stresses the edge case of N goroutines blocked in the
@@ -359,6 +367,8 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 	wg.Wait()
 }
 
+// BenchmarkCommitPipeline measures the performance of commits at various levels
+// of parallelism.
 func BenchmarkCommitPipeline(b *testing.B) {
 	for _, noSyncWait := range []bool{false, true} {
 		for _, parallelism := range []int{1, 2, 4, 8, 16, 32, 64, 128} {

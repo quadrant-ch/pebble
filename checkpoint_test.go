@@ -258,6 +258,8 @@ func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {
 	})
 }
 
+// TestCopyCheckpointOptions runs data-driven tests of copying the OPTIONS file
+// into a checkpoint.
 func TestCopyCheckpointOptions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -287,6 +289,8 @@ func TestCopyCheckpointOptions(t *testing.T) {
 	})
 }
 
+// TestCheckpoint runs data-driven tests of checkpoints, with and without shared
+// storage.
 func TestCheckpoint(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	t.Run("shared=false", func(t *testing.T) {
@@ -300,6 +304,8 @@ func TestCheckpoint(t *testing.T) {
 	})
 }
 
+// TestCheckpointCompaction tests taking checkpoints concurrently with writes
+// and compactions.
 func TestCheckpointCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -378,6 +384,8 @@ func TestCheckpointCompaction(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestCheckpointFlushWAL tests that a checkpoint taken with WithFlushedWAL
+// contains unsynced writes.
 func TestCheckpointFlushWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const checkpointPath = "checkpoints/checkpoint"
@@ -516,6 +524,8 @@ func TestCheckpointNoVersionEdit(t *testing.T) {
 	}
 }
 
+// TestCheckpointManyFiles tests a span-restricted checkpoint that excludes
+// enough files for the appended manifest record to cross a 32KB block boundary.
 func TestCheckpointManyFiles(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if testing.Short() {

@@ -36,6 +36,8 @@ func makeTestTableMeta(
 	return m
 }
 
+// TestShouldWriteBlobFiles tests the decision of whether a compaction writes
+// new blob files or preserves references.
 func TestShouldWriteBlobFiles(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	ikey := func(userKey string, seqNum uint64) base.InternalKey {

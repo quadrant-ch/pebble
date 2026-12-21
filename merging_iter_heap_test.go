@@ -12,6 +12,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestMergingIterHeap tests the merging iterator's heap with random operations.
 func TestMergingIterHeap(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()

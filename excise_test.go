@@ -32,6 +32,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// TestExcise runs data-driven tests of excises.
 func TestExcise(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -358,6 +359,8 @@ func TestExcise(t *testing.T) {
 	})
 }
 
+// TestConcurrentExcise runs data-driven tests of excises that run concurrently
+// with compactions.
 func TestConcurrentExcise(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d, d1, d2 *DB
@@ -783,6 +786,8 @@ func TestConcurrentExcise(t *testing.T) {
 	})
 }
 
+// TestExciseBounds runs data-driven tests of the bounds of the virtual tables
+// produced by an excise.
 func TestExciseBounds(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const sstPath = "foo.sst"

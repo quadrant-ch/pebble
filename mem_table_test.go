@@ -85,6 +85,7 @@ func ikey(s string) InternalKey {
 	return base.MakeInternalKey([]byte(s), 0, InternalKeyKindSet)
 }
 
+// TestMemTableBasic tests sets, deletes and reads on a memtable.
 func TestMemTableBasic(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Check the empty DB.
@@ -137,6 +138,7 @@ func TestMemTableBasic(t *testing.T) {
 	}
 }
 
+// TestMemTableCount tests the count of entries in a memtable.
 func TestMemTableCount(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{})
@@ -148,6 +150,7 @@ func TestMemTableCount(t *testing.T) {
 	}
 }
 
+// TestMemTableEmpty tests whether a memtable is reported as empty.
 func TestMemTableEmpty(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{})
@@ -161,6 +164,8 @@ func TestMemTableEmpty(t *testing.T) {
 	}
 }
 
+// TestMemTable1000Entries tests lookups and iteration over a memtable with 1000
+// entries.
 func TestMemTable1000Entries(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Initialize the DB.
@@ -235,6 +240,7 @@ func TestMemTable1000Entries(t *testing.T) {
 	}
 }
 
+// TestMemTableIter runs data-driven tests of memtable iterators.
 func TestMemTableIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem *memTable
@@ -281,6 +287,8 @@ func TestMemTableIter(t *testing.T) {
 	}
 }
 
+// TestMemTableDeleteRange runs data-driven tests of range deletions in a
+// memtable.
 func TestMemTableDeleteRange(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem *memTable
@@ -326,6 +334,8 @@ func TestMemTableDeleteRange(t *testing.T) {
 	})
 }
 
+// TestMemTableConcurrentDeleteRange tests concurrently writing and reading
+// range tombstones in a memtable.
 func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Concurrently write and read range tombstones. Workers add range
@@ -374,6 +384,8 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	}
 }
 
+// TestMemTableReserved tests the accounting of the space that is reserved by
+// batches.
 func TestMemTableReserved(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{size: 5000})
@@ -390,6 +402,8 @@ func TestMemTableReserved(t *testing.T) {
 	require.Equal(t, int(m.reserved), int(b.memTableSize)+int(prevReserved))
 }
 
+// TestMemTable runs data-driven tests of preparing and applying batches to a
+// memtable.
 func TestMemTable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var m *memTable
@@ -470,6 +484,8 @@ func buildMemTable(b *testing.B) (*memTable, [][]byte) {
 	return m, keys
 }
 
+// BenchmarkMemTableIterSeekGE measures the performance of SeekGE to random keys
+// on a memtable iterator.
 func BenchmarkMemTableIterSeekGE(b *testing.B) {
 	m, keys := buildMemTable(b)
 	iter := m.newIter(nil)
@@ -481,6 +497,8 @@ func BenchmarkMemTableIterSeekGE(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterSeqSeekGEWithBounds measures the performance of SeekGE
+// to increasing keys on a memtable iterator with bounds.
 func BenchmarkMemTableIterSeqSeekGEWithBounds(b *testing.B) {
 	m, keys := buildMemTable(b)
 	rng := rand.New(rand.NewPCG(0, uint64(17136275210000)))
@@ -520,6 +538,8 @@ func BenchmarkMemTableIterSeekGESuccessiveWithBounds(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterNext measures the performance of Next on a memtable
+// iterator.
 func BenchmarkMemTableIterNext(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := m.newIter(nil)
@@ -534,6 +554,8 @@ func BenchmarkMemTableIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterNextWithBounds measures the performance of Next on a
+// memtable iterator with bounds.
 func BenchmarkMemTableIterNextWithBounds(b *testing.B) {
 	m, keys := buildMemTable(b)
 	// Set bounds to restrict iteration to the middle 50% of keys.
@@ -553,6 +575,8 @@ func BenchmarkMemTableIterNextWithBounds(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterPrev measures the performance of Prev on a memtable
+// iterator.
 func BenchmarkMemTableIterPrev(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := m.newIter(nil)
@@ -567,6 +591,8 @@ func BenchmarkMemTableIterPrev(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterPrevWithBounds measures the performance of Prev on a
+// memtable iterator with bounds.
 func BenchmarkMemTableIterPrevWithBounds(b *testing.B) {
 	m, keys := buildMemTable(b)
 	// Set bounds to restrict iteration to the middle 50% of keys.

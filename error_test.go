@@ -366,6 +366,8 @@ L6:
 	}
 }
 
+// TestDBWALRotationCrash tests recovery from crashes at various write
+// operations during WAL rotation.
 func TestDBWALRotationCrash(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memfs := vfs.NewCrashableMem()
@@ -431,6 +433,8 @@ func TestDBWALRotationCrash(t *testing.T) {
 	}
 }
 
+// TestDBCompactionCrash tests recovery from crashes at various write operations
+// during compactions.
 func TestDBCompactionCrash(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()

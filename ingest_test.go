@@ -52,6 +52,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// TestSSTableKeyCompare runs data-driven tests of comparing table boundary
+// keys.
 func TestSSTableKeyCompare(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf bytes.Buffer
@@ -82,6 +84,8 @@ func TestSSTableKeyCompare(t *testing.T) {
 	})
 }
 
+// TestIngestLoad runs data-driven tests of loading the metadata of tables to
+// ingest.
 func TestIngestLoad(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -179,6 +183,8 @@ func TestIngestLoad(t *testing.T) {
 	})
 }
 
+// TestIngestLoadRand tests loading the metadata of randomly generated tables to
+// ingest.
 func TestIngestLoadRand(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -739,6 +745,8 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	closer.Close()
 }
 
+// TestIngestLoadInvalid tests that loading an invalid table for ingestion
+// returns an error.
 func TestIngestLoadInvalid(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -759,6 +767,7 @@ func TestIngestLoadInvalid(t *testing.T) {
 	}
 }
 
+// TestIngestLocalErrors tests the errors returned by ingestion of local tables.
 func TestIngestLocalErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	ctx := context.Background()
@@ -797,6 +806,8 @@ func TestIngestLocalErrors(t *testing.T) {
 	})
 }
 
+// TestIngestSortAndVerify runs data-driven tests of sorting ingested tables and
+// verifying that they do not overlap.
 func TestIngestSortAndVerify(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	comparers := map[string]Compare{
@@ -852,6 +863,8 @@ func TestIngestSortAndVerify(t *testing.T) {
 	})
 }
 
+// TestIngestLink tests linking tables into the database directory, including
+// cleanup when a table cannot be linked.
 func TestIngestLink(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Test linking of tables into the DB directory. Test cleanup when one of the
@@ -941,6 +954,8 @@ func TestIngestLink(t *testing.T) {
 	}
 }
 
+// TestIngestLinkFallback tests that ingestion falls back to copying when
+// linking fails.
 func TestIngestLinkFallback(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that ingestLink succeeds if linking fails by falling back to
@@ -978,6 +993,8 @@ func TestIngestLinkFallback(t *testing.T) {
 	}
 }
 
+// TestOverlappingIngestedSSTs runs data-driven tests of ingesting tables that
+// overlap with the memtable as flushables.
 func TestOverlappingIngestedSSTs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	dir := ""
@@ -1523,6 +1540,8 @@ func testIngestSharedImpl(
 	})
 }
 
+// TestIngestShared runs data-driven tests of ingesting shared tables from
+// another database.
 func TestIngestShared(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, strategy := range []remote.CreateOnSharedStrategy{remote.CreateOnSharedAll, remote.CreateOnSharedLower} {
@@ -1540,6 +1559,8 @@ func TestIngestShared(t *testing.T) {
 	}
 }
 
+// TestSimpleIngestShared tests ingesting a single shared table that is backed
+// by another provider.
 func TestSimpleIngestShared(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1650,6 +1671,7 @@ type blockedCompaction struct {
 	startBlock, unblock chan struct{}
 }
 
+// TestIngestExternal runs data-driven tests of ingesting external files.
 func TestIngestExternal(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -1936,6 +1958,8 @@ func TestIngestExternal(t *testing.T) {
 	})
 }
 
+// TestIngestMemtableOverlaps runs data-driven tests of detecting overlap
+// between ingested tables and the memtable.
 func TestIngestMemtableOverlaps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	comparers := []Comparer{
@@ -2041,6 +2065,7 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 	}
 }
 
+// TestKeyRangeBasic tests the Contains and overlap methods of KeyRange.
 func TestKeyRangeBasic(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cmp := base.DefaultComparer.Compare
@@ -2071,6 +2096,8 @@ func TestKeyRangeBasic(t *testing.T) {
 	require.True(t, m4.Overlaps(cmp, &k1UserKeyBounds))
 }
 
+// BenchmarkIngestOverlappingMemtable measures the performance of ingesting a
+// table that overlaps with queued memtables.
 func BenchmarkIngestOverlappingMemtable(b *testing.B) {
 	assertNoError := func(err error) {
 		b.Helper()
@@ -2114,6 +2141,8 @@ func BenchmarkIngestOverlappingMemtable(b *testing.B) {
 	}
 }
 
+// TestIngestTargetLevel runs data-driven tests of choosing the level for an
+// ingested table.
 func TestIngestTargetLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -2207,6 +2236,7 @@ func TestIngestTargetLevel(t *testing.T) {
 	})
 }
 
+// TestIngest runs data-driven tests of ingestion.
 func TestIngest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -2352,6 +2382,8 @@ func (p linkAndRemovePredicate) Evaluate(op errorfs.Op) bool {
 
 var _ errorfs.Predicate = &linkAndRemovePredicate{}
 
+// TestIngestError tests ingestion when filesystem operations fail. Errors
+// linking or removing files are hidden, and other errors are returned.
 func TestIngestError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, linkAndRemove := range []bool{false, true} {
@@ -2470,6 +2502,8 @@ func TestIngestError(t *testing.T) {
 	}
 }
 
+// TestIngestIdempotence tests ingesting the same table multiple times through
+// hard links.
 func TestIngestIdempotence(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Use an on-disk filesystem, because Ingest with a MemFS will copy, not
@@ -2499,6 +2533,8 @@ func TestIngestIdempotence(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestCompact tests that compactions run during repeated ingestion of
+// overlapping tables, so that writes do not stall indefinitely.
 func TestIngestCompact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2543,6 +2579,7 @@ func TestIngestCompact(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestConcurrentIngest tests concurrent ingestion of overlapping tables.
 func TestConcurrentIngest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2591,6 +2628,8 @@ func TestConcurrentIngest(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestConcurrentIngestCompact tests ingesting a table that overlaps with the
+// output of an ongoing compaction.
 func TestConcurrentIngestCompact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i := range 2 {
@@ -2707,6 +2746,8 @@ L6:
 	}
 }
 
+// TestIngestFlushQueuedMemTable tests that ingestion flushes an overlapping
+// queued memtable.
 func TestIngestFlushQueuedMemTable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that ingestion forces a flush of a queued memtable.
@@ -2753,6 +2794,7 @@ func TestIngestFlushQueuedMemTable(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestStats tests the statistics returned by IngestWithStats.
 func TestIngestStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2787,6 +2829,8 @@ func TestIngestStats(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestFlushQueuedLargeBatch tests that ingestion flushes an overlapping
+// queued large batch.
 func TestIngestFlushQueuedLargeBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that ingestion forces a flush of a queued large batch.
@@ -2828,6 +2872,8 @@ func TestIngestFlushQueuedLargeBatch(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestMemtablePendingOverlap tests ingestion of a table that overlaps
+// with a batch that is committed but not yet applied to the memtable.
 func TestIngestMemtablePendingOverlap(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -3058,6 +3104,9 @@ func (fs noRemoveFS) Remove(string) error {
 	return errorfs.ErrInjected
 }
 
+// TestIngestFileNumReuseCrash tests that external files are not modified when a
+// file number is reused after a crash that happened between linking the files
+// and updating the manifest.
 func TestIngestFileNumReuseCrash(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const count = 10
@@ -3138,6 +3187,8 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	}
 }
 
+// TestIngest_UpdateSequenceNumber runs data-driven tests of updating the
+// sequence number of an ingested table.
 func TestIngest_UpdateSequenceNumber(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -3274,6 +3325,8 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 	})
 }
 
+// TestIngestCleanup tests that a failed ingestion removes the files it linked,
+// and the errors that are returned.
 func TestIngestCleanup(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fns := []base.TableNum{0, 1, 2}
@@ -3441,6 +3494,8 @@ func (l *fatalCapturingLogger) Fatalf(_ string, args ...any) {
 	l.err = args[0].(error)
 }
 
+// TestIngestValidation tests that the asynchronous validation of ingested
+// tables detects corruption.
 func TestIngestValidation(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	type keyVal struct {
@@ -3705,6 +3760,7 @@ func TestIngestValidation(t *testing.T) {
 	}
 }
 
+// TestDisableWALIngest tests ingestion when the WAL is disabled.
 func TestDisableWALIngest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

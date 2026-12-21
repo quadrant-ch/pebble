@@ -40,6 +40,8 @@ const (
 	level = 1
 )
 
+// TestLevelIter runs data-driven tests of the level iterator over fake file
+// iterators.
 func TestLevelIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var iterKVs [][]base.InternalKV
@@ -327,6 +329,8 @@ func (lt *levelIterTest) runBuild(d *datadriven.TestData) string {
 	return buf.String()
 }
 
+// TestLevelIterBoundaries runs data-driven tests of how the level iterator
+// handles table boundaries.
 func TestLevelIterBoundaries(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	lt := newLevelIterTest()
@@ -482,6 +486,7 @@ func (i *levelIterTestIter) Prev() *base.InternalKV {
 	return i.levelIter.Prev()
 }
 
+// TestLevelIterSeek runs data-driven tests of seeks on the level iterator.
 func TestLevelIterSeek(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	lt := newLevelIterTest()
@@ -597,6 +602,8 @@ func buildLevelIterTables(
 	return readers, slice, keys, cleanup
 }
 
+// BenchmarkLevelIterSeekGE measures the performance of SeekGE on a level
+// iterator.
 func BenchmarkLevelIterSeekGE(b *testing.B) {
 	const blockSize = 32 << 10
 
@@ -739,6 +746,7 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 	}
 }
 
+// BenchmarkLevelIterNext measures the performance of Next on a level iterator.
 func BenchmarkLevelIterNext(b *testing.B) {
 	const blockSize = 32 << 10
 
@@ -774,6 +782,7 @@ func BenchmarkLevelIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkLevelIterPrev measures the performance of Prev on a level iterator.
 func BenchmarkLevelIterPrev(b *testing.B) {
 	const blockSize = 32 << 10
 

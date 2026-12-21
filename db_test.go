@@ -54,6 +54,7 @@ func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
 	}
 }
 
+// TestTry tests that try retries until the function succeeds.
 func TestTry(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	c := make(chan struct{})
@@ -88,6 +89,7 @@ func TestTry(t *testing.T) {
 	}
 }
 
+// TestBasicReads tests reads from databases created ahead of time.
 func TestBasicReads(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -172,6 +174,7 @@ func TestBasicReads(t *testing.T) {
 	}
 }
 
+// TestBasicWrites tests sets, overwrites and deletes with interleaved reads.
 func TestBasicWrites(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -311,6 +314,8 @@ func TestBasicWrites(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestRandomWrites tests writes of random sizes to random keys, with
+// interleaved reads.
 func TestRandomWrites(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -365,6 +370,8 @@ func TestRandomWrites(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestLargeBatch tests that a batch that is too large for the memtable is
+// flushed separately.
 func TestLargeBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -452,6 +459,7 @@ func TestLargeBatch(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestGetNoCache tests reads with a zero-sized block cache.
 func TestGetNoCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cache := NewCache(0)
@@ -470,6 +478,8 @@ func TestGetNoCache(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestGetMerge tests that Get returns the merged value, before and after
+// flushes and compactions.
 func TestGetMerge(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -995,6 +1005,8 @@ func TestReadConcurrentIngestAndExciseStress(t *testing.T) {
 	}
 }
 
+// TestMergeOrderSameAfterFlush tests that merge operands are processed in the
+// same order by user iterators and flushes.
 func TestMergeOrderSameAfterFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Ensure compaction iterator (used by flush) and user iterator process merge
@@ -1056,6 +1068,8 @@ func (m *closableMerger) Close() error {
 	return nil
 }
 
+// TestMergerClosing tests that the value merger is closed when the closer
+// returned by Get is closed.
 func TestMergerClosing(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := &closableMerger{}
@@ -1087,6 +1101,7 @@ func TestMergerClosing(t *testing.T) {
 	require.True(t, m.closed)
 }
 
+// TestLogData tests that LogData can be called without error.
 func TestLogData(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1104,6 +1119,7 @@ func TestLogData(t *testing.T) {
 	// For now, LogData proceeding ahead without a panic is good enough.
 }
 
+// TestSingleDeleteGet tests that a key is not found after a SingleDelete.
 func TestSingleDeleteGet(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1130,6 +1146,8 @@ func TestSingleDeleteGet(t *testing.T) {
 	verifyGetNotFound(t, d, key2)
 }
 
+// TestSingleDeleteFlush tests that single deletes and deletes take effect when
+// the keys that they delete are in flushed sstables.
 func TestSingleDeleteFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1164,6 +1182,8 @@ func TestSingleDeleteFlush(t *testing.T) {
 	verifyGetNotFound(t, d, key2)
 }
 
+// TestUnremovableSingleDelete tests a SingleDelete that cannot be elided
+// because a snapshot can still see the key that it deletes.
 func TestUnremovableSingleDelete(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1200,6 +1220,7 @@ func TestUnremovableSingleDelete(t *testing.T) {
 	verifyGetNotFound(t, d, key)
 }
 
+// TestIterLeak tests that closing the database reports leaked iterators.
 func TestIterLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, leak := range []bool{true, false} {
@@ -1334,6 +1355,8 @@ func TestIterLeakSharedCache(t *testing.T) {
 	}
 }
 
+// TestMemTableReservation tests that memtables reserve space in the block cache
+// and release it when they are flushed or closed.
 func TestMemTableReservation(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{
@@ -1409,6 +1432,8 @@ func TestMemTableReservation(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestMemTableReservationLeak tests that closing the database reports a leaked
+// memtable reservation.
 func TestMemTableReservationLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{FS: vfs.NewMem()}))
@@ -1430,6 +1455,8 @@ func TestMemTableReservationLeak(t *testing.T) {
 	}
 }
 
+// TestCacheEvict tests that the blocks of a table are evicted from the block
+// cache when the table is deleted.
 func TestCacheEvict(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cache := NewCache(10 << 20)
@@ -1470,6 +1497,7 @@ func TestCacheEvict(t *testing.T) {
 	}
 }
 
+// TestFlushEmpty tests that flushing an empty memtable succeeds.
 func TestFlushEmpty(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1482,6 +1510,8 @@ func TestFlushEmpty(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestRollManifest tests manifest rotation and the number of previous manifests
+// that are preserved.
 func TestRollManifest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	toPreserve := rand.Int32N(5) + 1
@@ -1630,6 +1660,7 @@ func TestRollManifest(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestDBClosed tests that operations on a closed database panic with ErrClosed.
 func TestDBClosed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", &Options{
@@ -1671,6 +1702,8 @@ func TestDBClosed(t *testing.T) {
 	require.True(t, errors.Is(catch(func() { _, _ = b.NewIter(nil) }), ErrClosed))
 }
 
+// TestDBConcurrentCommitCompactFlush tests concurrent commits, compactions and
+// flushes.
 func TestDBConcurrentCommitCompactFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1702,6 +1735,8 @@ func TestDBConcurrentCommitCompactFlush(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestDBConcurrentCompactClose tests closing the database while a compaction is
+// in progress.
 func TestDBConcurrentCompactClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Test closing while a compaction is ongoing. This ensures compaction code
@@ -1736,6 +1771,9 @@ func TestDBConcurrentCompactClose(t *testing.T) {
 	}
 }
 
+// TestDBApplyBatchNilDB tests that applying a batch to a batch with no database
+// leaves the memtable size unset, and that the result can be applied to a
+// database.
 func TestDBApplyBatchNilDB(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{FS: vfs.NewMem()}))
@@ -1757,6 +1795,8 @@ func TestDBApplyBatchNilDB(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestDBApplyBatchMismatch tests that applying a batch created by another
+// database panics.
 func TestDBApplyBatchMismatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	srcDB, err := Open("", testingRandomized(t, &Options{FS: vfs.NewMem()}))
@@ -1784,6 +1824,8 @@ func TestDBApplyBatchMismatch(t *testing.T) {
 	require.NoError(t, applyDB.Close())
 }
 
+// TestCloseCleanerRace tests that closing the database waits for obsolete files
+// to be deleted.
 func TestCloseCleanerRace(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1822,6 +1864,8 @@ func TestCloseCleanerRace(t *testing.T) {
 	}
 }
 
+// TestSSTablesWithApproximateSpanBytes tests the approximate span size returned
+// by SSTables.
 func TestSSTablesWithApproximateSpanBytes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1864,6 +1908,8 @@ func TestSSTablesWithApproximateSpanBytes(t *testing.T) {
 	}
 }
 
+// TestFilterSSTablesWithOption tests that SSTables returns only the tables that
+// overlap the given span.
 func TestFilterSSTablesWithOption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1905,6 +1951,7 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 	require.Equal(t, 2, totalTables)
 }
 
+// TestSSTables tests the table information returned by SSTables.
 func TestSSTables(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1943,6 +1990,8 @@ func TestSSTables(t *testing.T) {
 	}
 }
 
+// TestVirtualSSTables tests the table information returned by SSTables for
+// virtual tables.
 func TestVirtualSSTables(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -2022,6 +2071,7 @@ func (t *testTracer) IsTracingEnabled(ctx context.Context) bool {
 	return true
 }
 
+// TestTracing tests the events that are traced for reads.
 func TestTracing(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	defer base.DeterministicReadDurationForTesting()()
@@ -2096,6 +2146,9 @@ func TestTracing(t *testing.T) {
 	})
 }
 
+// TestMemtableIngestInversion tests that a concurrent ingest, flush and
+// compaction do not lead to a sequence number inversion between L0 and lower
+// levels.
 func TestMemtableIngestInversion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memFS := vfs.NewMem()
@@ -2470,6 +2523,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	baseCompactionSem <- struct{}{}
 }
 
+// BenchmarkDelete measures the performance of Delete and SingleDelete.
 func BenchmarkDelete(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	const keyCount = 10000
@@ -2525,6 +2579,8 @@ func BenchmarkDelete(b *testing.B) {
 	})
 }
 
+// BenchmarkNewIterReadAmp measures the performance of iterator creation at
+// various read amplifications.
 func BenchmarkNewIterReadAmp(b *testing.B) {
 	for _, readAmp := range []int{10, 100, 1000} {
 		b.Run(strconv.Itoa(readAmp), func(b *testing.B) {
@@ -2559,6 +2615,8 @@ func BenchmarkNewIterReadAmp(b *testing.B) {
 	}
 }
 
+// BenchmarkNewIterClose measures the performance of creating and closing
+// iterators at various read amplifications.
 func BenchmarkNewIterClose(b *testing.B) {
 	for _, readAmp := range []int{1, 10, 100} {
 		b.Run(strconv.Itoa(readAmp), func(b *testing.B) {
@@ -2611,6 +2669,7 @@ func verifyGetNotFound(t *testing.T, r Reader, key []byte) {
 	}
 }
 
+// BenchmarkRotateMemtables measures the performance of rotating memtables.
 func BenchmarkRotateMemtables(b *testing.B) {
 	o := &Options{FS: vfs.NewMem(), MemTableSize: 64 << 20 /* 64 MB */}
 	d, err := Open("", o)
@@ -2720,6 +2779,8 @@ func newBlockingFS(fs vfs.FS, blockWAL, blockSST bool) *sstAndLogFileBlockingFS 
 	return lfbfs
 }
 
+// TestWALFailoverAvoidsWriteStall tests that writes do not stall when the
+// primary directory is blocked and the WAL fails over to the secondary.
 func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2767,6 +2828,8 @@ func (tlm *testLogManager) ElevateWriteStallThresholdForFailover() bool {
 	return tlm.elevateWriteStallThreshold.Load()
 }
 
+// TestElevateThresholdAfterWriteStallUnblocksStall tests that elevating the
+// write stall threshold during a write stall ends the stall.
 func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -3124,6 +3187,8 @@ func (f *readTrackFile) ReadAt(p []byte, off int64) (n int, err error) {
 	return f.File.ReadAt(p, off)
 }
 
+// TestLoadBlockSema tests that LoadBlockSema limits the number of concurrent
+// block reads.
 func TestLoadBlockSema(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := &readTrackFS{FS: vfs.NewMem()}

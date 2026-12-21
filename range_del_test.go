@@ -30,6 +30,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestRangeDel runs data-driven tests of range deletions.
 func TestRangeDel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -104,6 +105,8 @@ func TestRangeDel(t *testing.T) {
 	})
 }
 
+// TestFlushDelay tests that range deletions and range keys trigger a flush
+// after the configured delay.
 func TestFlushDelay(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	synctest.Test(t, func(t *testing.T) {
@@ -206,6 +209,7 @@ func TestFlushDelay(t *testing.T) {
 	})
 }
 
+// TestFlushDelayStress tests delayed flushes under random operations.
 func TestFlushDelayStress(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	synctest.Test(t, func(t *testing.T) {
@@ -587,6 +591,8 @@ L5:
 	}
 }
 
+// BenchmarkRangeDelIterate measures the performance of iterating over a
+// database whose keys are mostly covered by a range deletion.
 func BenchmarkRangeDelIterate(b *testing.B) {
 	for _, entries := range []int{10, 1000, 100000} {
 		b.Run(fmt.Sprintf("entries=%d", entries), func(b *testing.B) {
