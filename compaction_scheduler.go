@@ -486,6 +486,7 @@ type defaultTimeSource struct{}
 var _ schedulerTimeSource = defaultTimeSource{}
 
 func (defaultTimeSource) newTicker(duration time.Duration) schedulerTicker {
+	//nolint:forbidigo // This implements the injectable schedulerTimeSource on the real clock.
 	return (*defaultTicker)(time.NewTicker(duration))
 }
 

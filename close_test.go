@@ -77,12 +77,9 @@ func TestCloseWithBlockedRemoteIO(t *testing.T) {
 		done <- d.Close()
 	}()
 
-	select {
-	case err := <-done:
-		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("DB.Close() hung; background operations likely blocked on remote I/O")
-	}
+	require.NoError(t, receiveWithin(
+		t, done, 10*time.Second, "DB.Close(); background operations are likely blocked on remote I/O",
+	))
 }
 
 // blockingRemoteStorage wraps an in-memory remote.Storage. When blocking is

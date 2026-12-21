@@ -2081,6 +2081,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 	v := make([]byte, max(opts.maxValueSize, 2))
 	randomOps := metamorphic.Weighted[func()]{
 		{Weight: opts.opCrashWeight, Item: func() {
+			//nolint:forbidigo // The random pause varies the state that the crash hits.
 			time.Sleep(time.Microsecond * time.Duration(rand.IntN(30)))
 			t.Log("initiating hard crash")
 			setIsCrashing(true)
@@ -2370,6 +2371,7 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 	}()
 
 	// Wait a bit to let the open process make some progress.
+	//nolint:forbidigo // The random pause varies how far Open gets before the crash clone.
 	time.Sleep(time.Millisecond * time.Duration(5+rng.IntN(10)))
 
 	// Take crash clone while the open process is still running.

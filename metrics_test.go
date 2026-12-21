@@ -709,11 +709,12 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 
 	func() {
 		defer func() { close(stopCh) }()
-		abort := time.After(200 * time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		defer cancel()
 		var prevWALBytesWritten uint64
 		for {
 			select {
-			case <-abort:
+			case <-ctx.Done():
 				return
 			default:
 			}

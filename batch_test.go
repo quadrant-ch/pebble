@@ -1777,14 +1777,18 @@ func TestBatchCommitStats(t *testing.T) {
 			require.NoError(t, db.Apply(b, &WriteOptions{Sync: true}))
 		})
 		// Unstall things in the order that the stalls will happen.
-		sleepDuration := 10 * time.Millisecond
-		time.Sleep(sleepDuration)
+		const sleepDuration = 10 * time.Millisecond
+		holdStall := func() {
+			//nolint:forbidigo // The commit stats under test measure how long a stall really lasts.
+			time.Sleep(sleepDuration)
+		}
+		holdStall()
 		unstallCommitSemaphore()
-		time.Sleep(sleepDuration)
+		holdStall()
 		unstallMemtable()
-		time.Sleep(sleepDuration)
+		holdStall()
 		unstallL0ReadAmp()
-		time.Sleep(sleepDuration)
+		holdStall()
 		unstallCommitWait()
 
 		// Wait for Apply to return.

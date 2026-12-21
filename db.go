@@ -2777,6 +2777,7 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 			// recheck the predicate periodically, which we do by signaling the
 			// condition variable.
 			if timer == nil {
+				//nolint:forbidigo // A stalled writer must wake up in real time; timeNow has no timers.
 				timer = time.AfterFunc(time.Second, d.mu.compact.cond.Broadcast)
 			} else {
 				timer.Reset(time.Second)

@@ -257,6 +257,7 @@ func buildSeparatedValuesDB(
 		if maxScore <= 1.0 {
 			break
 		}
+		//nolint:forbidigo // Compaction scores change without an event to wait on.
 		time.Sleep(100 * time.Millisecond)
 	}
 
@@ -373,6 +374,7 @@ func TestDoubleRestart(t *testing.T) {
 			if rng.IntN(2) == 0 {
 				d := time.Duration(rng.IntN(1000)) * time.Microsecond
 				dbLog.Infof("Sleeping %s", d)
+				//nolint:forbidigo // The random pause varies how far background work gets before Close.
 				time.Sleep(d)
 			}
 			dbLog.Infof("Closing db")

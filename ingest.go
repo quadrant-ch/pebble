@@ -72,7 +72,7 @@ func ingestSynthesizeShared(
 	// at a time is not worth it as it slows down ingestion.
 	meta := &manifest.TableMetadata{
 		TableNum:     tableNum,
-		CreationTime: time.Now().Unix(),
+		CreationTime: opts.private.timeNow().Unix(),
 		Virtual:      true,
 		Size:         sm.Size,
 	}
@@ -161,7 +161,7 @@ func ingestLoad1External(
 	// at a time is not worth it as it slows down ingestion.
 	meta := &manifest.TableMetadata{
 		TableNum:     tableNum,
-		CreationTime: time.Now().Unix(),
+		CreationTime: opts.private.timeNow().Unix(),
 		Size:         e.Size,
 		Virtual:      true,
 	}
@@ -329,7 +329,7 @@ func ingestLoad1(
 	meta = &manifest.TableMetadata{}
 	meta.TableNum = tableNum
 	meta.Size = max(uint64(readable.Size()), 1)
-	meta.CreationTime = time.Now().Unix()
+	meta.CreationTime = opts.private.timeNow().Unix()
 	meta.InitPhysicalBacking()
 
 	if r.Attributes.Has(sstable.AttributeBlobValues) {

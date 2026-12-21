@@ -75,6 +75,7 @@ func (fs *fileCacheTestFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, 
 	delay := fs.openDelay
 	fs.mu.Unlock()
 	if delay > 0 {
+		//nolint:forbidigo // The test file system injects a delay into Open.
 		time.Sleep(delay)
 	}
 	f, err := fs.FS.Open(name, opts...)
@@ -684,6 +685,7 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 			iter := iters.Point()
 			kv := iter.SeekGE([]byte("k"), base.SeekGEFlagsNone)
 			if concurrent {
+				//nolint:forbidigo // The random pause varies how long goroutines hold their iterators.
 				time.Sleep(time.Duration(sleepTime) * time.Microsecond)
 			}
 			if kv == nil {

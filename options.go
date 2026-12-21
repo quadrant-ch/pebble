@@ -1878,9 +1878,11 @@ func (o *Options) EnsureDefaults() {
 		o.VirtualTableRewriteUnreferencedFraction = func() float64 { return defaultVirtualTableUnreferencedFraction }
 	}
 	if o.Tiering.NowFn == nil {
+		//nolint:forbidigo // This is the default of the injectable time source.
 		o.Tiering.NowFn = time.Now
 	}
 	if o.private.timeNow == nil {
+		//nolint:forbidigo // This is the default of the injectable time source.
 		o.private.timeNow = time.Now
 	}
 }

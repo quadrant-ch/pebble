@@ -400,6 +400,7 @@ func TestNewSnapshotRace(t *testing.T) {
 			defer wg.Done()
 			d.mu.Lock()
 			close(locked)
+			//nolint:forbidigo // Holding d.mu for a while makes NewSnapshot contend for it.
 			time.Sleep(20 * time.Millisecond)
 			d.mu.Unlock()
 		}()
@@ -476,6 +477,7 @@ func TestEFOSAndExciseRace(t *testing.T) {
 		assert.NoError(t, snap.WaitForFileOnlySnapshot(context.Background(), 0))
 		checkIter()
 	}()
+	//nolint:forbidigo // The snapshot creation must be blocked by now, and that has no event.
 	time.Sleep(100 * time.Millisecond)
 	// Unblock the excise, which eventually unblocks the snapshot creation.
 	waitForCh <- struct{}{}

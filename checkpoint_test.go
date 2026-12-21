@@ -776,6 +776,7 @@ func TestCheckpointBatchBeforeIngest(t *testing.T) {
 	require.NoError(t, <-ingestErr)
 	select {
 	case err = <-ckptErr:
+	//nolint:forbidigo // The checkpoint must stay blocked, and that has no event.
 	case <-time.After(10 * time.Millisecond):
 		openGate(logWrite)
 		err = <-ckptErr

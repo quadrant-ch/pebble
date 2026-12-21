@@ -6,6 +6,7 @@ package pebble
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"flag"
 	"sync"
@@ -176,9 +177,11 @@ func TestMonotonicReads(t *testing.T) {
 		return d.NewEventuallyFileOnlySnapshot([]KeyRange{{Start: key, End: []byte("l")}})
 	})
 
+	ctx, cancel := context.WithTimeout(t.Context(), *monotonicReadsDuration)
+	defer cancel()
 	select {
 	case err = <-errCh:
-	case <-time.After(*monotonicReadsDuration):
+	case <-ctx.Done():
 		stop.Store(true)
 	}
 	wg.Wait()

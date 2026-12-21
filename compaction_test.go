@@ -700,9 +700,7 @@ func TestAutomaticFlush(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if testing.Verbose() {
-				fmt.Printf("mem=%s (%s) disk=%s (%s)\n", gotMem, tc.wantMem, gotDisk, tc.wantDisk)
-			}
+			t.Logf("mem=%s (%s) disk=%s (%s)", gotMem, tc.wantMem, gotDisk, tc.wantDisk)
 
 			if gotMem != tc.wantMem {
 				return errors.Errorf("mem: got %q, want %q", gotMem, tc.wantMem)
@@ -1329,6 +1327,7 @@ func runCompactionTest(
 			select {
 			case err := <-ch:
 				td.Fatalf(t, "manual compaction did not block for ongoing: %v\n%s", err, s)
+			//nolint:forbidigo // The compaction must stay blocked, and that has no event.
 			case <-time.After(10 * time.Millisecond):
 			}
 
@@ -2553,23 +2552,19 @@ func TestCompactFlushQueuedMemTableAndFlushMetrics(t *testing.T) {
 		d.mu.Unlock()
 		// Flush metrics are updated after and non-atomically with the memtable
 		// being removed from the queue.
-		for begin := time.Now(); ; {
-			metrics := d.Metrics()
+		var metrics *Metrics
+		flushed := pollUntil(2*time.Second, time.Millisecond, func() bool {
+			metrics = d.Metrics()
 			require.NotNil(t, metrics)
-			if metrics.Flush.WriteThroughput.Bytes >= 50*1024 {
-				// The writes (during which the flush is idle) and the flush work
-				// should not be so fast as to be unrealistic. If these turn out to be
-				// flaky we could instead inject a clock.
-				tinyInterval := 50 * time.Microsecond
-				testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.WorkDuration, tinyInterval)
-				testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.IdleDuration, tinyInterval)
-				break
-			}
-			if time.Since(begin) > 2*time.Second {
-				t.Fatal("flush did not happen")
-			}
-			time.Sleep(time.Millisecond)
-		}
+			return metrics.Flush.WriteThroughput.Bytes >= 50*1024
+		})
+		require.True(t, flushed, "flush did not happen")
+		// The writes (during which the flush is idle) and the flush work
+		// should not be so fast as to be unrealistic. If these turn out to be
+		// flaky we could instead inject a clock.
+		tinyInterval := 50 * time.Microsecond
+		testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.WorkDuration, tinyInterval)
+		testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.IdleDuration, tinyInterval)
 		require.NoError(t, d.Close())
 	})
 }
@@ -3268,29 +3263,15 @@ func TestSharedObjectDeletePacing(t *testing.T) {
 		require.NoError(t, d.Compact(context.Background(), []byte(key(i)), []byte(key(i)+"1"), false))
 	}
 
-	done := make(chan struct{})
-	go func() {
-		err = d.DeleteRange([]byte(key(5)), []byte(key(9)), nil)
-		if err == nil {
-			err = d.Compact(context.Background(), []byte(key(5)), []byte(key(9)), false)
-		}
-		// Wait for objects to be deleted.
-		for {
-			time.Sleep(10 * time.Millisecond)
-			if len(d.objProvider.List()) < numKeys-2 {
-				break
-			}
-		}
-		close(done)
-	}()
-
-	select {
-	case <-time.After(60 * time.Second):
-		// Don't close the DB in this case (the goroutine above might panic).
-		t.Fatalf("compaction timed out, possibly due to incorrect deletion pacing")
-	case <-done:
-	}
-	require.NoError(t, err)
+	const timeout = 60 * time.Second
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
+	require.NoError(t, d.DeleteRange([]byte(key(5)), []byte(key(9)), nil))
+	require.NoError(t, d.Compact(ctx, []byte(key(5)), []byte(key(9)), false))
+	deleted := pollUntil(timeout, 10*time.Millisecond, func() bool {
+		return len(d.objProvider.List()) < numKeys-2
+	})
+	require.True(t, deleted, "objects were not deleted, possibly due to incorrect deletion pacing")
 	require.NoError(t, d.Close())
 }
 
@@ -3485,6 +3466,7 @@ func TestCompactionCorruption(t *testing.T) {
 			}
 			cha := rand.NewChaCha8(valSeed)
 			for !shouldStop.Load() {
+				//nolint:forbidigo // The pause paces the random workload.
 				time.Sleep(time.Millisecond)
 				if m := d.Metrics(); m.Compact.NumInProgress > 0 {
 					// Pause the workload while there are compactions happening (we run
@@ -3525,12 +3507,8 @@ func TestCompactionCorruption(t *testing.T) {
 		wait := func(what string, fn func() bool) {
 			// Decrease to 5 * time.Second to repro flakes.
 			const timeout = 2 * time.Minute
-			start := time.Now()
-			for !fn() {
-				if time.Since(start) > timeout {
-					td.Fatalf(t, "timeout waiting for %s\n%s\n", what, d.DebugString())
-				}
-				time.Sleep(10 * time.Millisecond)
+			if !pollUntil(timeout, 10*time.Millisecond, fn) {
+				td.Fatalf(t, "timeout waiting for %s\n%s\n", what, d.DebugString())
 			}
 		}
 		memLogger.Infof("%s: %s", td.Pos, td.FullCmd())

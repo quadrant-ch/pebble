@@ -327,6 +327,7 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 			// Jitter a delay in memtable application to get test coverage of
 			// varying interleavings of which batch completes memtable
 			// application first.
+			//nolint:forbidigo // The random delay varies which batch is applied first.
 			time.Sleep(time.Duration(rand.Float64() * 20.0 * float64(time.Millisecond)))
 			// Ensure that our sequence number is not published before we've
 			// returned from apply.

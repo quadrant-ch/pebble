@@ -263,6 +263,7 @@ func TestFlushDelayStress(t *testing.T) {
 					}
 				})
 			}
+			//nolint:forbidigo // The fake clock of the bubble advances in this sleep, which triggers delayed flushes.
 			time.Sleep(time.Duration(rng.IntN(10)+1) * time.Millisecond)
 			wg.Wait()
 			require.NoError(t, d.Close())

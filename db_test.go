@@ -50,6 +50,7 @@ func try(f func() error) error {
 	const maxTotalSleep = 20 * time.Second
 	totalSleep := time.Duration(0)
 	for d := initialSleep; ; d *= 2 {
+		//nolint:forbidigo // Callers poll state that has no event to wait on.
 		time.Sleep(d)
 		totalSleep += d
 		if err := f(); err == nil || totalSleep >= maxTotalSleep {
@@ -58,11 +59,44 @@ func try(f func() error) error {
 	}
 }
 
+// pollUntil calls cond until it returns true, sleeping for interval between
+// calls, and reports whether that happened within timeout. It runs cond on the
+// calling goroutine, so cond may fail the test.
+func pollUntil(timeout, interval time.Duration, cond func() bool) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	for !cond() {
+		if ctx.Err() != nil {
+			return false
+		}
+		//nolint:forbidigo // Callers poll state that has no event to wait on.
+		time.Sleep(interval)
+	}
+	return true
+}
+
+// receiveWithin returns the next value from ch. It fails the test if none
+// arrives within timeout, so that a hang ends with a message that names what
+// the test waited for.
+func receiveWithin[T any](tb testing.TB, ch <-chan T, timeout time.Duration, what string) T {
+	tb.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	select {
+	case v := <-ch:
+		return v
+	case <-ctx.Done():
+		tb.Fatalf("timed out after %s waiting for %s", timeout, what)
+		panic("unreachable")
+	}
+}
+
 // TestTry tests that try retries until the function succeeds.
 func TestTry(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	c := make(chan struct{})
 	go func() {
+		//nolint:forbidigo // The delay makes the first attempt of try fail most of the time.
 		time.Sleep(1 * time.Millisecond)
 		close(c)
 	}()
@@ -392,9 +426,7 @@ func TestLargeBatch(t *testing.T) {
 			s := d.mu.versions.currentVersion().String()
 			d.mu.Unlock()
 			if !expected.MatchString(s) {
-				if testing.Verbose() {
-					fmt.Println(strings.TrimSpace(s))
-				}
+				t.Log(strings.TrimSpace(s))
 				return errors.Errorf("expected %s, but found %s", expected, s)
 			}
 			return nil
@@ -915,6 +947,7 @@ func TestReadConcurrentIngestAndExcise(t *testing.T) {
 						if d.Metrics().Flush.AsIngestCount > 0 {
 							break
 						}
+						//nolint:forbidigo // The test checks that a flush does not run, which has no event.
 						time.Sleep(time.Millisecond)
 					}
 				}
@@ -2267,7 +2300,8 @@ func TestMemtableIngestInversion(t *testing.T) {
 	blockedCompactionsMu.Lock()
 	nextBlockedCompaction = 3
 	blockedCompactionsMu.Unlock()
-	timeoutSem := time.After(channelTimeout)
+	timeoutCtx, cancelTimeout := context.WithTimeout(t.Context(), channelTimeout)
+	defer cancelTimeout()
 	t.Log("blocking an L0 -> LBase compaction")
 	// Write an sstable to L0 until we're blocked on an L0 -> LBase compaction.
 	breakLoop := false
@@ -2276,12 +2310,13 @@ func TestMemtableIngestInversion(t *testing.T) {
 		case sem := <-nextSem:
 			baseCompactionSem = sem
 			breakLoop = true
-		case <-timeoutSem:
+		case <-timeoutCtx.Done():
 			t.Fatal("did not get blocked on an LBase compaction")
 		default:
 			require.NoError(t, d.Set([]byte("b"), []byte("foo"), nil))
 			require.NoError(t, d.Set([]byte("g"), []byte("bar"), nil))
 			require.NoError(t, d.Flush())
+			//nolint:forbidigo // The pause gives an automatic compaction time to start; it may not start at all.
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
@@ -2374,12 +2409,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	require.NoError(t, d.Set([]byte("b"), []byte("foo2"), nil))
 	require.NoError(t, d.Set([]byte("g"), []byte("bar2"), nil))
 	_, _ = d.AsyncFlush()
-	select {
-	case sem := <-nextSem:
-		flushSem = sem
-	case <-time.After(channelTimeout):
-		t.Fatal("did not get blocked on a flush")
-	}
+	flushSem = receiveWithin(t, nextSem, channelTimeout, "a blocked flush")
 	// Add one memtable to flush queue, and finish it off.
 	//
 	// Memtables (stuck):
@@ -2502,12 +2532,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	flushSem <- struct{}{}
 	printLSM()
 
-	select {
-	case sem := <-nextSem:
-		intraL0Sem = sem
-	case <-time.After(channelTimeout):
-		t.Fatal("did not get blocked on an intra L0 compaction")
-	}
+	intraL0Sem = receiveWithin(t, nextSem, channelTimeout, "a blocked intra-L0 compaction")
 
 	// Ensure all memtables are flushed. This will mean d=ThisShouldNotBeDeleted
 	// will land in L0 and since that was the last key written to a memtable,
@@ -2530,6 +2555,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 		if closer != nil {
 			require.NoError(t, closer.Close())
 		}
+		//nolint:forbidigo // The pause lets background work change the LSM between the two reads.
 		time.Sleep(100 * time.Millisecond)
 	}
 
@@ -2894,11 +2920,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	if buildtags.SlowBuild {
 		timeout = time.Minute
 	}
-	select {
-	case <-time.After(timeout):
-		t.Fatalf("write stall did not terminate")
-	case <-done:
-	}
+	receiveWithin(t, done, timeout, "the end of the write stall")
 	require.True(t, testWALManager.elevateWriteStallThreshold.Load())
 	// Unblock the writes to allow the DB to close.
 	blockingFS.unblock()
@@ -3046,6 +3068,7 @@ func TestDeterminism(t *testing.T) {
 						case "step-latency":
 							beforeStep = func() {
 								if rand.Float64() < p {
+									//nolint:forbidigo // The test injects random latency into its steps.
 									time.Sleep(time.Duration(min(rand.ExpFloat64(), 20.0) * float64(mean)))
 								}
 							}
@@ -3262,6 +3285,7 @@ func TestLoadBlockSema(t *testing.T) {
 								t.Error(err)
 							}
 						}
+						//nolint:forbidigo // Yielding interleaves the readers on machines with few cores.
 						runtime.Gosched()
 					}
 				})

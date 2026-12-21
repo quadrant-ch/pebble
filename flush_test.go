@@ -287,11 +287,7 @@ func testFlushWaitsForPublish(
 	// Publishing the write lets the flush run.
 	blocker.unblock()
 	require.NoError(t, <-commitDone)
-	select {
-	case <-flushed:
-	case <-time.After(30 * time.Second):
-		t.Fatal("flush did not complete after the write was published")
-	}
+	receiveWithin(t, flushed, 30*time.Second, "the flush after the write was published")
 	require.Equal(t, "new", get(d))
 	if reader != "get" {
 		require.Equal(t, want, get(r))

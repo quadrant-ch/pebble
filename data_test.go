@@ -814,7 +814,7 @@ func runCompactCmd(t *testing.T, td *datadriven.TestData, d *DB) error {
 	if buildtags.SlowBuild {
 		timeout = 5 * time.Minute
 	}
-	ctx, cancelFn := context.WithDeadline(ctx, time.Now().Add(timeout))
+	ctx, cancelFn := context.WithTimeout(ctx, timeout)
 	defer cancelFn()
 	compactFunc := runCompactCmdFn(ctx, t, td, d)
 	err := compactFunc()

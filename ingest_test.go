@@ -162,6 +162,7 @@ func TestIngestLoad(t *testing.T) {
 			}
 			opts.WithFSDefaults()
 			defer func() { _ = opts.private.fsCloser.Close() }()
+			opts.EnsureDefaults()
 			getNextFileNum := func() base.DiskFileNum { return 1 }
 			localFiles := LocalSSTables([]LocalSST{{Path: "ext"}})
 			lr, err := ingestLoad(context.Background(), opts, dbVersion, localFiles, nil, nil, nil, nil, getNextFileNum)
@@ -762,6 +763,7 @@ func TestIngestLoadInvalid(t *testing.T) {
 	}
 	opts.WithFSDefaults()
 	defer func() { _ = opts.private.fsCloser.Close() }()
+	opts.EnsureDefaults()
 	getNextFileNum := func() base.DiskFileNum { return 1 }
 	localFiles := LocalSSTables([]LocalSST{{Path: "invalid"}})
 	if _, err := ingestLoad(
@@ -2782,6 +2784,7 @@ func TestIngestMemtablePendingOverlap(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
+	seqNumBefore := d.mu.versions.logSeqNum.Load()
 
 	// First, Set('c') begins. This call will:
 	//
@@ -2810,13 +2813,15 @@ func TestIngestMemtablePendingOverlap(t *testing.T) {
 	// sequence number invariants, the Set needs to be applied and flushed
 	// before the Ingest determines its target level.
 	//
-	// Sleep a bit to ensure that the Ingest has time to call into
-	// AllocateSeqNum. Once it allocates its sequence number, it should see
-	// that there are unpublished sequence numbers below it and spin until the
-	// Set's sequence number is published. After sleeping, read from
-	// `applyBatch` to actually allow the Set to apply and publish its
-	// sequence number.
-	time.Sleep(100 * time.Millisecond)
+	// Wait until the Ingest has allocated its sequence number in
+	// AllocateSeqNum. It should then see that there are unpublished sequence
+	// numbers below it and spin until the Set's sequence number is published.
+	// After that, read from `applyBatch` to actually allow the Set to apply and
+	// publish its sequence number.
+	allocated := pollUntil(time.Minute, time.Millisecond, func() bool {
+		return d.mu.versions.logSeqNum.Load() >= seqNumBefore+2
+	})
+	require.True(t, allocated, "the ingest did not allocate a sequence number")
 	<-applyBatch
 
 	// Wait for both calls to complete.
@@ -2904,6 +2909,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+	//nolint:forbidigo // The goroutines race for a fixed while; no event marks enough races.
 	time.Sleep(100 * time.Millisecond)
 	done.Store(true)
 	wg.Wait()

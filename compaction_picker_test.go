@@ -1666,23 +1666,18 @@ func TestCompactionPickerScores(t *testing.T) {
 				}
 				d.mu.Unlock()
 			case "version-edit":
-				func() {
-					for {
-						d.mu.Lock()
-						wait := len(d.mu.compact.inProgress) > 0
-						for c := range d.mu.compact.inProgress {
-							wait = wait && !c.VersionEditApplied()
-						}
-						d.mu.Unlock()
-						if !wait {
-							return
-						}
-						// d.mu.compact.cond isn't notified until the compaction
-						// is removed from inProgress, so we need to just sleep
-						// and check again soon.
-						time.Sleep(10 * time.Millisecond)
+				// d.mu.compact.cond isn't notified until the compaction is
+				// removed from inProgress, so we need to poll.
+				applied := pollUntil(5*time.Minute, 10*time.Millisecond, func() bool {
+					d.mu.Lock()
+					defer d.mu.Unlock()
+					wait := len(d.mu.compact.inProgress) > 0
+					for c := range d.mu.compact.inProgress {
+						wait = wait && !c.VersionEditApplied()
 					}
-				}()
+					return !wait
+				})
+				require.True(t, applied, "no compaction applied its version edit")
 			default:
 				t.Fatalf("unrecognized `wait-for-compaction` value: %q", waitFor)
 			}

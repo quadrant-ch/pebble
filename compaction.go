@@ -1540,6 +1540,7 @@ func (d *DB) maybeScheduleDelayedFlush(tbl *memTable, dur time.Duration) {
 	}
 	mem.delayedFlushForcedAt = deadline
 	go func() {
+		//nolint:forbidigo // The delay bounds how long real memory stays unflushed; timeNow has no timers.
 		timer := time.NewTimer(dur)
 		defer timer.Stop()
 

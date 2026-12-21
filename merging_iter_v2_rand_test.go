@@ -5,7 +5,6 @@
 package pebble
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -48,13 +47,13 @@ func runMergingIterV2RandomTest(t *testing.T, seed uint64) {
 	// On failure, log seed and configuration.
 	defer func() {
 		if t.Failed() {
-			fmt.Printf("seed: %d\n", seed)
-			fmt.Printf("snapshot: %d\n", snapshot)
-			fmt.Printf("cfg: %+v\n", cfg)
+			t.Logf("seed: %d", seed)
+			t.Logf("snapshot: %d", snapshot)
+			t.Logf("cfg: %+v", cfg)
 			for levelIdx, l := range levels {
-				fmt.Printf("L%d:\n", levelIdx)
-				fmt.Printf("  points: %s\n", base.FormatKeys(l.Points))
-				fmt.Printf("  spans: %v\n", l.Spans)
+				t.Logf("L%d:", levelIdx)
+				t.Logf("  points: %s", base.FormatKeys(l.Points))
+				t.Logf("  spans: %v", l.Spans)
 			}
 		}
 	}()
