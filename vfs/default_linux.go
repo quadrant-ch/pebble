@@ -24,6 +24,7 @@ func wrapOSFileImpl(f *os.File) File {
 }
 
 func (defaultFS) OpenDir(name string) (File, error) {
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.OpenFile(name, syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, errors.WithStack(err)

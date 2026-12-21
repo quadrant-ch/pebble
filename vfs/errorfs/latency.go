@@ -141,6 +141,7 @@ func (p *keyedPrng) withKey(key string, fn func(*rand.Rand)) {
 			panic(err)
 		}
 		seed := p.mu.h.Sum64()
+		//nolint:gosec // G404: the latency must be reproducible from the seed.
 		prng = rand.New(rand.NewPCG(0, seed))
 		p.mu.perFilePrng[key] = prng
 	}

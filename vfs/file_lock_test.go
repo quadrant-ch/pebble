@@ -20,6 +20,7 @@ import (
 var lockFilename = flag.String("lockfile", "", "File to lock. A non-empty value implies a child process.")
 
 func spawn(ctx context.Context, prog, filename string) ([]byte, error) {
+	//nolint:gosec // G204, G702: the test runs its own binary again.
 	return exec.CommandContext(ctx, prog, "-lockfile", filename, "-test.v",
 		"-test.run=TestLock$").CombinedOutput()
 }

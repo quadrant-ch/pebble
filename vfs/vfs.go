@@ -253,6 +253,7 @@ func wrapOSFile(f *os.File) File {
 func (defaultFS) Create(name string, _ DiskWriteCategory) (File, error) {
 	const openFlags = os.O_RDWR | os.O_CREATE | os.O_EXCL | syscall.O_CLOEXEC
 
+	//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
 	osFile, err := os.OpenFile(name, openFlags, 0o666)
 	// If the file already exists, remove it and try again.
 	//
@@ -266,6 +267,7 @@ func (defaultFS) Create(name string, _ DiskWriteCategory) (File, error) {
 		if removeErr := os.Remove(name); removeErr != nil && !oserror.IsNotExist(removeErr) {
 			return wrapOSFile(osFile), errors.WithStack(removeErr)
 		}
+		//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
 		osFile, err = os.OpenFile(name, openFlags, 0o666)
 	}
 	return wrapOSFile(osFile), errors.WithStack(err)
@@ -276,6 +278,7 @@ func (defaultFS) Link(oldname, newname string) error {
 }
 
 func (defaultFS) Open(name string, opts ...OpenOption) (File, error) {
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	osFile, err := os.OpenFile(name, os.O_RDONLY|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, errors.WithStack(err)
@@ -290,6 +293,7 @@ func (defaultFS) Open(name string, opts ...OpenOption) (File, error) {
 func (defaultFS) OpenReadWrite(
 	name string, _ DiskWriteCategory, opts ...OpenOption,
 ) (File, error) {
+	//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
 	osFile, err := os.OpenFile(name, os.O_RDWR|syscall.O_CLOEXEC|os.O_CREATE, 0o666)
 	if err != nil {
 		return nil, errors.WithStack(err)
@@ -319,6 +323,7 @@ func (fs defaultFS) ReuseForWrite(
 	if err := fs.Rename(oldname, newname); err != nil {
 		return nil, errors.WithStack(err)
 	}
+	//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
 	f, err := os.OpenFile(newname, os.O_RDWR|os.O_CREATE|syscall.O_CLOEXEC, 0o666)
 	return wrapOSFile(f), errors.WithStack(err)
 }
@@ -328,6 +333,7 @@ func (defaultFS) MkdirAll(dir string, perm os.FileMode) error {
 }
 
 func (defaultFS) List(dir string) ([]string, error) {
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.Open(dir)
 	if err != nil {
 		return nil, err

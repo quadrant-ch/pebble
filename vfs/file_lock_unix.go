@@ -49,6 +49,7 @@ func (defaultFS) Lock(name string) (io.Closer, error) {
 		return nil, errors.New("lock held by current process")
 	}
 
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.Create(name)
 	if err != nil {
 		return nil, err

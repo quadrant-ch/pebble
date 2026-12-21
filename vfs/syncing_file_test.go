@@ -247,6 +247,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 			b.Run(fmt.Sprintf("wsize=%d", wsize), func(b *testing.B) {
 				run(b, wsize, func(filename string) File {
 					_ = os.Remove(filename)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
 					t, err := os.Create(filename)
 					if err != nil {
 						b.Fatal(err)
@@ -262,6 +263,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 			b.Run(fmt.Sprintf("wsize=%d", wsize), func(b *testing.B) {
 				run(b, wsize, func(filename string) File {
 					_ = os.Remove(filename)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
 					t, err := os.Create(filename)
 					if err != nil {
 						b.Fatal(err)
@@ -280,7 +282,8 @@ func BenchmarkSyncWrite(b *testing.B) {
 					if init {
 						init = false
 
-						t, err := os.OpenFile(filename, os.O_RDWR, 0o755)
+						//nolint:gosec // G304: the path is a temporary file of this benchmark.
+						t, err := os.OpenFile(filename, os.O_RDWR, 0)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -295,7 +298,8 @@ func BenchmarkSyncWrite(b *testing.B) {
 						}
 					}
 
-					t, err := os.OpenFile(filename, os.O_RDWR, 0o755)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
+					t, err := os.OpenFile(filename, os.O_RDWR, 0)
 					if err != nil {
 						b.Fatal(err)
 					}

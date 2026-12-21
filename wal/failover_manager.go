@@ -82,7 +82,8 @@ func generateStableIdentifier() string {
 	}
 
 	var id [16]byte
-	crand.Read(id[:])
+	// Read never returns an error; it crashes the program instead.
+	_, _ = crand.Read(id[:])
 	return hex.EncodeToString(id[:])
 }
 
@@ -151,6 +152,7 @@ func (p *dirProber) init(
 	}
 	// Random bytes for writing, to defeat any FS compression optimization.
 	for i := range p.buf {
+		//nolint:gosec // G404: the bytes only have to be hard to compress, not secret.
 		p.buf[i] = byte(mathrand.Uint32())
 	}
 	// dirProber has an explicit stop() method instead of listening on
