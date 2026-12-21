@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -303,7 +304,7 @@ type Runner struct {
 		readAmp          SampledMetric
 		tombstoneCount   SampledMetric
 		totalSize        SampledMetric
-		paceDurationNano atomic.Uint64
+		paceDurationNano atomic.Int64
 		workloadDuration time.Duration
 		writeBytes       atomic.Uint64
 		writeThroughput  SampledMetric
@@ -453,10 +454,10 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 		// Collect sample metrics. These metrics are calculated by sampling
 		// every time we collect metrics.
 		r.metrics.readAmp.record(int64(m.ReadAmp()))
-		r.metrics.estimatedDebt.record(int64(m.Compact.EstimatedDebt))
-		r.metrics.tombstoneCount.record(int64(m.Keys.TombstoneCount))
-		r.metrics.totalSize.record(int64(m.DiskSpaceUsage()))
-		r.metrics.writeThroughput.record(int64(r.metrics.writeBytes.Load()))
+		r.metrics.estimatedDebt.record(saturatingInt64(m.Compact.EstimatedDebt))
+		r.metrics.tombstoneCount.record(saturatingInt64(m.Keys.TombstoneCount))
+		r.metrics.totalSize.record(saturatingInt64(m.DiskSpaceUsage()))
+		r.metrics.writeThroughput.record(saturatingInt64(r.metrics.writeBytes.Load()))
 
 		compactionCount, alreadyCompleted, compactionCh = r.nextCompactionOrFlushCompletes(compactionCount)
 		// Consider whether replaying is complete. There are two necessary
@@ -577,8 +578,10 @@ func (r *Runner) Wait() (Metrics, error) {
 	}
 	total := pm.Total()
 	var ingestBytesWeighted uint64
-	for l := range len(pm.Levels) {
-		ingestBytesWeighted += pm.Levels[l].TablesIngested.Bytes * uint64(len(pm.Levels)-l-1)
+	levelWeight := uint64(len(pm.Levels))
+	for l := range pm.Levels {
+		levelWeight--
+		ingestBytesWeighted += pm.Levels[l].TablesIngested.Bytes * levelWeight
 	}
 
 	m := Metrics{
@@ -735,7 +738,7 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 		}
 
 		paceDur := r.Pacer.pace(r, step)
-		r.metrics.paceDurationNano.Add(uint64(paceDur))
+		r.metrics.paceDurationNano.Add(int64(paceDur))
 
 		switch step.kind {
 		case flushStepKind:
@@ -953,7 +956,7 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 					if err != nil {
 						return errors.Wrapf(err, "flush in %q at offset %d", manifestName, rr.Offset())
 					}
-					cumulativeWriteBytes += uint64(s.flushBatch.Len())
+					cumulativeWriteBytes += uint64(max(0, s.flushBatch.Len()))
 				case ingestStepKind, ingestAndExciseStepKind:
 					// Copy the ingested sstables into a staging area within the
 					// run dir. This is necessary for two reasons:
@@ -975,7 +978,7 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 						if err != nil {
 							return errors.Wrapf(err, "stating %q", dst)
 						}
-						cumulativeWriteBytes += uint64(finfo.Size())
+						cumulativeWriteBytes += uint64(max(0, finfo.Size()))
 						s.tablesToIngest = append(s.tablesToIngest, dst)
 					}
 				case compactionStepKind:
@@ -1230,7 +1233,11 @@ func loadFlushedSSTableKeys(
 			// the key we're reading from the sstable, so we must subtract the
 			// key length from the encoded value before calling b.DeleteSized,
 			// which will again add the key length before encoding.
-			err = b.DeleteSized(bufs.keys[i].UserKey, uint32(v-uint64(len(bufs.keys[i].UserKey))), nil)
+			//
+			// NB: A tombstone that already deleted its key has an empty value,
+			// so the subtraction can wrap around. The mask keeps the low bits.
+			size := uint32((v - uint64(len(bufs.keys[i].UserKey))) & math.MaxUint32)
+			err = b.DeleteSized(bufs.keys[i].UserKey, size, nil)
 		case base.InternalKeyKindSet, base.InternalKeyKindSetWithDelete:
 			err = b.Set(bufs.keys[i].UserKey, bufs.keys[i].value, nil)
 		case base.InternalKeyKindMerge:

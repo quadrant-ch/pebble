@@ -84,8 +84,8 @@ func (kg *cockroachKeyGenerator) RecordPrecedingKey(key []byte) {
 	// ratchet up the maximum of the distribution of suffixes.
 	if i := cockroachkvs.Comparer.Split(key); i < len(key) {
 		suffixIdx := kg.suffixSpace.ToSuffixIndex(key[i:])
-		if suffixIdx > suffixIndex(kg.cfg.writeSuffixDist.Max()) {
-			diff := uint64(suffixIdx) - kg.cfg.writeSuffixDist.Max()
+		if suffixIdx > mustConvert[suffixIndex](kg.cfg.writeSuffixDist.Max()) {
+			diff := mustConvert[uint64](suffixIdx) - kg.cfg.writeSuffixDist.Max()
 			kg.cfg.writeSuffixDist.IncMax(diff)
 		}
 	}
@@ -153,7 +153,7 @@ func (kg *cockroachKeyGenerator) skewedSuffixInt(incMaxProb float64) suffixIndex
 	if kg.rng.Float64() < incMaxProb {
 		kg.cfg.writeSuffixDist.IncMax(1)
 	}
-	return suffixIndex(kg.cfg.writeSuffixDist.Uint64(kg.rng))
+	return mustConvert[suffixIndex](kg.cfg.writeSuffixDist.Uint64(kg.rng))
 }
 
 // IncMaxSuffix increases the max suffix range and returns the new maximum
@@ -161,7 +161,7 @@ func (kg *cockroachKeyGenerator) skewedSuffixInt(incMaxProb float64) suffixIndex
 // suffix).
 func (kg *cockroachKeyGenerator) IncMaxSuffix() []byte {
 	kg.cfg.writeSuffixDist.IncMax(1)
-	s := suffixIndex(kg.cfg.writeSuffixDist.Max())
+	s := mustConvert[suffixIndex](kg.cfg.writeSuffixDist.Max())
 	return kg.suffixSpace.ToMaterializedSuffix(s)
 }
 
@@ -198,7 +198,7 @@ func (kg *cockroachKeyGenerator) UniformSuffix() []byte {
 // index.
 func (kg *cockroachKeyGenerator) uniformSuffixInt() suffixIndex {
 	maxVal := kg.cfg.writeSuffixDist.Max()
-	return suffixIndex(kg.rng.Int64N(int64(maxVal)))
+	return suffixIndex(kg.rng.Int64N(mustConvert[int64](maxVal)))
 }
 
 // randKey returns a random key (either a previously known key or a new key).
@@ -238,7 +238,7 @@ func (kg *cockroachKeyGenerator) randKey(
 				// Pick a prefix on each iteration in case most or all suffixes are
 				// already in use for any individual prefix.
 				p := kg.rng.IntN(len(prefixes))
-				suffix := suffixIndex(kg.cfg.writeSuffixDist.Uint64(kg.rng))
+				suffix := mustConvert[suffixIndex](kg.cfg.writeSuffixDist.Uint64(kg.rng))
 
 				var key []byte
 				if suffix > 0 {
@@ -410,7 +410,7 @@ func (ks cockroachSuffixKeyspace) ToMaterializedSuffix(s suffixIndex) []byte {
 	// There are maxLogical+1 possible logical timestamps at each wall time.
 	wallTime := int64(s) / (ks.maxLogical + 1)
 	logical := int64(s) % (ks.maxLogical + 1)
-	return cockroachkvs.NewTimestampSuffix(uint64(wallTime), uint32(logical))
+	return cockroachkvs.NewTimestampSuffix(mustConvert[uint64](wallTime), mustConvert[uint32](logical))
 }
 
 func (ks cockroachSuffixKeyspace) ToSuffixIndex(suffix []byte) suffixIndex {
@@ -418,7 +418,7 @@ func (ks cockroachSuffixKeyspace) ToSuffixIndex(suffix []byte) suffixIndex {
 	if err != nil {
 		panic(err)
 	}
-	return suffixIndex(int64(wallTime)*(ks.maxLogical+1) + int64(logical))
+	return suffixIndex(mustConvert[int64](wallTime)*(ks.maxLogical+1) + int64(logical))
 }
 
 func (ks cockroachSuffixKeyspace) Split(key []byte) (prefix []byte, suffixIdx suffixIndex) {

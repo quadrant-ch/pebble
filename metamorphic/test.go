@@ -208,7 +208,7 @@ func (t *Test) init(
 				if err != nil {
 					return errors.Wrapf(err, "opening objstorage provider")
 				}
-				err = objProvider.SetCreatorID(objstorage.CreatorID(i + 1))
+				err = objProvider.SetCreatorID(mustConvert[objstorage.CreatorID](i + 1))
 				err = errors.CombineErrors(err, objProvider.Close())
 				if err != nil {
 					return errors.Wrapf(err, "setting creator ID")

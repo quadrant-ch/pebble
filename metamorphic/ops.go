@@ -355,8 +355,7 @@ func (o *deleteOp) run(t *Test, h historyRecorder) {
 }
 
 func hashSize(index int) uint32 {
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
-	return uint32((11400714819323198485 * uint64(index)) % maxValueSize)
+	return mustConvert[uint32](fibonacciHash(mustConvert[uint64](index)) % maxValueSize)
 }
 
 func (o *deleteOp) formattedString(kf KeyFormat) string {
@@ -854,7 +853,7 @@ func (o *ingestOp) collapseBatch(
 				// the key length from the encoded value before calling
 				// collapsed.DeleteSized, which will again add the key length
 				// before encoding.
-				err = collapsed.DeleteSized(kv.K.UserKey, uint32(v-uint64(len(kv.K.UserKey))), nil)
+				err = collapsed.DeleteSized(kv.K.UserKey, mustConvert[uint32](v-uint64(len(kv.K.UserKey))), nil)
 			case pebble.InternalKeyKindSingleDelete:
 				err = collapsed.SingleDelete(kv.K.UserKey, nil)
 			case pebble.InternalKeyKindSet:
@@ -1417,7 +1416,7 @@ func iterOptions(kf KeyFormat, o iterOpts) *pebble.IterOptions {
 	opts := &pebble.IterOptions{
 		LowerBound: lower,
 		UpperBound: upper,
-		KeyTypes:   pebble.IterKeyType(o.keyTypes),
+		KeyTypes:   mustConvert[pebble.IterKeyType](o.keyTypes),
 		RangeKeyMasking: pebble.RangeKeyMasking{
 			Suffix: o.maskSuffix,
 		},
@@ -1864,8 +1863,7 @@ func (o *newSnapshotOp) run(t *Test, h historyRecorder) {
 	if len(bounds) == 0 {
 		panic(errors.AssertionFailedf("bounds unexpectedly unset for newSnapshotOp"))
 	}
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
-	createEfos := ((11400714819323198485 * uint64(t.idx) * t.testOpts.seedEFOS) >> 63) == 1
+	createEfos := ((fibonacciHash(mustConvert[uint64](t.idx)) * t.testOpts.seedEFOS) >> 63) == 1
 	// If either of these options is true, an EFOS _must_ be created, regardless
 	// of what the fibonacci hash returned.
 	excisePossible := t.testOpts.useSharedReplicate || t.testOpts.useExternalReplicate || t.testOpts.useExcise

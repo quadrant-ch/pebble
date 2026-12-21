@@ -65,7 +65,7 @@ func RunSync(dir string, common *CommonConfig, cfg *SyncConfig) {
 						start := time.Now()
 						b := d.NewBatch()
 						var n uint64
-						count := int(batchDist.Uint64(rng))
+						count := mustConvert[int](batchDist.Uint64(rng))
 						for range count {
 							block = cfg.Values.Bytes(rng, block)
 

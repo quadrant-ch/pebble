@@ -6,12 +6,15 @@ package metamorphic
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/cockroachdb/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // objTag identifies the type for an object: DB, Batch, Iter, or Snapshot.
@@ -65,7 +68,10 @@ func parseObjID(str string) (objID, error) {
 		if strings.HasPrefix(str, objTagPrefix[tag]) {
 			id, err := strconv.ParseInt(str[len(objTagPrefix[tag]):], 10, 32)
 			if err != nil {
-				return 0, err
+				return 0, errors.Wrapf(err, "parsing object ID %q", str)
+			}
+			if id < 0 || id > math.MaxInt32 {
+				return 0, errors.Newf("object ID %q out of range", str)
 			}
 			return makeObjID(tag, uint32(id)), nil
 		}
@@ -115,6 +121,22 @@ func (s objIDSet) sorted() []objID {
 	}
 	sort.Sort(keys)
 	return keys
+}
+
+// mustConvert converts v to another integer type. It panics if the target type
+// can't hold the value.
+func mustConvert[To, From invariants.Integer](v From) To {
+	r := To(v)
+	if From(r) != v || (r < 0) != (v < 0) {
+		panic(errors.AssertionFailedf("integer %d out of range for %T", v, r))
+	}
+	return r
+}
+
+// fibonacciHash scatters v over the uint64 range by multiplying it by 2^64
+// divided by the golden ratio, wrapping around on overflow.
+func fibonacciHash(v uint64) uint64 {
+	return 11400714819323198485 * v
 }
 
 // firstError returns the first non-nil error of err0 and err1, or nil if both

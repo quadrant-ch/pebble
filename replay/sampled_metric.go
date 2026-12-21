@@ -129,3 +129,9 @@ func (m *SampledMetric) values(buckets int) (bucketDur time.Duration, values []f
 	}
 	return bucketDur, values
 }
+
+// saturatingInt64 converts v to an int64, or to the largest int64 if v exceeds
+// it.
+func saturatingInt64(v uint64) int64 {
+	return int64(min(v, math.MaxInt64))
+}

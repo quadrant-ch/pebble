@@ -547,8 +547,10 @@ func RunOnce(t TestingT, runDir string, seed uint64, historyPath string, rOpts .
 
 	// Wrap the filesystem with one that will inject errors into read
 	// operations with *errorRate probability.
+	//nolint:gosec // G115: only the bits of the seed matter, so a seed above the int64 range may wrap around.
+	errorSeed := int64(seed)
 	opts.FS = errorfs.Wrap(opts.FS, errorfs.ErrInjected.If(
-		dsl.And(errorfs.Reads, errorfs.Randomly(runOpts.errorRate, int64(seed))),
+		dsl.And(errorfs.Reads, errorfs.Randomly(runOpts.errorRate, errorSeed)),
 	))
 
 	if runOpts.treeSteps {
@@ -689,8 +691,7 @@ func Execute(m *Test) error {
 }
 
 func hashThread(objID objID, numThreads int) int {
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
-	return int((11400714819323198485 * uint64(objID)) % uint64(numThreads))
+	return mustConvert[int](fibonacciHash(uint64(objID)) % mustConvert[uint64](numThreads))
 }
 
 // Compare runs the metamorphic tests in the provided runDirs and compares their

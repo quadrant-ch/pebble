@@ -36,7 +36,8 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 			return k
 		})
 	}
-	if len(keys) > ('z' - 'a' + 1) {
+	const letters = "abcdefghijklmnopqrstuvwxyz"
+	if len(keys) > len(letters) {
 		return nil
 	}
 	sorted := sortedKeys(keyFormat.Comparer.Compare, keys)
@@ -53,7 +54,7 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 				k = k[:n]
 			}
 			idx := ordinals[string(k)]
-			newKey := append(make([]byte, 0, 1+len(suffix)), 'a'+byte(idx))
+			newKey := append(make([]byte, 0, 1+len(suffix)), letters[idx])
 			return append(newKey, suffix...)
 		})
 	}

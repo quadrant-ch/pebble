@@ -4,12 +4,28 @@
 
 package bench
 
+import (
+	"encoding/binary"
+
+	"github.com/cockroachdb/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+)
+
 func encodeUint32Ascending(b []byte, v uint32) []byte {
-	return append(b, byte(v>>24), byte(v>>16), byte(v>>8), byte(v))
+	return binary.BigEndian.AppendUint32(b, v)
 }
 
 func encodeUint64Ascending(b []byte, v uint64) []byte {
-	return append(b,
-		byte(v>>56), byte(v>>48), byte(v>>40), byte(v>>32),
-		byte(v>>24), byte(v>>16), byte(v>>8), byte(v))
+	return binary.BigEndian.AppendUint64(b, v)
+}
+
+// mustConvert converts v to another integer type. It panics if the target type
+// can't hold the value.
+func mustConvert[To, From invariants.Integer](v From) To {
+	r := To(v)
+	if From(r) != v || (r < 0) != (v < 0) {
+		panic(errors.AssertionFailedf("integer %d out of range for %T", v, r))
+	}
+	return r
 }

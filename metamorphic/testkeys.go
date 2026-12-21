@@ -61,7 +61,7 @@ var TestkeysKeyFormat = KeyFormat{
 		if low <= high {
 			panic(errors.AssertionFailedf("low <= high: %d <= %d", low, high))
 		}
-		return sstable.NewTestKeysBlockPropertyFilter(uint64(high), uint64(low))
+		return sstable.NewTestKeysBlockPropertyFilter(mustConvert[uint64](high), mustConvert[uint64](low))
 	},
 }
 
@@ -82,8 +82,8 @@ func (kg *testkeyKeyGenerator) RecordPrecedingKey(key []byte) {
 		if err != nil {
 			panic(err)
 		}
-		if uint64(s) > kg.cfg.writeSuffixDist.Max() {
-			diff := uint64(s) - kg.cfg.writeSuffixDist.Max()
+		if suffix := mustConvert[uint64](s); suffix > kg.cfg.writeSuffixDist.Max() {
+			diff := suffix - kg.cfg.writeSuffixDist.Max()
 			kg.cfg.writeSuffixDist.IncMax(diff)
 		}
 	}
@@ -147,7 +147,7 @@ func (kg *testkeyKeyGenerator) skewedSuffixInt(incMaxProb float64) int64 {
 	if kg.rng.Float64() < incMaxProb {
 		kg.cfg.writeSuffixDist.IncMax(1)
 	}
-	return int64(kg.cfg.writeSuffixDist.Uint64(kg.rng))
+	return mustConvert[int64](kg.cfg.writeSuffixDist.Uint64(kg.rng))
 }
 
 // IncMaxSuffix increases the max suffix range and returns the new maximum
@@ -155,7 +155,7 @@ func (kg *testkeyKeyGenerator) skewedSuffixInt(incMaxProb float64) int64 {
 // suffix).
 func (kg *testkeyKeyGenerator) IncMaxSuffix() []byte {
 	kg.cfg.writeSuffixDist.IncMax(1)
-	return testkeys.Suffix(int64(kg.cfg.writeSuffixDist.Max()))
+	return testkeys.Suffix(mustConvert[int64](kg.cfg.writeSuffixDist.Max()))
 }
 
 // SuffixRange generates a new uniformly random range of suffixes (low, high]
@@ -198,7 +198,7 @@ func (kg *testkeyKeyGenerator) UniformSuffix() []byte {
 // suffix as an integer.
 func (kg *testkeyKeyGenerator) uniformSuffixInt() int64 {
 	maxVal := kg.cfg.writeSuffixDist.Max()
-	return kg.rng.Int64N(int64(maxVal))
+	return kg.rng.Int64N(mustConvert[int64](maxVal))
 }
 
 // randKey returns a random key (either a previously known key or a new key).
@@ -236,7 +236,7 @@ func (kg *testkeyKeyGenerator) randKey(newKeyProbability float64, bounds *pebble
 				// Pick a prefix on each iteration in case most or all suffixes are
 				// already in use for any individual prefix.
 				p := kg.rng.IntN(len(prefixes))
-				suffix := int64(kg.cfg.writeSuffixDist.Uint64(kg.rng))
+				suffix := mustConvert[int64](kg.cfg.writeSuffixDist.Uint64(kg.rng))
 
 				var key []byte
 				if suffix > 0 {

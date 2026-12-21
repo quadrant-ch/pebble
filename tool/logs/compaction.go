@@ -767,7 +767,8 @@ func (s windowSummary) String() string {
 	// Print flush+ingest statistics.
 	{
 		var flushIngestRows []flushIngestTableRow
-		var totalCount, totalBytes int
+		var totalCount int
+		var totalBytes uint64
 		var totalTime time.Duration
 
 		if s.flushedCount > 0 {
@@ -780,7 +781,7 @@ func (s windowSummary) String() string {
 				Duration: s.flushedTime.Truncate(time.Second).String(),
 			})
 			totalCount += s.flushedCount
-			totalBytes += int(s.flushedBytes)
+			totalBytes += s.flushedBytes
 			totalTime += s.flushedTime
 		}
 
@@ -797,7 +798,7 @@ func (s windowSummary) String() string {
 				Duration: "",
 			})
 			totalCount += s.ingestedCount[l]
-			totalBytes += int(s.ingestedBytes[l])
+			totalBytes += s.ingestedBytes[l]
 		}
 
 		if len(flushIngestRows) > 0 {
@@ -806,7 +807,7 @@ func (s windowSummary) String() string {
 				From:     "",
 				To:       "",
 				Count:    totalCount,
-				Bytes:    uint64(totalBytes),
+				Bytes:    totalBytes,
 				Duration: totalTime.Truncate(time.Second).String(),
 			})
 

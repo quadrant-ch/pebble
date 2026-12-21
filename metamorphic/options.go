@@ -660,31 +660,31 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 		}
 	}
 
-	opts.BytesPerSync = int(randPowerOf2(rng, 0, 28)) // 1B - 256MB.
+	opts.BytesPerSync = randPowerOf2[int](rng, 0, 28) // 1B - 256MB.
 	cacheSizeMax := 30                                // 1B - 1GB.
 	if unsafe.Sizeof(uintptr(0)) == 4 {
 		// Cap the cache size on 32-bit builds to avoid OOMs due to the
 		// limited user-space address space (~3GB on Linux).
 		cacheSizeMax = 27 // 1B - 128MB.
 	}
-	opts.CacheSize = int64(randPowerOf2(rng, 0, cacheSizeMax))
+	opts.CacheSize = randPowerOf2[int64](rng, 0, cacheSizeMax)
 	opts.DisableWAL = rng.IntN(2) == 0
 	opts.FlushDelayDeleteRange = time.Millisecond * time.Duration(randInRange(rng, 5, 250)) // 5-250ms.
 	opts.FlushDelayRangeKey = time.Millisecond * time.Duration(randInRange(rng, 5, 250))    // 5-250ms.
-	opts.FlushSplitBytes = int64(randPowerOf2(rng, 0, 20))                                  // 1B - 1MB.
+	opts.FlushSplitBytes = randPowerOf2[int64](rng, 0, 20)                                  // 1B - 1MB.
 	opts.FormatMajorVersion = minimumFormatMajorVersion
 	n := int(newestFormatMajorVersionToTest - opts.FormatMajorVersion)
-	opts.FormatMajorVersion += pebble.FormatMajorVersion(rng.IntN(n + 1))
-	opts.L0CompactionConcurrency = 1 + rng.IntN(4)          // 1-4
-	opts.LevelMultiplier = 5 * int(randPowerOf2(rng, 0, 6)) // 5 - 320
-	targetByteDeletionRate := randPowerOf2(rng, 20, 30)     // 1MB - 1GB.
+	opts.FormatMajorVersion += mustConvert[pebble.FormatMajorVersion](rng.IntN(n + 1))
+	opts.L0CompactionConcurrency = 1 + rng.IntN(4)              // 1-4
+	opts.LevelMultiplier = 5 * randPowerOf2[int](rng, 0, 6)     // 5 - 320
+	targetByteDeletionRate := randPowerOf2[uint64](rng, 20, 30) // 1MB - 1GB.
 	opts.DeletionPacing.BaselineRate = func() uint64 { return targetByteDeletionRate }
 	opts.ValidateOnIngest = rng.IntN(2) != 0
 	opts.L0CompactionThreshold = 1 + rng.IntN(100)                 // 1 - 100
-	opts.L0CompactionFileThreshold = int(randPowerOf2(rng, 0, 10)) // 1 - 1024
+	opts.L0CompactionFileThreshold = randPowerOf2[int](rng, 0, 10) // 1 - 1024
 	// 50 - 150, and at least twice the compaction threshold.
 	opts.L0StopWritesThreshold = max(randInRange(rng, 50, 150), 2*opts.L0CompactionThreshold)
-	opts.LBaseMaxBytes = int64(randPowerOf2(rng, 0, 30)) // 1B - 1GB.
+	opts.LBaseMaxBytes = randPowerOf2[int64](rng, 0, 30) // 1B - 1GB.
 	maxConcurrentCompactions := rng.IntN(3) + 1          // 1-3
 	minConcurrentCompactions := 1
 	if rng.IntN(4) == 0 {
@@ -702,8 +702,8 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 	opts.MaxConcurrentDownloads = func() int {
 		return maxConcurrentDownloads
 	}
-	opts.MaxManifestFileSize = int64(randPowerOf2(rng, 0, 30)) // 1B - 1GB.
-	opts.MemTableSize = randPowerOf2(rng, 11, 28)              // 2KB - 256MB.
+	opts.MaxManifestFileSize = randPowerOf2[int64](rng, 0, 30) // 1B - 1GB.
+	opts.MemTableSize = randPowerOf2[uint64](rng, 11, 28)      // 2KB - 256MB.
 	opts.MemTableStopWritesThreshold = randInRange(rng, 2, 5)  // 2 - 5
 	if rng.IntN(2) == 0 {
 		opts.WALDir = pebble.MakeStoreRelativePath(opts.FS, "wal")
@@ -773,7 +773,7 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 		opts.AllocatorSizeClasses = pebble.JemallocSizeClasses
 	}
 
-	opts.TargetFileSizes[0] = int64(randPowerOf2(rng, 0, 28)) // 1B - 256MB.
+	opts.TargetFileSizes[0] = randPowerOf2[int64](rng, 0, 28) // 1B - 256MB.
 	if opts.TargetFileSizes[0] < 1<<12 {
 		// We will generate a lot of files, which will slow down compactions.
 		// Increase L0StopWritesThreshold to reduce the number of write stalls
@@ -786,9 +786,9 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 
 	var lopts pebble.LevelOptions
 	lopts.BlockRestartInterval = 1 + rng.IntN(64)        // 1 - 64
-	lopts.BlockSize = int(randPowerOf2(rng, 0, 24))      // 1B - 16MB.
+	lopts.BlockSize = randPowerOf2[int](rng, 0, 24)      // 1B - 16MB.
 	lopts.BlockSizeThreshold = 50 + rng.IntN(51)         // 50 - 100
-	lopts.IndexBlockSize = int(randPowerOf2(rng, 0, 24)) // 1B - 16MB.
+	lopts.IndexBlockSize = randPowerOf2[int](rng, 0, 24) // 1B - 16MB.
 
 	for i := range opts.Levels {
 		opts.Levels[i] = lopts
@@ -1077,12 +1077,12 @@ func randInRange(rng *rand.Rand, minRange, maxRange int) int {
 }
 
 // randPowerOf2 returns a power of 2 in the range [2^minExp,2^maxExp].
-func randPowerOf2(rng *rand.Rand, minExp, maxExp int) uint64 {
+func randPowerOf2[T int | int64 | uint64](rng *rand.Rand, minExp, maxExp int) T {
 	if minExp < 0 {
 		panic(errors.AssertionFailedf("exponents must be non-negative"))
 	}
 	if minExp > maxExp {
 		panic(errors.AssertionFailedf("minExp must be <= maxExp"))
 	}
-	return 1 << randInRange(rng, minExp, maxExp)
+	return T(1) << randInRange(rng, minExp, maxExp)
 }

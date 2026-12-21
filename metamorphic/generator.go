@@ -154,7 +154,7 @@ func newGenerator(rng *rand.Rand, cfg OpConfig, km *keyManager) *generator {
 	g := &generator{
 		cfg:             cfg,
 		rng:             rng,
-		init:            &initOp{dbSlots: uint32(cfg.numInstances)},
+		init:            &initOp{dbSlots: mustConvert[uint32](cfg.numInstances)},
 		keyManager:      km,
 		keyGenerator:    keyGenerator,
 		liveReaders:     objIDSlice{makeObjID(dbTag, 1)},
@@ -484,7 +484,7 @@ func (g *generator) dbRatchetFormatMajorVersion() {
 
 	dbID := g.dbs.rand(g.rng)
 	n := int(newestFormatMajorVersionToTest - minimumFormatMajorVersion)
-	vers := pebble.FormatMajorVersion(g.rng.IntN(n+1)) + minimumFormatMajorVersion
+	vers := mustConvert[pebble.FormatMajorVersion](g.rng.IntN(n+1)) + minimumFormatMajorVersion
 	g.add(&dbRatchetFormatMajorVersionOp{dbID: dbID, vers: vers})
 }
 

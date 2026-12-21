@@ -236,7 +236,7 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 			rateAcc += currRate
 
 			failed := stalled ||
-				int(l0Files) > cfg.TargetL0Files ||
+				mustConvert[int](l0Files) > cfg.TargetL0Files ||
 				int(l0Sublevels) > cfg.TargetL0SubLevels
 
 			fmt.Printf("%10s %7s %15d %14.1f %9d %10d %8d %13d %10.2f\n",

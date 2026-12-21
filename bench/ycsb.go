@@ -139,7 +139,7 @@ func ycsbParseWorkload(w string) (ycsbWeights, error) {
 }
 
 func ycsbParseKeyDist(d string, cfg *YCSBConfig) (randvar.Dynamic, error) {
-	totalKeys := uint64(cfg.InitialKeys + cfg.PrepopulatedKeys)
+	totalKeys := mustConvert[uint64](cfg.InitialKeys + cfg.PrepopulatedKeys)
 	switch strings.ToLower(d) {
 	case "latest":
 		return randvar.NewDefaultSkewedLatest()
@@ -277,7 +277,7 @@ func (y *ycsb) init(db DB) {
 			b = db.NewBatch()
 			size = 0
 		}
-		key := y.makeKey(uint64(i+y.cfg.PrepopulatedKeys), buf)
+		key := y.makeKey(mustConvert[uint64](i+y.cfg.PrepopulatedKeys), buf)
 		value := y.randBytes(buf)
 		if err := b.Set(key, value, nil); err != nil {
 			log.Fatal(err)
@@ -318,7 +318,7 @@ func (y *ycsb) init(db DB) {
 // applicable) and the worker goroutines on wg, then returns immediately.
 func (y *ycsb) run(db DB, wg *sync.WaitGroup) {
 	y.db = db
-	y.keyNum = ackseq.New(uint64(y.cfg.InitialKeys + y.cfg.PrepopulatedKeys))
+	y.keyNum = ackseq.New(mustConvert[uint64](y.cfg.InitialKeys + y.cfg.PrepopulatedKeys))
 	y.limiter = y.common.RateLimiter
 
 	// If this workload doesn't produce reads, sample the worst case read-amp
@@ -375,7 +375,7 @@ func (y *ycsb) sampleReadAmp(db DB) {
 	for range ticker.C {
 		m := db.Metrics()
 		y.readAmpCount.Add(1)
-		y.readAmpSum.Add(uint64(m.ReadAmp()))
+		y.readAmpSum.Add(mustConvert[uint64](m.ReadAmp()))
 		if y.cfg.NumOps > 0 && y.numOps.Load() >= y.cfg.NumOps {
 			break
 		}
@@ -423,8 +423,8 @@ func (y *ycsb) randBytes(buf *ycsbBuf) []byte {
 }
 
 func (y *ycsb) insert(db DB, buf *ycsbBuf) {
-	count := y.batchDist.Uint64(buf.rng)
-	if cap(buf.keyNums) < int(count) {
+	count := mustConvert[int](y.batchDist.Uint64(buf.rng))
+	if cap(buf.keyNums) < count {
 		buf.keyNums = make([]uint64, count)
 	}
 	keyNums := buf.keyNums[:count]
@@ -463,7 +463,7 @@ func (y *ycsb) read(db DB, buf *ycsbBuf) {
 	}
 	if m, ok := iter.(metrics); ok {
 		y.readAmpCount.Add(1)
-		y.readAmpSum.Add(uint64(m.Metrics().ReadAmp))
+		y.readAmpSum.Add(mustConvert[uint64](m.Metrics().ReadAmp))
 	}
 
 	if err := iter.Close(); err != nil {
@@ -475,7 +475,7 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 	count := y.scanDist.Uint64(buf.rng)
 	key := y.nextReadKey(buf)
 	iter := db.NewIter(nil)
-	if err := db.Scan(iter, key, int64(count), reverse); err != nil {
+	if err := db.Scan(iter, key, mustConvert[int64](count), reverse); err != nil {
 		log.Fatal(err)
 	}
 
@@ -484,7 +484,7 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 	}
 	if m, ok := iter.(metrics); ok {
 		y.readAmpCount.Add(1)
-		y.readAmpSum.Add(uint64(m.Metrics().ReadAmp))
+		y.readAmpSum.Add(mustConvert[uint64](m.Metrics().ReadAmp))
 	}
 
 	if err := iter.Close(); err != nil {
@@ -493,7 +493,7 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 }
 
 func (y *ycsb) update(db DB, buf *ycsbBuf) {
-	count := int(y.batchDist.Uint64(buf.rng))
+	count := mustConvert[int](y.batchDist.Uint64(buf.rng))
 	b := db.NewBatch()
 	for range count {
 		_ = b.Set(y.nextReadKey(buf), y.randBytes(buf), nil)
