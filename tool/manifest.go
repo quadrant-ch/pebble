@@ -109,12 +109,12 @@ func (m *manifestT) runDump(cmd *cobra.Command, args []string) {
 		func() {
 			f, err := m.opts.FS.Open(arg)
 			if err != nil {
-				fmt.Fprintf(stderr, "%s\n", err)
+				_, _ = fmt.Fprintf(stderr, "%s\n", err)
 				return
 			}
 			defer f.Close()
 
-			fmt.Fprintf(stdout, "%s\n", arg)
+			_, _ = fmt.Fprintf(stdout, "%s\n", arg)
 
 			var bve manifest.BulkVersionEdit
 			bve.AllAddedTables = make(map[base.FileNum]*manifest.TableMetadata)
@@ -125,15 +125,15 @@ func (m *manifestT) runDump(cmd *cobra.Command, args []string) {
 				offset := rr.Offset()
 				r, err := rr.Next()
 				if err != nil {
-					fmt.Fprintf(stdout, "%s\n", err)
+					_, _ = fmt.Fprintf(stdout, "%s\n", err)
 					break
 				}
-				fmt.Fprintf(stdout, "%d/%d\n", offset, editIdx)
+				_, _ = fmt.Fprintf(stdout, "%d/%d\n", offset, editIdx)
 				// If verbose, dump the binary encoding of the version edit.
 				if m.verbose {
 					data, err := io.ReadAll(r)
 					if err != nil {
-						fmt.Fprintf(stdout, "%s\n", err)
+						_, _ = fmt.Fprintf(stdout, "%s\n", err)
 						break
 					}
 					r = bytes.NewReader(data)
@@ -143,11 +143,11 @@ func (m *manifestT) runDump(cmd *cobra.Command, args []string) {
 				var ve manifest.VersionEdit
 				err = ve.Decode(r)
 				if err != nil {
-					fmt.Fprintf(stdout, "%s\n", err)
+					_, _ = fmt.Fprintf(stdout, "%s\n", err)
 					break
 				}
 				if err := bve.Accumulate(&ve); err != nil {
-					fmt.Fprintf(stdout, "%s\n", err)
+					_, _ = fmt.Fprintf(stdout, "%s\n", err)
 					break
 				}
 
@@ -158,12 +158,12 @@ func (m *manifestT) runDump(cmd *cobra.Command, args []string) {
 				if ve.ComparerName != "" {
 					comparer = m.comparers[ve.ComparerName]
 					if comparer == nil {
-						fmt.Fprintf(stderr, " comparer %q unknown\n", ve.ComparerName)
+						_, _ = fmt.Fprintf(stderr, " comparer %q unknown\n", ve.ComparerName)
 					}
 					m.fmtKey.setForComparer(ve.ComparerName, m.comparers)
 				}
 
-				fmt.Fprint(stdout, ve.DebugString(m.fmtKey.fn))
+				_, _ = fmt.Fprint(stdout, ve.DebugString(m.fmtKey.fn))
 				editIdx++
 			}
 
@@ -172,11 +172,11 @@ func (m *manifestT) runDump(cmd *cobra.Command, args []string) {
 				emptyVersion := manifest.NewInitialVersion(comparer)
 				v, err := bve.Apply(emptyVersion, m.opts.ReadCompactionRate)
 				if err != nil {
-					fmt.Fprintf(stdout, "%s\n", err)
+					_, _ = fmt.Fprintf(stdout, "%s\n", err)
 					return
 				}
 				l0Organizer.PerformUpdate(l0Organizer.PrepareUpdate(&bve, v), v)
-				fmt.Fprint(stdout, v.DebugStringFormatKey(m.fmtKey.fn))
+				_, _ = fmt.Fprint(stdout, v.DebugStringFormatKey(m.fmtKey.fn))
 			}
 		}()
 	}
@@ -220,7 +220,7 @@ func (m *manifestT) runSummarize(cmd *cobra.Command, args []string) {
 	for _, arg := range args {
 		err := m.runSummarizeOne(cmd.OutOrStdout(), arg)
 		if err != nil {
-			fmt.Fprintf(cmd.OutOrStderr(), "%s\n", err)
+			_, _ = fmt.Fprintf(cmd.OutOrStderr(), "%s\n", err)
 		}
 	}
 }
@@ -231,7 +231,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 		return err
 	}
 	defer f.Close()
-	fmt.Fprintf(stdout, "%s\n", arg)
+	_, _ = fmt.Fprintf(stdout, "%s\n", arg)
 
 	type summaryBucket struct {
 		bytesAdded      [manifest.NumLevels]uint64
@@ -287,7 +287,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 			_, seen := metadatas[nf.Meta.TableNum]
 			if seen && !isLikelyCompaction {
 				// Output error and continue processing as usual.
-				fmt.Fprintf(stdout, "error: flush/ingest has file that is already known %d size %s\n",
+				_, _ = fmt.Fprintf(stdout, "error: flush/ingest has file that is already known %d size %s\n",
 					nf.Meta.TableNum, humanize.Bytes.Uint64(nf.Meta.Size))
 			}
 			metadatas[nf.Meta.TableNum] = nf.Meta
@@ -380,7 +380,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 	}
 
 	if newestOverall.IsZero() {
-		fmt.Fprintf(stdout, "(no timestamps)\n")
+		_, _ = fmt.Fprintf(stdout, "(no timestamps)\n")
 	} else {
 		// NB: bt begins unaligned with the bucket duration (m.summarizeDur),
 		// but after the first bucket will always be aligned.
@@ -394,10 +394,10 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 			}
 
 			if bi%10 == 0 {
-				fmt.Fprintf(stdout, "                        ")
-				fmt.Fprintf(stdout, "_______L0_______L1_______L2_______L3_______L4_______L5_______L6_____TOTAL\n")
+				_, _ = fmt.Fprintf(stdout, "                        ")
+				_, _ = fmt.Fprintf(stdout, "_______L0_______L1_______L2_______L3_______L4_______L5_______L6_____TOTAL\n")
 			}
-			fmt.Fprintf(stdout, "%s\n", bt.Format(time.RFC3339))
+			_, _ = fmt.Fprintf(stdout, "%s\n", bt.Format(time.RFC3339))
 
 			// Compute the bucket duration. It may < `m.summarizeDur` if this is
 			// the first or last bucket.
@@ -424,7 +424,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 				for _, v := range stat.vals {
 					sum += v
 				}
-				fmt.Fprintf(stdout, "%23s   %8s %8s %8s %8s %8s %8s %8s %8s\n",
+				_, _ = fmt.Fprintf(stdout, "%23s   %8s %8s %8s %8s %8s %8s %8s %8s\n",
 					stat.label,
 					stat.format(stat.vals[0], dur),
 					stat.format(stat.vals[1], dur),
@@ -436,13 +436,13 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 					stat.format(sum, dur))
 			}
 		}
-		fmt.Fprintf(stdout, "%s\n", newestOverall.Format(time.RFC3339))
+		_, _ = fmt.Fprintf(stdout, "%s\n", newestOverall.Format(time.RFC3339))
 
 		formatSec := func(sec int64) string {
 			return (time.Second * time.Duration(sec)).String()
 		}
 		if m.verbose {
-			fmt.Fprintf(stdout, "\nLifetime histograms\n")
+			_, _ = fmt.Fprintf(stdout, "\nLifetime histograms\n")
 			for bi, bt := 0, oldestOverall; !bt.After(newestOverall); bi, bt = bi+1, bt.Truncate(m.summarizeDur).Add(m.summarizeDur) {
 				// Truncate the start time to calculate the bucket key, and
 				// retrieve the appropriate bucket.
@@ -451,12 +451,12 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 				if buckets[bk] != nil {
 					bucket = *buckets[bk]
 				}
-				fmt.Fprintf(stdout, "%s\n", bt.Format(time.RFC3339))
+				_, _ = fmt.Fprintf(stdout, "%s\n", bt.Format(time.RFC3339))
 				formatHist := func(level int, hist *hdrhistogram.Histogram) {
 					if hist == nil {
 						return
 					}
-					fmt.Fprintf(stdout, "  L%d: mean: %s p25: %s p50: %s p75: %s p90: %s\n", level,
+					_, _ = fmt.Fprintf(stdout, "  L%d: mean: %s p25: %s p50: %s p75: %s p90: %s\n", level,
 						formatSec(int64(hist.Mean())), formatSec(hist.ValueAtPercentile(25)),
 						formatSec(hist.ValueAtPercentile(50)), formatSec(hist.ValueAtPercentile(75)),
 						formatSec(hist.ValueAtPercentile(90)))
@@ -465,17 +465,17 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 					formatHist(i, bucket.fileLifetimeSec[i])
 				}
 			}
-			fmt.Fprintf(stdout, "%s\n", newestOverall.Format(time.RFC3339))
+			_, _ = fmt.Fprintf(stdout, "%s\n", newestOverall.Format(time.RFC3339))
 		}
 	}
 
 	dur := newestOverall.Sub(oldestOverall)
-	fmt.Fprintf(stdout, "---\n")
-	fmt.Fprintf(stdout, "Estimated start time: %s\n", oldestOverall.Format(time.RFC3339))
-	fmt.Fprintf(stdout, "Estimated end time:   %s\n", newestOverall.Format(time.RFC3339))
-	fmt.Fprintf(stdout, "Estimated duration:   %s\n", dur.String())
+	_, _ = fmt.Fprintf(stdout, "---\n")
+	_, _ = fmt.Fprintf(stdout, "Estimated start time: %s\n", oldestOverall.Format(time.RFC3339))
+	_, _ = fmt.Fprintf(stdout, "Estimated end time:   %s\n", newestOverall.Format(time.RFC3339))
+	_, _ = fmt.Fprintf(stdout, "Estimated duration:   %s\n", dur.String())
 	if numHistErrors > 0 {
-		fmt.Fprintf(stdout, "Errors in lifetime histograms: %d\n", numHistErrors)
+		_, _ = fmt.Fprintf(stdout, "Errors in lifetime histograms: %d\n", numHistErrors)
 	}
 
 	return nil
@@ -488,7 +488,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 		func() {
 			f, err := m.opts.FS.Open(arg)
 			if err != nil {
-				fmt.Fprintf(stderr, "%s\n", err)
+				_, _ = fmt.Fprintf(stderr, "%s\n", err)
 				ok = false
 				return
 			}
@@ -509,7 +509,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 					if err == io.EOF {
 						break
 					}
-					fmt.Fprintf(stdout, "%s: offset: %d err: %s\n", arg, offset, err)
+					_, _ = fmt.Fprintf(stdout, "%s: offset: %d err: %s\n", arg, offset, err)
 					ok = false
 					break
 				}
@@ -517,14 +517,14 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 				var ve manifest.VersionEdit
 				err = ve.Decode(r)
 				if err != nil {
-					fmt.Fprintf(stdout, "%s: offset: %d err: %s\n", arg, offset, err)
+					_, _ = fmt.Fprintf(stdout, "%s: offset: %d err: %s\n", arg, offset, err)
 					ok = false
 					break
 				}
 				var bve manifest.BulkVersionEdit
 				bve.AllAddedTables = addedByFileNum
 				if err := bve.Accumulate(&ve); err != nil {
-					fmt.Fprintf(stderr, "%s\n", err)
+					_, _ = fmt.Fprintf(stderr, "%s\n", err)
 					ok = false
 					return
 				}
@@ -532,7 +532,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 				if ve.ComparerName != "" {
 					cmp = m.comparers[ve.ComparerName]
 					if cmp == nil {
-						fmt.Fprintf(stdout, "%s: offset: %d comparer %s not found",
+						_, _ = fmt.Fprintf(stdout, "%s: offset: %d comparer %s not found",
 							arg, offset, ve.ComparerName)
 						ok = false
 						break
@@ -548,22 +548,22 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 				}
 				newv, err := bve.Apply(v, m.opts.ReadCompactionRate)
 				if err != nil {
-					fmt.Fprintf(stdout, "%s: offset: %d err: %s\n",
+					_, _ = fmt.Fprintf(stdout, "%s: offset: %d err: %s\n",
 						arg, offset, err)
-					fmt.Fprintf(stdout, "Version state before failed Apply\n")
-					fmt.Fprint(stdout, v.DebugStringFormatKey(m.fmtKey.fn))
-					fmt.Fprintf(stdout, "Version edit that failed\n")
+					_, _ = fmt.Fprintf(stdout, "Version state before failed Apply\n")
+					_, _ = fmt.Fprint(stdout, v.DebugStringFormatKey(m.fmtKey.fn))
+					_, _ = fmt.Fprintf(stdout, "Version edit that failed\n")
 					for df := range ve.DeletedTables {
-						fmt.Fprintf(stdout, "  deleted: L%d %s\n", df.Level, df.FileNum)
+						_, _ = fmt.Fprintf(stdout, "  deleted: L%d %s\n", df.Level, df.FileNum)
 					}
 					for _, nf := range ve.NewTables {
-						fmt.Fprintf(stdout, "  added: L%d %s:%d",
+						_, _ = fmt.Fprintf(stdout, "  added: L%d %s:%d",
 							nf.Level, nf.Meta.TableNum, nf.Meta.Size)
 						formatSeqNumRange(stdout, nf.Meta.SeqNums)
 						smallest := nf.Meta.Smallest()
 						largest := nf.Meta.Largest()
 						formatKeyRange(stdout, m.fmtKey, &smallest, &largest)
-						fmt.Fprintf(stdout, "\n")
+						_, _ = fmt.Fprintf(stdout, "\n")
 					}
 					ok = false
 					break
@@ -574,7 +574,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 		}()
 	}
 	if ok {
-		fmt.Fprintf(stdout, "OK\n")
+		_, _ = fmt.Fprintf(stdout, "OK\n")
 	}
 }
 

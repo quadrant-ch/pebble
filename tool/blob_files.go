@@ -56,7 +56,7 @@ func (m *blobFileMappings) Lookup(fileID base.BlobFileID) (base.ObjectInfo, bool
 	// TODO(jackson): Consider checking for the existence of each file and using
 	// the most recent existing file (and log the missing files).
 	if len(files) > 1 {
-		fmt.Fprintf(m.stderr, "warning: multiple physical files for blob file %s: %v\n", fileID, files)
+		_, _ = fmt.Fprintf(m.stderr, "warning: multiple physical files for blob file %s: %v\n", fileID, files)
 	}
 	return base.ObjectInfoLiteral{
 		FileType:    base.FileTypeBlob,
@@ -135,7 +135,7 @@ func newBlobFileMappings(
 			return nil
 		}()
 		if err != nil {
-			fmt.Fprintf(stderr, "error reading manifest %s: %v\n", fl.path, err)
+			_, _ = fmt.Fprintf(stderr, "error reading manifest %s: %v\n", fl.path, err)
 		}
 	}
 	return mappings, nil

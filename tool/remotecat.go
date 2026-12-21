@@ -57,7 +57,7 @@ func (m *remoteCatalogT) runDump(cmd *cobra.Command, args []string) {
 	for _, arg := range args {
 		err := m.runDumpOne(cmd.OutOrStdout(), arg)
 		if err != nil {
-			fmt.Fprintf(cmd.OutOrStderr(), "%s\n", err)
+			_, _ = fmt.Fprintf(cmd.OutOrStderr(), "%s\n", err)
 		}
 	}
 }
@@ -71,7 +71,7 @@ func (m *remoteCatalogT) runDumpOne(stdout io.Writer, filename string) error {
 	var creatorID objstorage.CreatorID
 	objects := make(map[base.DiskFileNum]remoteobjcat.RemoteObjectMetadata)
 
-	fmt.Fprintf(stdout, "%s\n", filename)
+	_, _ = fmt.Fprintf(stdout, "%s\n", filename)
 	var editIdx int
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
@@ -90,23 +90,23 @@ func (m *remoteCatalogT) runDumpOne(stdout io.Writer, filename string) error {
 		}
 
 		if m.verbose {
-			fmt.Fprintf(stdout, "%d/%d\n", offset, editIdx)
+			_, _ = fmt.Fprintf(stdout, "%d/%d\n", offset, editIdx)
 			if ve.CreatorID.IsSet() {
-				fmt.Fprintf(stdout, "  CreatorID: %s\n", ve.CreatorID)
+				_, _ = fmt.Fprintf(stdout, "  CreatorID: %s\n", ve.CreatorID)
 			}
 			if len(ve.NewObjects) > 0 {
-				fmt.Fprintf(stdout, "  NewObjects:\n")
+				_, _ = fmt.Fprintf(stdout, "  NewObjects:\n")
 				for _, m := range ve.NewObjects {
-					fmt.Fprintf(
+					_, _ = fmt.Fprintf(
 						stdout, "    %s  CreatorID: %s  CreatorFileNum: %s  Locator: %q CustomObjectName: %q\n",
 						m.FileNum, m.CreatorID, m.CreatorFileNum, m.Locator, m.CustomObjectName,
 					)
 				}
 			}
 			if len(ve.DeletedObjects) > 0 {
-				fmt.Fprintf(stdout, "  DeletedObjects:\n")
+				_, _ = fmt.Fprintf(stdout, "  DeletedObjects:\n")
 				for _, n := range ve.DeletedObjects {
-					fmt.Fprintf(stdout, "    %s\n", n)
+					_, _ = fmt.Fprintf(stdout, "    %s\n", n)
 				}
 			}
 		}
@@ -115,16 +115,16 @@ func (m *remoteCatalogT) runDumpOne(stdout io.Writer, filename string) error {
 			return err
 		}
 	}
-	fmt.Fprintf(stdout, "CreatorID: %v\n", creatorID)
+	_, _ = fmt.Fprintf(stdout, "CreatorID: %v\n", creatorID)
 	var filenums []base.DiskFileNum
 	for n := range objects {
 		filenums = append(filenums, n)
 	}
 	slices.Sort(filenums)
-	fmt.Fprintf(stdout, "Objects:\n")
+	_, _ = fmt.Fprintf(stdout, "Objects:\n")
 	for _, n := range filenums {
 		m := objects[n]
-		fmt.Fprintf(
+		_, _ = fmt.Fprintf(
 			stdout, "    %s  CreatorID: %s  CreatorFileNum: %s  Locator: %q CustomObjectName: %q\n",
 			n, m.CreatorID, m.CreatorFileNum, m.Locator, m.CustomObjectName,
 		)

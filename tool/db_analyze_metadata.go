@@ -148,12 +148,12 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 		}
 
 		if totalTables == 0 {
-			fmt.Fprintln(stderr, "no sstables found")
+			_, _ = fmt.Fprintln(stderr, "no sstables found")
 			return nil
 		}
 
 		if isTTY {
-			fmt.Fprintf(stdout, "Found %d sstables across %d levels.\n", totalTables, manifest.NumLevels)
+			_, _ = fmt.Fprintf(stdout, "Found %d sstables across %d levels.\n", totalTables, manifest.NumLevels)
 		}
 
 		// Sampling loop.
@@ -225,7 +225,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 			// Read and process metadata.
 			if err := d.processSSTableMetadata(objProvider, v.Comparer(), table, &stats, levelIdx); err != nil {
 				// Continue on individual file errors.
-				fmt.Fprintf(stderr, "error reading file %s: %s\n", table.TableBacking.DiskFileNum, err)
+				_, _ = fmt.Fprintf(stderr, "error reading file %s: %s\n", table.TableBacking.DiskFileNum, err)
 			} else {
 				sampledFiles++
 			}
@@ -235,7 +235,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 	}()
 
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 	}
 }
 
@@ -299,7 +299,7 @@ func (d *dbT) processSSTableMetadata(
 }
 
 func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
-	fmt.Fprintf(w, "Sampled %d / %d files (%.1f%%)\n\n", sampled, total, float64(sampled)*100/float64(total))
+	_, _ = fmt.Fprintf(w, "Sampled %d / %d files (%.1f%%)\n\n", sampled, total, float64(sampled)*100/float64(total))
 
 	formatBytes := func(v float64) string {
 		if v < 9.5 {
@@ -452,5 +452,5 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 	tab.Render(wb.At(0, 0), table.RenderOptions{
 		HorizontalDividers: table.MakeHorizontalDividers(dividerIndices...),
 	}, rows...)
-	fmt.Fprintln(w, wb.String())
+	_, _ = fmt.Fprintln(w, wb.String())
 }

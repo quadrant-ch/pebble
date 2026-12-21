@@ -96,7 +96,7 @@ func (w *walT) runDump(cmd *cobra.Command, args []string) {
 	var errs []errAndArg
 	logErr := func(arg string, offset int64, err error) {
 		err = errors.Wrapf(err, "%s: offset %d: ", arg, offset)
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		errs = append(errs, errAndArg{
 			arg: arg,
 			err: err,
@@ -117,12 +117,12 @@ func (w *walT) runDump(cmd *cobra.Command, args []string) {
 
 			f, err := w.opts.FS.Open(arg)
 			if err != nil {
-				fmt.Fprintf(stderr, "%s\n", err)
+				_, _ = fmt.Fprintf(stderr, "%s\n", err)
 				return
 			}
 			defer f.Close()
 
-			fmt.Fprintf(stdout, "%s\n", arg)
+			_, _ = fmt.Fprintf(stdout, "%s\n", arg)
 
 			var b pebble.Batch
 			var buf bytes.Buffer
@@ -141,21 +141,21 @@ func (w *walT) runDump(cmd *cobra.Command, args []string) {
 					// truncated, but want to otherwise treat them like EOF.
 					switch {
 					case errors.Is(err, record.ErrZeroedChunk):
-						fmt.Fprintf(stdout, "EOF [%s] (may be due to WAL preallocation)\n", err)
+						_, _ = fmt.Fprintf(stdout, "EOF [%s] (may be due to WAL preallocation)\n", err)
 					case errors.Is(err, record.ErrInvalidChunk):
-						fmt.Fprintf(stdout, "EOF [%s] (may be due to WAL recycling)\n", err)
+						_, _ = fmt.Fprintf(stdout, "EOF [%s] (may be due to WAL recycling)\n", err)
 					default:
-						fmt.Fprintf(stdout, "%s\n", err)
+						_, _ = fmt.Fprintf(stdout, "%s\n", err)
 					}
 					return
 				}
 
 				b = pebble.Batch{}
 				if err := b.SetRepr(buf.Bytes()); err != nil {
-					fmt.Fprintf(stdout, "corrupt batch within log file %q: %v", arg, err)
+					_, _ = fmt.Fprintf(stdout, "corrupt batch within log file %q: %v", arg, err)
 					return
 				}
-				fmt.Fprintf(stdout, "%d(%d) seq=%d count=%d, len=%d\n",
+				_, _ = fmt.Fprintf(stdout, "%d(%d) seq=%d count=%d, len=%d\n",
 					offset, len(b.Repr()), b.SeqNum(), b.Count(), buf.Len())
 				w.dumpBatch(stdout, &b, b.Reader(), func(err error) {
 					logErr(arg, offset, err)
@@ -164,9 +164,9 @@ func (w *walT) runDump(cmd *cobra.Command, args []string) {
 		}()
 	}
 	if len(errs) > 0 {
-		fmt.Fprintln(stderr, "Errors: ")
+		_, _ = fmt.Fprintln(stderr, "Errors: ")
 		for _, ea := range errs {
-			fmt.Fprintf(stderr, "%s: %s\n", ea.arg, ea.err)
+			_, _ = fmt.Fprintf(stderr, "%s: %s\n", ea.arg, ea.err)
 		}
 	}
 }
@@ -179,23 +179,23 @@ func (w *walT) runDumpMerged(cmd *cobra.Command, args []string) {
 	for _, arg := range args {
 		isLog, err := a.MaybeAccumulate(w.opts.FS, arg)
 		if !isLog {
-			fmt.Fprintf(stderr, "%q does not parse as a log file\n", arg)
+			_, _ = fmt.Fprintf(stderr, "%q does not parse as a log file\n", arg)
 			os.Exit(1)
 		} else if err != nil {
-			fmt.Fprintf(stderr, "%s: %s\n", arg, err)
+			_, _ = fmt.Fprintf(stderr, "%s: %s\n", arg, err)
 			os.Exit(1)
 		}
 	}
 	logs := a.Finish()
 	var errs []error
 	for _, log := range logs {
-		fmt.Fprintf(stdout, "log file %s contains %d segment files:\n", log.Num, log.NumSegments())
+		_, _ = fmt.Fprintf(stdout, "log file %s contains %d segment files:\n", log.Num, log.NumSegments())
 		errs = append(errs, w.runDumpMergedOne(cmd, log)...)
 	}
 	if len(errs) > 0 {
-		fmt.Fprintln(stderr, "Errors: ")
+		_, _ = fmt.Fprintln(stderr, "Errors: ")
 		for _, err := range errs {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		}
 	}
 }
@@ -208,7 +208,7 @@ func (w *walT) runDumpMergedOne(cmd *cobra.Command, ll wal.LogicalLog) []error {
 
 	logErr := func(offset wal.Offset, err error) {
 		err = errors.Wrapf(err, "offset %s: ", offset)
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		errs = append(errs, err)
 	}
 
@@ -241,7 +241,7 @@ func (w *walT) runDumpMergedOne(cmd *cobra.Command, ll wal.LogicalLog) []error {
 			logErr(offset, errors.Newf("unable to parse batch: %x", buf.Bytes()))
 			continue
 		}
-		fmt.Fprintf(stdout, "%s(%d) seq=%d count=%d, len=%d\n",
+		_, _ = fmt.Fprintf(stdout, "%s(%d) seq=%d count=%d, len=%d\n",
 			offset, len(b.Repr()), b.SeqNum(), b.Count(), buf.Len())
 		w.dumpBatch(stdout, &b, b.Reader(), func(err error) {
 			logErr(offset, err)
@@ -261,67 +261,67 @@ func (w *walT) dumpBatch(
 			}
 			break
 		}
-		fmt.Fprintf(stdout, "    %s(", kind)
+		_, _ = fmt.Fprintf(stdout, "    %s(", kind)
 		switch kind {
 		case base.InternalKeyKindDelete:
-			fmt.Fprintf(stdout, "%s", w.fmtKey.fn(ukey))
+			_, _ = fmt.Fprintf(stdout, "%s", w.fmtKey.fn(ukey))
 		case base.InternalKeyKindSet:
-			fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtValue.fn(ukey, value))
+			_, _ = fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtValue.fn(ukey, value))
 		case base.InternalKeyKindMerge:
-			fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtValue.fn(ukey, value))
+			_, _ = fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtValue.fn(ukey, value))
 		case base.InternalKeyKindLogData:
-			fmt.Fprintf(stdout, "<%d>", len(value))
+			_, _ = fmt.Fprintf(stdout, "<%d>", len(value))
 		case base.InternalKeyKindIngestSST:
 			fileNum, _ := binary.Uvarint(ukey)
-			fmt.Fprintf(stdout, "%s", base.FileNum(fileNum))
+			_, _ = fmt.Fprintf(stdout, "%s", base.FileNum(fileNum))
 		case base.InternalKeyKindIngestSSTWithBlobs:
 			fileNum, _ := binary.Uvarint(ukey)
-			fmt.Fprintf(stdout, "%s", base.FileNum(fileNum))
+			_, _ = fmt.Fprintf(stdout, "%s", base.FileNum(fileNum))
 			// Value contains blob file IDs: count (varint) + blob file IDs (varints).
 			if len(value) > 0 {
 				blobCount, n := binary.Uvarint(value)
 				if n > 0 && blobCount > 0 {
 					blobData := value[n:]
-					fmt.Fprintf(stdout, " blobs:[")
+					_, _ = fmt.Fprintf(stdout, " blobs:[")
 					for i := range blobCount {
 						if i > 0 {
-							fmt.Fprintf(stdout, ",")
+							_, _ = fmt.Fprintf(stdout, ",")
 						}
 						blobID, m := binary.Uvarint(blobData)
 						if m <= 0 {
 							break
 						}
-						fmt.Fprintf(stdout, "%s", base.BlobFileID(blobID))
+						_, _ = fmt.Fprintf(stdout, "%s", base.BlobFileID(blobID))
 						blobData = blobData[m:]
 					}
-					fmt.Fprintf(stdout, "]")
+					_, _ = fmt.Fprintf(stdout, "]")
 				}
 			}
 		case base.InternalKeyKindExcise:
-			fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtKey.fn(value))
+			_, _ = fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtKey.fn(value))
 		case base.InternalKeyKindSingleDelete:
-			fmt.Fprintf(stdout, "%s", w.fmtKey.fn(ukey))
+			_, _ = fmt.Fprintf(stdout, "%s", w.fmtKey.fn(ukey))
 		case base.InternalKeyKindSetWithDelete:
-			fmt.Fprintf(stdout, "%s", w.fmtKey.fn(ukey))
+			_, _ = fmt.Fprintf(stdout, "%s", w.fmtKey.fn(ukey))
 		case base.InternalKeyKindRangeDelete:
-			fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtKey.fn(value))
+			_, _ = fmt.Fprintf(stdout, "%s,%s", w.fmtKey.fn(ukey), w.fmtKey.fn(value))
 		case base.InternalKeyKindRangeKeySet, base.InternalKeyKindRangeKeyUnset, base.InternalKeyKindRangeKeyDelete:
 			ik := base.MakeInternalKey(ukey, b.SeqNum()+base.SeqNum(idx), kind)
 			s, err := rangekey.Decode(ik, value, nil)
 			if err != nil {
 				logErr(errors.Newf("%s: error decoding %s", w.fmtKey.fn(ukey), err))
 			} else {
-				fmt.Fprintf(stdout, "%s", s.Pretty(w.fmtKey.fn))
+				_, _ = fmt.Fprintf(stdout, "%s", s.Pretty(w.fmtKey.fn))
 			}
 		case base.InternalKeyKindDeleteSized:
 			v, _ := binary.Uvarint(value)
-			fmt.Fprintf(stdout, "%s,%d", w.fmtKey.fn(ukey), v)
+			_, _ = fmt.Fprintf(stdout, "%s,%d", w.fmtKey.fn(ukey), v)
 		default:
 			err := errors.Newf("invalid key kind %d in key at index %d/%d of batch with seqnum %d at offset %d",
 				kind, idx, b.Count(), b.SeqNum())
-			fmt.Fprintf(stdout, "<error: %s>", err)
+			_, _ = fmt.Fprintf(stdout, "<error: %s>", err)
 			logErr(err)
 		}
-		fmt.Fprintf(stdout, ")\n")
+		_, _ = fmt.Fprintf(stdout, ")\n")
 	}
 }

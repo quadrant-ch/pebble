@@ -140,8 +140,8 @@ func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath stri
 		return err
 	}
 	if verbose {
-		fmt.Fprintln(stdout, "Options:")
-		fmt.Fprintln(stdout, r.Opts.String())
+		_, _ = fmt.Fprintln(stdout, "Options:")
+		_, _ = fmt.Fprintln(stdout, r.Opts.String())
 	}
 
 	ctx := context.Background()
@@ -156,16 +156,16 @@ func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath stri
 	if err := r.Close(); err != nil {
 		return errors.Wrapf(err, "cleaning up")
 	}
-	fmt.Fprintln(stdout, "Workload complete.")
+	_, _ = fmt.Fprintln(stdout, "Workload complete.")
 	if err := m.WriteBenchmarkString(c.Name, stdout); err != nil {
 		return err
 	}
 	for _, plot := range m.Plots(120 /* width */, 30 /* height */) {
-		fmt.Fprintln(stdout, plot.Name)
-		fmt.Fprintln(stdout, plot.Plot)
-		fmt.Fprintln(stdout)
+		_, _ = fmt.Fprintln(stdout, plot.Name)
+		_, _ = fmt.Fprintln(stdout, plot.Plot)
+		_, _ = fmt.Fprintln(stdout)
 	}
-	fmt.Fprintln(stdout, m.Final.String())
+	_, _ = fmt.Fprintln(stdout, m.Final.String())
 	return nil
 }
 

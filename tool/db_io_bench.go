@@ -44,20 +44,20 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 
 	ioSizes, err := parseIOSizes(d.ioSizes)
 	if err != nil {
-		fmt.Fprintf(stdout, "error parsing io-sizes: %s\n", err)
+		_, _ = fmt.Fprintf(stdout, "error parsing io-sizes: %s\n", err)
 		return
 	}
 
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stdout, "%s\n", err)
+		_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stdout, db)
 
 	readables, err := d.openBenchTables(db)
 	if err != nil {
-		fmt.Fprintf(stdout, "%s\n", err)
+		_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		return
 	}
 
@@ -73,7 +73,7 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 	if d.allLevels {
 		levels = "all"
 	}
-	fmt.Fprintf(stdout, "IO count: %d  Parallelism: %d  Levels: %s\n", d.ioCount, d.ioParallelism, levels)
+	_, _ = fmt.Fprintf(stdout, "IO count: %d  Parallelism: %d  Levels: %s\n", d.ioCount, d.ioParallelism, levels)
 
 	var wg sync.WaitGroup
 	wg.Add(d.ioParallelism)
@@ -86,7 +86,7 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 		go func(workerIdx int, ios []benchIO) {
 			defer wg.Done()
 			if err := performIOs(readables, ios); err != nil {
-				fmt.Fprintf(stdout, "worker %d encountered error: %v", workerIdx, err)
+				_, _ = fmt.Fprintf(stdout, "worker %d encountered error: %v", workerIdx, err)
 			}
 		}(i, remainingIOs[:n])
 		remainingIOs = remainingIOs[n:]
@@ -101,7 +101,7 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 				elapsed = append(elapsed, ios[i].elapsed)
 			}
 		}
-		fmt.Fprintf(stdout, "%4dKB  --  %s\n", ioSize/1024, getStats(elapsed))
+		_, _ = fmt.Fprintf(stdout, "%4dKB  --  %s\n", ioSize/1024, getStats(elapsed))
 	}
 }
 
@@ -120,14 +120,14 @@ func genBenchIOs(
 		total += size[i]
 		sum[i] = total
 	}
-	fmt.Fprintf(stdout, "Opened %d objects; total size %d MB.\n", len(readables), total*maxIOSize/(1024*1024))
+	_, _ = fmt.Fprintf(stdout, "Opened %d objects; total size %d MB.\n", len(readables), total*maxIOSize/(1024*1024))
 
 	// To avoid a lot of overlap between the reads, the total size should be a
 	// factor larger than the size we will actually read (for the largest IO
 	// size).
 	const sizeFactor = 2
 	if total*maxIOSize < count*sizes[len(sizes)-1]*sizeFactor {
-		fmt.Fprintf(stdout, "Warning: store too small for the given IO count and sizes.\n")
+		_, _ = fmt.Fprintf(stdout, "Warning: store too small for the given IO count and sizes.\n")
 	}
 
 	// Choose how many IOs we do for each object, by selecting a random block

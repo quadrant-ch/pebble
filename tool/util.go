@@ -269,19 +269,19 @@ func formatKey(w io.Writer, fmtKey keyFormatter, key *base.InternalKey) bool {
 	if fmtKey.spec == "null" {
 		return false
 	}
-	fmt.Fprintf(w, "%s", key.Pretty(fmtKey.fn))
+	_, _ = fmt.Fprintf(w, "%s", key.Pretty(fmtKey.fn))
 	return true
 }
 
 func formatSeqNumRange(w io.Writer, seqNums base.SeqNumRange) {
-	fmt.Fprintf(w, "<#%d-#%d>", seqNums.Low, seqNums.High)
+	_, _ = fmt.Fprintf(w, "<#%d-#%d>", seqNums.Low, seqNums.High)
 }
 
 func formatKeyRange(w io.Writer, fmtKey keyFormatter, start, end *base.InternalKey) {
 	if fmtKey.spec == "null" {
 		return
 	}
-	fmt.Fprintf(w, "[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
+	_, _ = fmt.Fprintf(w, "[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
 }
 
 func formatKeyValue(
@@ -289,7 +289,7 @@ func formatKeyValue(
 ) {
 	if key.Kind() == base.InternalKeyKindRangeDelete {
 		if fmtKey.spec != "null" {
-			fmt.Fprintf(w, "%s-%s#%d,%s",
+			_, _ = fmt.Fprintf(w, "%s-%s#%d,%s",
 				fmtKey.fn(key.UserKey), fmtKey.fn(value),
 				key.SeqNum(), key.Kind())
 		}
@@ -299,7 +299,7 @@ func formatKeyValue(
 			if needDelimiter {
 				_, _ = w.Write([]byte{' '})
 			}
-			fmt.Fprintf(w, "%s", fmtValue.fn(key.UserKey, value))
+			_, _ = fmt.Fprintf(w, "%s", fmtValue.fn(key.UserKey, value))
 		}
 	}
 	_, _ = w.Write([]byte{'\n'})
@@ -307,14 +307,14 @@ func formatKeyValue(
 
 func formatSpan(w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, s *keyspan.Span) {
 	if fmtKey.spec != "null" {
-		fmt.Fprintf(w, "[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
+		_, _ = fmt.Fprintf(w, "[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
 		for _, k := range s.Keys {
-			fmt.Fprintf(w, "  #%d,%s", k.SeqNum(), k.Kind())
+			_, _ = fmt.Fprintf(w, "  #%d,%s", k.SeqNum(), k.Kind())
 			switch k.Kind() {
 			case base.InternalKeyKindRangeKeySet:
-				fmt.Fprintf(w, ": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
+				_, _ = fmt.Fprintf(w, ": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
 			case base.InternalKeyKindRangeKeyUnset:
-				fmt.Fprintf(w, ": %s", k.Suffix)
+				_, _ = fmt.Fprintf(w, ": %s", k.Suffix)
 			}
 			_, _ = w.Write([]byte{'\n'})
 		}
@@ -326,7 +326,7 @@ func formatSpan(w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, s *ke
 func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 	info, err := fs.Stat(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", path, err)
+		_, _ = fmt.Fprintf(stderr, "%s: %v\n", path, err)
 		return
 	}
 	if !info.IsDir() {
@@ -335,7 +335,7 @@ func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 	}
 	paths, err := fs.List(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", path, err)
+		_, _ = fmt.Fprintf(stderr, "%s: %v\n", path, err)
 		return
 	}
 	sort.Strings(paths)
@@ -358,7 +358,7 @@ func processFiles[T any](
 	pathFn := func(path string) {
 		f, err := fs.Open(path)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 
@@ -370,7 +370,7 @@ func processFiles[T any](
 
 		r, err := newReaderFn(f, ch, path)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s: %s\n", path, err)
+			_, _ = fmt.Fprintf(stderr, "%s: %s\n", path, err)
 			return
 		}
 		defer func() {
@@ -378,7 +378,7 @@ func processFiles[T any](
 		}()
 
 		if err := processFileFn(path, r); err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		}
 	}
 

@@ -165,32 +165,32 @@ func (l *lsmT) runLSM(cmd *cobra.Command, args []string) error {
 
 	w := l.Root.OutOrStdout()
 
-	fmt.Fprintf(w, `<!DOCTYPE html>
+	_, _ = fmt.Fprintf(w, `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 `)
 	if l.embed {
-		fmt.Fprintf(w, "<style>%s</style>\n", lsmDataCSS)
+		_, _ = fmt.Fprintf(w, "<style>%s</style>\n", lsmDataCSS)
 	} else {
-		fmt.Fprintf(w, "<link rel=\"stylesheet\" href=\"data/lsm.css\">\n")
+		_, _ = fmt.Fprintf(w, "<link rel=\"stylesheet\" href=\"data/lsm.css\">\n")
 	}
-	fmt.Fprintf(w, "</head>\n<body>\n")
+	_, _ = fmt.Fprintf(w, "</head>\n<body>\n")
 	if l.embed {
-		fmt.Fprintf(w, "<script src=\"https://d3js.org/d3.v5.min.js\"></script>\n")
+		_, _ = fmt.Fprintf(w, "<script src=\"https://d3js.org/d3.v5.min.js\"></script>\n")
 	} else {
-		fmt.Fprintf(w, "<script src=\"data/d3.v5.min.js\"></script>\n")
+		_, _ = fmt.Fprintf(w, "<script src=\"data/d3.v5.min.js\"></script>\n")
 	}
-	fmt.Fprintf(w, "<script type=\"text/javascript\">\n")
-	fmt.Fprintf(w, "data = %s\n", l.formatJSON(l.state))
-	fmt.Fprintf(w, "</script>\n")
+	_, _ = fmt.Fprintf(w, "<script type=\"text/javascript\">\n")
+	_, _ = fmt.Fprintf(w, "data = %s\n", l.formatJSON(l.state))
+	_, _ = fmt.Fprintf(w, "</script>\n")
 	if l.embed {
-		fmt.Fprintf(w, "<script type=\"text/javascript\">%s</script>\n", lsmDataJS)
+		_, _ = fmt.Fprintf(w, "<script type=\"text/javascript\">%s</script>\n", lsmDataJS)
 	} else {
-		fmt.Fprintf(w, "<script src=\"data/lsm.js\"></script>\n")
+		_, _ = fmt.Fprintf(w, "<script src=\"data/lsm.js\"></script>\n")
 	}
-	fmt.Fprintf(w, "</body>\n</html>\n")
+	_, _ = fmt.Fprintf(w, "</body>\n</html>\n")
 
 	return nil
 }
@@ -198,7 +198,7 @@ func (l *lsmT) runLSM(cmd *cobra.Command, args []string) error {
 func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 	f, err := l.opts.FS.Open(path)
 	if err != nil {
-		fmt.Fprintf(l.Root.OutOrStderr(), "%s\n", err)
+		_, _ = fmt.Fprintf(l.Root.OutOrStderr(), "%s\n", err)
 		return nil
 	}
 	defer f.Close()
@@ -212,7 +212,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		r, err := rr.Next()
 		if err != nil {
 			if err != io.EOF {
-				fmt.Fprintf(w, "%s\n", err)
+				_, _ = fmt.Fprintf(w, "%s\n", err)
 			}
 			break
 		}
@@ -220,7 +220,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		ve := &manifest.VersionEdit{}
 		err = ve.Decode(r)
 		if err != nil {
-			fmt.Fprintf(w, "%s\n", err)
+			_, _ = fmt.Fprintf(w, "%s\n", err)
 			break
 		}
 		edits = append(edits, ve)
@@ -228,7 +228,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		if ve.ComparerName != "" {
 			l.cmp = l.comparers[ve.ComparerName]
 			if l.cmp == nil {
-				fmt.Fprintf(w, "%d: unknown comparer %q\n", i, ve.ComparerName)
+				_, _ = fmt.Fprintf(w, "%d: unknown comparer %q\n", i, ve.ComparerName)
 				return nil
 			}
 			l.fmtKey.setForComparer(ve.ComparerName, l.comparers)

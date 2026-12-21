@@ -502,33 +502,33 @@ func (d *dbT) openDBInternal(dir string, openOptions ...OpenOption) (*pebble.DB,
 
 func (d *dbT) closeDB(stderr io.Writer, db *pebble.DB) {
 	if err := db.Close(); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 	}
 }
 
 func (d *dbT) inspectManifest(cmd *cobra.Command, args []string) {
 	desc, err := pebble.Peek(args[0], d.opts.FS)
 	if err != nil {
-		fmt.Fprintf(cmd.ErrOrStderr(), "%s\n", err)
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%s\n", err)
 		return
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "%s\n", desc.ManifestFilename)
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s\n", desc.ManifestFilename)
 }
 
 func (d *dbT) runCheck(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
 
 	var stats pebble.CheckLevelsStats
 	if err := db.CheckLevels(&stats); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 	}
-	fmt.Fprintf(stdout, "checked %d %s and %d %s\n",
+	_, _ = fmt.Fprintf(stdout, "checked %d %s and %d %s\n",
 		stats.NumPoints, makePlural("point", stats.NumPoints), stats.NumTombstones, makePlural("tombstone", int64(stats.NumTombstones)))
 }
 
@@ -536,7 +536,7 @@ func (d *dbT) runUpgrade(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	db, err := d.openDB(args[0], nonReadOnly{})
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
@@ -544,10 +544,10 @@ func (d *dbT) runUpgrade(cmd *cobra.Command, args []string) {
 	targetVersion := pebble.FormatNewest
 	current := db.FormatMajorVersion()
 	if current >= targetVersion {
-		fmt.Fprintf(stdout, "DB is already at internal version %d.\n", current)
+		_, _ = fmt.Fprintf(stdout, "DB is already at internal version %d.\n", current)
 		return
 	}
-	fmt.Fprintf(stdout, "Upgrading DB from internal version %d to %d.\n", current, targetVersion)
+	_, _ = fmt.Fprintf(stdout, "Upgrading DB from internal version %d to %d.\n", current, targetVersion)
 
 	prompt := `WARNING!!!
 This DB will not be usable with older versions of Pebble!
@@ -566,23 +566,23 @@ during upgrade will not have the relevant block properties.
 		return
 	}
 	if err := db.RatchetFormatMajorVersion(targetVersion); err != nil {
-		fmt.Fprintf(stderr, "error: %s\n", err)
+		_, _ = fmt.Fprintf(stderr, "error: %s\n", err)
 	}
-	fmt.Fprintf(stdout, "Upgrade complete.\n")
+	_, _ = fmt.Fprintf(stdout, "Upgrade complete.\n")
 }
 
 func (d *dbT) runCheckpoint(cmd *cobra.Command, args []string) {
 	stderr := cmd.ErrOrStderr()
 	db, err := d.openDB(args[0], nonReadOnly{})
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
 	destDir := args[1]
 
 	if err := db.Checkpoint(destDir); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 	}
 }
 
@@ -590,19 +590,19 @@ func (d *dbT) runGet(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
 	var k key
 	if err := k.Set(args[1]); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 
 	val, closer, err := db.Get(k)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer func() {
@@ -611,7 +611,7 @@ func (d *dbT) runGet(cmd *cobra.Command, args []string) {
 		}
 	}()
 	if val != nil {
-		fmt.Fprintf(stdout, "%s\n", d.fmtValue.fn(k, val))
+		_, _ = fmt.Fprintf(stdout, "%s\n", d.fmtValue.fn(k, val))
 	}
 }
 
@@ -621,14 +621,14 @@ func (d *dbT) runLSM(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
 
-	fmt.Fprintf(stdout, "%s", renderMetrics(db.Metrics()))
+	_, _ = fmt.Fprintf(stdout, "%s", renderMetrics(db.Metrics()))
 	if d.lsmURL {
-		fmt.Fprintf(stdout, "\nLSM viewer: %s\n", db.LSMViewURL())
+		_, _ = fmt.Fprintf(stdout, "\nLSM viewer: %s\n", db.LSMViewURL())
 	}
 }
 
@@ -636,7 +636,7 @@ func (d *dbT) runScan(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
@@ -665,14 +665,14 @@ func (d *dbT) runScan(cmd *cobra.Command, args []string) {
 		if fmtKeys || fmtValues {
 			needDelimiter := false
 			if fmtKeys {
-				fmt.Fprintf(stdout, "%s", d.fmtKey.fn(iter.Key()))
+				_, _ = fmt.Fprintf(stdout, "%s", d.fmtKey.fn(iter.Key()))
 				needDelimiter = true
 			}
 			if fmtValues {
 				if needDelimiter {
 					_, _ = stdout.Write([]byte{' '})
 				}
-				fmt.Fprintf(stdout, "%s", d.fmtValue.fn(iter.Key(), iter.Value()))
+				_, _ = fmt.Fprintf(stdout, "%s", d.fmtValue.fn(iter.Key(), iter.Value()))
 			}
 			_, _ = stdout.Write([]byte{'\n'})
 		}
@@ -684,12 +684,12 @@ func (d *dbT) runScan(cmd *cobra.Command, args []string) {
 	}
 
 	if err := iter.Close(); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 	}
 
 	elapsed := timeNow().Sub(start)
 
-	fmt.Fprintf(stdout, "scanned %d %s in %0.1fs\n",
+	_, _ = fmt.Fprintf(stdout, "scanned %d %s in %0.1fs\n",
 		count, makePlural("record", count), elapsed.Seconds())
 }
 
@@ -697,17 +697,17 @@ func (d *dbT) runSpace(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stdout, db)
 
 	bytes, err := db.EstimateDiskUsage(d.start, d.end)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
-	fmt.Fprintf(stdout, "%d\n", bytes)
+	_, _ = fmt.Fprintf(stdout, "%d\n", bytes)
 }
 
 func (d *dbT) getExciseSpan() (pebble.KeyRange, error) {
@@ -740,7 +740,7 @@ func (d *dbT) runExcise(cmd *cobra.Command, args []string) {
 
 	span, err := d.getExciseSpan()
 	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
 		return
 	}
 
@@ -755,7 +755,7 @@ func (d *dbT) runExcise(cmd *cobra.Command, args []string) {
 	dbDir := args[0]
 	db, err := d.openDB(dbDir, nonReadOnly{})
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stdout, db)
@@ -765,9 +765,9 @@ func (d *dbT) runExcise(cmd *cobra.Command, args []string) {
 		d.fmtKey.setForComparer(d.opts.Comparer.Name, d.comparers)
 	}
 
-	fmt.Fprintf(stdout, "Excising range:\n")
-	fmt.Fprintf(stdout, "  start: %s\n", d.fmtKey.fn(span.Start))
-	fmt.Fprintf(stdout, "  end:   %s\n", d.fmtKey.fn(span.End))
+	_, _ = fmt.Fprintf(stdout, "Excising range:\n")
+	_, _ = fmt.Fprintf(stdout, "  start: %s\n", d.fmtKey.fn(span.Start))
+	_, _ = fmt.Fprintf(stdout, "  end:   %s\n", d.fmtKey.fn(span.End))
 
 	prompt := `WARNING!!!
 This command will remove all keys in this range!`
@@ -782,7 +782,7 @@ This command will remove all keys in this range!`
 	defer func() { _ = dbOpts.FS.Remove(path) }()
 	f, err := dbOpts.FS.Create(path, vfs.WriteCategoryUnspecified)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error creating temporary sst file %q: %s\n", path, err)
+		_, _ = fmt.Fprintf(stderr, "Error creating temporary sst file %q: %s\n", path, err)
 		return
 	}
 	writable := objstorageprovider.NewFileWritable(f)
@@ -792,16 +792,16 @@ This command will remove all keys in this range!`
 	err = errors.CombineErrors(err, w.RangeKeyDelete(span.Start, span.End))
 	err = errors.CombineErrors(err, w.Close())
 	if err != nil {
-		fmt.Fprintf(stderr, "Error writing temporary sst file %q: %s\n", path, err)
+		_, _ = fmt.Fprintf(stderr, "Error writing temporary sst file %q: %s\n", path, err)
 		return
 	}
 
 	_, err = db.IngestAndExcise(context.Background(), []string{path}, nil, nil, span)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error excising: %s\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error excising: %s\n", err)
 		return
 	}
-	fmt.Fprintf(stdout, "Excise complete.\n")
+	_, _ = fmt.Fprintf(stdout, "Excise complete.\n")
 }
 
 func (d *dbT) runProperties(cmd *cobra.Command, args []string) {
@@ -843,63 +843,63 @@ func (d *dbT) runProperties(cmd *cobra.Command, args []string) {
 		}
 		all = append(all, total)
 
-		fmt.Fprintln(tw, "\tL0\tL1\tL2\tL3\tL4\tL5\tL6\tTOTAL")
+		_, _ = fmt.Fprintln(tw, "\tL0\tL1\tL2\tL3\tL4\tL5\tL6\tTOTAL")
 
-		fmt.Fprintf(tw, "count\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+		_, _ = fmt.Fprintf(tw, "count\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 			propArgs(all, func(p *props) any { return p.Count })...)
 
-		fmt.Fprintln(tw, "seq num\t\t\t\t\t\t\t\t")
-		fmt.Fprintf(tw, "  smallest\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+		_, _ = fmt.Fprintln(tw, "seq num\t\t\t\t\t\t\t\t")
+		_, _ = fmt.Fprintf(tw, "  smallest\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 			propArgs(all, func(p *props) any { return p.SmallestSeqNum })...)
-		fmt.Fprintf(tw, "  largest\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+		_, _ = fmt.Fprintf(tw, "  largest\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 			propArgs(all, func(p *props) any { return p.LargestSeqNum })...)
 
-		fmt.Fprintln(tw, "size\t\t\t\t\t\t\t\t")
-		fmt.Fprintf(tw, "  data\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintln(tw, "size\t\t\t\t\t\t\t\t")
+		_, _ = fmt.Fprintf(tw, "  data\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.DataSize) })...)
-		fmt.Fprintf(tw, "    blocks\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+		_, _ = fmt.Fprintf(tw, "    blocks\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 			propArgs(all, func(p *props) any { return p.NumDataBlocks })...)
-		fmt.Fprintf(tw, "  index\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  index\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.IndexSize) })...)
-		fmt.Fprintf(tw, "    blocks\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+		_, _ = fmt.Fprintf(tw, "    blocks\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 			propArgs(all, func(p *props) any { return p.NumIndexBlocks })...)
-		fmt.Fprintf(tw, "    top-level\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "    top-level\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.TopLevelIndexSize) })...)
-		fmt.Fprintf(tw, "  filter\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  filter\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.FilterSize) })...)
-		fmt.Fprintf(tw, "  raw-key\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  raw-key\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.RawKeySize) })...)
-		fmt.Fprintf(tw, "  raw-value\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  raw-value\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.RawValueSize) })...)
-		fmt.Fprintf(tw, "  pinned-key\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  pinned-key\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.SnapshotPinnedKeySize) })...)
-		fmt.Fprintf(tw, "  pinned-value\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  pinned-value\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.SnapshotPinnedValueSize) })...)
-		fmt.Fprintf(tw, "  point-del-key-size\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  point-del-key-size\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.RawPointTombstoneKeySize) })...)
-		fmt.Fprintf(tw, "  point-del-value-size\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  point-del-value-size\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Bytes.Uint64(p.RawPointTombstoneValueSize) })...)
 
-		fmt.Fprintln(tw, "records\t\t\t\t\t\t\t\t")
-		fmt.Fprintf(tw, "  set\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintln(tw, "records\t\t\t\t\t\t\t\t")
+		_, _ = fmt.Fprintf(tw, "  set\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any {
 				return humanize.Count.Uint64(p.NumEntries - p.NumDeletions - p.NumMergeOperands)
 			})...)
-		fmt.Fprintf(tw, "  delete\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  delete\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumDeletions - p.NumRangeDeletions) })...)
-		fmt.Fprintf(tw, "  delete-sized\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  delete-sized\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumSizedDeletions) })...)
-		fmt.Fprintf(tw, "  range-delete\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  range-delete\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumRangeDeletions) })...)
-		fmt.Fprintf(tw, "  range-key-sets\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  range-key-sets\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumRangeKeySets) })...)
-		fmt.Fprintf(tw, "  range-key-unsets\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  range-key-unsets\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumRangeKeyUnSets) })...)
-		fmt.Fprintf(tw, "  range-key-deletes\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  range-key-deletes\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumRangeKeyDeletes) })...)
-		fmt.Fprintf(tw, "  merge\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  merge\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.NumMergeOperands) })...)
-		fmt.Fprintf(tw, "  pinned\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "  pinned\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			propArgs(all, func(p *props) any { return humanize.Count.Uint64(p.SnapshotPinnedKeys) })...)
 
 		if err := tw.Flush(); err != nil {
@@ -908,7 +908,7 @@ func (d *dbT) runProperties(cmd *cobra.Command, args []string) {
 		return nil
 	}()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 	}
 }
 
@@ -969,22 +969,22 @@ func (d *dbT) runSet(cmd *cobra.Command, args []string) {
 	stderr := cmd.ErrOrStderr()
 	db, err := d.openDB(args[0], nonReadOnly{})
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer d.closeDB(stderr, db)
 	var k, v key
 	if err := k.Set(args[1]); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	if err := v.Set(args[2]); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 
 	if err := db.Set(k, v, nil); err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 	}
 }
 
@@ -993,18 +993,18 @@ func (d *dbT) promptForConfirmation(prompt string, stdin io.Reader, stdout, stde
 		return true
 	}
 	if _, err := fmt.Fprintf(stdout, "%s\n", prompt); err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
 		return false
 	}
 	reader := bufio.NewReader(stdin)
 	for {
 		if _, err := fmt.Fprintf(stdout, "Continue? [Y/N] "); err != nil {
-			fmt.Fprintf(stderr, "Error: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
 			return false
 		}
 		answer, err := reader.ReadString('\n')
 		if err != nil {
-			fmt.Fprintf(stderr, "Error: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
 			return false
 		}
 		answer = strings.ToLower(strings.TrimSpace(answer))

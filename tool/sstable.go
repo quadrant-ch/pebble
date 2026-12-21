@@ -177,10 +177,10 @@ func (s *sstableT) newReader(
 func (s *sstableT) runCheck(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	s.foreachSstable(stderr, args, func(path string, r *sstable.Reader, props sstable.Properties) {
-		fmt.Fprintf(stdout, "%s\n", path)
+		_, _ = fmt.Fprintf(stdout, "%s\n", path)
 
 		if err := r.ValidateBlockChecksums(); err != nil {
-			fmt.Fprintf(stdout, "  checksum validation failed: %s\n", err)
+			_, _ = fmt.Fprintf(stdout, "  checksum validation failed: %s\n", err)
 		}
 
 		// Update the internal formatter if this comparator has one specified.
@@ -189,22 +189,22 @@ func (s *sstableT) runCheck(cmd *cobra.Command, args []string) {
 
 		iter, err := r.NewIter(sstable.NoTransforms, nil, nil, sstable.DebugHandlesBlobContext)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 
 		prefixIter, err := r.NewIter(sstable.NoTransforms, nil, nil, sstable.DebugHandlesBlobContext)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 
 		var lastKey base.InternalKey
 		for kv := iter.First(); kv != nil; kv = iter.Next() {
 			if base.InternalCompare(r.Comparer.Compare, lastKey, kv.K) >= 0 {
-				fmt.Fprintf(stdout, "WARNING: OUT OF ORDER KEYS!\n")
+				_, _ = fmt.Fprintf(stdout, "WARNING: OUT OF ORDER KEYS!\n")
 				if s.fmtKey.spec != "null" {
-					fmt.Fprintf(stdout, "    %s >= %s\n",
+					_, _ = fmt.Fprintf(stdout, "    %s >= %s\n",
 						lastKey.Pretty(s.fmtKey.fn), kv.K.Pretty(s.fmtKey.fn))
 				}
 			}
@@ -215,18 +215,18 @@ func (s *sstableT) runCheck(cmd *cobra.Command, args []string) {
 			prefix := kv.K.UserKey[:n]
 			kv2 := prefixIter.SeekPrefixGE(prefix, kv.K.UserKey, base.SeekGEFlagsNone)
 			if kv2 == nil {
-				fmt.Fprintf(stdout, "WARNING: PREFIX ITERATION FAILURE!\n")
+				_, _ = fmt.Fprintf(stdout, "WARNING: PREFIX ITERATION FAILURE!\n")
 				if s.fmtKey.spec != "null" {
-					fmt.Fprintf(stdout, "    %s not found\n", kv.K.Pretty(s.fmtKey.fn))
+					_, _ = fmt.Fprintf(stdout, "    %s not found\n", kv.K.Pretty(s.fmtKey.fn))
 				}
 			}
 		}
 
 		if err := iter.Close(); err != nil {
-			fmt.Fprintf(stdout, "%s\n", err)
+			_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		}
 		if err := prefixIter.Close(); err != nil {
-			fmt.Fprintf(stdout, "%s\n", err)
+			_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		}
 	})
 }
@@ -235,7 +235,7 @@ func (s *sstableT) runLayout(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	s.foreachSstable(stderr, args, func(path string, r *sstable.Reader, props sstable.Properties) {
 		// If the file is empty, print a message and return.
-		fmt.Fprintf(stdout, "%s\n", path)
+		_, _ = fmt.Fprintf(stdout, "%s\n", path)
 
 		// Update the internal formatter if this comparator has one specified.
 		s.fmtKey.setForComparer(props.ComparerName, s.comparers)
@@ -243,7 +243,7 @@ func (s *sstableT) runLayout(cmd *cobra.Command, args []string) {
 
 		l, err := r.Layout()
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 		var fmtRecord func(key *base.InternalKey, value []byte) string
@@ -262,16 +262,16 @@ func (s *sstableT) runLayout(cmd *cobra.Command, args []string) {
 func (s *sstableT) runProperties(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	s.foreachSstable(stderr, args, func(path string, r *sstable.Reader, props sstable.Properties) {
-		fmt.Fprintf(stdout, "%s\n", path)
+		_, _ = fmt.Fprintf(stdout, "%s\n", path)
 
 		if s.verbose {
-			fmt.Fprintf(stdout, "%s", props.String())
+			_, _ = fmt.Fprintf(stdout, "%s", props.String())
 			return
 		}
 
 		stat, err := s.opts.FS.Stat(path)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 
@@ -284,54 +284,54 @@ func (s *sstableT) runProperties(cmd *cobra.Command, args []string) {
 		}
 
 		tw := tabwriter.NewWriter(stdout, 2, 1, 2, ' ', 0)
-		fmt.Fprintf(tw, "format\t")
+		_, _ = fmt.Fprintf(tw, "format\t")
 		format, err := r.TableFormat()
 		if err != nil {
-			fmt.Fprintf(tw, "error when retrieving format %s\n", err)
+			_, _ = fmt.Fprintf(tw, "error when retrieving format %s\n", err)
 		} else {
-			fmt.Fprintf(tw, "%s\n", format.String())
+			_, _ = fmt.Fprintf(tw, "%s\n", format.String())
 		}
-		fmt.Fprintf(tw, "size\t\n")
-		fmt.Fprintf(tw, "  file\t%s\n", humanize.Bytes.Int64(stat.Size()))
-		fmt.Fprintf(tw, "  data\t%s\n", humanize.Bytes.Uint64(props.DataSize))
-		fmt.Fprintf(tw, "    blocks\t%d\n", props.NumDataBlocks)
-		fmt.Fprintf(tw, "  index\t%s\n", humanize.Bytes.Uint64(props.IndexSize))
-		fmt.Fprintf(tw, "    blocks\t%d\n", 1+props.IndexPartitions)
-		fmt.Fprintf(tw, "    top-level\t%s\n", humanize.Bytes.Uint64(props.TopLevelIndexSize))
-		fmt.Fprintf(tw, "  filter\t%s\n", humanize.Bytes.Uint64(props.FilterSize))
-		fmt.Fprintf(tw, "  raw-key\t%s\n", humanize.Bytes.Uint64(props.RawKeySize))
-		fmt.Fprintf(tw, "  raw-value\t%s\n", humanize.Bytes.Uint64(props.RawValueSize))
-		fmt.Fprintf(tw, "  pinned-key\t%d\n", props.SnapshotPinnedKeySize)
-		fmt.Fprintf(tw, "  pinned-val\t%d\n", props.SnapshotPinnedValueSize)
-		fmt.Fprintf(tw, "  point-del-key-size\t%d\n", props.RawPointTombstoneKeySize)
-		fmt.Fprintf(tw, "  point-del-value-size\t%d\n", props.RawPointTombstoneValueSize)
-		fmt.Fprintf(tw, "records\t%d\n", props.NumEntries)
-		fmt.Fprintf(tw, "  set\t%d\n", props.NumEntries-
+		_, _ = fmt.Fprintf(tw, "size\t\n")
+		_, _ = fmt.Fprintf(tw, "  file\t%s\n", humanize.Bytes.Int64(stat.Size()))
+		_, _ = fmt.Fprintf(tw, "  data\t%s\n", humanize.Bytes.Uint64(props.DataSize))
+		_, _ = fmt.Fprintf(tw, "    blocks\t%d\n", props.NumDataBlocks)
+		_, _ = fmt.Fprintf(tw, "  index\t%s\n", humanize.Bytes.Uint64(props.IndexSize))
+		_, _ = fmt.Fprintf(tw, "    blocks\t%d\n", 1+props.IndexPartitions)
+		_, _ = fmt.Fprintf(tw, "    top-level\t%s\n", humanize.Bytes.Uint64(props.TopLevelIndexSize))
+		_, _ = fmt.Fprintf(tw, "  filter\t%s\n", humanize.Bytes.Uint64(props.FilterSize))
+		_, _ = fmt.Fprintf(tw, "  raw-key\t%s\n", humanize.Bytes.Uint64(props.RawKeySize))
+		_, _ = fmt.Fprintf(tw, "  raw-value\t%s\n", humanize.Bytes.Uint64(props.RawValueSize))
+		_, _ = fmt.Fprintf(tw, "  pinned-key\t%d\n", props.SnapshotPinnedKeySize)
+		_, _ = fmt.Fprintf(tw, "  pinned-val\t%d\n", props.SnapshotPinnedValueSize)
+		_, _ = fmt.Fprintf(tw, "  point-del-key-size\t%d\n", props.RawPointTombstoneKeySize)
+		_, _ = fmt.Fprintf(tw, "  point-del-value-size\t%d\n", props.RawPointTombstoneValueSize)
+		_, _ = fmt.Fprintf(tw, "records\t%d\n", props.NumEntries)
+		_, _ = fmt.Fprintf(tw, "  set\t%d\n", props.NumEntries-
 			(props.NumDeletions+props.NumMergeOperands))
-		fmt.Fprintf(tw, "  delete\t%d\n", props.NumPointDeletions())
-		fmt.Fprintf(tw, "  delete-sized\t%d\n", props.NumSizedDeletions)
-		fmt.Fprintf(tw, "  range-delete\t%d\n", props.NumRangeDeletions)
-		fmt.Fprintf(tw, "  range-key-set\t%d\n", props.NumRangeKeySets)
-		fmt.Fprintf(tw, "  range-key-unset\t%d\n", props.NumRangeKeyUnsets)
-		fmt.Fprintf(tw, "  range-key-delete\t%d\n", props.NumRangeKeyDels)
-		fmt.Fprintf(tw, "  merge\t%d\n", props.NumMergeOperands)
-		fmt.Fprintf(tw, "  pinned\t%d\n", props.SnapshotPinnedKeys)
-		fmt.Fprintf(tw, "index\t\n")
-		fmt.Fprintf(tw, "  key\t")
-		fmt.Fprintf(tw, "  value\t")
-		fmt.Fprintf(tw, "comparer\t%s\n", props.ComparerName)
-		fmt.Fprintf(tw, "key-schema\t%s\n", formatNull(props.KeySchemaName))
-		fmt.Fprintf(tw, "merger\t%s\n", formatNull(props.MergerName))
-		fmt.Fprintf(tw, "filter\t%s\n", formatNull(props.FilterFamily))
-		fmt.Fprintf(tw, "compression\t%s\n", props.CompressionName)
+		_, _ = fmt.Fprintf(tw, "  delete\t%d\n", props.NumPointDeletions())
+		_, _ = fmt.Fprintf(tw, "  delete-sized\t%d\n", props.NumSizedDeletions)
+		_, _ = fmt.Fprintf(tw, "  range-delete\t%d\n", props.NumRangeDeletions)
+		_, _ = fmt.Fprintf(tw, "  range-key-set\t%d\n", props.NumRangeKeySets)
+		_, _ = fmt.Fprintf(tw, "  range-key-unset\t%d\n", props.NumRangeKeyUnsets)
+		_, _ = fmt.Fprintf(tw, "  range-key-delete\t%d\n", props.NumRangeKeyDels)
+		_, _ = fmt.Fprintf(tw, "  merge\t%d\n", props.NumMergeOperands)
+		_, _ = fmt.Fprintf(tw, "  pinned\t%d\n", props.SnapshotPinnedKeys)
+		_, _ = fmt.Fprintf(tw, "index\t\n")
+		_, _ = fmt.Fprintf(tw, "  key\t")
+		_, _ = fmt.Fprintf(tw, "  value\t")
+		_, _ = fmt.Fprintf(tw, "comparer\t%s\n", props.ComparerName)
+		_, _ = fmt.Fprintf(tw, "key-schema\t%s\n", formatNull(props.KeySchemaName))
+		_, _ = fmt.Fprintf(tw, "merger\t%s\n", formatNull(props.MergerName))
+		_, _ = fmt.Fprintf(tw, "filter\t%s\n", formatNull(props.FilterFamily))
+		_, _ = fmt.Fprintf(tw, "compression\t%s\n", props.CompressionName)
 		if props.CompressionStats != "" {
-			fmt.Fprintf(tw, "compression stats\t%s\n", props.CompressionStats)
+			_, _ = fmt.Fprintf(tw, "compression stats\t%s\n", props.CompressionStats)
 		}
-		fmt.Fprintf(tw, "user properties\t\n")
-		fmt.Fprintf(tw, "  collectors\t%s\n", props.PropertyCollectorNames)
+		_, _ = fmt.Fprintf(tw, "user properties\t\n")
+		_, _ = fmt.Fprintf(tw, "  collectors\t%s\n", props.PropertyCollectorNames)
 		// Read UserProperties directly from reader.
 		for _, key := range slices.Sorted(maps.Keys(r.UserProperties)) {
-			fmt.Fprintf(tw, "  %s\t%s\n", key, r.UserProperties[key])
+			_, _ = fmt.Fprintf(tw, "  %s\t%s\n", key, r.UserProperties[key])
 		}
 		_ = tw.Flush()
 	})
@@ -343,12 +343,12 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 	if s.blobModeLoad != "" {
 		manifests, err := findManifests(stderr, s.opts.FS, s.blobModeLoad)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 		blobMappings, err = newBlobFileMappings(stderr, s.opts.FS, s.blobModeLoad, manifests)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
 		defer func() { _ = blobMappings.Close() }()
@@ -363,7 +363,7 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 		// filename.
 		var prefix string
 		if s.filter == nil {
-			fmt.Fprintf(stdout, "%s\n", path)
+			_, _ = fmt.Fprintf(stdout, "%s\n", path)
 		} else {
 			prefix = path + ": "
 		}
@@ -373,14 +373,14 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 			// If the file number is unset, we are likely trying to read a
 			// non numerically named file.
 			if r.BlockReader().FileNum() == 0 {
-				fmt.Fprintf(stderr, "unset file in path %s\n", path)
+				_, _ = fmt.Fprintf(stderr, "unset file in path %s\n", path)
 				return
 			}
 			blobContext = blobMappings.LoadValueBlobContext(base.PhysicalTableFileNum(r.BlockReader().FileNum()))
 		}
 		iter, err := r.NewIter(sstable.NoTransforms, nil, s.end, blobContext)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s%s\n", prefix, err)
+			_, _ = fmt.Fprintf(stderr, "%s%s\n", prefix, err)
 			return
 		}
 		iterCloser := base.CloseHelper(iter)
@@ -428,14 +428,14 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 			return keyspan.NewIter(r.Comparer.Compare, tombstones), nil
 		}()
 		if err != nil {
-			fmt.Fprintf(stdout, "%s%s\n", prefix, err)
+			_, _ = fmt.Fprintf(stdout, "%s%s\n", prefix, err)
 			return
 		}
 
 		defer rangeDelIter.Close()
 		rangeDel, err := rangeDelIter.First()
 		if err != nil {
-			fmt.Fprintf(stdout, "%s%s\n", prefix, err)
+			_, _ = fmt.Fprintf(stdout, "%s%s\n", prefix, err)
 			return
 		}
 		count := s.count
@@ -449,16 +449,16 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 				// comparers? Probably not, but it is for common ones such as the
 				// Pebble default and CockroachDB's comparer.
 				if s.filter == nil || bytes.HasPrefix(kv.K.UserKey, s.filter) {
-					fmt.Fprint(stdout, prefix)
+					_, _ = fmt.Fprint(stdout, prefix)
 					v, _, err := kv.Value(nil)
 					if err != nil {
-						fmt.Fprintf(stdout, "%s%s\n", prefix, err)
+						_, _ = fmt.Fprintf(stdout, "%s%s\n", prefix, err)
 						return
 					}
 					formatKeyValue(stdout, s.fmtKey, s.fmtValue, &kv.K, v)
 				}
 				if base.InternalCompare(r.Comparer.Compare, lastKey, kv.K) >= 0 {
-					fmt.Fprintf(stdout, "%s    WARNING: OUT OF ORDER KEYS!\n", prefix)
+					_, _ = fmt.Fprintf(stdout, "%s    WARNING: OUT OF ORDER KEYS!\n", prefix)
 				}
 				lastKey.Trailer = kv.K.Trailer
 				lastKey.UserKey = append(lastKey.UserKey[:0], kv.K.UserKey...)
@@ -472,18 +472,18 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 					((r.Comparer.Compare(s.filter, rangeDel.Start) >= 0 ||
 						bytes.HasPrefix(rangeDel.Start, s.filter)) &&
 						r.Comparer.Compare(s.filter, rangeDel.End) < 0) {
-					fmt.Fprint(stdout, prefix)
+					_, _ = fmt.Fprint(stdout, prefix)
 					if err := rangedel.Encode(*rangeDel, func(k base.InternalKey, v []byte) error {
 						formatKeyValue(stdout, s.fmtKey, s.fmtValue, &k, v)
 						return nil
 					}); err != nil {
-						fmt.Fprintf(stdout, "%s\n", err)
+						_, _ = fmt.Fprintf(stdout, "%s\n", err)
 						os.Exit(1)
 					}
 				}
 				rangeDel, err = rangeDelIter.Next()
 				if err != nil {
-					fmt.Fprintf(stdout, "%s\n", err)
+					_, _ = fmt.Fprintf(stdout, "%s\n", err)
 					os.Exit(1)
 				}
 			}
@@ -499,7 +499,7 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 		// Handle range keys.
 		rkIter, err := r.NewRawRangeKeyIter(context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv)
 		if err != nil {
-			fmt.Fprintf(stdout, "%s\n", err)
+			_, _ = fmt.Fprintf(stdout, "%s\n", err)
 			os.Exit(1)
 		}
 		if rkIter != nil {
@@ -522,7 +522,7 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 				// Filters override the provided start / end bounds, if provided.
 				if s.filter != nil && bytes.HasPrefix(span.Start, s.filter) {
 					// In filter mode, each line is prefixed with the filename.
-					fmt.Fprint(stdout, prefix)
+					_, _ = fmt.Fprint(stdout, prefix)
 					emit = true
 				}
 				if emit {
@@ -530,13 +530,13 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 				}
 			}
 			if err != nil {
-				fmt.Fprintf(stdout, "%s\n", err)
+				_, _ = fmt.Fprintf(stdout, "%s\n", err)
 				os.Exit(1)
 			}
 		}
 
 		if err := iterCloser.Close(); err != nil {
-			fmt.Fprintf(stdout, "%s\n", err)
+			_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		}
 	})
 }
@@ -546,10 +546,10 @@ func (s *sstableT) runSpace(cmd *cobra.Command, args []string) {
 	s.foreachSstable(stderr, args, func(path string, r *sstable.Reader, props sstable.Properties) {
 		bytes, err := r.EstimateDiskUsage(s.start, s.end, sstable.NoReadEnv, sstable.NoTransforms)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
-		fmt.Fprintf(stdout, "%s: %d\n", path, bytes)
+		_, _ = fmt.Fprintf(stdout, "%s: %d\n", path, bytes)
 	})
 }
 

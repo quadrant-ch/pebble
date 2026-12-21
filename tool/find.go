@@ -132,26 +132,26 @@ func (f *findT) run(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	var key key
 	if err := key.Set(args[1]); err != nil {
-		fmt.Fprintf(stdout, "%s\n", err)
+		_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		return
 	}
 
 	if err := f.findFiles(stdout, stderr, args[0]); err != nil {
-		fmt.Fprintf(stdout, "%s\n", err)
+		_, _ = fmt.Fprintf(stdout, "%s\n", err)
 		return
 	}
 	f.readManifests(stdout)
 	var err error
 	f.blobMappings, err = newBlobFileMappings(stderr, f.opts.FS, args[0], f.manifests)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s\n", err)
+		_, _ = fmt.Fprintf(stderr, "%s\n", err)
 		return
 	}
 	defer func() { _ = f.blobMappings.Close() }()
 
 	f.opts.Comparer = f.comparers[f.comparerName]
 	if f.opts.Comparer == nil {
-		fmt.Fprintf(stderr, "unknown comparer %q", f.comparerName)
+		_, _ = fmt.Fprintf(stderr, "unknown comparer %q", f.comparerName)
 		return
 	}
 	f.fmtKey.setForComparer(f.opts.Comparer.Name, f.comparers)
@@ -163,24 +163,24 @@ func (f *findT) run(cmd *cobra.Command, args []string) {
 		r := &refs[i]
 		if lastFilename != r.filename {
 			lastFilename = r.filename
-			fmt.Fprintf(stdout, "%s", r.filename)
+			_, _ = fmt.Fprintf(stdout, "%s", r.filename)
 			if m := f.tableMeta[r.fileNum]; m != nil {
-				fmt.Fprintf(stdout, " ")
+				_, _ = fmt.Fprintf(stdout, " ")
 				smallest := m.Smallest()
 				largest := m.Largest()
 				formatKeyRange(stdout, f.fmtKey, &smallest, &largest)
 			}
-			fmt.Fprintf(stdout, "\n")
+			_, _ = fmt.Fprintf(stdout, "\n")
 			if p := f.tableProvenance(r.fileNum); p != "" {
-				fmt.Fprintf(stdout, "    (%s)\n", p)
+				_, _ = fmt.Fprintf(stdout, "    (%s)\n", p)
 			}
 		}
-		fmt.Fprintf(stdout, "    ")
+		_, _ = fmt.Fprintf(stdout, "    ")
 		formatKeyValue(stdout, f.fmtKey, f.fmtValue, &r.key, r.value)
 	}
 
 	for _, errorMsg := range f.errors {
-		fmt.Fprint(stdout, errorMsg)
+		_, _ = fmt.Fprint(stdout, errorMsg)
 	}
 }
 
@@ -199,7 +199,7 @@ func (f *findT) findFiles(stdout, stderr io.Writer, dir string) error {
 	var walAccumulator wal.FileAccumulator
 	walk(stderr, f.opts.FS, dir, func(path string) {
 		if isLogFile, err := walAccumulator.MaybeAccumulate(f.opts.FS, path); err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", path, err)
+			_, _ = fmt.Fprintf(stderr, "%s: %v\n", path, err)
 			return
 		} else if isLogFile {
 			return
@@ -228,10 +228,10 @@ func (f *findT) findFiles(stdout, stderr io.Writer, dir string) error {
 	slices.SortFunc(f.tables, cmpFileLoc)
 
 	if f.verbose {
-		fmt.Fprintf(stdout, "%s\n", dir)
-		fmt.Fprintf(stdout, "%5d %s\n", len(f.manifests), makePlural("manifest", int64(len(f.manifests))))
-		fmt.Fprintf(stdout, "%5d %s\n", len(f.logs), makePlural("log", int64(len(f.logs))))
-		fmt.Fprintf(stdout, "%5d %s\n", len(f.tables), makePlural("sstable", int64(len(f.tables))))
+		_, _ = fmt.Fprintf(stdout, "%s\n", dir)
+		_, _ = fmt.Fprintf(stdout, "%5d %s\n", len(f.manifests), makePlural("manifest", int64(len(f.manifests))))
+		_, _ = fmt.Fprintf(stdout, "%5d %s\n", len(f.logs), makePlural("log", int64(len(f.logs))))
+		_, _ = fmt.Fprintf(stdout, "%5d %s\n", len(f.tables), makePlural("sstable", int64(len(f.tables))))
 	}
 	return nil
 }
@@ -243,13 +243,13 @@ func (f *findT) readManifests(stdout io.Writer) {
 		func() {
 			mf, err := f.opts.FS.Open(fl.path)
 			if err != nil {
-				fmt.Fprintf(stdout, "%s\n", err)
+				_, _ = fmt.Fprintf(stdout, "%s\n", err)
 				return
 			}
 			defer mf.Close()
 
 			if f.verbose {
-				fmt.Fprintf(stdout, "%s\n", fl.path)
+				_, _ = fmt.Fprintf(stdout, "%s\n", fl.path)
 			}
 
 			rr := record.NewReader(mf, 0 /* logNum */)
@@ -257,14 +257,14 @@ func (f *findT) readManifests(stdout io.Writer) {
 				r, err := rr.Next()
 				if err != nil {
 					if err != io.EOF {
-						fmt.Fprintf(stdout, "%s: %s\n", fl.path, err)
+						_, _ = fmt.Fprintf(stdout, "%s: %s\n", fl.path, err)
 					}
 					break
 				}
 
 				var ve manifest.VersionEdit
 				if err := ve.Decode(r); err != nil {
-					fmt.Fprintf(stdout, "%s: %s\n", fl.path, err)
+					_, _ = fmt.Fprintf(stdout, "%s: %s\n", fl.path, err)
 					break
 				}
 				i := len(f.edits)
@@ -298,7 +298,7 @@ func (f *findT) readManifests(stdout io.Writer) {
 	}
 
 	if f.verbose {
-		fmt.Fprintf(stdout, "%5d %s\n", len(f.edits), makePlural("edit", int64(len(f.edits))))
+		_, _ = fmt.Fprintf(stdout, "%5d %s\n", len(f.edits), makePlural("edit", int64(len(f.edits))))
 	}
 }
 
@@ -337,25 +337,25 @@ func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) [
 		_ = func() (err error) {
 			rr := ll.OpenForRead()
 			if f.verbose {
-				fmt.Fprintf(stdout, "%s", ll)
-				defer fmt.Fprintf(stdout, "\n")
+				_, _ = fmt.Fprintf(stdout, "%s", ll)
+				defer func() { _, _ = fmt.Fprintf(stdout, "\n") }()
 			}
 			defer func() {
 				switch err {
 				case record.ErrZeroedChunk:
 					if f.verbose {
-						fmt.Fprintf(stdout, ": EOF [%s] (may be due to WAL preallocation)", err)
+						_, _ = fmt.Fprintf(stdout, ": EOF [%s] (may be due to WAL preallocation)", err)
 					}
 				case record.ErrInvalidChunk:
 					if f.verbose {
-						fmt.Fprintf(stdout, ": EOF [%s] (may be due to WAL recycling)", err)
+						_, _ = fmt.Fprintf(stdout, ": EOF [%s] (may be due to WAL recycling)", err)
 					}
 				default:
 					if err != io.EOF {
 						if f.verbose {
-							fmt.Fprintf(stdout, ": %s", err)
+							_, _ = fmt.Fprintf(stdout, ": %s", err)
 						} else {
-							fmt.Fprintf(stdout, "%s: %s\n", ll, err)
+							_, _ = fmt.Fprintf(stdout, "%s: %s\n", ll, err)
 						}
 					}
 				}
@@ -375,7 +375,7 @@ func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) [
 
 				b = pebble.Batch{}
 				if err := b.SetRepr(buf.Bytes()); err != nil {
-					fmt.Fprintf(stdout, "%s: corrupt log file: %v", ll, err)
+					_, _ = fmt.Fprintf(stdout, "%s: corrupt log file: %v", ll, err)
 					continue
 				}
 				seqNum := b.SeqNum()
@@ -383,7 +383,7 @@ func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) [
 					kind, ukey, value, ok, err := r.Next()
 					if !ok {
 						if err != nil {
-							fmt.Fprintf(stdout, "%s: corrupt log file: %v", ll, err)
+							_, _ = fmt.Fprintf(stdout, "%s: corrupt log file: %v", ll, err)
 							break
 						}
 						break
@@ -434,25 +434,25 @@ func (f *findT) searchTables(stdout io.Writer, searchKey []byte, refs []findRef)
 		_ = func() (err error) {
 			tf, err := f.opts.FS.Open(fl.path)
 			if err != nil {
-				fmt.Fprintf(stdout, "%s\n", err)
+				_, _ = fmt.Fprintf(stdout, "%s\n", err)
 				return
 			}
 
 			m := f.tableMeta[base.PhysicalTableFileNum(fl.DiskFileNum)]
 			if f.verbose {
-				fmt.Fprintf(stdout, "%s", fl.path)
+				_, _ = fmt.Fprintf(stdout, "%s", fl.path)
 				if m != nil && m.SeqNums.Low == m.SeqNums.High {
-					fmt.Fprintf(stdout, ": global seqnum: %d", m.SeqNums.High)
+					_, _ = fmt.Fprintf(stdout, ": global seqnum: %d", m.SeqNums.High)
 				}
-				defer fmt.Fprintf(stdout, "\n")
+				defer func() { _, _ = fmt.Fprintf(stdout, "\n") }()
 			}
 			defer func() {
 				switch {
 				case err != nil:
 					if f.verbose {
-						fmt.Fprintf(stdout, ": %v", err)
+						_, _ = fmt.Fprintf(stdout, ": %v", err)
 					} else {
-						fmt.Fprintf(stdout, "%s: %v\n", fl.path, err)
+						_, _ = fmt.Fprintf(stdout, "%s: %v\n", fl.path, err)
 					}
 				}
 			}()

@@ -94,13 +94,13 @@ func (b *blobT) foreachBlob(
 func (b *blobT) runLayout(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	b.foreachBlob(stderr, args, func(path string, r *blob.FileReader) {
-		fmt.Fprintf(stdout, "%s\n", path)
+		_, _ = fmt.Fprintf(stdout, "%s\n", path)
 
 		l, err := r.Layout()
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			_, _ = fmt.Fprintf(stderr, "%s\n", err)
 			return
 		}
-		fmt.Fprintf(stdout, "%s\n", l)
+		_, _ = fmt.Fprintf(stdout, "%s\n", l)
 	})
 }
