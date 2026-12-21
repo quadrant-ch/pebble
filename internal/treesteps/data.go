@@ -62,11 +62,11 @@ func (s Steps) String() string {
 // String implements [fmt.Stringer].
 func (t *TreeNode) String() string {
 	tp := treeprinter.New()
-	t.print(tp)
+	t.addTo(tp)
 	return tp.String()
 }
 
-func (t *TreeNode) print(parent treeprinter.Node) {
+func (t *TreeNode) addTo(parent treeprinter.Node) {
 	var name strings.Builder
 	name.WriteString(t.Name)
 	for i := range t.Ops {
@@ -81,7 +81,7 @@ func (t *TreeNode) print(parent treeprinter.Node) {
 		}
 	}
 	for i := range t.Children {
-		t.Children[i].print(n)
+		t.Children[i].addTo(n)
 	}
 	if t.HasHiddenChildren {
 		n.DotDotDot()

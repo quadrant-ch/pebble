@@ -5,7 +5,6 @@
 package deletepacer
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/cockroachdb/crlib/crtime"
@@ -52,8 +51,6 @@ type rateCalculator struct {
 	// (constant-horizon drain).
 	freeSpaceRate float64
 }
-
-const debug = false
 
 func makeRateCalculator(
 	opts *Options, diskFreeSpaceFn DiskFreeSpaceFn, now crtime.Mono,
@@ -107,9 +104,6 @@ func (rc *rateCalculator) Update(
 	// backlog. Once we observe backlog, we increase the rate so that the backlog
 	// is wiped out in the backlog time frame.
 	if queuedPacingBytes > recentPacingBytes {
-		if debug {
-			fmt.Printf("backlog: queued %d  recent: %d\n", queuedPacingBytes, recentPacingBytes)
-		}
 		backlog := float64(queuedPacingBytes - recentPacingBytes)
 		// Constant-horizon drain: don't let the rate go down until the backlog is
 		// cleared. If backlog increases further, we increase the rate.
@@ -129,10 +123,6 @@ func (rc *rateCalculator) Update(
 
 	// We take the maximum of the extra rates (deleting a file helps both).
 	rc.currentRate += max(rc.backlogRate, rc.freeSpaceRate)
-	if debug {
-		fmt.Printf("%s current-rate=%v  backlog-rate=%v  free-space-rate=%v  debt-bytes=%v\n",
-			time.Now().Format(time.Stamp), rc.currentRate, rc.backlogRate, rc.freeSpaceRate, rc.debtBytes)
-	}
 }
 
 // AddDebt adds to the deletion debt when starting to delete a file. The debt
