@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -248,25 +249,32 @@ func TestSnapshotBetweenApplyAndPublish(t *testing.T) {
 			blocker.enable()
 			written := make(chan error, 1)
 			go func() { written <- d.Set([]byte("k"), []byte("new"), Sync) }()
-			<-blocker.entered
-
+			release := sync.OnceFunc(blocker.unblock)
+			defer release()
+			timeout := time.After(30 * time.Second)
+			select {
+			case <-blocker.entered:
+			case <-timeout:
+				t.Fatal("writer never reached publication")
+			}
 			flushed, err := d.AsyncFlush()
 			require.NoError(t, err)
-			// A manual compaction waits for the flush. Without the fix, the flush
-			// and compaction finish here and drop the old value. With the fix,
-			// the flush waits for the publish, so the compaction stops at its
-			// deadline. The outcome is checked through the snapshot below, not
-			// through the compaction.
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-			err = d.Compact(ctx, []byte("a"), []byte("z"), false)
-			cancel()
-			if err != nil {
-				require.ErrorIs(t, err, context.DeadlineExceeded)
-			}
+			// AsyncFlush runs the scheduler before returning. It must have
+			// armed a wait for the unpublished write in the old memtable.
+			require.Greater(t, d.flushWaitSeqNum.Load(), d.mu.versions.visibleSeqNum.Load())
 			snap := d.NewSnapshot()
-			blocker.unblock()
-			require.NoError(t, <-written)
-			<-flushed
+			release()
+			select {
+			case err := <-written:
+				require.NoError(t, err)
+			case <-timeout:
+				t.Fatal("writer did not finish")
+			}
+			select {
+			case <-flushed:
+			case <-timeout:
+				t.Fatal("flush did not finish")
+			}
 
 			require.Equal(t, "old", readValue(t, snap))
 			require.Equal(t, []string{"k"}, readKeys(t, snap))

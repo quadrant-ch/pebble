@@ -7,7 +7,9 @@ package pebble_test
 import (
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -177,9 +179,15 @@ func TestCrashKeepsSyncedPrefix(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	seed := uint64(time.Now().UnixNano())
-	t.Logf("seed %d", seed)
+	if value := os.Getenv("PEBBLE_CRASH_SEED"); value != "" {
+		var err error
+		seed, err = strconv.ParseUint(value, 10, 64)
+		require.NoError(t, err)
+	}
+	t.Logf("PEBBLE_CRASH_SEED=%d", seed)
 	rng := rand.New(rand.NewPCG(seed, seed))
 	for trial := range 20 {
+		t.Logf("trial %d", trial)
 		crashTrial(t, rng, trial)
 	}
 }
