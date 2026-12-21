@@ -84,6 +84,8 @@ func BenchmarkMayContain(
 }
 
 // BenchmarkMayContainLarge should be run with -benchtime=100000000.
+//
+//nolint:gosec // The test data needs no secure random numbers.
 func BenchmarkMayContainLarge(
 	b *testing.B, policy base.TableFilterPolicy, decoder base.TableFilterDecoder,
 ) {

@@ -16,6 +16,8 @@ import (
 // SimulateFPR runs simulations of filters with around avgSize keys and
 // fpBits-bit fingerprints. It returns the mean and standard deviation of the
 // false positive rate, and the average number of filter bits per key.
+//
+//nolint:gosec // The simulation needs fast random numbers, not secure ones.
 func SimulateFPR(avgSize, fpBits int) (fprMean, fprStdDev, avgBitsPerKey float64) {
 	const numRuns = 100
 

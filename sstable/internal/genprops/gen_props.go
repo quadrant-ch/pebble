@@ -278,11 +278,11 @@ func main() {
 	src, err := format.Source(buf.Bytes())
 	if err != nil {
 		// Keep the unformatted source for debugging.
-		err = errors.Join(err, os.WriteFile(outputFile, buf.Bytes(), 0o644))
+		err = errors.Join(err, os.WriteFile(outputFile, buf.Bytes(), 0o600))
 		log.Fatalf("formatting source: %v\n", err)
 	}
 
-	if err := os.WriteFile(outputFile, src, 0o644); err != nil {
+	if err := os.WriteFile(outputFile, src, 0o600); err != nil {
 		log.Fatalf("writing generated file: %v", err)
 	}
 }

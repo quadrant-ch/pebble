@@ -47,6 +47,7 @@ func maybeAdaptiveCompressor(
 	profile *CompressionProfile, setting CompressionSetting,
 ) compression.Compressor {
 	if setting.AdaptiveReductionCutoffPercent != 0 && setting.Setting != profile.OtherBlocks {
+		//nolint:gosec // The seed only varies which blocks are sampled; it protects nothing.
 		params := compression.AdaptiveCompressorParams{
 			Slow:            setting.Setting,
 			Fast:            profile.OtherBlocks,

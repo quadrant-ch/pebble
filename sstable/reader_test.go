@@ -1732,7 +1732,7 @@ func TestValidateBlockChecksums(t *testing.T) {
 
 	testFn := func(t *testing.T, file string, corruptionLocations []corruptionLocation) {
 		// Create a copy of the SSTable that we can freely corrupt.
-		f, err := os.Open(filepath.Join("testdata", file))
+		f, err := os.OpenInRoot("testdata", file)
 		require.NoError(t, err)
 
 		pathCopy := path.Join(t.TempDir(), path.Base(file))

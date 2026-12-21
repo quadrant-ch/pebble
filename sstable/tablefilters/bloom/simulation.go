@@ -13,6 +13,8 @@ import (
 // SimulateFPR runs simulations of bloom filters with the given bits per key and
 // number of probes. It returns the mean false positive rate, and a formatted
 // string that includes the standard deviation.
+//
+//nolint:gosec // The simulation needs fast random numbers, not secure ones.
 func SimulateFPR(bitsPerKey, numProbes int) (fprMean float64, summary string) {
 	const numRuns = 1000
 	const avgSize = 10_000

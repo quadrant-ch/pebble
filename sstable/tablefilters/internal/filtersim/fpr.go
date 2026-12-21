@@ -21,6 +21,8 @@ import (
 // SimulateFPR runs the experiment numRuns times, with sizes within 10% of
 // avgSize, and returns the mean and standard deviation of the false positive
 // rate.
+//
+//nolint:gosec // The simulation needs fast random numbers, not secure ones.
 func SimulateFPR(
 	numRuns, avgSize int, runExperiment func(size int) (fpr float64),
 ) (mean, stddev float64) {

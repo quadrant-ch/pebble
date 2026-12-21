@@ -61,7 +61,8 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 		rewrite = rewrite || arg == "--rewrite"
 	}
 	if rewrite {
-		return os.WriteFile(filepath.Join("testdata", fixture.Filename), got, 0o644)
+		//nolint:gosec // The file names come from the TestFixtures table.
+		return os.WriteFile(filepath.Join("testdata", fixture.Filename), got, 0o600)
 	}
 
 	if !bytes.Equal(got, want) {
@@ -69,7 +70,8 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 		for i < len(got) && i < len(want) && got[i] == want[i] {
 			i++
 		}
-		_ = os.WriteFile("fail.txt", got, 0o644)
+		//nolint:gosec // The path is constant.
+		_ = os.WriteFile("fail.txt", got, 0o600)
 		return errors.Errorf("built table testdata/%s does not match pre-made table. From byte %d onwards,\n"+
 			"got:\n% x\nwant:\n% x",
 			fixture.Filename, i, got[i:], want[i:])

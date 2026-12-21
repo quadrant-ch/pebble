@@ -155,6 +155,7 @@ func (fg FlushGovernor) String() string {
 func findClosestClass(allocatorSizeClasses []int, target int) int {
 	// Find the first class >= target.
 	i, _ := slices.BinarySearch(allocatorSizeClasses, target)
+	//nolint:gosec // The first operand rules out i == len, and i-1 >= 0 when i > 0.
 	if i == len(allocatorSizeClasses) || (i > 0 && target-allocatorSizeClasses[i-1] < allocatorSizeClasses[i]-target) {
 		i--
 	}
