@@ -1603,16 +1603,14 @@ func TestReaderChecksumErrors(t *testing.T) {
 									}
 									for kv := iter.First(); kv != nil; kv = iter.Next() {
 									}
-									if checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close()) {
-									}
+									_ = checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close())
 									iter, err = r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 									if checkBitFlipErr(err) {
 										break
 									}
 									for kv := iter.Last(); kv != nil; kv = iter.Prev() {
 									}
-									if checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close()) {
-									}
+									_ = checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close())
 									require.NoError(t, r.Close())
 								}
 							}

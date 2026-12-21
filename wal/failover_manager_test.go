@@ -44,7 +44,7 @@ func (m *failoverMonitor) printStateForTesting() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	fmt.Fprintf(&b, "dir index: %d", m.mu.dirIndex)
-	if !(m.mu.lastFailBackTime == time.Time{}) {
+	if !m.mu.lastFailBackTime.IsZero() {
 		fmt.Fprintf(
 			&b, " failback time: %s", time.Duration(m.mu.lastFailBackTime.UnixNano()).String())
 	}
@@ -711,7 +711,7 @@ func TestFailoverManager_AllFilesDeletable(t *testing.T) {
 		allDeletableLogs = append(allDeletableLogs, toDelete...)
 		// Delete any of the obolsete log files that we collected.
 		for _, dl := range allDeletableLogs {
-			require.NoError(t, dl.FS.Remove(dl.Path))
+			require.NoError(t, dl.Remove(dl.Path))
 		}
 		allDeletableLogs = allDeletableLogs[:0]
 

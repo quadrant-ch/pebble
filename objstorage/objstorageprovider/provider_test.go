@@ -104,8 +104,6 @@ func TestProvider(t *testing.T) {
 					st.Remote.CreateOnSharedLocator = remote.MakeLocator("")
 				}
 				st.Local.ReadaheadConfig = readaheadConfig
-				if coldDir != "" {
-				}
 				p, err := Open(st)
 				require.NoError(t, err)
 				if creatorID != 0 {

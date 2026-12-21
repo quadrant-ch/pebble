@@ -147,7 +147,7 @@ func RunInternalIterCmdWriter(
 		}
 		switch parts[0] {
 		case "seek-ge":
-			if !(len(parts) == 2 || (len(parts) == 3 && parts[2] == "try-seek-using-next")) {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				t.Fatalf("seek-ge <key> [<try-seek-using-next>]")
 			}
 			var flags base.SeekGEFlags
@@ -156,7 +156,7 @@ func RunInternalIterCmdWriter(
 			}
 			key, value = getKV(iter.SeekGE([]byte(strings.TrimSpace(parts[1])), flags))
 		case "seek-prefix-ge":
-			if !(len(parts) == 2 || (len(parts) == 3 && parts[2] == "try-seek-using-next")) {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				t.Fatalf("seek-prefix-ge <key> [<try-seek-using-next>]")
 			}
 			k := []byte(strings.TrimSpace(parts[1]))

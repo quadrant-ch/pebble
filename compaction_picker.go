@@ -2124,10 +2124,9 @@ func pickL0(
 				pc.bounds = manifest.KeyRange(opts.Comparer.Compare, pc.startLevel.files.All())
 				return pc
 			}
-		} else {
-			// TODO(radu): investigate why this happens.
-			// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed")).
 		}
+		// TODO(radu): investigate why setupInputs can fail here.
+		// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed")).
 	}
 	return nil
 }

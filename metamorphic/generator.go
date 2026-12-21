@@ -548,13 +548,11 @@ func (g *generator) newIter() {
 	g.liveIters = append(g.liveIters, iterID)
 
 	readerID := g.liveReaders.rand(g.rng)
+	// NB: the DB object does not track its open iterators because it never
+	// closes.
 	if iters := g.readers[readerID]; iters != nil {
 		iters[iterID] = struct{}{}
 		g.iters[iterID] = iters
-		//lint:ignore SA9003 - readability
-	} else {
-		// NB: the DB object does not track its open iterators because it never
-		// closes.
 	}
 	g.iterReaderID[iterID] = readerID
 	dbID := g.deriveDB(iterID)
@@ -648,13 +646,11 @@ func (g *generator) newIterUsingClone() {
 	iterID := makeObjID(iterTag, g.init.iterSlots)
 	g.init.iterSlots++
 	g.liveIters = append(g.liveIters, iterID)
+	// NB: the DB object does not track its open iterators because it never
+	// closes.
 	if iters := g.iters[existingIterID]; iters != nil {
 		iters[iterID] = struct{}{}
 		g.iters[iterID] = iters
-		//lint:ignore SA9003 - readability
-	} else {
-		// NB: the DB object does not track its open iterators because it never
-		// closes.
 	}
 	readerID := g.iterReaderID[existingIterID]
 	g.iterReaderID[iterID] = readerID

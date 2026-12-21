@@ -527,9 +527,8 @@ func mangle(v reflect.Value, rng *rand.Rand) {
 
 func genVal(v reflect.Value, rng *rand.Rand) {
 	defer func() {
-		if r := recover(); r != nil {
-			// Ignore errors generating values (caused by unexported fields).
-		}
+		// Ignore errors generating values (caused by unexported fields).
+		_ = recover()
 	}()
 	newVal, ok := quick.Value(v.Type(), randv1.New(randv1.NewSource(rng.Int64())))
 	if ok {
