@@ -159,6 +159,7 @@ var (
 	twoLevelIterColumnBlockPool    sync.Pool // *twoLevelIteratorColumnBlocks.
 )
 
+//nolint:gochecknoinits // The pool constructors and the pools refer to each other.
 func init() {
 	singleLevelIterRowBlockPool = sync.Pool{
 		New: func() any {

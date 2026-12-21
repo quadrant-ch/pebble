@@ -120,21 +120,20 @@ type Skiplist struct {
 	rand           rand.PCG
 }
 
-var (
-	probabilities [maxHeight]uint32
-)
+var probabilities = computeProbabilities()
 
-func init() {
+// computeProbabilities precomputes the skiplist probabilities so that only a
+// single random number needs to be generated and so that the optimal pvalue can
+// be used (inverse of Euler's number).
+func computeProbabilities() (probabilities [maxHeight]uint32) {
 	const pValue = 1 / math.E
 
-	// Precompute the skiplist probabilities so that only a single random number
-	// needs to be generated and so that the optimal pvalue can be used (inverse
-	// of Euler's number).
 	p := float64(1.0)
 	for i := range maxHeight {
 		probabilities[i] = uint32(float64(math.MaxUint32) * p)
 		p *= pValue
 	}
+	return probabilities
 }
 
 // NewSkiplist constructs and initializes a new, empty skiplist.

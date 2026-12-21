@@ -34,6 +34,7 @@ once. If the flag isn't provided, then the benchmark is only run once.
 	RunE: runFsBench,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	fsBenchCmd.Flags().IntVar(
 		&fsBenchConfig.MaxOps, "max-ops", 0,

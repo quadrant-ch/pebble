@@ -105,19 +105,18 @@ func (ins *Inserter) Add(list *Skiplist, key base.InternalKey, value []byte) err
 	return list.addInternal(key, value, ins)
 }
 
-var (
-	probabilities [maxHeight]uint32
-)
+var probabilities = computeProbabilities()
 
-func init() {
-	// Precompute the skiplist probabilities so that only a single random number
-	// needs to be generated and so that the optimal pvalue can be used (inverse
-	// of Euler's number).
+// computeProbabilities precomputes the skiplist probabilities so that only a
+// single random number needs to be generated and so that the optimal pvalue can
+// be used (inverse of Euler's number).
+func computeProbabilities() (probabilities [maxHeight]uint32) {
 	p := float64(1.0)
 	for i := range maxHeight {
 		probabilities[i] = uint32(float64(math.MaxUint32) * p)
 		p *= pValue
 	}
+	return probabilities
 }
 
 // NewSkiplist constructs and initializes a new, empty skiplist. All nodes, keys,

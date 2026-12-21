@@ -137,6 +137,7 @@ var ReadOps = MakeOpKinds(OpOpen, OpOpenDir, OpList, OpStat, OpGetDiskUsage, OpF
 // WriteOps is the set of operations that are not in ReadOps.
 var WriteOps = MakeOpKinds(OpCreate, OpLink, OpRemove, OpRemoveAll, OpRename, OpReuseForWrite, OpMkdirAll, OpLock, OpFileClose, OpFileWrite, OpFileWriteAt, OpFileSync, OpFileSyncData, OpFileSyncTo, OpFileFlush, OpFilePreallocate)
 
+//nolint:gochecknoinits // The check rejects an op kind that no group lists.
 func init() {
 	if ReadOps&WriteOps != 0 {
 		panic(errors.AssertionFailedf("some op is both read and write"))

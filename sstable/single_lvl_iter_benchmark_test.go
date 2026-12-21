@@ -23,6 +23,7 @@ var (
 	benchIterOpts IterOptions
 )
 
+//nolint:gochecknoinits // The benchmarks share one table.
 func init() {
 	mem := vfs.NewMem()
 	f, err := mem.Create("bench.sst", vfs.WriteCategoryUnspecified)

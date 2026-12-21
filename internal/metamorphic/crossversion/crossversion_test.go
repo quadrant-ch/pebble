@@ -39,6 +39,7 @@ var (
 	streamOutput bool
 )
 
+//nolint:gochecknoinits // Test flags must be registered before the test binary parses them.
 func init() {
 	// NB: If you add new command-line flags, you should update the
 	// reproductionCommand function.

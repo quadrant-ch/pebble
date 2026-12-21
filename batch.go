@@ -2619,6 +2619,7 @@ func batchSort(
 	return f.newIter(nil), f.newRangeDelIter(nil), f.newRangeKeyIter(nil)
 }
 
+//nolint:gochecknoinits // The hook gives a sibling package access to an unexported function.
 func init() {
 	private.BatchSort = batchSort
 }

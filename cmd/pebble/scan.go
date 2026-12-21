@@ -20,6 +20,7 @@ var scanCmd = &cobra.Command{
 	Run:   runScan,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	scanCmd.Flags().BoolVarP(
 		&scanConfig.Reverse, "reverse", "r", false, "reverse scan")

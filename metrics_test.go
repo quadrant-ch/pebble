@@ -226,6 +226,7 @@ func exampleMetrics() Metrics {
 	return m
 }
 
+//nolint:gochecknoinits // Categories must be registered before any test uses them.
 func init() {
 	// Register some categories for the purposes of the test.
 	block.RegisterCategory("a", block.NonLatencySensitiveQoSLevel)

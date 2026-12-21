@@ -38,6 +38,7 @@ var rootCmd = &cobra.Command{
 	Short: "pebble benchmark data tools",
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	y := getYCSBCommand()
 	rootCmd.AddCommand(getYCSBCommand())

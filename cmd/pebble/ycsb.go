@@ -53,6 +53,7 @@ Standard workloads:
 	RunE: runYcsb,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	initYCSB(ycsbCmd, &ycsbConfig)
 }

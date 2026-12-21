@@ -52,6 +52,7 @@ A typical invocation of the benchmark is as follows:
 	RunE: runWriteBenchmark,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	initWriteBench(writeBenchCmd)
 }

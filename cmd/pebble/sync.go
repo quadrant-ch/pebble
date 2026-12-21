@@ -20,6 +20,7 @@ var syncCmd = &cobra.Command{
 	Run:   runSync,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	syncCmd.Flags().Var(
 		syncConfig.Batch, "batch",

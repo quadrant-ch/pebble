@@ -12,6 +12,7 @@ import (
 
 var tombstoneConfig = bench.DefaultTombstoneConfig()
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	// NB: the tombstone workload piggybacks off the existing flags and
 	// configs for the queue and ycsb workloads.

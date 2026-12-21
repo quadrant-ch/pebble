@@ -136,36 +136,27 @@ type compactionOptionalAndPriority struct {
 	priority int
 }
 
-var scheduledCompactionMap map[compactionKind]compactionOptionalAndPriority
-var manualCompactionPriority int
+// manualCompactionPriority is the priority of manual compactions. It is just
+// below the score-based compactions, since DB.pickAnyCompaction first picks
+// score-based compactions, and then manual compactions.
+const manualCompactionPriority = 70
 
-func init() {
-	// Manual compactions have priority just below the score-rebased
-	// compactions, since DB.pickAnyCompaction first picks score-based
-	// compactions, and then manual compactions.
-	manualCompactionPriority = 70
-	scheduledCompactionMap = map[compactionKind]compactionOptionalAndPriority{}
+var scheduledCompactionMap = map[compactionKind]compactionOptionalAndPriority{
 	// Score-based-compactions have priorities {100, 90, 80}.
 	//
 	// We don't actually know if it is a compactionKindMove or
 	// compactionKindCopy until a compactionKindDefault is turned from a
 	// pickedCompaction into a compaction struct. So we will never see those
 	// values here, but for completeness we include them.
-	scheduledCompactionMap[compactionKindMove] = compactionOptionalAndPriority{priority: 100}
-	scheduledCompactionMap[compactionKindCopy] = compactionOptionalAndPriority{priority: 90}
-	scheduledCompactionMap[compactionKindDefault] = compactionOptionalAndPriority{priority: 80}
-	scheduledCompactionMap[compactionKindTombstoneDensity] =
-		compactionOptionalAndPriority{optional: true, priority: 60}
-	scheduledCompactionMap[compactionKindElisionOnly] =
-		compactionOptionalAndPriority{optional: true, priority: 50}
-	scheduledCompactionMap[compactionKindVirtualRewrite] =
-		compactionOptionalAndPriority{optional: true, priority: 40}
-	scheduledCompactionMap[compactionKindBlobFileRewrite] =
-		compactionOptionalAndPriority{optional: true, priority: 30}
-	scheduledCompactionMap[compactionKindRead] =
-		compactionOptionalAndPriority{optional: true, priority: 20}
-	scheduledCompactionMap[compactionKindRewrite] =
-		compactionOptionalAndPriority{optional: true, priority: 10}
+	compactionKindMove:             {priority: 100},
+	compactionKindCopy:             {priority: 90},
+	compactionKindDefault:          {priority: 80},
+	compactionKindTombstoneDensity: {optional: true, priority: 60},
+	compactionKindElisionOnly:      {optional: true, priority: 50},
+	compactionKindVirtualRewrite:   {optional: true, priority: 40},
+	compactionKindBlobFileRewrite:  {optional: true, priority: 30},
+	compactionKindRead:             {optional: true, priority: 20},
+	compactionKindRewrite:          {optional: true, priority: 10},
 }
 
 // noopGrantHandle is used in cases that don't interact with a CompactionScheduler.
