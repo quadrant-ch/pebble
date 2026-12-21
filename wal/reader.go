@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"io"
 	"slices"
+	"sync"
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/redact"
@@ -402,7 +403,13 @@ func Copy(
 	if err != nil {
 		return err
 	}
+	// Copy owns its sync waiters. It does not share the live writer's queue.
+	withOffsets := cfg.WriteWALSyncOffsets()
+	cfg.WriteWALSyncOffsets = func() bool { return withOffsets }
+	cfg.QueueSemChan = nil
+	cfg.ExternalSyncQueueCallback = nil
 	w := record.NewLogWriter(dstFile, base.DiskFileNum(ll.Num), cfg)
+	var penultimate, last []byte
 
 	r := newVirtualWALReader(ll)
 	defer func() {
@@ -442,8 +449,35 @@ func Copy(
 		if err != nil {
 			return errors.Wrapf(err, "copying WAL file %s", ll.Num)
 		}
+		if withOffsets {
+			// Keep the last two records so a single sync can cover the
+			// prefix without requiring an fsync for every batch.
+			b, penultimate, last = penultimate, last, b
+			if b == nil {
+				continue
+			}
+		}
 		if _, err := w.WriteRecord(b); err != nil {
 			return errors.Wrapf(err, "copying WAL file %s", ll.Num)
+		}
+	}
+	if penultimate != nil {
+		// The final record can only advertise bytes already durable when
+		// its header is written. Close alone would leave all offsets zero.
+		var wg sync.WaitGroup
+		var syncErr error
+		wg.Add(1)
+		if _, err := w.SyncRecord(penultimate, &wg, &syncErr); err != nil {
+			return errors.Wrapf(err, "writing WAL prefix %s", ll.Num)
+		}
+		wg.Wait()
+		if syncErr != nil {
+			return errors.Wrapf(syncErr, "syncing WAL prefix %s", ll.Num)
+		}
+	}
+	if last != nil {
+		if _, err := w.WriteRecord(last); err != nil {
+			return errors.Wrapf(err, "copying last WAL record %s", ll.Num)
 		}
 	}
 	// Close on the LogWriter will sync the file (but not the containing

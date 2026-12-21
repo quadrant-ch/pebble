@@ -168,3 +168,33 @@ func testWALRecoveryDamagedRecord(t *testing.T, fmv pebble.FormatMajorVersion) {
 	require.True(t, errors.Is(err, pebble.ErrCorruption), "%+v", err)
 	require.True(t, errors.Is(err, record.ErrInvalidChunk), "%+v", err)
 }
+
+// TestCheckpointWALDamage verifies that a copied WAL still has evidence of
+// a durable prefix when a record in the middle of that prefix is damaged.
+func TestCheckpointWALDamage(t *testing.T) {
+	t.Parallel()
+	for _, fmv := range []pebble.FormatMajorVersion{pebble.FormatWALSyncChunks, pebble.FormatNewest} {
+		fs := vfs.NewMem()
+		d := openAtFormat(t, fs, fmv)
+		for i := range matrixRecords {
+			require.NoError(t, d.Set(matrixKey(i), matrixValue(i), pebble.Sync))
+		}
+		require.NoError(t, d.Checkpoint("backup"))
+		require.NoError(t, d.Close())
+		name, num := newestWAL(t, fs)
+		path := fs.PathJoin("backup", name)
+		log := readFile(t, fs, path)
+		starts := recordStarts(parseWALChunks(t, log, num))
+		require.Len(t, starts, matrixRecords)
+		log[starts[2].pos+starts[2].headerSize] ^= 0xff
+		writeFile(t, fs, path, log)
+		opts := new(pebble.Options)
+		opts.FS = fs
+		opts.ErrorIfNotExists = true
+		backup, err := pebble.Open("backup", opts)
+		if err == nil {
+			require.NoError(t, backup.Close())
+		}
+		require.True(t, errors.Is(err, pebble.ErrCorruption), "format %s: %+v", fmv, err)
+	}
+}
