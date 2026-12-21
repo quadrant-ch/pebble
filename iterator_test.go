@@ -2767,12 +2767,12 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 			randStr(keyBuf[:prefixLen], rng)
 			suffix := rng.Int64N(100)
 			suffixLen := testkeys.WriteSuffix(keyBuf[prefixLen:], suffix)
-			randStr(valBuf[:], rng)
+			randStr(valBuf, rng)
 
 			var key []byte
 			alloc, key = alloc.Copy(keyBuf[:prefixLen+suffixLen])
 			keys[bi*keysPerBatch+k] = key
-			require.NoError(b, batch.Set(key, valBuf[:], nil))
+			require.NoError(b, batch.Set(key, valBuf, nil))
 		}
 		require.NoError(b, batch.Commit(nil))
 	}
@@ -2905,7 +2905,7 @@ func BenchmarkIteratorScan(b *testing.B) {
 				for _, ks := range testkeys.Divvy(keys, uint64(readAmp)) {
 					batch := d.NewBatch()
 					for i := uint64(0); i < ks.Count(); i++ {
-						n := testkeys.WriteKeyAt(keyBuf[:], ks, i, rng.Int64N(100))
+						n := testkeys.WriteKeyAt(keyBuf, ks, i, rng.Int64N(100))
 						batch.Set(keyBuf[:n], keyBuf[:n], nil)
 					}
 					require.NoError(b, batch.Commit(nil))
@@ -2968,7 +2968,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 			batch := d.NewBatch()
 			for i := uint64(0); i < ks.Count(); i++ {
 				for v := range versCount {
-					n := testkeys.WriteKeyAt(keyBuf[:], ks, i, int64(versCount-v+1))
+					n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(versCount-v+1))
 					batch.Set(keyBuf[:n], keyBuf[:n], nil)
 				}
 			}

@@ -872,7 +872,7 @@ func BenchmarkQueueWALBlocks(b *testing.B) {
 
 				b.StartTimer()
 				for n := numRecords; n > 0; n-- {
-					if _, err := w.SyncRecord(record[:], nil, nil); err != nil {
+					if _, err := w.SyncRecord(record, nil, nil); err != nil {
 						b.Fatal(err)
 					}
 				}
@@ -907,7 +907,7 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 		b.StartTimer()
 		for i := range numRecords {
 			psi.Index = int64(i)
-			if _, err := w.SyncRecordGeneralized(record[:], &psi); err != nil {
+			if _, err := w.SyncRecordGeneralized(record, &psi); err != nil {
 				b.Fatal(err)
 			}
 		}

@@ -93,7 +93,7 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("0.count: got %v, want %v", got, want)
 	}
 	v, err := m.get([]byte("cherry"))
-	if string(v) != "" || err != ErrNotFound {
+	if len(v) != 0 || err != ErrNotFound {
 		t.Fatalf("1.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Add some key/value pairs.
@@ -111,7 +111,7 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("6.get: got (%q, %v), want (%q, %v)", v, err, "purple", error(nil))
 	}
 	v, err = m.get([]byte("lychee"))
-	if string(v) != "" || err != ErrNotFound {
+	if len(v) != 0 || err != ErrNotFound {
 		t.Fatalf("7.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Check an iterator.

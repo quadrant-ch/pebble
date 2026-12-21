@@ -166,7 +166,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 				i++
 				line = lines[i]
 				line = strings.TrimSpace(line)
-				name := fmt.Sprint(tableNum)
+				name := tableNum.String()
 				tableNum++
 				f, err := memFS.Create(name, vfs.WriteCategoryUnspecified)
 				if err != nil {

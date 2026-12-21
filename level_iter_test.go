@@ -230,7 +230,7 @@ func (lt *levelIterTest) runClear() string {
 
 func (lt *levelIterTest) runBuild(d *datadriven.TestData) string {
 	tableNum := base.TableNum(len(lt.readers))
-	name := fmt.Sprint(tableNum)
+	name := tableNum.String()
 	f0, err := lt.mem.Create(name, vfs.WriteCategoryUnspecified)
 	if err != nil {
 		return err.Error()

@@ -39,7 +39,7 @@ import (
 // fails.
 func TestIteratorErrors(t *testing.T) {
 	// TODO(radu): fix goroutine leak.
-	//defer leaktest.AfterTest(t)().
+	// defer leaktest.AfterTest(t)().
 	seed := time.Now().UnixNano()
 	t.Logf("Using seed %d", seed)
 	rng := rand.New(rand.NewPCG(0, uint64(seed)))

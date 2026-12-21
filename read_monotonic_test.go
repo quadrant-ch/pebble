@@ -5,6 +5,7 @@
 package pebble
 
 import (
+	"bytes"
 	"encoding/binary"
 	"flag"
 	"sync"
@@ -116,7 +117,7 @@ func TestMonotonicReads(t *testing.T) {
 			lo := acked.Load()
 			it, _ := d.NewIter(nil)
 			var v uint64
-			if it.SeekGE(key) && string(it.Key()) == string(key) {
+			if it.SeekGE(key) && bytes.Equal(it.Key(), key) {
 				v = binary.BigEndian.Uint64(it.Value())
 			}
 			if err := it.Close(); err != nil {

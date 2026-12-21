@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -539,7 +538,7 @@ func TestVersionEditDecode(t *testing.T) {
 					if strings.HasPrefix(s, "\"") {
 						unquoted, err := strconv.Unquote(s)
 						require.NoError(t, err)
-						io.WriteString(&inputBuf, unquoted)
+						inputBuf.WriteString(unquoted)
 					} else {
 						b, err := hex.DecodeString(s)
 						require.NoError(t, err)
@@ -769,10 +768,7 @@ func TestParseVersionEditDebugRoundTrip(t *testing.T) {
 			}, "\n"),
 		},
 		{
-			input: strings.Join([]string{
-				`  add-table:     L1 000001:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:1`,
-				`  add-table:     L2 000002:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:2 blobrefs:[(B002431: 3008533), (B002432: 10534); depth:2]`,
-			}, "\n"),
+			input: `  add-table:     L1 000001:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:1` + "\n" + `  add-table:     L2 000002:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:2 blobrefs:[(B002431: 3008533), (B002432: 10534); depth:2]`,
 		},
 		{
 			input: `  mark-for-compaction: L1 000001`,

@@ -570,10 +570,9 @@ func (wm *failoverManager) init(o Options, initial Logs) error {
 	if err != nil {
 		return errors.Newf("failed to write to WAL secondary dir: %v", err)
 	}
-	if _, err := io.WriteString(f, fmt.Sprintf("primary: %s\nprocess start: %s\n",
+	if _, err := fmt.Fprintf(f, "primary: %s\nprocess start: %s\n",
 		o.Primary.Dirname,
-		time.Now(),
-	)); err != nil {
+		time.Now()); err != nil {
 		return errors.Newf("failed to write metadata to WAL secondary dir: %v", err)
 	}
 	if err := errors.CombineErrors(f.Sync(), f.Close()); err != nil {

@@ -160,7 +160,7 @@ func mayContain(filter []byte, hash uint64) bool {
 	n := len(filter) - trailerLen
 	data, trailer := filter[:n], filter[n:]
 
-	seed := binary.LittleEndian.Uint64(trailer[:])
+	seed := binary.LittleEndian.Uint64(trailer)
 	segCount := binary.LittleEndian.Uint32(trailer[8:])
 	segShift := trailer[12]
 	fpBits := trailer[13]

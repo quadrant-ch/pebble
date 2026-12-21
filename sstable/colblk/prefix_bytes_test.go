@@ -239,10 +239,10 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 		k := testkeys.Key(ks, uint64(i))
 		for range versionCount {
 			rows := pbb.Rows()
-			if rows >= 1 && string(prevKey) != string(pbb.UnsafeGet(rows-1)) {
+			if rows >= 1 && !bytes.Equal(prevKey, pbb.UnsafeGet(rows-1)) {
 				t.Fatalf("pbb.UnsafeGet(%d) = %q; expected previous key %q", rows-1, pbb.UnsafeGet(rows-1), prevKey)
 			}
-			if rows >= 2 && string(prevPrevKey) != string(pbb.UnsafeGet(rows-2)) {
+			if rows >= 2 && !bytes.Equal(prevPrevKey, pbb.UnsafeGet(rows-2)) {
 				t.Fatalf("pbb.UnsafeGet(%d) = %q; expected key before previous %q", rows-2, pbb.UnsafeGet(rows-2), prevPrevKey)
 			}
 			t.Logf("%d: Put(%q)", rows, k)

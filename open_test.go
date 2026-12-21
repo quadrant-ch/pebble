@@ -2071,7 +2071,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 				j := uint16((n + uint64(i)) % keyspaceSize)
 				binary.BigEndian.PutUint16(k[:], j)
 				vn := max(rng.IntN(cap(v)), 2)
-				binary.BigEndian.PutUint16(v[:], j)
+				binary.BigEndian.PutUint16(v, j)
 				require.NoError(t, b.Set(k[:], v[:vn], nil))
 			}
 			maybeSync := NoSync

@@ -987,7 +987,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	// Write a few keys with multiple timestamps (MVCC versions).
 	for i := range uint64(2) {
 		for j := int64(2); j >= 1; j-- {
-			n := testkeys.WriteKeyAt(keyBuf[:], keys, i, j)
+			n := testkeys.WriteKeyAt(keyBuf, keys, i, j)
 			key := keyBuf[:n]
 			require.NoError(t, w.Set(key, key))
 		}

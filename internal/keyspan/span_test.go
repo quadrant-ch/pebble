@@ -38,7 +38,7 @@ func TestSpan_Visible(t *testing.T) {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
-			return fmt.Sprint(s)
+			return s.String()
 		case "visible":
 			var buf bytes.Buffer
 			for line := range crstrings.LinesSeq(d.Input) {
@@ -58,7 +58,7 @@ func TestSpan_VisibleAt(t *testing.T) {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
-			return fmt.Sprint(s)
+			return s.String()
 		case "visible-at":
 			var buf bytes.Buffer
 			for line := range crstrings.LinesSeq(d.Input) {
@@ -78,7 +78,7 @@ func TestSpan_CoversAt(t *testing.T) {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
-			return fmt.Sprint(s)
+			return s.String()
 		case "covers-at":
 			var buf bytes.Buffer
 			for line := range crstrings.LinesSeq(d.Input) {

@@ -228,7 +228,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 					}
 					files[l+1] = append(files[l+1], m)
 
-					name := fmt.Sprint(tableNum)
+					name := tableNum.String()
 					tableNum++
 					f, err := memFS.Create(name, vfs.WriteCategoryUnspecified)
 					if err != nil {

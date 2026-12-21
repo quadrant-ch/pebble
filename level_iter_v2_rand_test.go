@@ -6,7 +6,6 @@ package pebble
 
 import (
 	"context"
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -289,7 +288,7 @@ func createSSTable(
 ) (*sstable.Reader, *manifest.TableMetadata) {
 	t.Helper()
 
-	name := fmt.Sprint(tableNum)
+	name := tableNum.String()
 	f, err := mem.Create(name, vfs.WriteCategoryUnspecified)
 	if err != nil {
 		t.Fatal(err)
