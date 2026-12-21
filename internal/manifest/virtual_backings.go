@@ -376,8 +376,8 @@ func (bv *VirtualBackings) mustGet(n base.DiskFileNum) *backingWithMetadata {
 }
 
 // inUse returns true if b is used to back at least one virtual table.
-func (v *backingWithMetadata) inUse() bool {
-	return len(v.virtualTables) > 0 || v.protectionCount > 0
+func (bm *backingWithMetadata) inUse() bool {
+	return len(bm.virtualTables) > 0 || bm.protectionCount > 0
 }
 
 type virtualBackingRewriteCandidatesHeap struct {

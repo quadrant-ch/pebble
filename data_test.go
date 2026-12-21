@@ -2021,8 +2021,8 @@ func (vs *defineDBValueSeparator) Add(
 }
 
 // FinishOutput implements valsep.ValueSeparation.
-func (d *defineDBValueSeparator) FinishOutput() (valsep.ValueSeparationMetadata, error) {
-	m, err := d.pbr.FinishOutput()
+func (vs *defineDBValueSeparator) FinishOutput() (valsep.ValueSeparationMetadata, error) {
+	m, err := vs.pbr.FinishOutput()
 	if err != nil {
 		return valsep.ValueSeparationMetadata{}, err
 	}

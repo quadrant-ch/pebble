@@ -83,8 +83,8 @@ func (r *localFSReader) Close() error {
 	return err
 }
 
-func (f *localFSStore) sync() error {
-	file, err := f.vfs.OpenDir(f.dirname)
+func (s *localFSStore) sync() error {
+	file, err := s.vfs.OpenDir(s.dirname)
 	if err != nil {
 		return err
 	}

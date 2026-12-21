@@ -1237,44 +1237,44 @@ func (d *DB) newIter(
 // It's invoked to perform the initial initialization of an Iterator during
 // NewIter or Clone, and to perform reinitialization due to a change in
 // IterOptions by a call to Iterator.SetOptions.
-func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
+func (i *Iterator) finishInitializingIter(ctx context.Context) {
 	var memtables flushableList
-	if dbi.readState != nil {
-		memtables = dbi.readState.memtables
+	if i.readState != nil {
+		memtables = i.readState.memtables
 	}
-	if dbi.opts.OnlyReadGuaranteedDurable {
+	if i.opts.OnlyReadGuaranteedDurable {
 		memtables = nil
 	} else {
 		// We only need to read from memtables which contain sequence numbers older
 		// than seqNum. Trim off newer memtables.
-		for i := len(memtables) - 1; i >= 0; i-- {
-			if logSeqNum := memtables[i].logSeqNum; logSeqNum < dbi.seqNum {
+		for n := len(memtables) - 1; n >= 0; n-- {
+			if logSeqNum := memtables[n].logSeqNum; logSeqNum < i.seqNum {
 				break
 			}
-			memtables = memtables[:i]
+			memtables = memtables[:n]
 		}
 	}
 
-	if dbi.opts.pointKeys() {
-		// Construct the point iterator, initializing dbi.pointIter to point to
-		// dbi.merging. If this is called during a SetOptions call and this
-		// Iterator has already initialized dbi.merging, constructPointIter is a
-		// noop and an initialized pointIter already exists in dbi.pointIter.
-		if dbi.pointIter == nil {
-			internalOpts := dbi.makeInternalIterOpts(memtables)
-			if dbi.allocV2 != nil {
-				dbi.constructPointIterV2(ctx, memtables, internalOpts)
+	if i.opts.pointKeys() {
+		// Construct the point iterator, initializing i.pointIter to point to
+		// i.merging. If this is called during a SetOptions call and this
+		// Iterator has already initialized i.merging, constructPointIter is a
+		// noop and an initialized pointIter already exists in i.pointIter.
+		if i.pointIter == nil {
+			internalOpts := i.makeInternalIterOpts(memtables)
+			if i.allocV2 != nil {
+				i.constructPointIterV2(ctx, memtables, internalOpts)
 			} else {
-				dbi.constructPointIter(ctx, memtables, internalOpts)
+				i.constructPointIter(ctx, memtables, internalOpts)
 			}
 		}
-		dbi.iter = dbi.pointIter
+		i.iter = i.pointIter
 	} else {
-		dbi.iter = emptyIter
+		i.iter = emptyIter
 	}
 
-	if dbi.opts.rangeKeys() {
-		dbi.rangeKeyMasking.init(dbi, dbi.comparer)
+	if i.opts.rangeKeys() {
+		i.rangeKeyMasking.init(i, i.comparer)
 
 		// When iterating over both point and range keys, don't create the
 		// range-key iterator stack immediately if we can avoid it. This
@@ -1284,11 +1284,11 @@ func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
 		//
 		// Lazy combined iteration is not possible if a batch or a memtable
 		// contains any range keys.
-		useLazyCombinedIteration := dbi.rangeKey == nil &&
-			dbi.opts.KeyTypes == IterKeyTypePointsAndRanges &&
-			(dbi.batch == nil || dbi.batch.batch.countRangeKeys == 0) &&
-			!dbi.batchOnlyIter &&
-			!dbi.opts.disableLazyCombinedIteration
+		useLazyCombinedIteration := i.rangeKey == nil &&
+			i.opts.KeyTypes == IterKeyTypePointsAndRanges &&
+			(i.batch == nil || i.batch.batch.countRangeKeys == 0) &&
+			!i.batchOnlyIter &&
+			!i.opts.disableLazyCombinedIteration
 		if useLazyCombinedIteration {
 			// The user requested combined iteration, and there's no indexed
 			// batch currently containing range keys that would prevent lazy
@@ -1303,63 +1303,63 @@ func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
 		}
 
 		if useLazyCombinedIteration {
-			dbi.lazyCombinedIter = lazyCombinedIter{
-				parent:    dbi,
-				pointIter: dbi.pointIter,
+			i.lazyCombinedIter = lazyCombinedIter{
+				parent:    i,
+				pointIter: i.pointIter,
 				combinedIterState: combinedIterState{
 					initialized: false,
 				},
 			}
-			if dbi.allocV2 != nil {
+			if i.allocV2 != nil {
 				// The TriggerIter is the first level of mergingIterV2.
 				// Arm it so it fires when iteration enters a region with
 				// possible range-key sets.
-				dbi.triggerIter.Reset(&dbi.lazyCombinedIter.combinedIterState)
+				i.triggerIter.Reset(&i.lazyCombinedIter.combinedIterState)
 			}
-			dbi.iter = &dbi.lazyCombinedIter
-			dbi.iter = invalidating.MaybeWrapIfInvariants(dbi.iter)
+			i.iter = &i.lazyCombinedIter
+			i.iter = invalidating.MaybeWrapIfInvariants(i.iter)
 		} else {
-			dbi.lazyCombinedIter.combinedIterState = combinedIterState{
+			i.lazyCombinedIter.combinedIterState = combinedIterState{
 				initialized: true,
 			}
-			if dbi.rangeKey == nil {
+			if i.rangeKey == nil {
 				//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
-				dbi.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
-				dbi.constructRangeKeyIter()
+				i.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
+				i.constructRangeKeyIter()
 			} else {
-				dbi.rangeKey.iterConfig.SetBounds(dbi.opts.LowerBound, dbi.opts.UpperBound)
+				i.rangeKey.iterConfig.SetBounds(i.opts.LowerBound, i.opts.UpperBound)
 			}
 
-			// Wrap the point iterator (currently dbi.iter) with an interleaving
+			// Wrap the point iterator (currently i.iter) with an interleaving
 			// iterator that interleaves range keys pulled from
-			// dbi.rangeKey.rangeKeyIter.
+			// i.rangeKey.rangeKeyIter.
 			//
 			// NB: The interleaving iterator is always reinitialized, even if
-			// dbi already had an initialized range key iterator, in case the point
+			// i already had an initialized range key iterator, in case the point
 			// iterator changed or the range key masking suffix changed.
-			dbi.rangeKey.iiter.Init(dbi.comparer, dbi.iter, dbi.rangeKey.rangeKeyIter,
+			i.rangeKey.iiter.Init(i.comparer, i.iter, i.rangeKey.rangeKeyIter,
 				keyspan.InterleavingIterOpts{
-					Mask:       &dbi.rangeKeyMasking,
-					LowerBound: dbi.opts.LowerBound,
-					UpperBound: dbi.opts.UpperBound,
+					Mask:       &i.rangeKeyMasking,
+					LowerBound: i.opts.LowerBound,
+					UpperBound: i.opts.UpperBound,
 				})
-			dbi.iter = &dbi.rangeKey.iiter
+			i.iter = &i.rangeKey.iiter
 		}
 	} else {
-		// !dbi.opts.rangeKeys()
+		// !i.opts.rangeKeys()
 		//
 		// Reset the combined iterator state. The initialized=true ensures the
 		// iterator doesn't unnecessarily try to switch to combined iteration.
-		dbi.lazyCombinedIter.combinedIterState = combinedIterState{initialized: true}
+		i.lazyCombinedIter.combinedIterState = combinedIterState{initialized: true}
 	}
-	if dbi.allocV2 != nil {
-		if !dbi.lazyCombinedIter.combinedIterState.initialized {
+	if i.allocV2 != nil {
+		if !i.lazyCombinedIter.combinedIterState.initialized {
 			// Arm the TriggerIter so it fires when iteration enters a region with
 			// possible range-key sets.
-			dbi.triggerIter.Reset(&dbi.lazyCombinedIter.combinedIterState)
+			i.triggerIter.Reset(&i.lazyCombinedIter.combinedIterState)
 		} else {
 			// Disarm the TriggerIter.
-			dbi.triggerIter.Reset(nil)
+			i.triggerIter.Reset(nil)
 		}
 	}
 }

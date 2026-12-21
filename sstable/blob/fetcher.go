@@ -362,19 +362,19 @@ func (cr *cachedReader) GetUnsafeValue(
 }
 
 // Close releases resources associated with the reader.
-func (cfr *cachedReader) Close() (err error) {
-	if cfr.rh != nil {
-		err = cfr.rh.Close()
+func (cr *cachedReader) Close() (err error) {
+	if cr.rh != nil {
+		err = cr.rh.Close()
 	}
 	// Nil out the decoders before releasing the buffers to ensure the Go GC
 	// doesn't misinterpret the freed memory backing the decoders.
-	cfr.indexBlock.dec = nil
-	cfr.currentValueBlock.dec = nil
-	cfr.indexBlock.buf.Release()
-	cfr.currentValueBlock.buf.Release()
+	cr.indexBlock.dec = nil
+	cr.currentValueBlock.dec = nil
+	cr.indexBlock.buf.Release()
+	cr.currentValueBlock.buf.Release()
 	// Release the cfg.Reader. closeFunc is provided by the file cache and
 	// decrements the refcount on the open file reader.
-	cfr.closeFunc()
-	*cfr = cachedReader{}
+	cr.closeFunc()
+	*cr = cachedReader{}
 	return err
 }
