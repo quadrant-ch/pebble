@@ -1121,7 +1121,7 @@ func (b *PrefixBytesBuilder) Size(rows int, offset uint32) uint32 {
 
 // WriteDebug implements the Encoder interface.
 func (b *PrefixBytesBuilder) WriteDebug(w io.Writer, rows int) {
-	fmt.Fprintf(w, "prefixbytes(%d): %d keys", b.bundleSize, b.nKeys)
+	_, _ = fmt.Fprintf(w, "prefixbytes(%d): %d keys", b.bundleSize, b.nKeys)
 }
 
 // bundleCalc provides facilities for computing indexes and offsets within a

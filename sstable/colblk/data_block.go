@@ -318,12 +318,12 @@ func (w *defaultKeyWriter) Reset() {
 }
 
 func (w *defaultKeyWriter) WriteDebug(dst io.Writer, rows int) {
-	fmt.Fprint(dst, "0: prefixes:       ")
+	_, _ = fmt.Fprint(dst, "0: prefixes:       ")
 	w.prefixes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "1: suffixes:       ")
+	_, _ = fmt.Fprintln(dst)
+	_, _ = fmt.Fprint(dst, "1: suffixes:       ")
 	w.suffixes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
+	_, _ = fmt.Fprintln(dst)
 }
 
 func (w *defaultKeyWriter) Size(rows int, offset uint32) uint32 {

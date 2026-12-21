@@ -442,7 +442,7 @@ func RunIterOps(t TB, iter Iter, input string) string {
 	for line := range crstrings.LinesSeq(input) {
 		parts := strings.Fields(line)
 		cmd := parts[0]
-		fmt.Fprintf(tw, "%s:\t", line)
+		_, _ = fmt.Fprintf(tw, "%s:\t", line)
 
 		var kv *base.InternalKV
 		switch cmd {
@@ -497,19 +497,19 @@ func RunIterOps(t TB, iter Iter, input string) string {
 				upper = []byte(parts[2])
 			}
 			iter.SetBounds(lower, upper)
-			fmt.Fprintf(tw, "ok\n")
+			_, _ = fmt.Fprintf(tw, "ok\n")
 			continue
 		default:
 			t.Fatalf("ERROR: unknown op %q", cmd)
 		}
 		if err := iter.Error(); err != nil {
-			fmt.Fprintf(tw, "err=%v\n", err)
+			_, _ = fmt.Fprintf(tw, "err=%v\n", err)
 			continue
 		}
 		if kv == nil {
-			fmt.Fprintf(tw, ".\n")
+			_, _ = fmt.Fprintf(tw, ".\n")
 		} else {
-			fmt.Fprintf(tw, "%s %s\n", kv.K, iter.Span())
+			_, _ = fmt.Fprintf(tw, "%s %s\n", kv.K, iter.Span())
 		}
 		lastKV = kv
 	}

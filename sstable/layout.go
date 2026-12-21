@@ -290,7 +290,7 @@ func (l *Layout) Describe(
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
 					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
-						fmt.Fprintf(w, "%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
+						_, _ = fmt.Fprintf(w, "%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
 					})
 				}
 
@@ -347,7 +347,7 @@ func (l *Layout) Describe(
 							bh, n = block.DecodeHandle(value)
 						}
 						if n == 0 || n != len(value) {
-							fmt.Fprintf(w, "%04d    [err: %s]\n", enc.Offset, err)
+							_, _ = fmt.Fprintf(w, "%04d    [err: %s]\n", enc.Offset, err)
 							return
 						}
 						var vbihStr string
@@ -355,7 +355,7 @@ func (l *Layout) Describe(
 							vbihStr = fmt.Sprintf(" value-blocks-index-lengths: %d(num), %d(offset), %d(length)",
 								vbih.BlockNumByteLength, vbih.BlockOffsetByteLength, vbih.BlockLengthByteLength)
 						}
-						fmt.Fprintf(w, "%04d    %s block:%d/%d%s",
+						_, _ = fmt.Fprintf(w, "%04d    %s block:%d/%d%s",
 							uint64(enc.Offset), iter.Key().UserKey, bh.Offset, bh.Length, vbihStr)
 					})
 				}
@@ -551,12 +551,12 @@ func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, 
 	iter.Describe(tp, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
 		bh, err := block.DecodeHandleWithProperties(value)
 		if err != nil {
-			fmt.Fprintf(w, "%05d    [err: %s]\n", enc.Offset, err)
+			_, _ = fmt.Fprintf(w, "%05d    [err: %s]\n", enc.Offset, err)
 			return
 		}
-		fmt.Fprintf(w, "%05d    block:%d/%d", enc.Offset, bh.Offset, bh.Length)
+		_, _ = fmt.Fprintf(w, "%05d    block:%d/%d", enc.Offset, bh.Offset, bh.Length)
 		if enc.IsRestart {
-			fmt.Fprintf(w, " [restart]")
+			_, _ = fmt.Fprintf(w, " [restart]")
 		}
 	})
 	return nil
@@ -584,23 +584,23 @@ func formatRowblkDataBlock(
 		// <shared>   is the number of key bytes shared with the previous key.
 		// <unshared> is the number of unshared key bytes.
 		// <value>    is the number of value bytes.
-		fmt.Fprintf(w, "%05d    record (%d = %d [%d] + %d + %d)",
+		_, _ = fmt.Fprintf(w, "%05d    record (%d = %d [%d] + %d + %d)",
 			uint64(enc.Offset), enc.Length,
 			enc.Length-int32(enc.KeyUnshared+enc.ValueLen), enc.KeyShared, enc.KeyUnshared, enc.ValueLen)
 		if enc.IsRestart {
-			fmt.Fprint(w, " [restart]")
+			_, _ = fmt.Fprint(w, " [restart]")
 		}
 		if fmtRecord != nil {
 			if r.tableFormat < TableFormatPebblev3 || key.Kind() != InternalKeyKindSet {
-				fmt.Fprintf(w, "\n         %s", fmtRecord(key, value))
+				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, value))
 				return
 			}
 			vp := block.ValuePrefix(value[0])
 			if vp.IsInPlaceValue() {
-				fmt.Fprintf(w, "\n         %s", fmtRecord(key, value[1:]))
+				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, value[1:]))
 			} else if vp.IsValueBlockHandle() {
 				vh := valblk.DecodeHandle(value[1:])
-				fmt.Fprintf(w, "\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
+				_, _ = fmt.Fprintf(w, "\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
 			} else {
 				panic(errors.AssertionFailedf("unknown value prefix: %d", errors.Safe(value[0])))
 			}

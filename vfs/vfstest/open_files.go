@@ -40,10 +40,10 @@ func (fs *openFilesFS) dumpStacks(w io.Writer) {
 	if len(fs.files) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "%d open files:\n", len(fs.files))
+	_, _ = fmt.Fprintf(w, "%d open files:\n", len(fs.files))
 	for f := range fs.files {
 		f.dumpStack(w)
-		fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w)
 	}
 }
 
@@ -144,7 +144,7 @@ func (f *openFile) dumpStack(w io.Writer) {
 	frames := runtime.CallersFrames(f.pcs[:f.n])
 	for {
 		frame, more := frames.Next()
-		fmt.Fprintf(w, "%s\n %s:%d\n", frame.Function, frame.File, frame.Line)
+		_, _ = fmt.Fprintf(w, "%s\n %s:%d\n", frame.Function, frame.File, frame.Line)
 		if !more {
 			break
 		}

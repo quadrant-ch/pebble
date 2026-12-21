@@ -128,24 +128,24 @@ type loggingProbe struct {
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) Probe(pctx *ProbeContext) {
 	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
-	fmt.Fprintf(pctx.Log, "%s%s(", lp.prefix, opStr)
+	_, _ = fmt.Fprintf(pctx.Log, "%s%s(", lp.prefix, opStr)
 	if pctx.SeekKey != nil {
-		fmt.Fprintf(pctx.Log, "%q", pctx.SeekKey)
+		_, _ = fmt.Fprintf(pctx.Log, "%q", pctx.SeekKey)
 	}
-	fmt.Fprint(pctx.Log, ") = ")
+	_, _ = fmt.Fprint(pctx.Log, ") = ")
 	if pctx.Return.KV == nil {
-		fmt.Fprint(pctx.Log, "nil")
+		_, _ = fmt.Fprint(pctx.Log, "nil")
 		if pctx.Return.Err != nil {
-			fmt.Fprintf(pctx.Log, " <err=%q>", pctx.Return.Err)
+			_, _ = fmt.Fprintf(pctx.Log, " <err=%q>", pctx.Return.Err)
 		}
 	} else {
 		v, _, err := pctx.Return.KV.Value(nil)
 		if err != nil {
 			panic(err)
 		}
-		fmt.Fprintf(pctx.Log, "(%s,%q)", pctx.Return.KV.K, v)
+		_, _ = fmt.Fprintf(pctx.Log, "(%s,%q)", pctx.Return.KV.K, v)
 	}
-	fmt.Fprintln(pctx.Log)
+	_, _ = fmt.Fprintln(pctx.Log)
 }
 
 // UserKey implements a predicate that evaluates to true if the returned

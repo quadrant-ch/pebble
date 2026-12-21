@@ -218,20 +218,20 @@ type loggingProbe struct {
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *probeContext) {
 	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
-	fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
+	_, _ = fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
 	if pctx.SeekKey != nil {
-		fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
+		_, _ = fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
 	}
-	fmt.Fprint(pctx.log, ") = ")
+	_, _ = fmt.Fprint(pctx.log, ") = ")
 	if pctx.Span == nil {
-		fmt.Fprint(pctx.log, "nil")
+		_, _ = fmt.Fprint(pctx.log, "nil")
 		if pctx.Err != nil {
-			fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
+			_, _ = fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
 		}
 	} else {
-		fmt.Fprint(pctx.log, pctx.Span.String())
+		_, _ = fmt.Fprint(pctx.log, pctx.Span.String())
 	}
-	fmt.Fprintln(pctx.log)
+	_, _ = fmt.Fprintln(pctx.log)
 }
 
 // dsl.Predicate[*probeContext] implementations.
@@ -400,7 +400,7 @@ func RunIterCmd(tdInput string, iter FragmentIterator, w io.Writer) {
 	lines := strings.Split(strings.TrimSpace(tdInput), "\n")
 	for i, line := range lines {
 		if i > 0 {
-			fmt.Fprintln(w)
+			_, _ = fmt.Fprintln(w)
 		}
 		line = strings.TrimSpace(line)
 		i := strings.IndexByte(line, '#')
@@ -442,11 +442,11 @@ func runIterOp(w io.Writer, it FragmentIterator, op string) {
 	}
 	switch {
 	case err != nil:
-		fmt.Fprintf(w, "<nil> err=<%s>", err)
+		_, _ = fmt.Fprintf(w, "<nil> err=<%s>", err)
 	case s == nil:
-		fmt.Fprint(w, "<nil>")
+		_, _ = fmt.Fprint(w, "<nil>")
 	default:
-		fmt.Fprint(w, s)
+		_, _ = fmt.Fprint(w, s)
 	}
 }
 

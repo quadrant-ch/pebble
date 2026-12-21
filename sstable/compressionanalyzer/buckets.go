@@ -194,11 +194,11 @@ func (b *Buckets) String(minSamples int) string {
 	var buf strings.Builder
 	tw := tabwriter.NewWriter(&buf, 2, 1, 2, ' ', 0)
 
-	fmt.Fprintf(tw, "Kind\tSize Range\tTest CR\tSamples\tSize\t")
+	_, _ = fmt.Fprintf(tw, "Kind\tSize Range\tTest CR\tSamples\tSize\t")
 	for _, p := range Profiles {
-		fmt.Fprintf(tw, "\t%s", p.Name)
+		_, _ = fmt.Fprintf(tw, "\t%s", p.Name)
 	}
-	fmt.Fprintf(tw, "\n")
+	_, _ = fmt.Fprintf(tw, "\n")
 	for k := range blockkind.All() {
 		for sz := range numBlockSizes {
 			for c := range numCompressibility {
@@ -206,24 +206,24 @@ func (b *Buckets) String(minSamples int) string {
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue
 				}
-				fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024, stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
+				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024, stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
 				for _, e := range (*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionRatio.Mean(), e.CompressionRatio.StdDev()
-					fmt.Fprintf(tw, "\t%.2f %s", mean, stdDevStr(mean, stdDev))
+					_, _ = fmt.Fprintf(tw, "\t%.2f %s", mean, stdDevStr(mean, stdDev))
 				}
-				fmt.Fprintf(tw, "\n")
-				fmt.Fprintf(tw, "\t\t\t\t\tComp")
+				_, _ = fmt.Fprintf(tw, "\n")
+				_, _ = fmt.Fprintf(tw, "\t\t\t\t\tComp")
 				for _, e := range (*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionTime.Mean(), e.CompressionTime.StdDev()
-					fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
+					_, _ = fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
 				}
-				fmt.Fprintf(tw, "\n")
-				fmt.Fprintf(tw, "\t\t\t\t\tDecomp")
+				_, _ = fmt.Fprintf(tw, "\n")
+				_, _ = fmt.Fprintf(tw, "\t\t\t\t\tDecomp")
 				for _, e := range (*b)[k][sz][c].Experiments {
 					mean, stdDev := e.DecompressionTime.Mean(), e.DecompressionTime.StdDev()
-					fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
+					_, _ = fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
 				}
-				fmt.Fprintf(tw, "\n")
+				_, _ = fmt.Fprintf(tw, "\n")
 			}
 		}
 	}

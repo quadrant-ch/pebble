@@ -21,33 +21,33 @@ func FHexDump(w io.Writer, data []byte, width int, includeOffsets bool) {
 	offsetFormatStr := "%0" + strconv.Itoa(offsetFormatWidth) + "x"
 	for i := 0; i < len(data); i += width {
 		if includeOffsets {
-			fmt.Fprintf(w, offsetFormatStr+": ", i)
+			_, _ = fmt.Fprintf(w, offsetFormatStr+": ", i)
 		}
 		for j := range width {
 			if j%4 == 0 {
-				fmt.Fprint(w, " ")
+				_, _ = fmt.Fprint(w, " ")
 			}
 			if i+j >= len(data) {
-				fmt.Fprintf(w, "  ")
+				_, _ = fmt.Fprintf(w, "  ")
 			} else {
-				fmt.Fprintf(w, "%02x", data[i+j])
+				_, _ = fmt.Fprintf(w, "%02x", data[i+j])
 			}
 		}
 
-		fmt.Fprint(w, " | ")
+		_, _ = fmt.Fprint(w, " | ")
 		for j := range width {
 			if i+j >= len(data) {
 				break
 			}
 			if j%4 == 0 {
-				fmt.Fprint(w, " ")
+				_, _ = fmt.Fprint(w, " ")
 			}
 			if data[i+j] < 32 || data[i+j] > 126 {
-				fmt.Fprint(w, ".")
+				_, _ = fmt.Fprint(w, ".")
 			} else {
-				fmt.Fprintf(w, "%c", data[i+j])
+				_, _ = fmt.Fprintf(w, "%c", data[i+j])
 			}
 		}
-		fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w)
 	}
 }

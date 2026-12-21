@@ -714,20 +714,20 @@ func (kw *cockroachKeyWriter) MaterializeKey(dst []byte, i int) []byte {
 }
 
 func (kw *cockroachKeyWriter) WriteDebug(dst io.Writer, rows int) {
-	fmt.Fprint(dst, "prefixes: ")
+	_, _ = fmt.Fprint(dst, "prefixes: ")
 	kw.roachKeys.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "wall times: ")
+	_, _ = fmt.Fprintln(dst)
+	_, _ = fmt.Fprint(dst, "wall times: ")
 	kw.wallTimes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "logical times: ")
+	_, _ = fmt.Fprintln(dst)
+	_, _ = fmt.Fprint(dst, "logical times: ")
 	kw.logicalTimes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "untyped suffixes: ")
+	_, _ = fmt.Fprintln(dst)
+	_, _ = fmt.Fprint(dst, "untyped suffixes: ")
 	kw.untypedVersions.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "suffix types: ")
-	fmt.Fprintln(dst, kw.suffixTypes.String())
+	_, _ = fmt.Fprintln(dst)
+	_, _ = fmt.Fprint(dst, "suffix types: ")
+	_, _ = fmt.Fprintln(dst, kw.suffixTypes.String())
 }
 
 func (kw *cockroachKeyWriter) NumColumns() int {
@@ -1118,16 +1118,16 @@ type formatKey []byte
 
 func (fk formatKey) Format(f fmt.State, c rune) {
 	if len(fk) == 0 {
-		fmt.Fprint(f, "<empty>")
+		_, _ = fmt.Fprint(f, "<empty>")
 		return
 	}
 	i := Split(fk)
-	fmt.Fprintf(f, "%s", []byte(fk)[:i-1])
+	_, _ = fmt.Fprintf(f, "%s", []byte(fk)[:i-1])
 	if i == len(fk) {
 		// Suffix-less.
 		return
 	}
-	fmt.Fprint(f, "@")
+	_, _ = fmt.Fprint(f, "@")
 	formatKeySuffix(fk[i:]).Format(f, c)
 }
 
@@ -1143,7 +1143,7 @@ func (fk formatKeySuffix) Format(f fmt.State, c rune) {
 	case suffixLenWithLockTable:
 		// Format as a UUID.
 		s := []byte(fk)
-		fmt.Fprintf(f, "%02x,%x-%x-%x-%x-%x", s[0], s[1:5], s[5:7], s[7:9], s[9:11], s[11:17])
+		_, _ = fmt.Fprintf(f, "%02x,%x-%x-%x-%x-%x", s[0], s[1:5], s[5:7], s[7:9], s[9:11], s[11:17])
 	case suffixLenWithSynthetic, suffixLenWithWall, suffixLenWithLogical:
 		// Format as a timestamp.
 		wallTime := binary.BigEndian.Uint64(fk)
@@ -1152,9 +1152,9 @@ func (fk formatKeySuffix) Format(f fmt.State, c rune) {
 			logical = int(binary.BigEndian.Uint32(fk[8:]))
 		}
 		if wallTime%1e9 == 0 {
-			fmt.Fprintf(f, "%d,%d", wallTime/1e9, logical)
+			_, _ = fmt.Fprintf(f, "%d,%d", wallTime/1e9, logical)
 		} else {
-			fmt.Fprintf(f, "%d.%09d,%d", wallTime/1e9, wallTime%1e9, logical)
+			_, _ = fmt.Fprintf(f, "%d.%09d,%d", wallTime/1e9, wallTime%1e9, logical)
 		}
 	default:
 		panic(errors.AssertionFailedf("invalid suffix length: %d", errors.Safe(len(fk))))
