@@ -32,8 +32,9 @@ func remoteObjectName(meta objstorage.ObjectMetadata) string {
 			"%04x-%d-%06d.blob",
 			objHash(meta), meta.Remote.CreatorID, meta.Remote.CreatorFileNum,
 		)
+	default:
+		panic(errors.AssertionFailedf("unknown FileType"))
 	}
-	panic(errors.AssertionFailedf("unknown FileType"))
 }
 
 // sharedObjectRefName returns the name of the object's ref marker associated
@@ -63,8 +64,9 @@ func sharedObjectRefName(
 			"%04x-%d-%06d.blob.ref.%d.%06d",
 			objHash(meta), meta.Remote.CreatorID, meta.Remote.CreatorFileNum, refCreatorID, refFileNum,
 		)
+	default:
+		panic(errors.AssertionFailedf("unknown FileType"))
 	}
-	panic(errors.AssertionFailedf("unknown FileType"))
 }
 
 func sharedObjectRefPrefix(meta objstorage.ObjectMetadata) string {
@@ -82,8 +84,9 @@ func sharedObjectRefPrefix(meta objstorage.ObjectMetadata) string {
 			"%04x-%d-%06d.blob.ref.",
 			objHash(meta), meta.Remote.CreatorID, meta.Remote.CreatorFileNum,
 		)
+	default:
+		panic(errors.AssertionFailedf("unknown FileType"))
 	}
-	panic(errors.AssertionFailedf("unknown FileType"))
 }
 
 // sharedObjectRefName returns the name of the object's ref marker associated

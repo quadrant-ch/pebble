@@ -103,6 +103,8 @@ func (r *Reader) Next() (kind base.InternalKeyKind, ukey, value []byte, ok bool,
 		if !ok {
 			return 0, nil, nil, false, errors.Wrapf(ErrInvalidBatch, "decoding %s value", kind)
 		}
+	default:
+		// The other kinds have no value.
 	}
 	return kind, ukey, value, true, nil
 }

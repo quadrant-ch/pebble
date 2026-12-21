@@ -238,6 +238,8 @@ func (p *provider) localInit() error {
 					o.AssertValid()
 				}
 				p.mu.knownObjects[o.DiskFileNum] = o
+			default:
+				// The provider only tracks tables and blob files.
 			}
 		}
 	}
@@ -273,6 +275,8 @@ func (p *provider) localInit() error {
 					} else {
 						p.mu.knownObjects[o.DiskFileNum] = o
 					}
+				default:
+					// The provider only tracks tables and blob files.
 				}
 			}
 		}
