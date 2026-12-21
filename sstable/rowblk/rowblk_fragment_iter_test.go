@@ -88,7 +88,8 @@ func TestBlockFragmentIterator(t *testing.T) {
 			var syntheticPrefix, syntheticSuffix string
 			d.MaybeScanArgs(t, "synthetic-prefix", &syntheticPrefix)
 			d.MaybeScanArgs(t, "synthetic-suffix", &syntheticSuffix)
-			transforms.SyntheticPrefixAndSuffix = blockiter.MakeSyntheticPrefixAndSuffix([]byte(syntheticPrefix), []byte(syntheticSuffix))
+			transforms.SyntheticPrefixAndSuffix = blockiter.MakeSyntheticPrefixAndSuffix(
+				[]byte(syntheticPrefix), []byte(syntheticSuffix))
 			if d.HasArg("invariants-only") && !invariants.Enabled {
 				// Skip testcase.
 				return d.Expected

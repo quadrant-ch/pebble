@@ -198,7 +198,8 @@ func PolicyFromName(name string) (_ base.TableFilterPolicy, ok bool) {
 		return FilterPolicy(bitsPerKey), true
 	}
 	var maxFilterSize uint64
-	if n, err := fmt.Sscanf(name, "adaptive_bloom(%d,%d)", &bitsPerKey, &maxFilterSize); err == nil && n == 2 && bitsPerKey > 0 && maxFilterSize > 0 {
+	if n, err := fmt.Sscanf(name, "adaptive_bloom(%d,%d)", &bitsPerKey, &maxFilterSize); err == nil &&
+		n == 2 && bitsPerKey > 0 && maxFilterSize > 0 {
 		return AdaptivePolicy(bitsPerKey, maxFilterSize), true
 	}
 	return nil, false

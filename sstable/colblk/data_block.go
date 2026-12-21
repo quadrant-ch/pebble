@@ -839,7 +839,8 @@ func (w *DataBlockEncoder) Finish(rows, size int) (finished []byte, lastKey base
 	// Write the key schema custom header.
 	w.KeyWriter.FinishHeader(w.enc.Data()[:w.Schema.HeaderSize])
 	// Write the max key length in the data block custom header.
-	binary.LittleEndian.PutUint32(w.enc.Data()[w.Schema.HeaderSize:w.Schema.HeaderSize+DataBlockCustomHeaderSize], uint32(w.maximumKeyLength))
+	binary.LittleEndian.PutUint32(w.enc.Data()[w.Schema.HeaderSize:w.Schema.HeaderSize+DataBlockCustomHeaderSize],
+		uint32(w.maximumKeyLength))
 	w.enc.Encode(rows, w.KeyWriter)
 	w.enc.Encode(rows, &w.trailers)
 	w.enc.Encode(rows, &w.prefixSame)
@@ -1319,7 +1320,8 @@ func (i *DataBlockIter) Init(
 	i.keySeeker = i.keySchema.KeySeeker(meta)
 
 	// The worst case is when the largest key in the block has no suffix.
-	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + d.maximumKeyLength + i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
+	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + d.maximumKeyLength +
+		i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
 	i.keyIter.Init(maxKeyLength, i.transforms.SyntheticPrefix())
 	i.row = -1
 	i.kv = base.InternalKV{}
@@ -1360,7 +1362,8 @@ func (i *DataBlockIter) InitHandle(
 	i.noTransforms = i.transforms.NoTransforms()
 
 	// The worst case is when the largest key in the block has no suffix.
-	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + i.d.maximumKeyLength + i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
+	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + i.d.maximumKeyLength +
+		i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
 	i.keyIter.Init(maxKeyLength, i.transforms.SyntheticPrefix())
 	i.row = -1
 	i.kv = base.InternalKV{}

@@ -252,7 +252,8 @@ func (b *UintBuilder) Get(row int) uint64 {
 	// possible that the array has not been grown to a size that includes [row].
 	if len(b.elems) <= row {
 		if invariants.Enabled && !b.useDefault {
-			panic(errors.AssertionFailedf("Get(%d) on UintBuilder with array of size %d", errors.Safe(row), errors.Safe(len(b.elems))))
+			panic(errors.AssertionFailedf("Get(%d) on UintBuilder with array of size %d",
+				errors.Safe(row), errors.Safe(len(b.elems))))
 		}
 		return 0
 	}
@@ -315,7 +316,8 @@ func (b *UintBuilder) determineEncoding(rows int) (_ UintEncoding, deltaBase uin
 		// base for b.stats.encoding.
 		if invariants.Enabled && invariants.Sometimes(1) && rows > 0 {
 			if enc, _ := b.recalculateEncoding(rows); enc != b.stats.encoding {
-				panic(errors.AssertionFailedf("fast and slow paths don't agree: %s vs %s", errors.Safe(b.stats.encoding), errors.Safe(enc)))
+				panic(errors.AssertionFailedf("fast and slow paths don't agree: %s vs %s",
+					errors.Safe(b.stats.encoding), errors.Safe(enc)))
 			}
 		}
 		return b.stats.encoding, b.stats.minimum

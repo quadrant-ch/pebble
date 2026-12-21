@@ -98,7 +98,8 @@ func rewriteKeySuffixesInBlocks(
 		return nil, TableFormatUnspecified,
 			errors.New("sstable with a single suffix should not have value blocks")
 	case props.ComparerName != o.Comparer.Name:
-		return nil, TableFormatUnspecified, errors.Errorf("mismatched Comparer %s vs %s, replacement requires same splitter to copy filters",
+		return nil, TableFormatUnspecified, errors.Errorf(
+			"mismatched Comparer %s vs %s, replacement requires same splitter to copy filters",
 			props.ComparerName, o.Comparer.Name)
 	}
 

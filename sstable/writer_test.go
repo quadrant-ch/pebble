@@ -223,7 +223,8 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			return buf.String()
 
 		case "scan-compaction":
-			iter, err := r.NewCompactionIter(context.Background(), NoTransforms, NoReadEnv, MakeTrivialReaderProvider(r), AssertNoBlobHandles)
+			iter, err := r.NewCompactionIter(context.Background(), NoTransforms, NoReadEnv,
+				MakeTrivialReaderProvider(r), AssertNoBlobHandles)
 			if err != nil {
 				return err.Error()
 			}
@@ -1361,7 +1362,9 @@ func BenchmarkWriter(b *testing.B) {
 		binary.BigEndian.PutUint64(key[16:], uint64(i))
 		keys[i] = key
 	}
-	for _, format := range []TableFormat{TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6} {
+	for _, format := range []TableFormat{
+		TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6,
+	} {
 		b.Run("format="+format.String(), func(b *testing.B) {
 			runWriterBench(b, keys, nil, format)
 		})
@@ -1390,7 +1393,9 @@ func BenchmarkWriterWithVersions(b *testing.B) {
 		// TableFormatPebblev2, since testkeys.Compare is expensive (mainly due to
 		// split) and with v3 we have to call it twice for 50% of the Set calls,
 		// since they have the same prefix as the preceding key.
-		for _, format := range []TableFormat{TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6} {
+		for _, format := range []TableFormat{
+			TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6,
+		} {
 			b.Run(fmt.Sprintf("vals-per-key=%d/format=%s", valsPerKey, format.String()), func(b *testing.B) {
 				runWriterBench(b, keys, testkeys.Comparer, format)
 			})

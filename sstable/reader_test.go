@@ -956,7 +956,8 @@ func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 			for _, numEntries := range []uint64{0, 1, 1e5} {
 				c := cache.New(128 << 20)
 				ch := c.NewHandle()
-				r := buildTestTableWithProvider(t, provider, numEntries, blockSize, indexBlockSize, block.DefaultCompression, nil, ch)
+				r := buildTestTableWithProvider(t, provider, numEntries, blockSize, indexBlockSize,
+					block.DefaultCompression, nil, ch)
 				var pool block.BufferPool
 				pool.Init(5, block.ForCompaction)
 				citer, err := r.NewCompactionIter(context.Background(),
@@ -995,7 +996,8 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(vfs.Default, tmpDir))
 	require.NoError(t, err)
 	defer func() { _ = provider.Close() }()
-	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
+	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.CreateOptions{})
 	require.NoError(t, err)
 
 	w := NewWriter(f0, WriterOptions{
@@ -1013,7 +1015,8 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 		}
 	}
 	require.NoError(t, w.Close())
-	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.OpenOptions{})
+	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.OpenOptions{})
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), f1, ReaderOptions{Comparer: testkeys.Comparer})
 	require.NoError(t, err)
@@ -1318,9 +1321,12 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 		prefixCandidates := []string{"~", string(randKey) + "_", "_"}
 		syntheticPrefix = []byte(prefixCandidates[rng.IntN(len(prefixCandidates))])
 	}
-	t.Logf("Configured Block Size %d, Restart Interval %d, Seed %d, Prefix %s, Filter policy %v", blockSize, restartInterval, seed, string(syntheticPrefix), filterPolicy)
+	t.Logf("Configured Block Size %d, Restart Interval %d, Seed %d, Prefix %s, Filter policy %v",
+		blockSize, restartInterval, seed, string(syntheticPrefix), filterPolicy)
 
-	createIter := func(fileName string, syntheticSuffix SyntheticSuffix, syntheticPrefix SyntheticPrefix) (Iterator, func()) {
+	createIter := func(
+		fileName string, syntheticSuffix SyntheticSuffix, syntheticPrefix SyntheticPrefix,
+	) (Iterator, func()) {
 		f, err := mem.Open(fileName)
 		require.NoError(t, err)
 		opts := ReaderOptions{Comparer: testkeys.Comparer}
@@ -1439,7 +1445,8 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 					if workloadChecker.notValid {
 						// Try correcting using the opposite call if the iterator is still
 						// invalid. This may occur if the Seek key exhausted the iterator.
-						workloadChecker.check(w.handleInvalid(call.callType.Opposite(), eIter))(w.handleInvalid(call.callType.Opposite(), iter))
+						workloadChecker.check(w.handleInvalid(call.callType.Opposite(), eIter))(
+							w.handleInvalid(call.callType.Opposite(), iter))
 					}
 					require.False(t, workloadChecker.notValid)
 				}
@@ -1587,7 +1594,8 @@ func TestReaderChecksumErrors(t *testing.T) {
 									checkBitFlipErr := func(err error) bool {
 										if err != nil {
 											details := errors.GetAllSafeDetails(err)
-											re := regexp.MustCompile(`bit flip found.+byte index \d+\. got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
+											re := regexp.MustCompile(`bit flip found.+byte index \d+\. ` +
+												`got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
 											for _, d := range details {
 												if slices.ContainsFunc(d.SafeDetails, re.MatchString) {
 													return true
@@ -1867,7 +1875,8 @@ func buildTestTableWithProvider(
 	prefix []byte,
 	ch *cache.Handle,
 ) *Reader {
-	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
+	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.CreateOptions{})
 	require.NoError(t, err)
 
 	w := NewRawWriter(f0, WriterOptions{
@@ -1890,7 +1899,8 @@ func buildTestTableWithProvider(
 	require.NoError(t, w.Close())
 
 	// Re-open that Filename for reading.
-	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.OpenOptions{})
+	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.OpenOptions{})
 	require.NoError(t, err)
 
 	r, err := NewReader(context.Background(), f1, ReaderOptions{
@@ -2770,7 +2780,8 @@ func TestReaderReportsCorruption(t *testing.T) {
 		kv = iter.Next()
 	}
 	iterErr := iter.Error()
-	require.ErrorContains(t, iterErr, "error passed through ReportCorruptionFn: in-mem remote storage object does not exist")
+	require.ErrorContains(t, iterErr,
+		"error passed through ReportCorruptionFn: in-mem remote storage object does not exist")
 	require.True(t, base.IsCorruptionError(iterErr))
 	require.ErrorContains(t, lastReportedCorruption, "in-mem remote storage object does not exist")
 	require.True(t, base.IsCorruptionError(lastReportedCorruption))

@@ -37,7 +37,8 @@ func NewTestKeysBlockPropertyCollector() BlockPropertyCollector {
 // and keys with suffixes within the range [filterMin, filterMax). For keys with
 // suffixes outside the range, iteration is nondeterministic.
 func NewTestKeysBlockPropertyFilter(filterMin, filterMax uint64) *BlockIntervalFilter {
-	return NewBlockIntervalFilter(testKeysBlockPropertyName, filterMin, filterMax, testKeysBlockIntervalSyntheticReplacer{})
+	return NewBlockIntervalFilter(testKeysBlockPropertyName, filterMin, filterMax,
+		testKeysBlockIntervalSyntheticReplacer{})
 }
 
 var _ BlockIntervalSuffixReplacer = testKeysBlockIntervalSyntheticReplacer{}
@@ -55,7 +56,8 @@ func (sr testKeysBlockIntervalSyntheticReplacer) ApplySuffixReplacement(
 	// The testKeysSuffixIntervalMapper below maps keys with no suffix to
 	// [0, MaxUint64); ignore that.
 	if interval.Upper != math.MaxUint64 && uint64(decoded) < interval.Upper {
-		panic(errors.AssertionFailedf("the synthetic suffix %d is less than the property upper bound %d", decoded, interval.Upper))
+		panic(errors.AssertionFailedf("the synthetic suffix %d is less than the property upper bound %d",
+			decoded, interval.Upper))
 	}
 	return BlockInterval{uint64(decoded), uint64(decoded) + 1}, nil
 }

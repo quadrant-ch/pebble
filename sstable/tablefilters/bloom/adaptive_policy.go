@@ -124,7 +124,8 @@ func MaxBitsPerKey(numKeys uint, maxFilterSize uint64) uint32 {
 			if sizeNext := FilterSize(numKeys, result+1); sizeNext <= maxFilterSize {
 				panic(errors.AssertionFailedf(
 					"MaxBitsPerKey invariant violated: FilterSize(%d, %d) = %d <= %d but returned %d",
-					errors.Safe(numKeys), errors.Safe(result+1), errors.Safe(sizeNext), errors.Safe(maxFilterSize), errors.Safe(result)))
+					errors.Safe(numKeys), errors.Safe(result+1), errors.Safe(sizeNext), errors.Safe(maxFilterSize),
+					errors.Safe(result)))
 			}
 		}
 	}

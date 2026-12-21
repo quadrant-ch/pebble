@@ -86,7 +86,8 @@ func BenchmarkBlockIterSeekGE(b *testing.B) {
 	for _, withSyntheticPrefix := range []bool{false, true} {
 		for _, withSyntheticSuffix := range []bool{false, true} {
 			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
+				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix,
+					withSyntheticSuffix, restartInterval),
 					func(b *testing.B) {
 						w := &Writer{RestartInterval: restartInterval}
 						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
@@ -129,7 +130,8 @@ func BenchmarkBlockIterSeekLT(b *testing.B) {
 	for _, withSyntheticPrefix := range []bool{false, true} {
 		for _, withSyntheticSuffix := range []bool{false, true} {
 			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
+				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix,
+					withSyntheticSuffix, restartInterval),
 					func(b *testing.B) {
 						w := &Writer{RestartInterval: restartInterval}
 						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
@@ -178,7 +180,8 @@ func BenchmarkBlockIterNext(b *testing.B) {
 	for _, withSyntheticPrefix := range []bool{false, true} {
 		for _, withSyntheticSuffix := range []bool{false, true} {
 			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
+				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix,
+					withSyntheticSuffix, restartInterval),
 					func(b *testing.B) {
 						w := &Writer{RestartInterval: restartInterval}
 						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
@@ -215,7 +218,8 @@ func BenchmarkBlockIterPrev(b *testing.B) {
 	for _, withSyntheticPrefix := range []bool{false, true} {
 		for _, withSyntheticSuffix := range []bool{false, true} {
 			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
+				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix,
+					withSyntheticSuffix, restartInterval),
 					func(b *testing.B) {
 						w := &Writer{RestartInterval: restartInterval}
 						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))

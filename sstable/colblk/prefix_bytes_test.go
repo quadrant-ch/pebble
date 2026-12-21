@@ -219,7 +219,8 @@ func TestPrefixBytesRandomized(t *testing.T) {
 	for _, maxKeyCount := range []int{10, 25, 50, 100, 1000, 10000} {
 		for _, maxKeyLen := range []int{10, 100} {
 			for _, maxAlphaLen := range []int{2, 5, 26} {
-				t.Run(fmt.Sprintf("maxKeyCount=%d,maxKeyLen=%d,maxAlphaLen=%d", maxKeyCount, maxKeyLen, maxAlphaLen), func(t *testing.T) {
+				name := fmt.Sprintf("maxKeyCount=%d,maxKeyLen=%d,maxAlphaLen=%d", maxKeyCount, maxKeyLen, maxAlphaLen)
+				t.Run(name, func(t *testing.T) {
 					runTest(t, maxKeyCount, maxKeyLen, maxAlphaLen)
 				})
 			}

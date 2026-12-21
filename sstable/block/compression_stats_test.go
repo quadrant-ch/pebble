@@ -47,7 +47,10 @@ func TestCompressionStatsString(t *testing.T) {
 // TestCompressionStatsRoundtrip tests that parsing the string form of
 // compression stats returns the original.
 func TestCompressionStatsRoundtrip(t *testing.T) {
-	settings := []compression.Setting{compression.NoCompression, compression.SnappySetting, compression.MinLZFastest, compression.ZstdLevel1, compression.ZstdLevel3}
+	settings := []compression.Setting{
+		compression.NoCompression, compression.SnappySetting, compression.MinLZFastest,
+		compression.ZstdLevel1, compression.ZstdLevel3,
+	}
 	for range 1000 {
 		var stats CompressionStats
 		for _, i := range rand.Perm(len(settings))[:rand.IntN(len(settings)+1)] {

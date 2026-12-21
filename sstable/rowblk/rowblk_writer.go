@@ -39,7 +39,8 @@ const (
 	TrailerObsoleteBit = base.InternalKeyTrailer(base.InternalKeyKindSSTableInternalObsoleteBit)
 	// TrailerObsoleteMask defines a mask for the obsolete bit in the internal
 	// key trailer.
-	TrailerObsoleteMask = (base.InternalKeyTrailer(base.SeqNumMax) << 8) | base.InternalKeyTrailer(base.InternalKeyKindSSTableInternalObsoleteMask)
+	TrailerObsoleteMask = (base.InternalKeyTrailer(base.SeqNumMax) << 8) |
+		base.InternalKeyTrailer(base.InternalKeyKindSSTableInternalObsoleteMask)
 )
 
 // ErrBlockTooBig is surfaced when a block exceeds the maximum size.

@@ -827,7 +827,9 @@ func (r *Reader) ValidateBlockChecksums() error {
 		bh:     l.RangeKey,
 		readFn: r.readRangeKeyBlock,
 	})
-	readNoInit := func(ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle, bh block.Handle) (block.BufferHandle, error) {
+	readNoInit := func(
+		ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle, bh block.Handle,
+	) (block.BufferHandle, error) {
 		return r.blockReader.Read(ctx, env, rh, bh, blockkind.Metadata, noInitBlockMetadataFn)
 	}
 	blocks = append(blocks, blk{

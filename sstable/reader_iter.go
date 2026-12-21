@@ -148,8 +148,10 @@ type Iterator interface {
 type (
 	singleLevelIteratorRowBlocks    = singleLevelIterator[rowblk.IndexIter, *rowblk.IndexIter, rowblk.Iter, *rowblk.Iter]
 	twoLevelIteratorRowBlocks       = twoLevelIterator[rowblk.IndexIter, *rowblk.IndexIter, rowblk.Iter, *rowblk.Iter]
-	singleLevelIteratorColumnBlocks = singleLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter]
-	twoLevelIteratorColumnBlocks    = twoLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter]
+	singleLevelIteratorColumnBlocks = singleLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+		colblk.DataBlockIter, *colblk.DataBlockIter]
+	twoLevelIteratorColumnBlocks = twoLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+		colblk.DataBlockIter, *colblk.DataBlockIter]
 )
 
 var (
@@ -185,7 +187,8 @@ func init() {
 				pool: &singleLevelIterColumnBlockPool,
 			}
 			if invariants.UseFinalizers {
-				invariants.SetFinalizer(i, checkSingleLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter])
+				invariants.SetFinalizer(i, checkSingleLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+					colblk.DataBlockIter, *colblk.DataBlockIter])
 			}
 			return i
 		},
@@ -196,7 +199,8 @@ func init() {
 				pool: &twoLevelIterColumnBlockPool,
 			}
 			if invariants.UseFinalizers {
-				invariants.SetFinalizer(i, checkTwoLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter])
+				invariants.SetFinalizer(i, checkTwoLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+					colblk.DataBlockIter, *colblk.DataBlockIter])
 			}
 			return i
 		},

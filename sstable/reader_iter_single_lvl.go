@@ -308,7 +308,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) init(ctx context.Context, r *Reader,
 	i.internalValueConstructor.blobContext = opts.BlobContext
 	i.internalValueConstructor.env = &i.readEnv.Block
 	if opts.Env.Virtual != nil {
-		i.endKeyInclusive, i.lower, i.upper = opts.Env.Virtual.ConstrainBounds(opts.Lower, opts.Upper, false /* endInclusive */, r.Comparer.Compare)
+		i.endKeyInclusive, i.lower, i.upper = opts.Env.Virtual.ConstrainBounds(opts.Lower, opts.Upper,
+			false /* endInclusive */, r.Comparer.Compare)
 	}
 
 	i.indexFilterRH = r.blockReader.UsePreallocatedReadHandle(
@@ -326,7 +327,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) maybeVerifyKey(kv *base.InternalKV) 
 		lc := i.cmp(key, v.Lower.UserKey)
 		uc := i.cmp(key, v.Upper.UserKey)
 		if lc < 0 || uc > 0 || (uc == 0 && v.Upper.IsExclusiveSentinel()) {
-			panic(errors.AssertionFailedf("key %q out of singleLeveliterator virtual bounds %s %s", key, v.Lower.UserKey, v.Upper.UserKey))
+			panic(errors.AssertionFailedf("key %q out of singleLeveliterator virtual bounds %s %s",
+				key, v.Lower.UserKey, v.Upper.UserKey))
 		}
 	}
 	return kv
@@ -393,7 +395,7 @@ func testingDisableBoundsOpt(bound []byte, ptr uintptr) bool {
 	if !invariants.Enabled || ensureBoundsOptDeterminism {
 		return false
 	}
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
+	// Fibonacci hash: multiply by 2^64 divided by the golden ratio, keep the top bit.
 	simpleHash := (11400714819323198485 * uint64(ptr)) >> 63
 	return bound[len(bound)-1]&byte(1) == 0 && simpleHash == 0
 }
@@ -986,7 +988,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 		// We'll only actually perform the seek if the synthetic key rises to
 		// the top of the iterator's heap, and the iterator is Nexted.
 		// During a RangeDelIter, the prefix passed and the prefix in the key might not be the same.
-		if ok && maxSuffix != nil && i.reader.Comparer.ComparePointSuffixes(key[i.reader.Comparer.Split(key):], maxSuffix) < 0 {
+		if ok && maxSuffix != nil &&
+			i.reader.Comparer.ComparePointSuffixes(key[i.reader.Comparer.Split(key):], maxSuffix) < 0 {
 			smallest := i.readEnv.InternalBounds.SmallestUserKey()
 			smallest = i.reader.Comparer.Split.Prefix(smallest)
 			largest := i.readEnv.InternalBounds.LargestUserKey()
@@ -1573,7 +1576,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 		// The synthetic key is no longer relevant and must be cleared.
 		// Perform the actual seek since the synthetic key is on top of the heap and must be resolved.
 		i.synthetic.atSyntheticKey = false
-		return i.seekPrefixGE(i.reader.Comparer.Split.Prefix(i.synthetic.seekKey), i.synthetic.seekKey, base.SeekGEFlagsNone, shouldReturnMeta)
+		return i.seekPrefixGE(i.reader.Comparer.Split.Prefix(i.synthetic.seekKey), i.synthetic.seekKey,
+			base.SeekGEFlagsNone, shouldReturnMeta)
 	}
 
 	if invariants.Enabled && i.lastOpWasSeekPrefixGE.Get() {
@@ -1581,7 +1585,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 		// filter miss, the data block should not have been invalidated. This assertion
 		// ensures the optimization to preserve loaded blocks is working correctly.
 		if PD(&i.data).IsDataInvalidated() {
-			panic(errors.AssertionFailedf("pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
+			panic(errors.AssertionFailedf(
+				"pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
 		}
 	}
 	// Clear the tracking flag since this is no longer the next operation after SeekPrefixGE.

@@ -210,7 +210,9 @@ func (b *Buckets) String(minSamples int) string {
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue
 				}
-				p.Printf("%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024, stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
+				p.Printf("%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c,
+					bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024,
+					stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
 				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionRatio.Mean(), e.CompressionRatio.StdDev()
 					p.Printf("\t%.2f %s", mean, stdDevStr(mean, stdDev))
@@ -274,7 +276,8 @@ func (b *Buckets) ToCSV(minSamples int) string {
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue
 				}
-				fmt.Fprintf(&buf, "%s,%s,%s,%d,%.0f,%.0f", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev())
+				fmt.Fprintf(&buf, "%s,%s,%s,%d,%.0f,%.0f", k, sz, c,
+					bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev())
 				for i := range bucket.Experiments {
 					e := &bucket.Experiments[i]
 					fmt.Fprintf(&buf, ",%.3f,%.3f", e.CompressionRatio.Mean(), e.CompressionRatio.StdDev())

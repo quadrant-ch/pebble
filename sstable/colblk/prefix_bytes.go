@@ -220,7 +220,8 @@ func DecodePrefixBytes(
 	nBundles := uint32(calc.bundleCount(int(count)))
 	totalSlices := count + nBundles
 	if totalSlices < count {
-		panic(errors.AssertionFailedf("overflow in PrefixBytes slice count: %d + %d", errors.Safe(count), errors.Safe(nBundles)))
+		panic(errors.AssertionFailedf("overflow in PrefixBytes slice count: %d + %d",
+			errors.Safe(count), errors.Safe(nBundles)))
 	}
 
 	rb, endOffset := DecodeRawBytes(b, offset+1, totalSlices)
@@ -853,7 +854,8 @@ func (b *PrefixBytesBuilder) Put(key []byte, bytesSharedWithPrev int) {
 		)
 
 		// Finalize the encoded size of the previous bundle.
-		bundleSizeJustCompleted := prev.currentBundleDistinctLen - (prev.currentBundleDistinctKeys-1)*prev.currentBundlePrefixLen
+		bundleSizeJustCompleted := prev.currentBundleDistinctLen -
+			(prev.currentBundleDistinctKeys-1)*prev.currentBundlePrefixLen
 		b.completedBundleLen += bundleSizeJustCompleted
 
 		// Update the block prefix length if necessary. The caller tells us how
@@ -941,7 +943,8 @@ func (b *PrefixBytesBuilder) UnsafeGet(i int) []byte {
 		}
 		return b.data[secondLastKeyOff:lastKeyOff]
 	default:
-		panic(errors.AssertionFailedf("UnsafeGet(%d) called on PrefixBytes with %d keys", errors.Safe(i), errors.Safe(b.nKeys)))
+		panic(errors.AssertionFailedf("UnsafeGet(%d) called on PrefixBytes with %d keys",
+			errors.Safe(i), errors.Safe(b.nKeys)))
 	}
 }
 
@@ -1040,7 +1043,8 @@ func writePrefixCompressed[T Uint](
 			lastRowOffset = off
 		}
 		if invariants.Enabled && len(buf) < int(destOffset)+len(suffix) {
-			panic(errors.AssertionFailedf("buf is too small: %d < %d", errors.Safe(len(buf[destOffset:])), errors.Safe(len(suffix))))
+			panic(errors.AssertionFailedf("buf is too small: %d < %d",
+				errors.Safe(len(buf[destOffset:])), errors.Safe(len(suffix))))
 		}
 		memmove(
 			unsafe.Add(unsafe.Pointer(unsafe.SliceData(buf)), destOffset),
@@ -1065,7 +1069,8 @@ func (b *PrefixBytesBuilder) Finish(
 	_ int, rows int, offset uint32, buf []byte,
 ) (endOffset uint32) {
 	if rows < b.nKeys-1 || rows > b.nKeys {
-		panic(errors.AssertionFailedf("PrefixBytes has accumulated %d keys, asked to Finish %d", errors.Safe(b.nKeys), errors.Safe(rows)))
+		panic(errors.AssertionFailedf("PrefixBytes has accumulated %d keys, asked to Finish %d",
+			errors.Safe(b.nKeys), errors.Safe(rows)))
 	}
 	if rows == 0 {
 		return offset
@@ -1112,7 +1117,8 @@ func (b *PrefixBytesBuilder) Size(rows int, offset uint32) uint32 {
 	if rows == 0 {
 		return offset
 	} else if rows != b.nKeys && rows != b.nKeys-1 {
-		panic(errors.AssertionFailedf("PrefixBytes has accumulated %d keys, asked to Size %d", errors.Safe(b.nKeys), errors.Safe(rows)))
+		panic(errors.AssertionFailedf("PrefixBytes has accumulated %d keys, asked to Size %d",
+			errors.Safe(b.nKeys), errors.Safe(rows)))
 	}
 	sz := &b.sizings[rows&1^1]
 	// The 1-byte bundleSize.

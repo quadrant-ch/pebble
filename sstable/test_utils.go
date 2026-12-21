@@ -147,7 +147,8 @@ func (kv ParsedKVOrSpan) String() string {
 		return fmt.Sprintf("%s%s = %s", prefix, kv.Key, kv.Value)
 	}
 	if kv.HasDualTierBlobValue() {
-		return fmt.Sprintf("%s%s = hot-blob:%s cold-blob:%s attr=%d", prefix, kv.Key, kv.BlobHandle, kv.SecondaryBlobHandle, kv.Attr)
+		return fmt.Sprintf("%s%s = hot-blob:%s cold-blob:%s attr=%d",
+			prefix, kv.Key, kv.BlobHandle, kv.SecondaryBlobHandle, kv.Attr)
 	}
 	return fmt.Sprintf("%s%s = blob:%s attr=%d", prefix, kv.Key, kv.BlobHandle, kv.Attr)
 }
@@ -164,7 +165,7 @@ func (kv ParsedKVOrSpan) String() string {
 //	a#1,SET:a
 //	force-obsolete: d#2,SET:d
 //	f#3,SET:blob{fileNum=1 blockNum=2 offset=110 valueLen=200}attr=7
-//	g#4,SET:hot-blob{fileNum=1 blockNum=2 offset=110 valueLen=200}cold-blob{fileNum=2 blockNum=3 offset=220 valueLen=200}attr=7
+//	g#4,SET:hot-blob{fileNum=1 blockNum=2 offset=5 valueLen=20}cold-blob{fileNum=2 blockNum=3 offset=7 valueLen=20}attr=7
 //	a#1,SET:valueA;tiering:span=1,attr=10
 //	Span: d-e:{(#4,RANGEDEL)}
 //	Span: a-d:{(#11,RANGEKEYSET,@10,foo)}

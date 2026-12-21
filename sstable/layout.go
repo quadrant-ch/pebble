@@ -448,7 +448,9 @@ type blockFormatting struct {
 
 type (
 	formatBlockFunc   func(treeprinter.Node, *Reader, NamedBlockHandle, []byte) error
-	formatBlockFuncKV func(treeprinter.Node, *Reader, NamedBlockHandle, []byte, func(*base.InternalKey, []byte) string) error
+	formatBlockFuncKV func(
+		treeprinter.Node, *Reader, NamedBlockHandle, []byte, func(*base.InternalKey, []byte) string,
+	) error
 )
 
 var (

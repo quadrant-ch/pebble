@@ -51,7 +51,8 @@ func TestKeyspanBlock(t *testing.T) {
 			return buf.String()
 		case "finish":
 			sm, la := w.UnsafeBoundaryKeys()
-			fmt.Fprintf(&buf, "Boundaries: %s — %s\n", sm.Pretty(testkeys.Comparer.FormatKey), la.Pretty(testkeys.Comparer.FormatKey))
+			fmt.Fprintf(&buf, "Boundaries: %s — %s\n",
+				sm.Pretty(testkeys.Comparer.FormatKey), la.Pretty(testkeys.Comparer.FormatKey))
 			data := w.Finish()
 			kr.Init(data)
 			fmt.Fprint(&buf, kr.DebugString())

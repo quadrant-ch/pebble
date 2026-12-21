@@ -53,7 +53,8 @@ func CopySpan(
 ) (size uint64, _ error) {
 	defer func() { _ = input.Close() }()
 
-	const unsupportedCopyFeatures = AttributeValueBlocks | AttributeRangeKeySets | AttributeRangeKeyUnsets | AttributeRangeKeyDels | AttributeRangeDels
+	const unsupportedCopyFeatures = AttributeValueBlocks |
+		AttributeRangeKeySets | AttributeRangeKeyUnsets | AttributeRangeKeyDels | AttributeRangeDels
 	if r.Attributes.Intersects(unsupportedCopyFeatures) {
 		return copyWholeFileBecauseOfUnsupportedFeature(ctx, input, output) // Finishes/Aborts output.
 	}

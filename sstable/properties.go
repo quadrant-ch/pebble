@@ -237,5 +237,6 @@ var (
 
 	// RocksDB always includes this in the properties block, so we include it for
 	// formats below TableFormatPebble.
-	rocksDBCompressionOptions = []byte("window_bits=-14; level=32767; strategy=0; max_dict_bytes=0; zstd_max_train_bytes=0; enabled=0; ")
+	rocksDBCompressionOptions = []byte("window_bits=-14; level=32767; strategy=0; max_dict_bytes=0; " +
+		"zstd_max_train_bytes=0; enabled=0; ")
 )

@@ -137,7 +137,8 @@ type FileWriterStats struct {
 func (s FileWriterStats) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "{BlockCount: %d, ValueCount: %d, UncompressedValueBytes: %d (%s MVCCGarbage), FileLen: %d}",
-		s.BlockCount, s.ValueCount, s.UncompressedValueBytes, crhumanize.Percent(s.MVCCGarbageBytes, s.UncompressedValueBytes), s.FileLen)
+		s.BlockCount, s.ValueCount, s.UncompressedValueBytes,
+		crhumanize.Percent(s.MVCCGarbageBytes, s.UncompressedValueBytes), s.FileLen)
 	return buf.String()
 }
 
@@ -435,7 +436,8 @@ func (f *fileFooter) decode(b []byte) error {
 	encodedChecksum := binary.LittleEndian.Uint32(b[0:])
 	computedChecksum := crc.New(b[4:]).Value()
 	if encodedChecksum != computedChecksum {
-		return base.CorruptionErrorf("invalid blob file footer checksum 0x%04x, expected: 0x%04x", encodedChecksum, computedChecksum)
+		return base.CorruptionErrorf("invalid blob file footer checksum 0x%04x, expected: 0x%04x",
+			encodedChecksum, computedChecksum)
 	}
 	f.indexHandle.Offset = binary.LittleEndian.Uint64(b[4:12])
 	f.indexHandle.Length = binary.LittleEndian.Uint64(b[12:20])

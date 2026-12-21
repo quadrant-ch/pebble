@@ -279,7 +279,9 @@ func BenchmarkRewriteSST(b *testing.B) {
 						b.Run(fmt.Sprintf("RewriteKeySuffixes,concurrency=%d", concurrency), func(b *testing.B) {
 							b.SetBytes(int64(len(sst)))
 							for range b.N {
-								if _, _, err := rewriteKeySuffixesInBlocks(r, sst, &discardFile{}, writerOpts, []byte("_123"), []byte("_456"), concurrency); err != nil {
+								if _, _, err := rewriteKeySuffixesInBlocks(
+									r, sst, &discardFile{}, writerOpts, []byte("_123"), []byte("_456"), concurrency,
+								); err != nil {
 									b.Fatal(err)
 								}
 							}

@@ -1732,12 +1732,15 @@ func newRowWriter(writable objstorage.Writable, o WriterOptions) *RawRowWriter {
 		deletionSizeRatioThreshold: o.DeletionSizeRatioThreshold,
 	}
 	w.layout.Init(writable, o)
-	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
-	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
+	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
 	if w.tableFormat >= TableFormatPebblev3 {
 		w.shortAttributeExtractor = o.ShortAttributeExtractor
 		if !o.DisableValueBlocks {
-			flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+			flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+				o.AllocatorSizeClasses)
 			// We use the value block writer in the same goroutine so it's safe to share
 			// the physBlockMaker.
 			w.valueBlockWriter = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(compressedSize int) {
@@ -1822,9 +1825,10 @@ func (w *RawRowWriter) rewriteSuffixes(
 	}
 
 	// Copy data blocks in parallel, rewriting suffixes as we go.
-	blocks, err := rewriteDataBlocksInParallel(r, sst, wo, l.Data, from, to, concurrency, w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
-		return rowblk.NewRewriter(r.Comparer, wo.BlockRestartInterval)
-	})
+	blocks, err := rewriteDataBlocksInParallel(r, sst, wo, l.Data, from, to, concurrency,
+		w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
+			return rowblk.NewRewriter(r.Comparer, wo.BlockRestartInterval)
+		})
 	if err != nil {
 		return errors.Wrap(err, "rewriting data blocks")
 	}

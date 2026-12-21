@@ -138,8 +138,10 @@ func newColumnarWriter(
 		disableKeyOrderChecks: o.internal.DisableKeyOrderChecks,
 	}
 	w.layout.Init(writable, o)
-	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
-	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
+	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
 	w.dataBlock.Init(o.KeySchema, o.TableFormat.TieringColumnConfig())
 	w.indexBlock.Init()
 	w.topLevelIndexBlock.Init()
@@ -147,7 +149,8 @@ func newColumnarWriter(
 	w.rangeKeyBlock.Init(w.comparer.Equal)
 	w.tieringHistogramBlock = tieredmeta.TieringHistogramBlockWriter{}
 	if !o.DisableValueBlocks {
-		flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+		flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+			o.AllocatorSizeClasses)
 		// We use the value block writer in the same goroutine so it's safe to share
 		// the physBlockMaker.
 		w.valueBlock = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(_ int) {})
@@ -543,13 +546,18 @@ func (w *RawColumnWriter) addWithBlobHandleInternal(
 	w.props.NumValuesInBlobFiles++
 
 	// Track liveness for hot handle.
-	if err := w.blobRefLivenessIndexBlock.addLiveValue(hotHandle.ReferenceID, hotHandle.BlockID, hotHandle.ValueID, uint64(hotHandle.ValueLen)); err != nil {
+	if err := w.blobRefLivenessIndexBlock.addLiveValue(
+		hotHandle.ReferenceID, hotHandle.BlockID, hotHandle.ValueID, uint64(hotHandle.ValueLen),
+	); err != nil {
 		return err
 	}
 
 	// Track liveness for secondary handle if present.
 	if secondaryHandle != nil {
-		if err := w.blobRefLivenessIndexBlock.addLiveValue(secondaryHandle.ReferenceID, secondaryHandle.BlockID, secondaryHandle.ValueID, uint64(secondaryHandle.ValueLen)); err != nil {
+		if err := w.blobRefLivenessIndexBlock.addLiveValue(
+			secondaryHandle.ReferenceID, secondaryHandle.BlockID, secondaryHandle.ValueID,
+			uint64(secondaryHandle.ValueLen),
+		); err != nil {
 			return err
 		}
 	}
@@ -568,7 +576,8 @@ func (w *RawColumnWriter) addWithBlobHandleInternal(
 			case base.ColdTier:
 				kindAndTier = tieredmeta.SSTableBlobReferenceColdBytes
 			default:
-				panic(errors.AssertionFailedf("unexpected tier %s", errors.Safe(w.opts.BlobReferenceTierGetter(hotHandle.ReferenceID))))
+				panic(errors.AssertionFailedf("unexpected tier %s",
+					errors.Safe(w.opts.BlobReferenceTierGetter(hotHandle.ReferenceID))))
 			}
 			w.tieringHistogramBlock.Add(kindAndTier, meta.TieringSpanID, meta.TieringAttribute, uint64(hotHandle.ValueLen))
 		}
@@ -596,7 +605,8 @@ func (w *RawColumnWriter) internalAdd(
 	if secondaryHandle == nil {
 		w.dataBlock.Add(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta)
 	} else {
-		w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta, secondaryHandle)
+		w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete,
+			meta, secondaryHandle)
 	}
 
 	// Now that we've appended the KV pair, we can compute the exact size of the
@@ -614,7 +624,8 @@ func (w *RawColumnWriter) internalAdd(
 		if secondaryHandle == nil {
 			w.dataBlock.Add(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta)
 		} else {
-			w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta, secondaryHandle)
+			w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp,
+				eval.isObsolete, meta, secondaryHandle)
 		}
 		w.pendingDataBlockSize = w.dataBlock.Size()
 	} else {
@@ -626,7 +637,8 @@ func (w *RawColumnWriter) internalAdd(
 
 	for i := range w.blockPropCollectors {
 		v := valueStoredWithKey
-		if key.Kind() == base.InternalKeyKindSet || key.Kind() == base.InternalKeyKindSetWithDelete || !valuePrefix.IsInPlaceValue() {
+		if key.Kind() == base.InternalKeyKindSet || key.Kind() == base.InternalKeyKindSetWithDelete ||
+			!valuePrefix.IsInPlaceValue() {
 			// Values for SET, SETWITHDEL keys are not required to be in-place,
 			// and may not even be read by the compaction, so pass nil values.
 			// Block property collectors in such Pebble DB's must not look at
@@ -1229,9 +1241,10 @@ func (w *RawColumnWriter) rewriteSuffixes(
 		return errors.Wrap(err, "reading layout")
 	}
 	// Copy data blocks in parallel, rewriting suffixes as we go.
-	blocks, err := rewriteDataBlocksInParallel(r, sstBytes, wo, l.Data, from, to, concurrency, w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
-		return colblk.NewDataBlockRewriter(wo.KeySchema, w.comparer, wo.TableFormat.TieringColumnConfig())
-	})
+	blocks, err := rewriteDataBlocksInParallel(r, sstBytes, wo, l.Data, from, to, concurrency,
+		w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
+			return colblk.NewDataBlockRewriter(wo.KeySchema, w.comparer, wo.TableFormat.TieringColumnConfig())
+		})
 	if err != nil {
 		return errors.Wrap(err, "rewriting data blocks")
 	}

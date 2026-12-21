@@ -254,7 +254,8 @@ func (e *BlockEncoder) Finish() []byte {
 	e.buf[e.pageOffset] = 0x00 // Padding byte.
 	e.pageOffset++
 	if e.pageOffset != uint32(len(e.buf)) {
-		panic(errors.AssertionFailedf("expected pageOffset=%d to equal size=%d", errors.Safe(e.pageOffset), errors.Safe(len(e.buf))))
+		panic(errors.AssertionFailedf("expected pageOffset=%d to equal size=%d",
+			errors.Safe(e.pageOffset), errors.Safe(len(e.buf))))
 	}
 	return e.buf
 }
@@ -296,7 +297,8 @@ func DecodeColumn[V any](
 	}
 	v, endOffset := decodeFunc(d.data, d.pageStart(col), rows)
 	if nextColumnOff := d.pageStart(col + 1); endOffset != nextColumnOff {
-		panic(errors.AssertionFailedf("column %d decoded to offset %d; expected %d", errors.Safe(col), errors.Safe(endOffset), errors.Safe(nextColumnOff)))
+		panic(errors.AssertionFailedf("column %d decoded to offset %d; expected %d",
+			errors.Safe(col), errors.Safe(endOffset), errors.Safe(nextColumnOff)))
 	}
 	return v
 }
@@ -433,10 +435,12 @@ func (d *BlockDecoder) formatColumn(
 	// between the column's pageOffset and the next column's pageOffset.
 	switch v := endOff - f.Offset(); cmp.Compare[int](v, 0) {
 	case +1:
-		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too few bytes?", errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
+		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too few bytes?",
+			errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
 	case 0:
 	case -1:
-		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too many bytes?", errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
+		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too many bytes?",
+			errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
 	}
 }
 

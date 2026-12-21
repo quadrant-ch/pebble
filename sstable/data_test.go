@@ -118,7 +118,8 @@ func runBuildRawCmd(
 	}
 	defer func() { _ = provider.Close() }()
 
-	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
+	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.CreateOptions{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -141,7 +142,8 @@ func runBuildRawCmd(
 		return nil, nil, err
 	}
 
-	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.OpenOptions{})
+	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.OpenOptions{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -360,7 +362,8 @@ func runIterCmd(
 				fmt.Fprintf(&b, "|  data.isDataInvalidated()=%t\n", si.data.IsDataInvalidated())
 				fmt.Fprintf(&b, "|  hideObsoletePoints = %t\n", si.transforms.HideObsoletePoints)
 				fmt.Fprintf(&b, "|  dataBH = (Offset: %d, Length: %d)\n", si.dataBH.Offset, si.dataBH.Length)
-				fmt.Fprintf(&b, "|  (boundsCmp,positionedUsingLatestBounds) = (%d,%t)\n", si.boundsCmp, si.positionedUsingLatestBounds)
+				fmt.Fprintf(&b, "|  (boundsCmp,positionedUsingLatestBounds) = (%d,%t)\n",
+					si.boundsCmp, si.positionedUsingLatestBounds)
 				fmt.Fprintf(&b, "|  exhaustedBounds = %d\n", si.exhaustedBounds)
 			}
 
