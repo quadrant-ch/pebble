@@ -58,7 +58,7 @@ func SuggestedCachedReaders(readAmp int) int {
 // []cachedReaders. Recycling is done explicitly via a pool, rather than
 // retaining a recycled iterator's pool, because not all iterators need to
 // retrieve separated values.
-var cachedReaderPool sync.Pool = sync.Pool{
+var cachedReaderPool = sync.Pool{
 	New: func() any {
 		return &cachedReaderSet{}
 	},

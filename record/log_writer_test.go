@@ -810,7 +810,7 @@ func writeWALSyncRecords(t *testing.T, numRecords int, recordSizes []int) *syncF
 }
 
 func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
-	var largestOffset uint64 = 0
+	var largestOffset uint64
 	i := 0
 	bufBytes := (*buf).Bytes()
 	for i < len(bufBytes) {

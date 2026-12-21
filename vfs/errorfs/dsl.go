@@ -68,10 +68,10 @@ func (pm *pathMatch) Evaluate(op Op) bool {
 var (
 	// Reads is a predicate that returns true iff an operation is a read
 	// operation.
-	Reads Predicate = OpKindIn("Reads", ReadOps)
+	Reads = OpKindIn("Reads", ReadOps)
 	// Writes is a predicate that returns true iff an operation is a write
 	// operation.
-	Writes Predicate = OpKindIn("Writes", WriteOps)
+	Writes = OpKindIn("Writes", WriteOps)
 )
 
 // OpKindIn returns a predicate that evaluates to true if an operation's kind is

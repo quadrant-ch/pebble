@@ -397,7 +397,7 @@ func (r *Reader) NewRawRangeKeyIter(
 
 // noReadHandle is used when we don't want to pass a ReadHandle to one of the
 // read block methods.
-var noReadHandle objstorage.ReadHandle = nil
+var noReadHandle objstorage.ReadHandle
 
 var noInitBlockMetadataFn = func(*block.Metadata, []byte) error { return nil }
 

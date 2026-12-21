@@ -74,7 +74,7 @@ const (
 	TableFormatMinSupported = TableFormatPebblev1
 )
 
-var footerSizes [NumTableFormats]int = [NumTableFormats]int{
+var footerSizes = [NumTableFormats]int{
 	TableFormatLevelDB:   levelDBFooterLen,
 	TableFormatRocksDBv2: rocksDBFooterLen,
 	TableFormatPebblev1:  rocksDBFooterLen,

@@ -31,7 +31,7 @@ const (
 	dataTypesCount DataType = 5
 )
 
-var dataTypeName [dataTypesCount]string = [dataTypesCount]string{
+var dataTypeName = [dataTypesCount]string{
 	DataTypeInvalid:     "invalid",
 	DataTypeBool:        "bool",
 	DataTypeUint:        "uint",
