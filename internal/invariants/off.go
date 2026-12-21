@@ -64,7 +64,8 @@ func MaybeMangle(_ []byte) {}
 // Mangle mangles a byte slice in invariant builds.
 func Mangle(_ []byte) {}
 
-// BufMangler is a utility that can be used to test that the caller doesn't use.
+// BufMangler is a utility that can be used to test that the caller doesn't use
+// a buffer after it has become invalid.
 type BufMangler struct{}
 
 // MaybeMangleLater returns either the given buffer or a copy of it which will

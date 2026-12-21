@@ -99,6 +99,7 @@ func Mangle(b []byte) {
 }
 
 // BufMangler is a utility that can be used to test that the caller doesn't use
+// a buffer after it has become invalid.
 type BufMangler struct {
 	lastReturnedBuf []byte
 }

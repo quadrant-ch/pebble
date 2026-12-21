@@ -145,7 +145,7 @@ func (ni *NodeInfo) AddChildren(nodes ...Node) {
 		if n == nil {
 			continue
 		}
-		if val := reflect.ValueOf(n); val.Kind() == reflect.Ptr && val.IsNil() {
+		if val := reflect.ValueOf(n); val.Kind() == reflect.Pointer && val.IsNil() {
 			continue
 		}
 		ni.children = append(ni.children, n)
