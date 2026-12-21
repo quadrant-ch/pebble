@@ -367,10 +367,11 @@ func (d *dbT) initOptions(dir string) error {
 func (d *dbT) loadOptions(dir string) error {
 	ls, err := d.opts.FS.List(dir)
 	if err != nil || len(ls) == 0 {
-		// nolint:returnerrcheck
 		// We don't return the error here as we prefer to return the error from
 		// pebble.Open. Another way to put this is that a non-existent directory is
 		// not a failure in loading the options.
+		//
+		//nolint:returnerrcheck // pebble.Open reports the error.
 		return nil
 	}
 

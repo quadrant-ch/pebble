@@ -301,6 +301,8 @@ func (c *Handle) Get(
 //
 // While waiting, someone else may successfully read the value, which results
 // in a valid *Value being returned. This is a case where cacheHit=false.
+//
+//nolint:gocritic // tooManyResultsChecker: a result struct would change every caller on the read path.
 func (c *Handle) GetWithReadHandle(
 	ctx context.Context, fileNum base.DiskFileNum, offset uint64, level base.Level, category Category,
 ) (

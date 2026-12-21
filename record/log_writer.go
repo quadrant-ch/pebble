@@ -94,6 +94,7 @@ func (q *syncQueue) unpack(ptrs uint64) (head, tail uint32) {
 	return head, tail
 }
 
+//nolint:gocritic // ptrToRefParam: the pointer receives the sync error.
 func (q *syncQueue) push(wg *sync.WaitGroup, err *error) {
 	ptrs := q.headTail.Load()
 	head, tail := q.unpack(ptrs)
@@ -984,6 +985,8 @@ func (w *LogWriter) WriteRecord(p []byte) (int64, error) {
 // the wait group upon completion. Returns the offset just past the end of the
 // record.
 // External synchronisation provided by commitPipeline.mu.
+//
+//nolint:gocritic // ptrToRefParam: the pointer receives the sync error.
 func (w *LogWriter) SyncRecord(
 	p []byte, wg *sync.WaitGroup, err *error,
 ) (logSize int64, err2 error) {

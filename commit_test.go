@@ -56,6 +56,7 @@ func (e *testCommitEnv) apply(b *Batch, _ *memTable) error {
 	return nil
 }
 
+//nolint:gocritic // ptrToRefParam: commitEnv.write fixes the signature.
 func (e *testCommitEnv) write(_ *Batch, wg *sync.WaitGroup, _ *error) (*memTable, error) {
 	e.writeCount.Add(1)
 	if wg != nil {

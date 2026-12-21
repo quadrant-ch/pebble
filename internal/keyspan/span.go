@@ -425,6 +425,7 @@ func (s *Span) CopyFrom(other *Span) {
 
 // String returns a string representation of the span.
 func (s Span) String() string {
+	//nolint:gocritic // redundantSprint: the promoted String method would recurse.
 	return fmt.Sprint(prettySpan{Span: s, formatKey: base.DefaultFormatter})
 }
 

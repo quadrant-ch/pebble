@@ -5,9 +5,10 @@
 package manual
 
 // #include <stdlib.h>
-import "C"
+import "C" //nolint:gocritic // dupImport: cgo adds its own import of unsafe. A line above would be C code.
 import (
 	"math/rand/v2"
+	//nolint:gocritic // dupImport: cgo adds its own import of unsafe.
 	"unsafe"
 
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"

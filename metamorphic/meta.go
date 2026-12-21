@@ -619,6 +619,7 @@ func RunOnce(t TestingT, runDir string, seed uint64, historyPath string, rOpts .
 
 	if err != nil {
 		m.saveInMemoryData()
+		//nolint:gocritic // exitAfterDefer: the process ends, so the history file needs no close.
 		os.Exit(1)
 	}
 
@@ -724,6 +725,7 @@ func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ..
 %s/{%s,%s}
 %s
 `, rootDir, runDirs[0], runDirs[i], diff)
+		//nolint:gocritic // exitAfterDefer: the histories are kept for debugging.
 		os.Exit(1)
 	}
 }

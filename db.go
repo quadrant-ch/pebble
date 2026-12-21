@@ -901,6 +901,7 @@ func (d *DB) commitApply(b *Batch, mem *memTable) error {
 	return nil
 }
 
+//nolint:gocritic // ptrToRefParam: the pointer receives the sync error.
 func (d *DB) commitWrite(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*memTable, error) {
 	var size int64
 	repr := b.Repr()
@@ -2058,7 +2059,8 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 				d.mu.Unlock()
 				d.commit.mu.Lock()
 				d.mu.Lock()
-				defer d.commit.mu.Unlock() //nolint:deferloop
+				//nolint:deferloop,gocritic // deferInLoop: the function returns in this iteration.
+				defer d.commit.mu.Unlock()
 				if mem.flushable == d.mu.mem.mutable {
 					// Only flush if the active memtable is unchanged.
 					err = d.makeRoomForWrite(nil)
