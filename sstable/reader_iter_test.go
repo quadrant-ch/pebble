@@ -549,6 +549,7 @@ func performConcurrentOps(reader *Reader, keys [][]byte, numOps, goroutineID int
 
 		// Add small delay to increase chance of concurrent access.
 		if i%10 == 0 {
+			//nolint:forbidigo // The pause only varies the interleaving; no result depends on it.
 			time.Sleep(time.Microsecond)
 		}
 	}
