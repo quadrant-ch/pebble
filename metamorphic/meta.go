@@ -330,7 +330,7 @@ To reduce:  go test ./internal/metamorphic -tags invariants -run '%s$' --run-dir
 					optionsStrA := optionsToString(options[names[0]])
 					optionsStrB := optionsToString(options[names[i]])
 
-					fmt.Printf(`
+					fmt.Fprintf(os.Stderr, `
 ===== SEED =====
 %d
 ===== DIFF =====
@@ -721,7 +721,7 @@ func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ..
 
 	i, diff := CompareHistories(t, historyPaths)
 	if i != 0 {
-		fmt.Printf(`
+		fmt.Fprintf(os.Stderr, `
 ===== DIFF =====
 %s/{%s,%s}
 %s
