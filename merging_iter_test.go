@@ -730,6 +730,7 @@ func buildMergingIter(readers [][]*sstable.Reader, levelSlices []manifest.LevelS
 		newIters := func(
 			ctx context.Context, file *manifest.TableMetadata, opts *IterOptions, iio internalIterOpts, _ iterKinds,
 		) (iterSet, error) {
+			//nolint:contextcheck // The function under test takes no context.
 			iter, err := readers[levelIndex][file.TableNum].NewIter(
 				sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 			if err != nil {

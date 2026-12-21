@@ -121,6 +121,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 			if err != nil {
 				return iterSet{}, err
 			}
+			//nolint:contextcheck // The function under test takes no context.
 			iter, err := r.NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 			if err != nil {
 				return iterSet{}, err

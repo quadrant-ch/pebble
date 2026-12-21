@@ -620,6 +620,7 @@ func BenchmarkLevelIterSeekGE(b *testing.B) {
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
@@ -661,6 +662,7 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, opts *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(
 									sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
@@ -708,6 +710,7 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 	newIters := func(
 		_ context.Context, file *manifest.TableMetadata, opts *IterOptions, _ internalIterOpts, _ iterKinds,
 	) (iterSet, error) {
+		//nolint:contextcheck // The function under test takes no context.
 		iter, err := readers[file.TableNum].NewIter(
 			sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 		return iterSet{point: iter}, err
@@ -764,6 +767,7 @@ func BenchmarkLevelIterNext(b *testing.B) {
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(sstable.NoTransforms,
 									nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
@@ -800,6 +804,7 @@ func BenchmarkLevelIterPrev(b *testing.B) {
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(
 									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err

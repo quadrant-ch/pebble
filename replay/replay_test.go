@@ -55,6 +55,7 @@ func runReplayTest(t *testing.T, path string) {
 			return buf.String()
 		case "corpus":
 			for _, arg := range td.CmdArgs {
+				//nolint:contextcheck // The function under test takes no context.
 				t.Run("corpus/"+arg.String(), func(t *testing.T) {
 					collectCorpus(t, fs, arg.String())
 				})
@@ -117,9 +118,12 @@ func runReplayTest(t *testing.T, path string) {
 			return ""
 		case "scan-keys":
 			var buf bytes.Buffer
+			//nolint:contextcheck // The function under test takes no context.
 			it, _ := r.d.NewIter(nil)
 			defer func() { _ = it.Close() }()
+			//nolint:contextcheck // The function under test takes no context.
 			for valid := it.First(); valid; valid = it.Next() {
+				//nolint:contextcheck // The function under test takes no context.
 				fmt.Fprintf(&buf, "%s: %s\n", it.Key(), it.Value())
 			}
 			if err := it.Error(); err != nil {

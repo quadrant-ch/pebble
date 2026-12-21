@@ -1116,6 +1116,7 @@ func TestFileCacheRetryAfterFailure(t *testing.T) {
 	defer fct.cleanup()
 
 	t.Run("sstable", func(t *testing.T) {
+		//nolint:contextcheck // The function under test takes no context.
 		h, fs := fct.newTestHandle()
 
 		fs.setOpenError(true /* enabled */)
@@ -1136,6 +1137,7 @@ func TestFileCacheRetryAfterFailure(t *testing.T) {
 		fs.validateAndCloseHandle(t, h, nil)
 	})
 	t.Run("blob", func(t *testing.T) {
+		//nolint:contextcheck // The function under test takes no context.
 		h, fs := fct.newTestHandle()
 
 		fs.setOpenError(true /* enabled */)

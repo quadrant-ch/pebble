@@ -109,6 +109,7 @@ func TestScanStatistics(t *testing.T) {
 				return err.Error()
 			}
 			var err error
+			//nolint:contextcheck // The function under test takes no context.
 			d, err = Open("", getOpts())
 			require.NoError(t, err)
 			require.NoError(t, d.SetCreatorID(1))
@@ -147,11 +148,13 @@ func TestScanStatistics(t *testing.T) {
 			}
 			return fmt.Sprintf("wrote %d keys to batch %q\n", count, name)
 		case "compact":
+			//nolint:contextcheck // The function under test takes no context.
 			if err := runCompactCmd(t, td, d); err != nil {
 				return err.Error()
 			}
 			return runLSMCmd(td, d)
 		case "flush":
+			//nolint:contextcheck // The function under test takes no context.
 			err := d.Flush()
 			if err != nil {
 				return err.Error()

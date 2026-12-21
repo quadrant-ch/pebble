@@ -289,6 +289,7 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 	b.Logf("%d blocks, %d values", stats.BlockCount, stats.ValueCount)
 
 	b.Run("sequential", func(b *testing.B) {
+		//nolint:contextcheck // The function under test takes no context.
 		rp := makeMockReaderProvider(b, obj, cacheSize, handles)
 		defer rp.Close()
 		var fetcher ValueFetcher
@@ -305,6 +306,7 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 		b.StopTimer()
 	})
 	b.Run("random", func(b *testing.B) {
+		//nolint:contextcheck // The function under test takes no context.
 		rp := makeMockReaderProvider(b, obj, cacheSize, handles)
 		defer rp.Close()
 		indices := make([]int, b.N)

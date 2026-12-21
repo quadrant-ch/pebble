@@ -2098,6 +2098,7 @@ func TestTracing(t *testing.T) {
 			if db != nil {
 				require.NoError(t, db.Close())
 			}
+			//nolint:contextcheck // The function under test takes no context.
 			db = testutils.CheckErr(Open("", &Options{
 				FS:              vfs.NewMem(),
 				Comparer:        testkeys.Comparer,
@@ -2108,10 +2109,12 @@ func TestTracing(t *testing.T) {
 			b := db.NewBatch()
 			require.NoError(t, runBatchDefineCmd(td, b))
 			require.NoError(t, b.Commit(nil))
+			//nolint:contextcheck // The function under test takes no context.
 			require.NoError(t, db.Flush())
 			return ""
 
 		case "get":
+			//nolint:contextcheck // The function under test takes no context.
 			for key := range crstrings.LinesSeq(td.Input) {
 				v, closer, err := db.Get([]byte(key))
 				require.NoError(t, err)
@@ -2123,6 +2126,7 @@ func TestTracing(t *testing.T) {
 			iter, _ := db.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
+			//nolint:contextcheck // The function under test takes no context.
 			buf.WriteString(runIterCmd(td, iter, true))
 
 		case "snapshot-iter":
@@ -2131,6 +2135,7 @@ func TestTracing(t *testing.T) {
 			iter, _ := snap.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
+			//nolint:contextcheck // The function under test takes no context.
 			buf.WriteString(runIterCmd(td, iter, true))
 
 		case "indexed-batch-iter":
@@ -2139,6 +2144,7 @@ func TestTracing(t *testing.T) {
 			iter, _ := b.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
+			//nolint:contextcheck // The function under test takes no context.
 			buf.WriteString(runIterCmd(td, iter, true))
 
 		default:

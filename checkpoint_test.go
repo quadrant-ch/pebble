@@ -327,6 +327,7 @@ func TestCheckpointCompaction(t *testing.T) {
 	wg.Go(func() {
 		defer cancel()
 		for ctx.Err() == nil {
+			//nolint:contextcheck // The compaction must not fail when the writer cancels ctx.
 			if err := d.Compact(t.Context(), []byte("key"), []byte("key999999"), false); err != nil {
 				t.Error(err)
 				return

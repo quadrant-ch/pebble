@@ -319,6 +319,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 		case "define":
 			reset()
 			var err error
+			//nolint:contextcheck // The function under test takes no context.
 			db, err = runDBDefineCmd(td, &Options{
 				Comparer:           testkeys.Comparer,
 				FS:                 fs,
@@ -776,12 +777,14 @@ func TestIngestLocalErrors(t *testing.T) {
 
 		// First create a database.
 		opts := &Options{FS: fs}
+		//nolint:contextcheck // The function under test takes no context.
 		db, err := Open("test_db", opts)
 		require.NoError(t, err)
 		require.NoError(t, db.Close())
 
 		// Then open it in read-only mode.
 		opts.ReadOnly = true
+		//nolint:contextcheck // The function under test takes no context.
 		db, err = Open("test_db", opts)
 		require.NoError(t, err)
 		defer func() { require.NoError(t, db.Close()) }()
@@ -793,6 +796,7 @@ func TestIngestLocalErrors(t *testing.T) {
 	t.Run("InvalidExciseSpan", func(t *testing.T) {
 		fs := vfs.NewMem()
 		opts := &Options{FS: fs, Comparer: testkeys.Comparer}
+		//nolint:contextcheck // The function under test takes no context.
 		db, err := Open("", opts)
 		require.NoError(t, err)
 		defer func() { require.NoError(t, db.Close()) }()
