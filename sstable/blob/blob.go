@@ -31,7 +31,7 @@ var (
 // FileFormat identifies the format of a blob file.
 type FileFormat uint8
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (f FileFormat) String() string {
 	switch f {
 	case FileFormatV2:
@@ -131,7 +131,7 @@ type FileWriterStats struct {
 	MVCCGarbageBytes       uint64
 }
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (s FileWriterStats) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "{BlockCount: %d, ValueCount: %d, UncompressedValueBytes: %d (%s MVCCGarbage), FileLen: %d}",
@@ -540,7 +540,7 @@ func NewFileReader(
 	return fr, nil
 }
 
-// Close implements io.Closer, closing the underlying Readable.
+// Close implements [io.Closer], closing the underlying Readable.
 func (r *FileReader) Close() error {
 	return r.r.Close()
 }
@@ -623,6 +623,7 @@ func (r *FileReader) Layout() (string, error) {
 	return buf.String(), nil
 }
 
+// FileProperties holds the properties of a blob file.
 type FileProperties struct {
 	CompressionStats block.CompressionStats
 }
@@ -685,6 +686,7 @@ func (r *FileReader) ReadProperties(ctx context.Context) (FileProperties, error)
 	return p, nil
 }
 
+// FormatVersion returns the format of the blob file.
 func (r *FileReader) FormatVersion() FileFormat {
 	return r.footer.format
 }

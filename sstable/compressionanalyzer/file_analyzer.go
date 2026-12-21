@@ -28,6 +28,8 @@ type FileAnalyzer struct {
 	sstReadOpts sstable.ReaderOptions
 }
 
+// NewFileAnalyzer returns a FileAnalyzer that limits its read rate with the
+// given token bucket, if it is non-nil. It must be closed after use.
 func NewFileAnalyzer(
 	readLimiter *tokenbucket.TokenBucket, sstReadOpts sstable.ReaderOptions,
 ) *FileAnalyzer {
@@ -43,10 +45,12 @@ func NewFileAnalyzer(
 	}
 }
 
+// Buckets returns the results collected so far.
 func (fa *FileAnalyzer) Buckets() *Buckets {
 	return fa.blockAnalyzer.Buckets()
 }
 
+// Close releases the resources of the analyzer.
 func (fa *FileAnalyzer) Close() {
 	if fa.blockAnalyzer != nil {
 		fa.blockAnalyzer.Close()

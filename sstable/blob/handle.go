@@ -41,7 +41,7 @@ type Handle struct {
 	ValueID BlockValueID
 }
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (h Handle) String() string {
 	return redact.StringWithoutMarkers(h)
 }
@@ -90,7 +90,7 @@ func (h HandleSuffix) Encode(b []byte) int {
 	return n
 }
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (h InlineHandle) String() string {
 	return redact.StringWithoutMarkers(h)
 }

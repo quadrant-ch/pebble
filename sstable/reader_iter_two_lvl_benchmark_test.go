@@ -205,7 +205,8 @@ func setupBloomFilterData(b *testing.B) (*Reader, []string) {
 	return reader, keys
 }
 
-// BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit measures construction + SeekPrefixGE with bloom filter miss
+// BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit measures construction +
+// SeekPrefixGE with bloom filter miss.
 // How to: go test -bench=BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit -run=^$ -count=10 ./sstable.
 func BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit(b *testing.B) {
 	b.Run("rowblk", func(b *testing.B) {

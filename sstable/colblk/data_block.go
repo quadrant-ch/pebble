@@ -58,7 +58,7 @@ type KeySchema struct {
 // once when the block is read from disk. It is always 8-byte aligned.
 //
 // Portions of this buffer can be cast to the structures we need (through
-// unsafe.Pointer), but note that any pointers in these structures will be
+// [unsafe.Pointer]), but note that any pointers in these structures will be
 // invisible to the GC. Pointers to the block's data buffer are ok, since the
 // metadata and the data have the same lifetime (sharing the underlying
 // allocation).
@@ -582,6 +582,8 @@ type OptionalColumnConfig struct {
 	HasColumnAttribute bool
 }
 
+// SupportsTiering returns true if the block has the columns needed for tiering
+// metadata.
 func (c *OptionalColumnConfig) SupportsTiering() bool {
 	return c.HasColumnSpanID && c.HasColumnAttribute
 }
@@ -600,10 +602,10 @@ func WithTieringColumns() OptionalColumnConfig {
 	}
 }
 
-// The data block header is a 4-byte uint32 encoding the maximum length of a key
-// contained within the block. This is used by iterators to avoid the need to
-// grow key buffers while iterating over the block, ensuring that the key buffer
-// is always sufficiently large.
+// DataBlockCustomHeaderSize is the size of the data block header, a 4-byte
+// uint32 encoding the maximum length of a key contained within the block. This is
+// used by iterators to avoid the need to grow key buffers while iterating over
+// the block, ensuring that the key buffer is always sufficiently large.
 // This is serialized immediately after the KeySchema specific header.
 const DataBlockCustomHeaderSize = 4
 
@@ -1795,7 +1797,7 @@ func (i *DataBlockIter) NextWithSamePrefix() (kv *base.InternalKV, prefixExhaust
 // organized as a slice of 64-bit words. If a 64-bit word in the bitmap is zero
 // then all of the rows corresponding to the bits in that word have the same
 // prefix and we can skip ahead. If a row is non-zero a small bit of bit
-// shifting and masking combined with bits.TrailingZeros64 can identify the
+// shifting and masking combined with [bits.TrailingZeros64] can identify the
 // next bit that is set after the current row. The bitmap uses 1 bit/row (0.125
 // bytes/row). A 32KB block containing 1300 rows (25 bytes/row) would need a
 // bitmap of 21 64-bit words. Even in the worst case where every word is 0 this

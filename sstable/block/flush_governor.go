@@ -142,6 +142,7 @@ func (fg *FlushGovernor) ShouldFlush(sizeBefore int, sizeAfter int) bool {
 	return false
 }
 
+// String implements [fmt.Stringer].
 func (fg FlushGovernor) String() string {
 	return fmt.Sprintf("low watermark: %d\nhigh watermark: %d\ntargetBoundary: %v\n",
 		fg.lowWatermark, fg.highWatermark, fg.targetBoundary)

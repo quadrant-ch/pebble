@@ -1024,6 +1024,7 @@ func (w *RawColumnWriter) drainWriteQueue() {
 	}
 }
 
+// Close implements the RawWriter interface. It finishes writing the table.
 func (w *RawColumnWriter) Close() (err error) {
 	defer func() {
 		if w.valueBlock != nil {

@@ -42,6 +42,7 @@ type paddedCategoryStatsShard struct {
 	_ [shardPadding]byte
 }
 
+// String implements [fmt.Stringer].
 func (c Category) String() string {
 	return categories[c].name
 }

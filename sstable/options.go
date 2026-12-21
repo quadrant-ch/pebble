@@ -120,6 +120,7 @@ func (o ReaderOptions) ensureDefaults() ReaderOptions {
 var defaultKeySchema = colblk.DefaultKeySchema(base.DefaultComparer, 16)
 var defaultKeySchemas = MakeKeySchemas(&defaultKeySchema)
 
+// CompressionProfile contains the compression settings for each kind of block.
 type CompressionProfile = block.CompressionProfile
 
 // Exported CompressionProfile constants.

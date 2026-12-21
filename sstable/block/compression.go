@@ -84,10 +84,14 @@ func (p *CompressionProfile) UsesMinLZ() bool {
 }
 
 var (
-	NoCompression     = simpleCompressionProfile("NoCompression", compression.NoCompression)
+	// NoCompression does not compress any blocks.
+	NoCompression = simpleCompressionProfile("NoCompression", compression.NoCompression)
+	// SnappyCompression uses Snappy for all blocks.
 	SnappyCompression = simpleCompressionProfile("Snappy", compression.SnappySetting)
-	ZstdCompression   = simpleCompressionProfile("ZSTD", compression.ZstdLevel3)
-	MinLZCompression  = simpleCompressionProfile("MinLZ", compression.MinLZFastest)
+	// ZstdCompression uses Zstd level 3 for all blocks.
+	ZstdCompression = simpleCompressionProfile("ZSTD", compression.ZstdLevel3)
+	// MinLZCompression uses the fastest MinLZ level for all blocks.
+	MinLZCompression = simpleCompressionProfile("MinLZ", compression.MinLZFastest)
 
 	// DefaultCompression is a legacy profile that uses Snappy.
 	DefaultCompression = SnappyCompression
@@ -193,7 +197,7 @@ const (
 	MinLZCompressionIndicator  CompressionIndicator = 8
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i CompressionIndicator) String() string {
 	switch i {
 	case 0:
@@ -219,6 +223,8 @@ func (i CompressionIndicator) String() string {
 	}
 }
 
+// Algorithm returns the compression algorithm that corresponds to the
+// indicator.
 func (i CompressionIndicator) Algorithm() compression.Algorithm {
 	switch i {
 	case NoCompressionIndicator:
@@ -273,6 +279,7 @@ type CompressionCounters struct {
 	Decompressed ByLevel[ByKind[LogicalBytesDecompressed]]
 }
 
+// LoadCompressed returns the current counts of compressed bytes.
 func (c *CompressionCounters) LoadCompressed() ByLevel[ByKind[uint64]] {
 	return mapByLevel(&c.Compressed, func(k *ByKind[LogicalBytesCompressed]) ByKind[uint64] {
 		return mapByKind(k, func(v *LogicalBytesCompressed) uint64 {
@@ -281,6 +288,7 @@ func (c *CompressionCounters) LoadCompressed() ByLevel[ByKind[uint64]] {
 	})
 }
 
+// LoadDecompressed returns the current counts of decompressed bytes.
 func (c *CompressionCounters) LoadDecompressed() ByLevel[ByKind[uint64]] {
 	return mapByLevel(&c.Decompressed, func(k *ByKind[LogicalBytesDecompressed]) ByKind[uint64] {
 		return mapByKind(k, func(v *LogicalBytesDecompressed) uint64 {
@@ -308,6 +316,7 @@ type ByKind[T any] struct {
 	OtherBlocks T
 }
 
+// ForKind returns a pointer to the value for the given block kind.
 func (b *ByKind[T]) ForKind(kind Kind) *T {
 	switch kind {
 	case blockkind.SSTableValue, blockkind.BlobValue:
@@ -335,6 +344,7 @@ type ByLevel[T any] struct {
 	OtherLevels T
 }
 
+// ForLevel returns a pointer to the value for the given level.
 func (b *ByLevel[T]) ForLevel(level base.Level) *T {
 	if l, ok := level.Get(); ok {
 		switch l {

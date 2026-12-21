@@ -43,10 +43,12 @@ type PhysicalBlockLength struct {
 	lenWithTrailer int
 }
 
+// WithTrailer returns the length of the block, including the trailer.
 func (l PhysicalBlockLength) WithTrailer() int {
 	return l.lenWithTrailer
 }
 
+// WithoutTrailer returns the length of the block, excluding the trailer.
 func (l PhysicalBlockLength) WithoutTrailer() int {
 	return invariants.SafeSub(l.lenWithTrailer, TrailerLen)
 }
@@ -125,7 +127,9 @@ type PhysicalBlockMaker struct {
 type PhysicalBlockFlags int
 
 const (
-	NoFlags      PhysicalBlockFlags = 0
+	// NoFlags indicates the default behavior.
+	NoFlags PhysicalBlockFlags = 0
+	// DontCompress indicates that the block must not be compressed.
 	DontCompress PhysicalBlockFlags = 1 << (iota - 1)
 )
 

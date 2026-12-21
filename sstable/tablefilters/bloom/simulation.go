@@ -11,6 +11,9 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtersim"
 )
 
+// SimulateFPR runs simulations of bloom filters with the given bits per key and
+// number of probes. It returns the mean false positive rate, and a formatted
+// string that includes the standard deviation.
 func SimulateFPR(bitsPerKey int, numProbes int) (float64, string) {
 	const numRuns = 1000
 	const avgSize = 10_000

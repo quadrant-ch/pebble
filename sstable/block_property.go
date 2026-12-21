@@ -391,6 +391,8 @@ func encodeBlockInterval(i BlockInterval, buf []byte) []byte {
 	return append(buf, encoded[:n]...)
 }
 
+// DecodeBlockInterval decodes an interval encoded by a BlockIntervalCollector.
+// An empty buffer decodes to an empty interval.
 func DecodeBlockInterval(buf []byte) (BlockInterval, error) {
 	if len(buf) == 0 {
 		return BlockInterval{}, nil

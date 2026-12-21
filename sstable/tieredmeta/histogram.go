@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package tieredmeta tracks histograms of tiering attributes for sstables and
+// blob files.
 package tieredmeta
 
 import (

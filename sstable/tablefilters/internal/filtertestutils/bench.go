@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package filtertestutils provides tests and benchmarks shared by table filter
+// implementations.
 package filtertestutils
 
 import (
@@ -19,6 +21,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// BenchmarkWriter measures the performance of building filters, for various key
+// lengths and numbers of keys.
 func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {
 	for _, keyLen := range []int{6, 16, 128} {
 		for _, numKeys := range []int{10_000, 100_000, 1_000_000} {
@@ -41,6 +45,8 @@ func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {
 	}
 }
 
+// BenchmarkMayContain measures the performance of filter lookups, for various
+// key lengths and numbers of keys.
 func BenchmarkMayContain(
 	b *testing.B, policy base.TableFilterPolicy, decoder base.TableFilterDecoder,
 ) {

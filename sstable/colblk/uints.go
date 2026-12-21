@@ -68,7 +68,7 @@ func (e UintEncoding) IsValid() bool {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (e UintEncoding) String() string {
 	if e.Width() == 0 {
 		if e.IsDelta() {

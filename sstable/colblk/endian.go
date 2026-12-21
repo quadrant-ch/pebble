@@ -9,7 +9,7 @@ import (
 	"unsafe"
 )
 
-// ReverseBytes16 calls bits.ReverseBytes16 on each element of the input slice.
+// ReverseBytes16 calls [bits.ReverseBytes16] on each element of the input slice.
 func ReverseBytes16(s []uint16) {
 	if len(s) >= 4 {
 		// We convert the slice (up to the tail) to a slice of [4]uint16. This helps
@@ -28,7 +28,7 @@ func ReverseBytes16(s []uint16) {
 	}
 }
 
-// ReverseBytes32 calls bits.ReverseBytes32 on each element of the input slice.
+// ReverseBytes32 calls [bits.ReverseBytes32] on each element of the input slice.
 func ReverseBytes32(s []uint32) {
 	if len(s) >= 4 {
 		// We convert the slice (up to the tail) to a slice of [4]uint32. This helps
@@ -47,7 +47,7 @@ func ReverseBytes32(s []uint32) {
 	}
 }
 
-// ReverseBytes64 calls bits.ReverseBytes64 on each element of the input slice.
+// ReverseBytes64 calls [bits.ReverseBytes64] on each element of the input slice.
 func ReverseBytes64(s []uint64) {
 	if len(s) >= 4 {
 		// We convert the slice (up to the tail) to a slice of [4]uint64. This helps

@@ -124,11 +124,15 @@ func (b *RawBytes) ptr(offset uint32) unsafe.Pointer {
 	return unsafe.Add(b.data, offset)
 }
 
+// Slice returns the bytes between the given start and end offsets.
+//
 //gcassert:inline
 func (b *RawBytes) Slice(start, end uint32) []byte {
 	return unsafe.Slice((*byte)(b.ptr(start)), end-start)
 }
 
+// Offsets returns the start and end offsets of the i'th byte slice.
+//
 //gcassert:inline
 func (b *RawBytes) Offsets(i int) (start, end uint32) {
 	invariants.CheckBounds(i, b.slices)

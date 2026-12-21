@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package filtersim provides helpers for simulating the false positive rate of
+// table filters.
 package filtersim
 
 import (
@@ -16,6 +18,9 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
 )
 
+// SimulateFPR runs the experiment numRuns times, with sizes within 10% of
+// avgSize, and returns the mean and standard deviation of the false positive
+// rate.
 func SimulateFPR(
 	numRuns, avgSize int, runExperiment func(size int) (fpr float64),
 ) (mean, stddev float64) {

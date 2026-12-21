@@ -10,13 +10,22 @@ import "strings"
 type Attributes uint32
 
 const (
+	// AttributeValueBlocks indicates that the table has value blocks.
 	AttributeValueBlocks Attributes = 1 << iota
+	// AttributeRangeKeySets indicates that the table has range key sets.
 	AttributeRangeKeySets
+	// AttributeRangeKeyUnsets indicates that the table has range key unsets.
 	AttributeRangeKeyUnsets
+	// AttributeRangeKeyDels indicates that the table has range key deletes.
 	AttributeRangeKeyDels
+	// AttributeRangeDels indicates that the table has range deletions.
 	AttributeRangeDels
+	// AttributeTwoLevelIndex indicates that the table has a two-level index.
 	AttributeTwoLevelIndex
+	// AttributeBlobValues indicates that the table references values in blob
+	// files.
 	AttributeBlobValues
+	// AttributePointKeys indicates that the table has point keys.
 	AttributePointKeys
 )
 

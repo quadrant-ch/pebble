@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package block implements the physical layer of sstable and blob file blocks,
+// including handles, checksums, compression, caching and reads.
 package block
 
 import (
@@ -51,7 +53,7 @@ func (h Handle) EncodeVarints(dst []byte) int {
 	return n + m
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (h Handle) String() string {
 	return fmt.Sprintf("(%d, %d)", h.Offset, h.Length)
 }
@@ -115,7 +117,7 @@ const (
 	ChecksumTypeXXHash64 ChecksumType = 3
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t ChecksumType) String() string {
 	switch t {
 	case ChecksumTypeCRC32c:
@@ -138,6 +140,7 @@ type Checksummer struct {
 	blockTypeBuf [1]byte
 }
 
+// Init initializes the Checksummer with the given checksum type.
 func (c *Checksummer) Init(typ ChecksumType) {
 	c.Type = typ
 }

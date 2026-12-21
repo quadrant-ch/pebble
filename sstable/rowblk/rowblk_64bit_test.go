@@ -121,13 +121,13 @@ func TestExceedingMaximumRestartOffset(t *testing.T) {
 }
 
 // TestMultipleKVBlockRestartsOverflow tests that SeekGE() works when
-// iter.restarts is greater than math.MaxUint32 for multiple KVs. Test writes
+// iter.restarts is greater than [math.MaxUint32] for multiple KVs. Test writes
 // <2GiB to the block and then 4GiB causing iter.restarts to be an int >
-// math.MaxUint32. Reaching just shy of 2GiB before adding 4GiB allows the
+// [math.MaxUint32]. Reaching just shy of 2GiB before adding 4GiB allows the
 // final write to succeed without surpassing 2GiB limit. Then verify that
 // SeekGE() returns valid output without integer overflow.
 //
-// Although the block exceeds math.MaxUint32 bytes, no individual KV pair has an
+// Although the block exceeds [math.MaxUint32] bytes, no individual KV pair has an
 // offset that exceeds MaximumRestartOffset.
 func TestMultipleKVBlockRestartsOverflow(t *testing.T) {
 	if _, isCI := os.LookupEnv("CI"); isCI {

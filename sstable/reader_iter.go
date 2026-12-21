@@ -21,9 +21,10 @@ import (
 //
 // dataBlockIterator requires that the type be a pointer to its type parameter,
 // D, to allow sstable iterators embed the block iterator within its struct. See
-// this example from the Go generics proposal:
-// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+// the pointer method example in the Go type parameters proposal.
 type dataBlockIterator[D any] interface {
+	// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+
 	blockiter.Data
 	FirstWithMeta() (*base.InternalKV, base.KVMeta)
 	NextWithMeta() (*base.InternalKV, base.KVMeta)
@@ -37,9 +38,10 @@ type dataBlockIterator[D any] interface {
 //
 // indexBlockIterator requires that the type be a pointer to its type parameter,
 // I, to allow sstable iterators embed the block iterator within its struct. See
-// this example from the Go generics proposal:
-// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+// the pointer method example in the Go type parameters proposal.
 type indexBlockIterator[I any] interface {
+	// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+
 	blockiter.Index
 
 	*I // non-interface type constraint element.

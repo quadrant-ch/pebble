@@ -210,7 +210,7 @@ type Iter struct {
 // offsetInBlock represents an offset in a block
 //
 // While restart points are serialized as uint32's, it is possible for offsets to
-// be greater than math.MaxUint32 since they may point to an offset after the KVs.
+// be greater than [math.MaxUint32] since they may point to an offset after the KVs.
 //
 // Previously, offsets were represented as int32, which causes problems with
 // integer overflows while indexing into blocks (i.data) with large KVs in SeekGE()

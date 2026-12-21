@@ -125,8 +125,11 @@ func (c *Compressor) InputBytes() iter.Seq2[Kind, uint64] {
 	}
 }
 
+// Decompressor decompresses blocks that use a specific compression algorithm.
 type Decompressor = compression.Decompressor
 
+// GetDecompressor returns a decompressor for the given indicator. It must be
+// closed after use.
 func GetDecompressor(c CompressionIndicator) Decompressor {
 	return compression.GetDecompressor(c.Algorithm())
 }

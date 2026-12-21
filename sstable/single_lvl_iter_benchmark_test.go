@@ -122,7 +122,8 @@ func BenchmarkIteratorSeekGE(b *testing.B) {
 	}
 }
 
-// BenchmarkIteratorSeekPrefixGE_Hit measures first-access SeekPrefixGE() call performance with existing prefix
+// BenchmarkIteratorSeekPrefixGE_Hit measures first-access SeekPrefixGE() call
+// performance with existing prefix.
 // How to: go test -bench=BenchmarkIteratorSeekPrefixGE_Hit -run=^$ ./sstable.
 func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 	// Setup iterator options with bloom filter enabled.
@@ -155,7 +156,8 @@ func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 	}
 }
 
-// BenchmarkIteratorSeekPrefixGE_NoHit measures first-access SeekPrefixGE() call performance with non-existing prefix
+// BenchmarkIteratorSeekPrefixGE_NoHit measures first-access SeekPrefixGE() call
+// performance with non-existing prefix.
 // How to: go test -bench=BenchmarkIteratorSeekPrefixGE_NoHit -run=^$ ./sstable.
 func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 	var stats base.InternalIteratorStats

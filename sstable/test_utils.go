@@ -120,18 +120,24 @@ type ParsedKVOrSpan struct {
 	Meta                base.KVMeta
 }
 
+// IsKeySpan returns true if this is a key span.
 func (kv ParsedKVOrSpan) IsKeySpan() bool {
 	return kv.Span != nil
 }
 
+// HasBlobValue returns true if this is a key-value pair with a value in a blob
+// file.
 func (kv ParsedKVOrSpan) HasBlobValue() bool {
 	return kv.Span == nil && kv.Value == nil
 }
 
+// HasDualTierBlobValue returns true if this is a key-value pair with a value in
+// both a hot tier and a cold tier blob file.
 func (kv ParsedKVOrSpan) HasDualTierBlobValue() bool {
 	return kv.HasBlobValue() && kv.SecondaryBlobHandle.ValueLen != 0
 }
 
+// String implements [fmt.Stringer].
 func (kv ParsedKVOrSpan) String() string {
 	if kv.IsKeySpan() {
 		return fmt.Sprintf("Span: %s", kv.Span)
@@ -284,7 +290,7 @@ func ParseTestSST(w RawWriter, input string, bv *blobtest.Values) error {
 }
 
 // ParseWriterOptions modifies WriterOptions based on the given arguments. Each
-// argument is a string or a fmt.Stringer (like datadriven.TestData.CmdArg) with
+// argument is a string or a [fmt.Stringer] (like datadriven.TestData.CmdArg) with
 // format either "<key>" or "<key>=<value>".
 //
 // Note that the test can specify a table format. If a format is already

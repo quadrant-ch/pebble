@@ -121,6 +121,7 @@ func (i *IndexIter) Close() error {
 	return i.iter.Close()
 }
 
+// TreeStepsNode implements the treesteps.Node interface.
 func (i *IndexIter) TreeStepsNode() treesteps.NodeInfo {
 	return i.iter.TreeStepsNode()
 }

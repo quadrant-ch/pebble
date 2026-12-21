@@ -21,7 +21,7 @@ import (
 
 // Building a binary fuse filter requires non-trivial memory, about 24 bytes per
 // hash. We split into three regimes:
-//   - for small filters (<= maxSizeForPool), we reuse builder via a sync.Pool.
+//   - for small filters (<= maxSizeForPool), we reuse builder via a [sync.Pool].
 //   - for medium filters (<= maxSizeForReuse), we limit parallelism to GOMAXPROCS/4
 //     and reuse builders.
 //   - for larger filters (<= maxSize), we further limit parallelism (proportional to the ratio

@@ -56,9 +56,11 @@ const (
 //
 // Unfortunately, uses of the [data] and [index] fields must explicitly cast
 // &data/&index to the PD/PI type in order to access its interface methods. This
-// pattern is taken from the Go generics proposal:
-// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+// pattern is taken from the pointer method example in the Go type parameters
+// proposal.
 type singleLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlockIterator[D]] struct {
+	// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+
 	ctx context.Context
 	cmp Compare
 	// Global lower/upper bound for the iterator.

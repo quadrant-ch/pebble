@@ -140,6 +140,8 @@ func testKeysSuffixToInterval(suffix []byte) BlockInterval {
 	return BlockInterval{uint64(n), uint64(n) + 1}
 }
 
+// MaxTestKeysSuffixProperty finds the maximum testkeys suffix in a table from
+// its suffix block property.
 type MaxTestKeysSuffixProperty struct{}
 
 // Name is part of the MaxTestKeysSuffixProperty interface.

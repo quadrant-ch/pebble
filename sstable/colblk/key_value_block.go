@@ -116,14 +116,17 @@ func (r *KeyValueBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node
 	f.ToTreePrinter(n)
 }
 
+// BlockDecoder returns the underlying block decoder.
 func (r *KeyValueBlockDecoder) BlockDecoder() *BlockDecoder {
 	return &r.bd
 }
 
+// KeyAt returns the key at the given row.
 func (r *KeyValueBlockDecoder) KeyAt(i int) []byte {
 	return r.keys.At(i)
 }
 
+// ValueAt returns the value at the given row.
 func (r *KeyValueBlockDecoder) ValueAt(i int) []byte {
 	return r.values.At(i)
 }

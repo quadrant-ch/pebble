@@ -261,8 +261,9 @@ func TestBlockIterReverseDirections(t *testing.T) {
 // the same sequence of operations return the same result. To use correctly, pass
 // the iter call directly as an arg to check(), i.e.:
 //
-// c.check(expect.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))(got.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))
-// c.check(expect.Next())(got.Next())
+//	c.check(expect.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))(
+//		got.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))
+//	c.check(expect.Next())(got.Next())
 //
 // NB: the signature to check is not simply `check(eKey,eVal,gKey,gVal)` because
 // `check(expect.Next(),got.Next())` does not compile.

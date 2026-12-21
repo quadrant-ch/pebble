@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package compressionanalyzer analyzes how existing blocks compress under
+// different compression settings.
 package compressionanalyzer
 
 import (
@@ -25,6 +27,7 @@ type BlockAnalyzer struct {
 	buf2          []byte
 }
 
+// NewBlockAnalyzer returns a BlockAnalyzer. It must be closed after use.
 func NewBlockAnalyzer() *BlockAnalyzer {
 	a := &BlockAnalyzer{}
 	for i, p := range Profiles {
@@ -48,6 +51,7 @@ func (a *BlockAnalyzer) ResetCompressors() {
 	}
 }
 
+// Close releases the analyzer's compressors and decompressors.
 func (a *BlockAnalyzer) Close() {
 	for _, c := range a.compressors {
 		c.Close()
@@ -72,6 +76,7 @@ func (a *BlockAnalyzer) Block(kind block.Kind, block []byte) {
 	}
 }
 
+// Buckets returns the results collected so far.
 func (a *BlockAnalyzer) Buckets() *Buckets {
 	return &a.b
 }

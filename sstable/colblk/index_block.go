@@ -393,6 +393,7 @@ func (i *IndexIter) Close() error {
 	return nil
 }
 
+// TreeStepsNode implements the treesteps.Node interface.
 func (i *IndexIter) TreeStepsNode() treesteps.NodeInfo {
 	ni := treesteps.NodeInfof(i, "colblk.IndexIter")
 	if i.Valid() {

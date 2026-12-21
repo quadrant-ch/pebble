@@ -40,18 +40,22 @@ func (t *Transforms) NoTransforms() bool {
 		t.SyntheticPrefixAndSuffix.IsUnset()
 }
 
+// HasSyntheticPrefix returns true if the transforms include a synthetic prefix.
 func (t *Transforms) HasSyntheticPrefix() bool {
 	return t.SyntheticPrefixAndSuffix.HasPrefix()
 }
 
+// SyntheticPrefix returns the synthetic prefix, or nil if there is none.
 func (t *Transforms) SyntheticPrefix() []byte {
 	return t.SyntheticPrefixAndSuffix.Prefix()
 }
 
+// HasSyntheticSuffix returns true if the transforms include a synthetic suffix.
 func (t *Transforms) HasSyntheticSuffix() bool {
 	return t.SyntheticPrefixAndSuffix.HasSuffix()
 }
 
+// SyntheticSuffix returns the synthetic suffix, or nil if there is none.
 func (t *Transforms) SyntheticSuffix() []byte {
 	return t.SyntheticPrefixAndSuffix.Suffix()
 }
@@ -69,18 +73,22 @@ func (t *FragmentTransforms) NoTransforms() bool {
 	return t.SyntheticSeqNum == 0 && t.SyntheticPrefixAndSuffix.IsUnset()
 }
 
+// HasSyntheticPrefix returns true if the transforms include a synthetic prefix.
 func (t *FragmentTransforms) HasSyntheticPrefix() bool {
 	return t.SyntheticPrefixAndSuffix.HasPrefix()
 }
 
+// SyntheticPrefix returns the synthetic prefix, or nil if there is none.
 func (t *FragmentTransforms) SyntheticPrefix() []byte {
 	return t.SyntheticPrefixAndSuffix.Prefix()
 }
 
+// HasSyntheticSuffix returns true if the transforms include a synthetic suffix.
 func (t *FragmentTransforms) HasSyntheticSuffix() bool {
 	return t.SyntheticPrefixAndSuffix.HasSuffix()
 }
 
+// SyntheticSuffix returns the synthetic suffix, or nil if there is none.
 func (t *FragmentTransforms) SyntheticSuffix() []byte {
 	return t.SyntheticPrefixAndSuffix.Suffix()
 }

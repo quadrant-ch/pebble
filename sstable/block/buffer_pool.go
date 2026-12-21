@@ -58,6 +58,8 @@ func (b Value) MakeHandle() BufferHandle {
 	return BufferHandle{cv: b.v}
 }
 
+// SetInCacheForTesting sets the block in the cache at the given file number and
+// offset, and releases the Value's reference to it.
 func (b *Value) SetInCacheForTesting(h *cache.Handle, fileNum base.DiskFileNum, offset uint64) {
 	if b.buf.Valid() {
 		panic(errors.AssertionFailedf("block value must be backed by a cache.Value"))
@@ -152,11 +154,17 @@ type BufferPool struct {
 type ReasonForBufferPool int8
 
 const (
+	// ForCompaction indicates use by a compaction.
 	ForCompaction ReasonForBufferPool = iota
+	// ForBlobFileRewrite indicates use by a blob file rewrite.
 	ForBlobFileRewrite
+	// ForSSTableMetadata indicates use for reading sstable metadata blocks.
 	ForSSTableMetadata
+	// ForBlobFileMetadata indicates use for reading blob file metadata blocks.
 	ForBlobFileMetadata
+	// ForExternalIter indicates use by an external iterator.
 	ForExternalIter
+	// ForLevelChecking indicates use by the level checker.
 	ForLevelChecking
 )
 

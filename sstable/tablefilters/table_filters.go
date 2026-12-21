@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package tablefilters provides lookup of table filter policies by name.
 package tablefilters
 
 import (

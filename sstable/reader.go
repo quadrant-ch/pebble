@@ -71,6 +71,8 @@ type Reader struct {
 	UserProperties map[string]string
 }
 
+// ReadEnv holds the state that is specific to one use of a Reader, such as the
+// virtual table parameters and the block read environment.
 type ReadEnv struct {
 	Virtual *virtual.VirtualReaderParams
 	// IsSharedIngested is true if this is a shared table that was ingested. Can
@@ -81,6 +83,7 @@ type ReadEnv struct {
 	InternalBounds *base.InternalKeyBounds
 }
 
+// NoReadEnv is the empty ReadEnv.
 var NoReadEnv = ReadEnv{}
 
 // Close the reader and the underlying objstorage.Readable.
@@ -489,6 +492,8 @@ func (r *Reader) readValueBlock(
 	return r.blockReader.Read(ctx, env, readHandle, bh, blockkind.SSTableValue, noInitBlockMetadataFn)
 }
 
+// ReadBlobRefIndexBlock reads the blob reference index block. The caller must
+// release the returned handle.
 func (r *Reader) ReadBlobRefIndexBlock(
 	ctx context.Context, env block.ReadEnv,
 ) (block.BufferHandle, error) {

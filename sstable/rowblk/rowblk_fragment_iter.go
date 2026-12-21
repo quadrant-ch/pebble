@@ -405,7 +405,7 @@ func (i *fragmentIter) SeekLT(k []byte) (*keyspan.Span, error) {
 	return i.gatherBackward(i.blockIter.SeekLT(k, base.SeekLTFlagsNone))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *fragmentIter) String() string {
 	return "fragment-block-iter"
 }

@@ -22,7 +22,7 @@
 // Options pointer is valid and means to use the default values.
 //
 // One such option is to define the 'less than' ordering for keys. The default
-// Comparer uses the natural ordering consistent with bytes.Compare. The same
+// Comparer uses the natural ordering consistent with [bytes.Compare]. The same
 // ordering should be used for reading and writing a table.
 //
 // To return the value for a key:

@@ -21,9 +21,13 @@ import (
 type BlockSize uint8
 
 const (
+	// Small is for blocks smaller than 24KB.
 	Small BlockSize = iota
+	// Medium is for blocks between 24KB and 48KB.
 	Medium
+	// Large is for blocks between 48KB and 128KB.
 	Large
+	// Huge is for blocks of at least 128KB.
 	Huge
 	numBlockSizes
 )
@@ -35,6 +39,7 @@ var blockSizeCutoffKB = [...]int{
 	Huge:   128, // >128KB.
 }
 
+// String implements [fmt.Stringer].
 func (bs BlockSize) String() string {
 	switch bs {
 	case 0:
@@ -46,6 +51,8 @@ func (bs BlockSize) String() string {
 	}
 }
 
+// MakeBlockSize returns the BlockSize range that contains the given size in
+// bytes.
 func MakeBlockSize(size int) BlockSize {
 	for i := BlockSize(1); i < numBlockSizes; i++ {
 		if size < blockSizeCutoffKB[i]*1024 {
@@ -60,9 +67,16 @@ func MakeBlockSize(size int) BlockSize {
 type Compressibility uint8
 
 const (
+	// Incompressible is for blocks with a compression ratio below 1.1.
 	Incompressible Compressibility = iota
+	// MarginallyCompressible is for blocks with a compression ratio between 1.1
+	// and 1.5.
 	MarginallyCompressible
+	// ModeratelyCompressible is for blocks with a compression ratio between 1.5
+	// and 2.5.
 	ModeratelyCompressible
+	// HighlyCompressible is for blocks with a compression ratio of at least
+	// 2.5.
 	HighlyCompressible
 	numCompressibility
 )
@@ -76,6 +90,8 @@ var compressibilityCutoffs = [...]float64{
 	HighlyCompressible:     2.5, // compressed to <40%.
 }
 
+// MakeCompressibility returns the Compressibility for a block with the given
+// uncompressed and compressed sizes.
 func MakeCompressibility(uncompressedSize, compressedSize int) Compressibility {
 	ratio := float64(uncompressedSize) / float64(compressedSize)
 	for i := Compressibility(1); i < numCompressibility; i++ {
@@ -86,6 +102,7 @@ func MakeCompressibility(uncompressedSize, compressedSize int) Compressibility {
 	return numCompressibility - 1
 }
 
+// String implements [fmt.Stringer].
 func (c Compressibility) String() string {
 	switch c {
 	case 0:
@@ -97,6 +114,7 @@ func (c Compressibility) String() string {
 	}
 }
 
+// Profiles lists the compression profiles that are analyzed.
 var Profiles = [...]*block.CompressionProfile{
 	{
 		Name:                "Snappy",
@@ -170,6 +188,8 @@ type PerProfile struct {
 	DecompressionTime metricsutil.WeightedWelford
 }
 
+// String returns a table of the results, omitting buckets with fewer than
+// minSamples samples.
 func (b *Buckets) String(minSamples int) string {
 	var buf strings.Builder
 	tw := tabwriter.NewWriter(&buf, 2, 1, 2, ' ', 0)
@@ -229,6 +249,8 @@ func stdDevStr(mean, stddev float64) string {
 	return fmt.Sprintf("± %d%%", percent)
 }
 
+// ToCSV returns the results in CSV format, omitting buckets with fewer than
+// minSamples samples.
 func (b *Buckets) ToCSV(minSamples int) string {
 	var buf strings.Builder
 	fmt.Fprintf(&buf, "Kind,Size Range,Test CR,Samples,Size,Size±")

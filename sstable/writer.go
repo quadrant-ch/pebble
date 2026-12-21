@@ -490,6 +490,7 @@ type LoggingRawWriter struct {
 	RawWriter
 }
 
+// Add implements the RawWriter interface.
 func (w *LoggingRawWriter) Add(
 	key base.InternalKey, value []byte, forceObsolete bool, meta base.KVMeta,
 ) error {
@@ -497,6 +498,7 @@ func (w *LoggingRawWriter) Add(
 	return w.RawWriter.Add(key, value, forceObsolete, meta)
 }
 
+// AddWithBlobHandle implements the RawWriter interface.
 func (w *LoggingRawWriter) AddWithBlobHandle(
 	key base.InternalKey,
 	h blob.InlineHandle,

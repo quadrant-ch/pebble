@@ -169,7 +169,7 @@ type Header struct {
 	Rows uint32
 }
 
-// String implements the fmt.Stringer interface, returning a human-readable
+// String implements the [fmt.Stringer] interface, returning a human-readable
 // representation of the block header.
 func (h Header) String() string {
 	return fmt.Sprintf("Version=%v; Columns=%d; Rows=%d", h.Version, h.Columns, h.Rows)

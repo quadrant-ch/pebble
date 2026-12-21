@@ -114,7 +114,8 @@ func (l *Layout) orderedBlocks() []NamedBlockHandle {
 
 // Describe returns a description of the layout. If the verbose parameter is
 // true, details of the structure of each block are returned as well.
-// If verbose is true and fmtKV is non-nil, the output includes the KVs (as formatted by this function).
+// If verbose is true and fmtKV is non-nil, the output includes the KVs (as
+// formatted by this function).
 func (l *Layout) Describe(
 	verbose bool, r *Reader, fmtKV func(key *base.InternalKey, value []byte) string,
 ) string {
@@ -1026,7 +1027,7 @@ func (w *layoutWriter) writePhysicalBlock(blk block.OwnedPhysicalBlock) (block.H
 	return bh, nil
 }
 
-// Write implements io.Writer (with the caveat that it can mangle the block
+// Write implements [io.Writer] (with the caveat that it can mangle the block
 // data). This is analogous to writePrecompressedBlock for blocks that already
 // incorporate the trailer, and don't need the callee to return a BlockHandle.
 func (w *layoutWriter) Write(blockWithTrailer []byte) (n int, err error) {

@@ -1,15 +1,17 @@
+// Package virtual contains the parameters for reading virtual sstables.
 package virtual
 
 import "github.com/quadrant-ch/pebble/v2/internal/base"
 
-// VirtualReaderParams are the parameters necessary for a reader to read virtual sstables.
+// VirtualReaderParams are the parameters necessary for a reader to read virtual
+// sstables.
 type VirtualReaderParams struct {
 	Lower   base.InternalKey
 	Upper   base.InternalKey
 	FileNum base.FileNum
 }
 
-// Constrain bounds will narrow the start, end bounds if they do not fit within
+// ConstrainBounds will narrow the start, end bounds if they do not fit within
 // the virtual sstable. The function will return if the new end key is
 // inclusive.
 func (v *VirtualReaderParams) ConstrainBounds(

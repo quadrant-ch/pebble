@@ -35,6 +35,8 @@ type CompressionStats struct {
 	others map[compression.Setting]CompressionStatsForSetting
 }
 
+// CompressionStatsForSetting holds the compressed and uncompressed bytes for a
+// compression setting.
 type CompressionStatsForSetting struct {
 	CompressedBytes   uint64
 	UncompressedBytes uint64
@@ -49,15 +51,18 @@ func (cs CompressionStatsForSetting) CompressionRatio() float64 {
 	return float64(cs.UncompressedBytes) / float64(cs.CompressedBytes)
 }
 
+// Add adds the bytes in other to cs.
 func (cs *CompressionStatsForSetting) Add(other CompressionStatsForSetting) {
 	cs.CompressedBytes += other.CompressedBytes
 	cs.UncompressedBytes += other.UncompressedBytes
 }
 
+// IsEmpty returns true if no blocks have been recorded.
 func (c *CompressionStats) IsEmpty() bool {
 	return c.noCompressionBytes == 0 && c.fastest.CompressedBytes == 0 && len(c.others) == 0
 }
 
+// Reset clears the stats.
 func (c *CompressionStats) Reset() {
 	c.noCompressionBytes = 0
 	c.fastest = CompressionStatsForSetting{}
