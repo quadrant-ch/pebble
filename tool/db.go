@@ -415,8 +415,7 @@ func (d *dbT) loadOptions(dir string) error {
 		if !ok {
 			continue
 		}
-		switch ft {
-		case base.FileTypeOptions:
+		if ft == base.FileTypeOptions {
 			err := func() error {
 				f, err := d.opts.FS.Open(d.opts.FS.PathJoin(dir, filename))
 				if err != nil {

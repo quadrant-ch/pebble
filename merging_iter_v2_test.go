@@ -173,8 +173,7 @@ func TestMergingIterV2(t *testing.T) {
 		case "define":
 			snapshot = base.SeqNumMax
 			for _, arg := range d.CmdArgs {
-				switch arg.Key {
-				case "snapshot":
+				if arg.Key == "snapshot" {
 					snapshot = base.ParseSeqNum(arg.Vals[0])
 				}
 			}

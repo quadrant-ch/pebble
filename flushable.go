@@ -150,8 +150,7 @@ type flushableEntry struct {
 }
 
 func (e *flushableEntry) readerRef() {
-	switch v := e.readerRefs.Add(1); {
-	case v <= 1:
+	if v := e.readerRefs.Add(1); v <= 1 {
 		panic(errors.AssertionFailedf("pebble: inconsistent reference count: %d", errors.Safe(v)))
 	}
 }

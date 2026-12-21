@@ -2199,8 +2199,7 @@ func TestIngestTargetLevel(t *testing.T) {
 			var buf bytes.Buffer
 			suggestSplit := false
 			for _, cmd := range td.CmdArgs {
-				switch cmd.Key {
-				case "suggest-split":
+				if cmd.Key == "suggest-split" {
 					suggestSplit = true
 				}
 			}

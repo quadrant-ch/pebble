@@ -470,8 +470,7 @@ func TestL0Sublevels(t *testing.T) {
 		case "update-state-for-compaction":
 			var fileNums []base.FileNum
 			for _, arg := range td.CmdArgs {
-				switch arg.Key {
-				case "files":
+				if arg.Key == "files" {
 					for _, val := range arg.Vals {
 						fileNum, err := strconv.ParseUint(val, 10, 64)
 						if err != nil {

@@ -86,8 +86,7 @@ func TestRewriter(t *testing.T) {
 func formatWriterMetadata(td *datadriven.TestData, m *WriterMetadata) string {
 	var requestedProps []string
 	for _, cmdArg := range td.CmdArgs {
-		switch cmdArg.Key {
-		case "props":
+		if cmdArg.Key == "props" {
 			requestedProps = cmdArg.Vals
 		}
 	}

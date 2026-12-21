@@ -449,8 +449,7 @@ func (f *findT) searchTables(stdout io.Writer, searchKey []byte, refs []findRef)
 				defer func() { _, _ = fmt.Fprintf(stdout, "\n") }()
 			}
 			defer func() {
-				switch {
-				case err != nil:
+				if err != nil {
 					if f.verbose {
 						_, _ = fmt.Fprintf(stdout, ": %v", err)
 					} else {

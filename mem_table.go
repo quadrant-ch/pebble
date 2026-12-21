@@ -178,8 +178,7 @@ func (m *memTable) init(opts memTableOptions) {
 }
 
 func (m *memTable) writerRef() {
-	switch v := m.writerRefs.Add(1); {
-	case v <= 1:
+	if v := m.writerRefs.Add(1); v <= 1 {
 		panic(errors.AssertionFailedf("pebble: inconsistent reference count: %d", errors.Safe(v)))
 	}
 }

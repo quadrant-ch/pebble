@@ -706,8 +706,7 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 		if !ok {
 			continue
 		}
-		switch ft {
-		case base.FileTypeOptions:
+		if ft == base.FileTypeOptions {
 			// If this file has a higher number than the last options file
 			// processed, reset version. This is because rocksdb often
 			// writes multiple options files without deleting previous ones.
@@ -730,8 +729,7 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 			}
 			err = parseOptions(string(data), parseOptionsFuncs{
 				visitKeyValue: func(_, _ int, section, key, value string) error {
-					switch section {
-					case "Version":
+					if section == "Version" {
 						switch key {
 						case "pebble_version":
 							version = value

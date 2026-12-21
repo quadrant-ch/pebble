@@ -38,8 +38,7 @@ func TestIterHistories(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.Walk(t, "testdata/iter_histories", func(t *testing.T, path string) {
 		filename := filepath.Base(path)
-		switch {
-		case invariants.Enabled && strings.Contains(filename, "no_invariants"):
+		if invariants.Enabled && strings.Contains(filename, "no_invariants") {
 			t.Skip("disabled when run with -tags invariants due to nondeterminism")
 		}
 

@@ -1565,8 +1565,7 @@ func TestGetVersion(t *testing.T) {
 		if !ok {
 			continue
 		}
-		switch ft {
-		case base.FileTypeOptions:
+		if ft == base.FileTypeOptions {
 			if fn > highestOptionsNum {
 				highestOptionsNum = fn
 			}

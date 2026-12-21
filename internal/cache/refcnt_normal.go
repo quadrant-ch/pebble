@@ -30,8 +30,7 @@ func (v *refcnt) refs() int32 {
 }
 
 func (v *refcnt) acquire() {
-	switch v := v.val.Add(1); {
-	case v <= 1:
+	if v := v.val.Add(1); v <= 1 {
 		panic(redact.Safe(fmt.Sprintf("pebble: inconsistent reference count: %d", v)))
 	}
 }

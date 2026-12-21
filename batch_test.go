@@ -1068,8 +1068,7 @@ func TestBatchGet(t *testing.T) {
 						return err.Error()
 					}
 
-					switch c.method {
-					case "apply":
+					if c.method == "apply" {
 						tmp := d.NewIndexedBatch()
 						require.NoError(t, tmp.Apply(b, nil))
 						b = tmp
@@ -1126,8 +1125,7 @@ func TestBatchIter(t *testing.T) {
 							require.NoError(t, b.Set(kv.K.UserKey, kv.InPlaceValue(), nil))
 						}
 
-						switch method {
-						case "apply":
+						if method == "apply" {
 							tmp := newIndexedBatch(nil, DefaultComparer)
 							require.NoError(t, tmp.Apply(b, nil))
 							b = tmp

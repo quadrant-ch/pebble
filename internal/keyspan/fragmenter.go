@@ -141,8 +141,7 @@ func (f *Fragmenter) Add(s Span) {
 		panic(errors.AssertionFailedf("pebble: span keys unexpectedly not in trailer descending order"))
 	}
 	if f.flushedKey != nil {
-		switch c := f.Cmp(s.Start, f.flushedKey); {
-		case c < 0:
+		if c := f.Cmp(s.Start, f.flushedKey); c < 0 {
 			panic(errors.AssertionFailedf("pebble: start key (%s) < flushed key (%s)",
 				f.Format(s.Start), f.Format(f.flushedKey)))
 		}

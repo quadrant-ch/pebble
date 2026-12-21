@@ -398,8 +398,7 @@ func TestReadSampling(t *testing.T) {
 				if len(arg.Vals) != 2 {
 					return fmt.Sprintf("%s: %s=<value>", td.Cmd, arg.Key)
 				}
-				switch arg.Key {
-				case "allowed-seeks":
+				if arg.Key == "allowed-seeks" {
 					var err error
 					tableNum, err = strconv.ParseInt(arg.Vals[0], 10, 64)
 					if err != nil {
