@@ -703,8 +703,9 @@ func (v *Version) HasOverlap(level int, bounds base.UserKeyBounds) bool {
 // pair for each L0 sublevel (from top to bottom) and each level below L0.
 func (v *Version) AllLevelsAndSublevels() iter.Seq2[Layer, LevelSlice] {
 	return func(yield func(Layer, LevelSlice) bool) {
-		for sublevel, files := range slices.Backward(v.L0SublevelFiles) {
-			if !yield(L0Sublevel(sublevel), files) {
+		//nolint:modernize // Yielding inside slices.Backward would add a heap allocation per call.
+		for sublevel := len(v.L0SublevelFiles) - 1; sublevel >= 0; sublevel-- {
+			if !yield(L0Sublevel(sublevel), v.L0SublevelFiles[sublevel]) {
 				return
 			}
 		}
