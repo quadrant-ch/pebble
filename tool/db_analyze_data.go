@@ -57,6 +57,7 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 	} else {
 		dbStorage = newVFSStorage(d.opts.FS, dir)
 	}
+	//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	if isTTY {
 		stdout.Printf("Listing files and sizes...\n")
@@ -188,7 +189,11 @@ func (d *dbT) analyzeSSTable(
 
 func analyzeSaveCSVFile(a *compressionanalyzer.FileAnalyzer, path string) error {
 	csv := a.Buckets().ToCSV(minSamples)
-	return os.WriteFile(path, []byte(csv), 0o666)
+	//nolint:gosec // G306: like any command output file, the report gets the permissions the user's umask allows.
+	if err := os.WriteFile(path, []byte(csv), 0o666); err != nil {
+		return errors.Wrap(err, "writing compression report")
+	}
+	return nil
 }
 
 type vfsStorage struct {

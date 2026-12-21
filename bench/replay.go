@@ -113,6 +113,7 @@ func (c *ReplayConfig) RunReplay(stdout io.Writer, verbose bool, workloadPath st
 			return err
 		}
 		execArgs := append(append([]string{executable, "bench", "replay"}, c.args()...), workloadPath)
+		//nolint:gosec // G204: the program re-runs itself with its own arguments.
 		_ = syscall.Exec(executable, execArgs, os.Environ())
 	}
 	return nil

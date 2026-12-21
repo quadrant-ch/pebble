@@ -223,16 +223,16 @@ func TestBlockPropertiesParse(t *testing.T) {
 	ops := g.generate(numOps)
 	opsPath := filepath.Join(metaDir, "ops")
 	formattedOps := formatOps(km.kf, ops)
-	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o644))
+	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o600))
 
 	runDir := filepath.Join(metaDir, "run")
-	require.NoError(t, os.MkdirAll(runDir, os.ModePerm))
+	require.NoError(t, os.MkdirAll(runDir, 0o750))
 	optionsPath := filepath.Join(runDir, "OPTIONS")
 	opts := defaultTestOptions(TestkeysKeyFormat)
 	opts.Opts.EnsureDefaults()
 	opts.Opts.Cleaner = pebble.ArchiveCleaner{}
 	optionsStr := optionsToString(opts)
-	require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o644))
+	require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o600))
 
 	RunOnce(t, runDir, fixedSeed, filepath.Join(runDir, "history"), TestkeysKeyFormat, KeepData{})
 	var foundTableBlockProperty bool

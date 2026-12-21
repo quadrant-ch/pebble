@@ -158,11 +158,11 @@ func buildRunAndCompareOpts(rOpts []RunOption) runAndCompareOptions {
 // to hold test data.
 func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	runOpts := buildRunAndCompareOpts(rOpts)
-	require.NoError(t, os.MkdirAll(rootDir, 0o755))
+	require.NoError(t, os.MkdirAll(rootDir, 0o750))
 	//nolint:usetesting // The directory of a failed run must outlive the test.
 	metaDir, err := os.MkdirTemp(rootDir, time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
-	require.NoError(t, os.MkdirAll(metaDir, 0o755))
+	require.NoError(t, os.MkdirAll(metaDir, 0o750))
 	defer func() {
 		if !t.Failed() && !runOpts.keep {
 			_ = os.RemoveAll(metaDir)
@@ -206,7 +206,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	ops := g.generate(opCount)
 	opsPath := filepath.Join(metaDir, "ops")
 	formattedOps := formatOps(km.kf, ops)
-	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o644))
+	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o600))
 
 	// runOptions performs a particular test run with the specified options. The
 	// options are written to <run-dir>/OPTIONS and a child process is created to
@@ -219,11 +219,11 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 			fn(opts)
 		}
 		runDir := filepath.Join(metaDir, path.Base(t.Name()))
-		require.NoError(t, os.MkdirAll(runDir, 0o755))
+		require.NoError(t, os.MkdirAll(runDir, 0o750))
 
 		optionsPath := filepath.Join(runDir, "OPTIONS")
 		optionsStr := optionsToString(opts)
-		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o644))
+		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o600))
 
 		args := []string{
 			"-keep=" + strconv.FormatBool(runOpts.keep),
@@ -246,6 +246,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 		if runOpts.innerBinary != "" {
 			binary = runOpts.innerBinary
 		}
+		//nolint:gosec // G204,G702: the harness re-runs its own test binary, or the one the developer names.
 		cmd := exec.CommandContext(t.Context(), binary, args...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {

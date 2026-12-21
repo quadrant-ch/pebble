@@ -789,6 +789,7 @@ This command will remove all keys in this range!`
 	// Write a temporary sst that only has excise tombstones. We write it inside
 	// the database directory so that the command works against any FS.
 	// TODO(radu): remove this if we add a separate DB.Excise method.
+	//nolint:gosec // G404: the suffix only avoids name collisions, it is not a secret.
 	path := dbOpts.FS.PathJoin(dbDir, fmt.Sprintf("excise-%0x.sst", rand.Uint32()))
 	defer func() { _ = dbOpts.FS.Remove(path) }()
 	f, err := dbOpts.FS.Create(path, vfs.WriteCategoryUnspecified)

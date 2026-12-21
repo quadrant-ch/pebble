@@ -139,6 +139,7 @@ func genBenchIOs(
 	// The choice of objects will be the same across all IO sizes.
 	b := make([]int, count)
 	for i := range b {
+		//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 		b[i] = rand.IntN(total)
 	}
 	// For each b[i], find the index such that sum[idx-1] <= b < sum[idx].
@@ -157,6 +158,7 @@ func genBenchIOs(
 	for _, ioSize := range sizes {
 		for _, idx := range rIdx {
 			// Random ioSize aligned offset.
+			//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 			ofs := ioSize * rand.IntN(size[idx]*maxIOSize/ioSize)
 
 			res = append(res, benchIO{

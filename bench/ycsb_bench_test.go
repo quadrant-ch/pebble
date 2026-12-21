@@ -97,7 +97,7 @@ func ensureYCSBFixture(
 	if err := os.RemoveAll(fixtureDir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(fixtureDir), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(fixtureDir), 0o750); err != nil {
 		return err
 	}
 

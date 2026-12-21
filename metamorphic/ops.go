@@ -1216,8 +1216,8 @@ func (o *newIterOp) run(t *Test, h historyRecorder) {
 	// Trash the bounds to ensure that Pebble doesn't rely on the stability of
 	// the user-provided bounds.
 	if opts != nil {
-		cryptorand.Read(opts.LowerBound)
-		cryptorand.Read(opts.UpperBound)
+		_, _ = cryptorand.Read(opts.LowerBound)
+		_, _ = cryptorand.Read(opts.UpperBound)
 	}
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }
@@ -1341,8 +1341,8 @@ func (o *iterSetBoundsOp) run(t *Test, h historyRecorder) {
 
 	// Trash the bounds to ensure that Pebble doesn't rely on the stability of
 	// the user-provided bounds.
-	cryptorand.Read(lower)
-	cryptorand.Read(upper)
+	_, _ = cryptorand.Read(lower)
+	_, _ = cryptorand.Read(upper)
 
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }
@@ -1386,8 +1386,8 @@ func (o *iterSetOptionsOp) run(t *Test, h historyRecorder) {
 
 	// Trash the bounds to ensure that Pebble doesn't rely on the stability of
 	// the user-provided bounds.
-	cryptorand.Read(opts.LowerBound)
-	cryptorand.Read(opts.UpperBound)
+	_, _ = cryptorand.Read(opts.LowerBound)
+	_, _ = cryptorand.Read(opts.UpperBound)
 
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }

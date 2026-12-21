@@ -166,6 +166,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 		lastReportTime := startTime
 		const reportPeriod = 10 * time.Second
 
+		//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 		rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 		levelIdx := 0
 		sampledFiles := 0
