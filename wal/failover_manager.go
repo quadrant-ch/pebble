@@ -114,7 +114,7 @@ func writeSecondaryIdentifier(fs vfs.FS, identifierFile string, identifier strin
 	}
 
 	if _, err := io.WriteString(f, identifier); err != nil {
-		f.Close()
+		err = errors.CombineErrors(err, f.Close())
 		return errors.CombineErrors(err, fs.Remove(identifierFile))
 	}
 
@@ -966,8 +966,7 @@ func (wm *failoverManager) logCreator(
 				wm.opts.SecondaryFileOpHistogram.Observe(float64(statLatency))
 			}
 			if err != nil {
-				logFile.Close()
-				return nil, 0, err
+				return nil, 0, errors.CombineErrors(err, logFile.Close())
 			}
 			initialFileSize = uint64(finfo.Size())
 			return logFile, initialFileSize, nil

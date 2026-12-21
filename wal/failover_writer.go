@@ -619,7 +619,7 @@ func (ww *failoverWriter) switchToNewDir(dir dirAndFileHandle) error {
 		// cases below.
 		handleErrFunc := func(err error) {
 			if file != nil {
-				file.Close()
+				err = errors.CombineErrors(err, file.Close())
 			}
 			ww.mu.Lock()
 			defer ww.mu.Unlock()
