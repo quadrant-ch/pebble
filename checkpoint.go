@@ -460,13 +460,6 @@ func (d *DB) Checkpoint(
 		}
 	}
 
-	ckErr = d.writeCheckpointManifest(
-		fs, destDir, manifestFileNum, manifestSize,
-		excludedTables, removeBackingTables, excludedBlobFiles,
-	)
-	if ckErr != nil {
-		return ckErr
-	}
 	if len(remoteFiles) > 0 {
 		ckErr = d.objProvider.CheckpointState(fs, destDir, remoteFiles)
 		if ckErr != nil {
@@ -493,11 +486,21 @@ func (d *DB) Checkpoint(
 	// WALs to aid corruption postmortem debugging should we need them.
 	for _, log := range allLogicalLogs {
 		ckErr = wal.Copy(fs, destDir, log, visibleSeqNum, record.LogWriterConfig{
-			WriteWALSyncOffsets: func() bool { return formatVers > FormatWALSyncChunks },
+			WriteWALSyncOffsets: func() bool { return formatVers >= FormatWALSyncChunks },
 		})
 		if ckErr != nil {
 			return ckErr
 		}
+	}
+
+	// Publish the manifest only after its dependencies, including the WALs,
+	// have been copied. The marker syncs the directory before it moves.
+	ckErr = d.writeCheckpointManifest(
+		fs, destDir, manifestFileNum, manifestSize,
+		excludedTables, removeBackingTables, excludedBlobFiles,
+	)
+	if ckErr != nil {
+		return ckErr
 	}
 
 	// Sync and close the checkpoint directory.
@@ -659,7 +662,7 @@ func (d *DB) writeCheckpointManifest(
 	// creating a race where a crash could include the marker but not the
 	// MANIFEST on filesystems with unordered metadata updates.
 	if err := manifestMarker.SyncDir(); err != nil {
-		return err
+		return errors.CombineErrors(err, manifestMarker.Close())
 	}
 	if err := manifestMarker.Move(base.MakeFilename(base.FileTypeManifest, manifestFileNum)); err != nil {
 		_ = manifestMarker.Close()

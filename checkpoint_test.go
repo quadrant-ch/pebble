@@ -1105,3 +1105,51 @@ func runCheckpointFault(t *testing.T, backend vfs.FS, root string, fault checkpo
 		require.NoError(t, ckpt.Close())
 	}
 }
+
+// checkpointCrashFS captures the destination before the first WAL is copied.
+// The clone never observes cleanup or subsequent writes by Checkpoint.
+type checkpointCrashFS struct {
+	*vfs.MemFS
+	crashed *vfs.MemFS
+}
+
+func (fs *checkpointCrashFS) Create(name string, category vfs.DiskWriteCategory) (vfs.File, error) {
+	if fs.PathDir(name) == "pending" && strings.HasSuffix(name, ".log") && fs.crashed == nil {
+		fs.crashed = fs.CrashClone(vfs.CrashCloneCfg{UnsyncedDataPercent: 0, RNG: nil})
+	}
+	return fs.MemFS.Create(name, category)
+}
+
+func TestInterruptedCheckpointBeforeWAL(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	fs := new(checkpointCrashFS)
+	fs.MemFS = vfs.NewCrashableMem()
+	opts := new(Options)
+	opts.FS = fs
+	d, err := Open("source", opts)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+	require.NoError(t, d.Set([]byte("k"), []byte("old"), Sync))
+	require.NoError(t, d.Checkpoint("good"))
+	require.NoError(t, d.Set([]byte("k"), []byte("new"), Sync))
+	require.NoError(t, d.Checkpoint("pending"))
+	require.NotNil(t, fs.crashed)
+	restore := new(Options)
+	restore.FS = fs.crashed
+	restore.ErrorIfNotExists = true
+	partial, err := Open("pending", restore)
+	if err == nil {
+		require.NoError(t, partial.Close())
+		t.Fatal("incomplete checkpoint opened before its WAL was copied")
+	}
+	previous, err := Open("good", restore)
+	require.NoError(t, err)
+	require.Equal(t, "old", readValue(t, previous))
+	require.NoError(t, previous.Close())
+	require.NoError(t, d.Checkpoint("retry"))
+	restore.FS = fs
+	retry, err := Open("retry", restore)
+	require.NoError(t, err)
+	require.Equal(t, "new", readValue(t, retry))
+	require.NoError(t, retry.Close())
+}
