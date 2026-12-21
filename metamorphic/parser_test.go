@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
+// TestParser runs data-driven tests of parsing operations.
 func TestParser(t *testing.T) {
 	kf := TestkeysKeyFormat
 	datadriven.RunTest(t, "testdata/parser", func(t *testing.T, d *datadriven.TestData) string {
@@ -32,6 +33,8 @@ func TestParser(t *testing.T) {
 	})
 }
 
+// TestParserRandom tests that randomly generated operations can be formatted
+// and parsed.
 func TestParserRandom(t *testing.T) {
 	cfgs := []string{"default", "multiInstance"}
 	for i := range cfgs {
@@ -55,6 +58,8 @@ func TestParserRandom(t *testing.T) {
 	}
 }
 
+// TestParserNilBounds tests that nil iterator bounds are preserved when
+// formatting and parsing.
 func TestParserNilBounds(t *testing.T) {
 	kf := TestkeysKeyFormat
 	formatted := formatOps(kf, []op{

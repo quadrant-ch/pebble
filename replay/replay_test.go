@@ -160,22 +160,30 @@ func setDefaultTestOpts(opts *pebble.Options) {
 	opts.IteratorStack = pebble.IteratorStackV2
 }
 
+// TestReplay runs data-driven tests of replaying a workload.
 func TestReplay(t *testing.T) {
 	runReplayTest(t, "testdata/replay")
 }
 
+// TestReplayPaced runs data-driven tests of replaying a workload with pacing.
 func TestReplayPaced(t *testing.T) {
 	runReplayTest(t, "testdata/replay_paced")
 }
 
+// TestReplayValSep runs data-driven tests of replaying a workload with value
+// separation.
 func TestReplayValSep(t *testing.T) {
 	runReplayTest(t, "testdata/replay_val_sep")
 }
 
+// TestReplayIngest runs data-driven tests of replaying a workload with
+// ingestions.
 func TestReplayIngest(t *testing.T) {
 	runReplayTest(t, "testdata/replay_ingest")
 }
 
+// TestLoadFlushedSSTableKeys runs data-driven tests of loading the keys of
+// flushed sstables into a batch.
 func TestLoadFlushedSSTableKeys(t *testing.T) {
 	var buf bytes.Buffer
 	var diskFileNums []base.DiskFileNum
@@ -501,6 +509,8 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 	})
 }
 
+// TestCollectCorpus runs data-driven tests that collect the workloads used by
+// the replay tests.
 func TestCollectCorpus(t *testing.T) {
 	fs := vfs.NewMem()
 	datadriven.Walk(t, "testdata/corpus", func(t *testing.T, path string) {
@@ -517,6 +527,7 @@ func runListFiles(t *testing.T, fs vfs.FS, td *datadriven.TestData) string {
 	return buf.String()
 }
 
+// TestBenchmarkString tests the benchmark output of the replay metrics.
 func TestBenchmarkString(t *testing.T) {
 	m := Metrics{
 		Final:               &pebble.Metrics{},

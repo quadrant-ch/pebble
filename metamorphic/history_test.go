@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestHistoryLogger tests the format of messages that are logged to a history.
 func TestHistoryLogger(t *testing.T) {
 	var buf bytes.Buffer
 	h := newHistory(nil, &buf)
@@ -35,6 +36,8 @@ func TestHistoryLogger(t *testing.T) {
 	}
 }
 
+// TestHistoryFail tests that a history fails when an operation's result matches
+// the failure regular expression.
 func TestHistoryFail(t *testing.T) {
 	var buf bytes.Buffer
 	h := newHistory(regexp.MustCompile("foo"), &buf)
@@ -44,6 +47,8 @@ func TestHistoryFail(t *testing.T) {
 	require.EqualError(t, h.Error(), `failure regexp "foo" matched output: foo bar #2`)
 }
 
+// TestReorderHistory runs data-driven tests of ordering the lines of a history
+// by operation.
 func TestReorderHistory(t *testing.T) {
 	datadriven.RunTest(t, "testdata/reorder_history", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {

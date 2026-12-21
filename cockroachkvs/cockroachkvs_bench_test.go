@@ -25,6 +25,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
+// BenchmarkRandSeekInSST measures the performance of random seeks in an
+// sstable, for various table sizes and formats.
 func BenchmarkRandSeekInSST(b *testing.B) {
 	configs := []struct {
 		name     string
@@ -178,6 +180,8 @@ func benchmarkRandSeekInSST(
 	b.StopTimer()
 }
 
+// BenchmarkCockroachDataColBlockWriter measures the performance of writing
+// columnar data blocks.
 func BenchmarkCockroachDataColBlockWriter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -243,6 +247,8 @@ var benchConfigs = []benchConfig{
 	},
 }
 
+// BenchmarkCockroachDataColBlockIter measures the performance of iterating over
+// columnar data blocks.
 func BenchmarkCockroachDataColBlockIter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -251,6 +257,8 @@ func BenchmarkCockroachDataColBlockIter(b *testing.B) {
 	}
 }
 
+// BenchmarkCockroachDataColBlockIterTransforms measures the performance of
+// iterating over columnar data blocks with block transforms.
 func BenchmarkCockroachDataColBlockIterTransforms(b *testing.B) {
 	transforms := []struct {
 		description string
@@ -370,6 +378,8 @@ func benchmarkCockroachDataColBlockIter(
 	}
 }
 
+// BenchmarkInitDataBlockMetadata measures the performance of initializing the
+// metadata of a columnar data block.
 func BenchmarkInitDataBlockMetadata(b *testing.B) {
 	const targetBlockSize = 32 << 10
 	seed := uint64(20250919)

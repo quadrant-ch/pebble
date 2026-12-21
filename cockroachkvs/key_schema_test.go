@@ -122,6 +122,8 @@ func runDataDrivenTest(t *testing.T, path string) {
 	})
 }
 
+// TestKeySchema_RandomKeys tests that random keys can be written to and read
+// from a columnar data block.
 func TestKeySchema_RandomKeys(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

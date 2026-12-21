@@ -6,6 +6,7 @@ package tool
 
 import "testing"
 
+// TestDB runs data-driven tests of the db commands.
 func TestDB(t *testing.T) {
 	runTests(t, "testdata/db_*")
 }

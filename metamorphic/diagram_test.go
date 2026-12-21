@@ -10,6 +10,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestDiagram runs data-driven tests of generating diagrams from operations.
 func TestDiagram(t *testing.T) {
 	datadriven.RunTest(t, "testdata/diagram", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {

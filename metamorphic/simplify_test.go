@@ -10,6 +10,8 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestSimplifyKeys runs data-driven tests of simplifying the keys in
+// operations.
 func TestSimplifyKeys(t *testing.T) {
 	datadriven.RunTest(t, "testdata/simplify", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {

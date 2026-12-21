@@ -6,6 +6,7 @@ package tool
 
 import "testing"
 
+// TestWAL runs data-driven tests of the wal commands.
 func TestWAL(t *testing.T) {
 	runTests(t, "testdata/wal_*")
 }

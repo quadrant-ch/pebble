@@ -24,6 +24,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSSTBlobWriter runs data-driven tests of SSTBlobWriter.
 func TestSSTBlobWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	runDataDriven(t, "testdata/sst_blob_writer")

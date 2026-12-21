@@ -109,6 +109,7 @@ func testSuffixes(t *testing.T) [][]byte {
 	return suffixes
 }
 
+// TestComparer tests that Comparer satisfies the comparer contract.
 func TestComparer(t *testing.T) {
 	prefixes := testPrefixes()
 	suffixes := testSuffixes(t)
@@ -117,6 +118,7 @@ func TestComparer(t *testing.T) {
 	}
 }
 
+// TestComparerFuncs runs data-driven tests of the functions of Comparer.
 func TestComparerFuncs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -158,6 +160,8 @@ func TestComparerFuncs(t *testing.T) {
 		})
 }
 
+// TestKeySchema_KeyWriter runs data-driven tests of the key writer of
+// KeySchema.
 func TestKeySchema_KeyWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -245,6 +249,8 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 	})
 }
 
+// TestKeySchema_KeySeeker runs data-driven tests of the key seeker of
+// KeySchema.
 func TestKeySchema_KeySeeker(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -342,6 +348,8 @@ func TestKeySchema_KeySeeker(t *testing.T) {
 	})
 }
 
+// TestKeySeekerIsLowerBound tests the key seeker's IsLowerBound against the
+// comparer.
 func TestKeySeekerIsLowerBound(t *testing.T) {
 	var keys [][]byte
 	for _, prefix := range testPrefixes() {
@@ -395,6 +403,7 @@ func asciiOrHex(b []byte) string {
 	return string(b)
 }
 
+// TestRandKeys runs data-driven tests of random key generation.
 func TestRandKeys(t *testing.T) {
 	var keys [][]byte
 	datadriven.RunTest(t, "testdata/rand_keys", func(t *testing.T, d *datadriven.TestData) string {
@@ -447,6 +456,8 @@ func TestRandKeys(t *testing.T) {
 	})
 }
 
+// TestCockroachDataColBlock tests that random keys and values can be written to
+// and read from columnar data blocks.
 func TestCockroachDataColBlock(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed: %d", seed)
@@ -729,6 +740,7 @@ func splitStringAt(str string, sep string) (before, after string) {
 	return str, ""
 }
 
+// TestFormatKey tests that formatted keys can be parsed and formatted again.
 func TestFormatKey(t *testing.T) {
 	formattedKeys := []string{
 		"foo",                     // Bare key.

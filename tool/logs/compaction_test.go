@@ -47,6 +47,8 @@ const (
 	flushableIngestionLine     = `I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226] flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) + L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) + L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s`
 )
 
+// TestCompactionLogs_Regex tests the regular expressions that match compaction
+// log lines.
 func TestCompactionLogs_Regex(t *testing.T) {
 	tcs := []struct {
 		name    string
@@ -291,6 +293,7 @@ func TestCompactionLogs_Regex(t *testing.T) {
 	}
 }
 
+// TestParseLogContext tests parsing the timestamp, node and store of log lines.
 func TestParseLogContext(t *testing.T) {
 	testCases := []struct {
 		line      string
@@ -342,6 +345,8 @@ func TestParseLogContext(t *testing.T) {
 	}
 }
 
+// TestCompactionLogs runs data-driven tests of parsing and summarizing
+// compaction logs.
 func TestCompactionLogs(t *testing.T) {
 	dir := t.TempDir()
 	datadriven.Walk(t, "testdata", func(t *testing.T, path string) {
@@ -416,6 +421,7 @@ func TestCompactionLogs(t *testing.T) {
 	})
 }
 
+// TestParseInputBytes tests parsing humanized byte sizes.
 func TestParseInputBytes(t *testing.T) {
 	testCases := []struct {
 		s    string

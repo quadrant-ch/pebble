@@ -21,6 +21,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestWorkloadCollector runs data-driven tests of WorkloadCollector.
 func TestWorkloadCollector(t *testing.T) {
 	const srcDir = `src`
 	const destDir = `dst`

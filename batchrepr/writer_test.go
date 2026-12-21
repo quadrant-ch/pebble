@@ -16,6 +16,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 )
 
+// TestWriter runs data-driven tests of modifying batch representations.
 func TestWriter(t *testing.T) {
 	var repr []byte
 	datadriven.RunTest(t, "testdata/writer", func(t *testing.T, td *datadriven.TestData) string {

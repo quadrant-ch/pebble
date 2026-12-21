@@ -15,6 +15,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
+// TestKeyManager_AddKey tests that adding a key returns whether it is new.
 func TestKeyManager_AddKey(t *testing.T) {
 	m := newKeyManager(1 /* numInstances */, TestkeysKeyFormat)
 	require.Empty(t, m.globalKeys)
@@ -77,6 +78,7 @@ func printKeys(w io.Writer, keys [][]byte) {
 	fmt.Fprintln(w)
 }
 
+// TestKeyManager runs data-driven tests of the key manager.
 func TestKeyManager(t *testing.T) {
 	var buf bytes.Buffer
 	km := newKeyManager(1 /* numInstances */, TestkeysKeyFormat)
@@ -146,6 +148,7 @@ func TestKeyManager(t *testing.T) {
 	})
 }
 
+// TestOpWrittenKeys tests that opWrittenKeys handles every operation.
 func TestOpWrittenKeys(t *testing.T) {
 	for name, info := range methods {
 		t.Run(name, func(t *testing.T) {
@@ -156,6 +159,8 @@ func TestOpWrittenKeys(t *testing.T) {
 	}
 }
 
+// TestLoadPrecedingKeys tests that loading preceding operations adds their keys
+// to the key manager.
 func TestLoadPrecedingKeys(t *testing.T) {
 	rng := randvar.NewRand()
 	cfg := DefaultOpConfig()
@@ -178,6 +183,8 @@ func TestLoadPrecedingKeys(t *testing.T) {
 	require.Subset(t, km.globalKeyPrefixes, km2.globalKeyPrefixes)
 }
 
+// TestGenerateRandKeyInRange tests that random keys fall within the given
+// range, for each key format.
 func TestGenerateRandKeyInRange(t *testing.T) {
 	rng := randvar.NewRand()
 

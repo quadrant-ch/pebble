@@ -27,6 +27,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestValueSeparationPolicy runs data-driven tests of the ValueSeparation
+// implementations.
 func TestValueSeparationPolicy(t *testing.T) {
 	var (
 		bv  blobtest.Values

@@ -13,6 +13,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestPrintMetadataStats runs data-driven tests of printing metadata
+// statistics.
 func TestPrintMetadataStats(t *testing.T) {
 	datadriven.RunTest(t, "testdata/analyze_metadata", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {

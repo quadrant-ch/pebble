@@ -21,6 +21,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestReader runs data-driven tests of reading batch representations.
 func TestReader(t *testing.T) {
 	datadriven.RunTest(t, "testdata/reader", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -77,6 +78,8 @@ func readRepr(t testing.TB, str string) []byte {
 	return reprBuf.Bytes()
 }
 
+// TestDecodeStr tests decoding length-prefixed strings, including truncated
+// ones.
 func TestDecodeStr(t *testing.T) {
 	t.Run("truncated", func(t *testing.T) {
 		// Each of these inputs must not panic and must report ok=false.
@@ -128,6 +131,8 @@ func TestDecodeStr(t *testing.T) {
 	})
 }
 
+// TestDecodeBlobFileIDs tests decoding lists of blob file IDs, including
+// malformed ones.
 func TestDecodeBlobFileIDs(t *testing.T) {
 	t.Run("empty", func(t *testing.T) {
 		_, ok := DecodeBlobFileIDs(nil)
@@ -175,6 +180,8 @@ func TestDecodeBlobFileIDs(t *testing.T) {
 	})
 }
 
+// TestReaderNextTruncated tests that reading a corrupt or truncated batch
+// returns an error.
 func TestReaderNextTruncated(t *testing.T) {
 	// Each of these is a corrupt or truncated batch payload (header stripped).
 	// Reader.Next must return ok=false with a non-nil error and not panic.

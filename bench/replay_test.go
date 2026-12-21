@@ -14,6 +14,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestParseOptionsStr tests that the options string of a replay configuration
+// is applied to the options.
 func TestParseOptionsStr(t *testing.T) {
 	type testCase struct {
 		c       ReplayConfig

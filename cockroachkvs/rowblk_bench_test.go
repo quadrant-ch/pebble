@@ -16,6 +16,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
+// BenchmarkCockroachDataRowBlockWriter measures the performance of writing
+// row-based data blocks.
 func BenchmarkCockroachDataRowBlockWriter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -55,6 +57,8 @@ func benchmarkCockroachDataRowBlockWriter(b *testing.B, keyConfig KeyGenConfig, 
 	}
 }
 
+// BenchmarkCockroachDataRowBlockIter measures the performance of iterating over
+// row-based data blocks.
 func BenchmarkCockroachDataRowBlockIter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {

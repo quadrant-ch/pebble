@@ -27,6 +27,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSetupInitialState tests setting up a test from an existing database.
 func TestSetupInitialState(t *testing.T) {
 	// Construct a small database in the test's TempDir.
 	initialStatePath := t.TempDir()
@@ -62,6 +63,8 @@ func TestSetupInitialState(t *testing.T) {
 	require.ElementsMatch(t, ls, copied)
 }
 
+// TestOptionsRoundtrip tests that parsing serialized test options returns the
+// original options.
 func TestOptionsRoundtrip(t *testing.T) {
 	// Some fields must be ignored to avoid spurious diffs.
 	ignorePrefixes := []string{
@@ -260,6 +263,7 @@ func TestBlockPropertiesParse(t *testing.T) {
 	require.True(t, foundTableBlockProperty)
 }
 
+// TestCustomOptionParser tests serializing and parsing custom options.
 func TestCustomOptionParser(t *testing.T) {
 	customOptionParsers := map[string]func(string) (CustomOption, bool){
 		"foo": func(value string) (CustomOption, bool) {

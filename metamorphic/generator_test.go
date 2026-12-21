@@ -17,6 +17,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
+// TestGenerator tests that the generator tracks its live batches, iterators and
+// snapshots.
 func TestGenerator(t *testing.T) {
 	rng := randvar.NewRand()
 	g := newGenerator(rng, DefaultOpConfig(), newKeyManager(1 /* numInstances */, TestkeysKeyFormat))
@@ -127,6 +129,8 @@ func TestGenerator(t *testing.T) {
 	}
 }
 
+// TestGeneratorRandom tests that the generator is deterministic for a given
+// seed.
 func TestGeneratorRandom(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	ops := randvar.NewUniform(1000, 10000)
@@ -171,6 +175,8 @@ func TestGeneratorRandom(t *testing.T) {
 	}
 }
 
+// TestGenerateDisjointKeyRanges tests that the generated key ranges do not
+// overlap.
 func TestGenerateDisjointKeyRanges(t *testing.T) {
 	rng := randvar.NewRand()
 	g := newGenerator(rng, DefaultOpConfig(), newKeyManager(1 /* numInstances */, TestkeysKeyFormat))
@@ -197,6 +203,8 @@ func TestGenerateDisjointKeyRanges(t *testing.T) {
 	}
 }
 
+// TestCockroachSuffixKeyspace tests the order of the suffixes in the
+// cockroachkvs suffix keyspace.
 func TestCockroachSuffixKeyspace(t *testing.T) {
 	testCasesByMaxLogical := [][]string{
 		0: {
