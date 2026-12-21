@@ -95,9 +95,15 @@ func opArgs(op op) (receiverID, targetID *objID, args []any) {
 	case *newIndexedBatchOp:
 		return &t.dbID, &t.batchID, nil
 	case *newIterOp:
-		return &t.readerID, &t.iterID, []any{&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin, &t.useL6Filters, &t.maskSuffix, &t.flags}
+		return &t.readerID, &t.iterID, []any{
+			&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin,
+			&t.useL6Filters, &t.maskSuffix, &t.flags,
+		}
 	case *newIterUsingCloneOp:
-		return &t.existingIterID, &t.iterID, []any{&t.refreshBatch, &t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin, &t.useL6Filters, &t.maskSuffix, &t.flags}
+		return &t.existingIterID, &t.iterID, []any{
+			&t.refreshBatch, &t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin,
+			&t.useL6Filters, &t.maskSuffix, &t.flags,
+		}
 	case *newSnapshotOp:
 		return &t.dbID, &t.snapID, []any{&t.bounds}
 	case *newExternalObjOp:
@@ -121,7 +127,10 @@ func opArgs(op op) (receiverID, targetID *objID, args []any) {
 	case *iterSetBoundsOp:
 		return &t.iterID, nil, []any{&t.lower, &t.upper}
 	case *iterSetOptionsOp:
-		return &t.iterID, nil, []any{&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin, &t.useL6Filters, &t.maskSuffix, &t.flags}
+		return &t.iterID, nil, []any{
+			&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin,
+			&t.useL6Filters, &t.maskSuffix, &t.flags,
+		}
 	case *singleDeleteOp:
 		return &t.writerID, nil, []any{&t.key, &t.maybeReplaceDelete}
 	case *rangeKeyDeleteOp:
@@ -342,7 +351,8 @@ func (p *parser) parseArgs(methodName string, args []any) {
 	var varArg any
 	if len(args) > 0 {
 		switch args[len(args)-1].(type) {
-		case *iterFlags, *[]objID, *[]pebble.KeyRange, *[]pebble.CheckpointSpan, *[]pebble.DownloadSpan, *[]externalObjWithBounds, ignoreExtraArgs:
+		case *iterFlags, *[]objID, *[]pebble.KeyRange, *[]pebble.CheckpointSpan,
+			*[]pebble.DownloadSpan, *[]externalObjWithBounds, ignoreExtraArgs:
 			varArg = args[len(args)-1]
 			args = args[:len(args)-1]
 		}
@@ -689,7 +699,8 @@ func (p *parser) tokenf(tok token.Token, lit string) string {
 }
 
 func (p *parser) errorf(pos token.Pos, format string, args ...any) error {
-	return errors.New("metamorphic test internal error: " + p.fset.Position(pos).String() + ": " + fmt.Sprintf(format, args...))
+	return errors.New("metamorphic test internal error: " + p.fset.Position(pos).String() + ": " +
+		fmt.Sprintf(format, args...))
 }
 
 // computeDerivedFields makes one pass through the provided operations, filling

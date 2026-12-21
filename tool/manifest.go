@@ -70,8 +70,12 @@ Print the contents of the MANIFEST files.
 		Run:  m.runDump,
 	}
 	m.Dump.Flags().Var(&m.fmtKey, "key", "key formatter")
-	m.Dump.Flags().Var(&m.filterStart, "filter-start", "start key filters out all version edits that only reference sstables containing keys strictly before the given key")
-	m.Dump.Flags().Var(&m.filterEnd, "filter-end", "end key filters out all version edits that only reference sstables containing keys at or strictly after the given key")
+	m.Dump.Flags().Var(&m.filterStart, "filter-start",
+		"start key filters out all version edits that only reference sstables "+
+			"containing keys strictly before the given key")
+	m.Dump.Flags().Var(&m.filterEnd, "filter-end",
+		"end key filters out all version edits that only reference sstables "+
+			"containing keys at or strictly after the given key")
 	m.Root.AddCommand(m.Dump)
 	m.Root.PersistentFlags().BoolVarP(&m.verbose, "verbose", "v", false, "verbose output")
 
@@ -388,9 +392,12 @@ func (m *manifestT) runSummarizeOne(stdout *errprint.Printer, arg string) error 
 	if newestOverall.IsZero() {
 		stdout.Printf("(no timestamps)\n")
 	} else {
+		nextBucketStart := func(t time.Time) time.Time {
+			return t.Truncate(m.summarizeDur).Add(m.summarizeDur)
+		}
 		// NB: bt begins unaligned with the bucket duration (m.summarizeDur),
 		// but after the first bucket will always be aligned.
-		for bi, bt := 0, oldestOverall; !bt.After(newestOverall); bi, bt = bi+1, bt.Truncate(m.summarizeDur).Add(m.summarizeDur) {
+		for bi, bt := 0, oldestOverall; !bt.After(newestOverall); bi, bt = bi+1, nextBucketStart(bt) {
 			// Truncate the start time to calculate the bucket key, and
 			// retrieve the appropriate bucket.
 			bk := bt.Truncate(m.summarizeDur)
@@ -407,7 +414,7 @@ func (m *manifestT) runSummarizeOne(stdout *errprint.Printer, arg string) error 
 
 			// Compute the bucket duration. It may < `m.summarizeDur` if this is
 			// the first or last bucket.
-			bucketEnd := bt.Truncate(m.summarizeDur).Add(m.summarizeDur)
+			bucketEnd := nextBucketStart(bt)
 			if bucketEnd.After(newestOverall) {
 				bucketEnd = newestOverall
 			}
@@ -449,7 +456,7 @@ func (m *manifestT) runSummarizeOne(stdout *errprint.Printer, arg string) error 
 		}
 		if m.verbose {
 			stdout.Printf("\nLifetime histograms\n")
-			for bi, bt := 0, oldestOverall; !bt.After(newestOverall); bi, bt = bi+1, bt.Truncate(m.summarizeDur).Add(m.summarizeDur) {
+			for bi, bt := 0, oldestOverall; !bt.After(newestOverall); bi, bt = bi+1, nextBucketStart(bt) {
 				// Truncate the start time to calculate the bucket key, and
 				// retrieve the appropriate bucket.
 				bk := bt.Truncate(m.summarizeDur)

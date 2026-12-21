@@ -90,7 +90,8 @@ func main() {
 		cmd.Flags().BoolVarP(
 			&commonCfg.Verbose, "verbose", "v", false, "enable verbose event logging")
 		cmd.Flags().StringVar(
-			&commonCfg.PathToLocalSharedStorage, "shared-storage", "", "path to local shared storage (empty for no shared storage)")
+			&commonCfg.PathToLocalSharedStorage, "shared-storage", "",
+			"path to local shared storage (empty for no shared storage)")
 		cmd.Flags().Int64Var(
 			&commonCfg.SecondaryCacheSize, "secondary-cache", 0, "secondary cache size in bytes")
 	}

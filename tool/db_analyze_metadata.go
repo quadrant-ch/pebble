@@ -333,7 +333,8 @@ func printMetadataStats(w *errprint.Printer, stats *metadataStats, sampled, tota
 		if s.Mean() == 0 {
 			return format(0)
 		}
-		return fmt.Sprintf("%s ± %s (%s total)", format(s.Mean()), crhumanize.Percent(s.StdDev(), s.Mean()), format(s.Mean()*float64(numFiles)))
+		return fmt.Sprintf("%s ± %s (%s total)",
+			format(s.Mean()), crhumanize.Percent(s.StdDev(), s.Mean()), format(s.Mean()*float64(numFiles)))
 	}
 
 	formatPercentiles := func(s *stat, format func(float64) string) string {
@@ -359,7 +360,9 @@ func printMetadataStats(w *errprint.Printer, stats *metadataStats, sampled, tota
 	for level := range manifest.NumLevels {
 		elems = append(elems,
 			table.Div(),
-			table.String(fmt.Sprintf("L%d", level), 4, table.AlignCenter, func(r row) string { return r.value(&stats.levels[level]) }),
+			table.String(fmt.Sprintf("L%d", level), 4, table.AlignCenter, func(r row) string {
+				return r.value(&stats.levels[level])
+			}),
 		)
 	}
 	tab := table.Define[row](elems...)

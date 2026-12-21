@@ -205,7 +205,8 @@ func reorderHistory(lines []string) []string {
 		}
 		idx := extractOp(l)
 		if idx >= len(reordered) {
-			panic(errors.AssertionFailedf("incomplete test history; this shouldn't happen given that execution completed successfully"))
+			panic(errors.AssertionFailedf("incomplete test history; this shouldn't happen " +
+				"given that execution completed successfully"))
 		}
 		reordered[idx] = l
 	}

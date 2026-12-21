@@ -734,7 +734,8 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 				PrimaryDirProbeInterval:      probeInterval,
 				HealthyProbeLatencyThreshold: healthyThreshold,
 				HealthyInterval:              healthyInterval,
-				UnhealthySamplingInterval:    scaleDuration(unhealthyThreshold, 0.10, 0.50), // Between 10-50% of the unhealthy threshold.
+				// Between 10-50% of the unhealthy threshold.
+				UnhealthySamplingInterval: scaleDuration(unhealthyThreshold, 0.10, 0.50),
 				UnhealthyOperationLatencyThreshold: func() (time.Duration, bool) {
 					return unhealthyThreshold, true
 				},

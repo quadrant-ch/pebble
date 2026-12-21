@@ -273,10 +273,14 @@ Returns the filename of the current manifest file.
 		Run:  d.inspectManifest,
 	})
 
-	d.Root.AddCommand(d.Check, d.Upgrade, d.Checkpoint, d.Get, d.Inspect, d.Logs, d.LSM, d.Properties, d.Scan, d.Set, d.Space, d.Excise, d.IOBench, d.AnalyzeData, d.AnalyzeMetadata)
+	d.Root.AddCommand(d.Check, d.Upgrade, d.Checkpoint, d.Get, d.Inspect, d.Logs, d.LSM,
+		d.Properties, d.Scan, d.Set, d.Space, d.Excise, d.IOBench, d.AnalyzeData, d.AnalyzeMetadata)
 	d.Root.PersistentFlags().BoolVarP(&d.verbose, "verbose", "v", false, "verbose output")
 
-	for _, cmd := range []*cobra.Command{d.Check, d.Upgrade, d.Checkpoint, d.Get, d.LSM, d.Properties, d.Scan, d.Set, d.Space, d.Excise, d.AnalyzeData, d.AnalyzeMetadata} {
+	for _, cmd := range []*cobra.Command{
+		d.Check, d.Upgrade, d.Checkpoint, d.Get, d.LSM, d.Properties, d.Scan, d.Set, d.Space, d.Excise,
+		d.AnalyzeData, d.AnalyzeMetadata,
+	} {
 		cmd.Flags().StringVar(
 			&d.comparerName, "comparer", "", "comparer name (use default if empty)")
 		cmd.Flags().StringVar(
@@ -532,7 +536,8 @@ func (d *dbT) runCheck(cmd *cobra.Command, args []string) {
 		stderr.Printf("%s\n", err)
 	}
 	stdout.Printf("checked %d %s and %d %s\n",
-		stats.NumPoints, makePlural("point", stats.NumPoints), stats.NumTombstones, makePlural("tombstone", int64(stats.NumTombstones)))
+		stats.NumPoints, makePlural("point", stats.NumPoints),
+		stats.NumTombstones, makePlural("tombstone", int64(stats.NumTombstones)))
 }
 
 func (d *dbT) runUpgrade(cmd *cobra.Command, args []string) {

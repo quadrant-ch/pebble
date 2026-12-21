@@ -57,7 +57,8 @@ func TestParseOptionsStr(t *testing.T) {
 			},
 		},
 		{
-			c: ReplayConfig{OptionsString: `[Options] lbase_max_bytes=10  max_open_files=20  [Level "0"] target_file_size=30 [Level "1"] index_block_size=40`},
+			c: ReplayConfig{OptionsString: `[Options] lbase_max_bytes=10  max_open_files=20  ` +
+				`[Level "0"] target_file_size=30 [Level "1"] index_block_size=40`},
 			options: &pebble.Options{
 				LBaseMaxBytes: 10,
 				MaxOpenFiles:  20,

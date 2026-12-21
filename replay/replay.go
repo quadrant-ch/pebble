@@ -1166,12 +1166,15 @@ func loadFlushedSSTableKeys(
 			}
 
 			// Load all the range tombstones.
-			if iter, err := r.NewRawRangeDelIter(context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv); err != nil {
+			rangeDelIter, err := r.NewRawRangeDelIter(
+				context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv)
+			if err != nil {
 				return err
-			} else if iter != nil {
-				defer iter.Close()
-				s, err := iter.First()
-				for ; s != nil; s, err = iter.Next() {
+			}
+			if rangeDelIter != nil {
+				defer rangeDelIter.Close()
+				s, err := rangeDelIter.First()
+				for ; s != nil; s, err = rangeDelIter.Next() {
 					if err := rangedel.Encode(*s, func(k base.InternalKey, v []byte) error {
 						var key flushedKey
 						key.Trailer = k.Trailer
@@ -1189,12 +1192,15 @@ func loadFlushedSSTableKeys(
 			}
 
 			// Load all the range keys.
-			if iter, err := r.NewRawRangeKeyIter(context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv); err != nil {
+			rangeKeyIter, err := r.NewRawRangeKeyIter(
+				context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv)
+			if err != nil {
 				return err
-			} else if iter != nil {
-				defer iter.Close()
-				s, err := iter.First()
-				for ; s != nil; s, err = iter.Next() {
+			}
+			if rangeKeyIter != nil {
+				defer rangeKeyIter.Close()
+				s, err := rangeKeyIter.First()
+				for ; s != nil; s, err = rangeKeyIter.Next() {
 					if err := rangekey.Encode(*s, func(k base.InternalKey, v []byte) error {
 						var key flushedKey
 						key.Trailer = k.Trailer

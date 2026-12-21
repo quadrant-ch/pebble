@@ -750,7 +750,8 @@ func (o *ingestOp) run(t *Test, h historyRecorder) {
 	}
 
 	err = firstError(err, t.withRetries(func() error {
-		_, ingestErr := t.getDB(o.dbID).IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, pebble.KeyRange{})
+		_, ingestErr := t.getDB(o.dbID).IngestAndExciseWithBlobs(context.Background(), localSSTs,
+			nil /* shared */, nil /* external */, pebble.KeyRange{})
 		return ingestErr
 	}))
 
@@ -968,7 +969,8 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 			pebble.LocalSST{Path: sstPath, BlobPaths: blobPaths},
 		}
 		err = firstError(err, t.withRetries(func() error {
-			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, exciseSpan)
+			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs,
+				nil /* shared */, nil /* external */, exciseSpan)
 			return ingestErr
 		}))
 	} else {
@@ -977,7 +979,8 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 			pebble.LocalSST{Path: sstPath, BlobPaths: blobPaths},
 		}
 		err = firstError(err, t.withRetries(func() error {
-			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, pebble.KeyRange{})
+			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs,
+				nil /* shared */, nil /* external */, pebble.KeyRange{})
 			return ingestErr
 		}))
 	}
@@ -1222,8 +1225,11 @@ func (o *newIterOp) run(t *Test, h historyRecorder) {
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }
 
+// iterOptsFormat formats the fields of iterOpts as operation arguments.
+const iterOptsFormat = "%q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s"
+
 func (o *newIterOp) formattedString(kf KeyFormat) string {
-	return fmt.Sprintf("%s = %s.NewIter(%q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s)",
+	return fmt.Sprintf("%s = %s.NewIter("+iterOptsFormat+")",
 		o.iterID, o.readerID, kf.FormatKey(o.lower), kf.FormatKey(o.upper),
 		o.keyTypes, kf.FormatKeySuffix(o.filterMax), kf.FormatKeySuffix(o.filterMin),
 		o.useL6Filters, kf.FormatKeySuffix(o.maskSuffix), o.flags.String())
@@ -1295,7 +1301,7 @@ func (o *newIterUsingCloneOp) run(t *Test, h historyRecorder) {
 }
 
 func (o *newIterUsingCloneOp) formattedString(kf KeyFormat) string {
-	return fmt.Sprintf("%s = %s.Clone(%t, %q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s)",
+	return fmt.Sprintf("%s = %s.Clone(%t, "+iterOptsFormat+")",
 		o.iterID, o.existingIterID, o.refreshBatch, kf.FormatKey(o.lower),
 		kf.FormatKey(o.upper), o.keyTypes, kf.FormatKeySuffix(o.filterMax),
 		kf.FormatKeySuffix(o.filterMin), o.useL6Filters, kf.FormatKeySuffix(o.maskSuffix),
@@ -1393,7 +1399,7 @@ func (o *iterSetOptionsOp) run(t *Test, h historyRecorder) {
 }
 
 func (o *iterSetOptionsOp) formattedString(kf KeyFormat) string {
-	return fmt.Sprintf("%s.SetOptions(%q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s)",
+	return fmt.Sprintf("%s.SetOptions("+iterOptsFormat+")",
 		o.iterID, kf.FormatKey(o.lower), kf.FormatKey(o.upper),
 		o.keyTypes, kf.FormatKeySuffix(o.filterMax), kf.FormatKeySuffix(o.filterMin),
 		o.useL6Filters, kf.FormatKeySuffix(o.maskSuffix), o.flags.String())
@@ -2092,7 +2098,8 @@ func (r *replicateOp) runSharedReplicate(
 		return
 	}
 
-	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs, nil /* external */, pebble.KeyRange{Start: r.start, End: r.end})
+	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs,
+		nil /* external */, pebble.KeyRange{Start: r.start, End: r.end})
 	h.Recordf("%s // %v", r.formattedString(t.testOpts.KeyFormat), err)
 }
 
@@ -2164,7 +2171,8 @@ func (r *replicateOp) runExternalReplicate(
 	t.opts.Comparer.ValidateKey.MustValidate(r.start)
 	t.opts.Comparer.ValidateKey.MustValidate(r.end)
 
-	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, nil, externalSSTs /* external */, pebble.KeyRange{Start: r.start, End: r.end})
+	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, nil,
+		externalSSTs /* external */, pebble.KeyRange{Start: r.start, End: r.end})
 	h.Recordf("%s // %v", r.formattedString(t.testOpts.KeyFormat), err)
 }
 

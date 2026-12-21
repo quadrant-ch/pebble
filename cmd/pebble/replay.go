@@ -29,7 +29,9 @@ func initReplayCmd() *cobra.Command {
 	cmd.Flags().Uint64Var(
 		&c.MaxWritesMB, "max-writes", 0, "the maximum volume of writes (MB) to apply, with 0 denoting unlimited")
 	cmd.Flags().StringVar(
-		&c.OptionsString, "options", "", "Pebble options to override, in the OPTIONS ini format but with any whitespace as field delimiters instead of newlines")
+		&c.OptionsString, "options", "",
+		"Pebble options to override, in the OPTIONS ini format but with any whitespace "+
+			"as field delimiters instead of newlines")
 	cmd.Flags().StringVar(
 		&c.RunDir, "run-dir", c.RunDir, "the directory to use for the replay data directory; defaults to a random dir in pwd")
 	cmd.Flags().Int64Var(

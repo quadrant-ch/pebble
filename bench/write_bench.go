@@ -18,7 +18,8 @@ import (
 // The following constants match the values that Cockroach uses in Admission
 // Control at the time of writing.
 const (
-	// See: https://github.com/cockroachdb/cockroach/blob/cb5d5108a7705eac7be82bc7f0f8b6f4dc825b96/pkg/util/admission/granter.go#L1212-L1229
+	// See pkg/util/admission/granter.go, lines 1212 to 1229, at commit
+	// cb5d5108a7705eac7be82bc7f0f8b6f4dc825b96.
 
 	defaultL0FileLimit     = 1000
 	defaultL0SubLevelLimit = 20
@@ -211,7 +212,8 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 				if cfg.Debug && i > 0 {
 					fmt.Printf("%s\n", m)
 				}
-				fmt.Println("___elapsed___clock___rate(desired)___rate(actual)___L0files___L0levels___levels______lsmBytes___writeAmp")
+				fmt.Println("___elapsed___clock___rate(desired)___rate(actual)" +
+					"___L0files___L0levels___levels______lsmBytes___writeAmp")
 			}
 
 			l0Files := m.Levels[0].Tables.Count
