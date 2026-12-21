@@ -141,7 +141,9 @@ func TestErrors(t *testing.T) {
 		}
 
 		iter, _ := d.NewIter(nil)
-		for valid := iter.First(); valid; valid = iter.Next() {
+		valid := iter.First()
+		for valid {
+			valid = iter.Next()
 		}
 		if err := iter.Close(); err != nil {
 			return err

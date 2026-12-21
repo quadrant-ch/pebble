@@ -905,10 +905,10 @@ func CheckOrdering(comparer *base.Comparer, level Layer, files LevelIterator) er
 			if prev == nil {
 				continue
 			}
-			// Validate that the sorting is sane.
-			if prev.SeqNums.High == 0 && f.SeqNums.High == prev.SeqNums.High {
-				// Multiple files satisfying case 2 mentioned above.
-			} else if prev.cmpSeqNum(f) >= 0 {
+			// Validate that the sorting is sane. Multiple files can satisfy case 2
+			// mentioned above.
+			bothZero := prev.SeqNums.High == 0 && f.SeqNums.High == 0
+			if !bothZero && prev.cmpSeqNum(f) >= 0 {
 				return base.CorruptionErrorf("L0 files %s and %s are not properly ordered: %s vs %s",
 					errors.Safe(prev.TableNum), errors.Safe(f.TableNum),
 					errors.Safe(prev.SeqNums), errors.Safe(f.SeqNums))

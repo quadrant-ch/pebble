@@ -1477,7 +1477,9 @@ func TestCacheEvict(t *testing.T) {
 
 	require.NoError(t, d.Flush())
 	iter, _ := d.NewIter(nil)
-	for iter.First(); iter.Valid(); iter.Next() {
+	iter.First()
+	for iter.Valid() {
+		iter.Next()
 	}
 	require.NoError(t, iter.Close())
 

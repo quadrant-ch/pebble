@@ -83,9 +83,8 @@ func runRandomTest(t *testing.T, seed uint64) {
 	}
 
 	var spanIter keyspan.FragmentIterator
-	if len(spans) == 0 && rng.IntN(2) == 0 {
-		// Use nil span iterator.
-	} else {
+	// Without spans, sometimes use a nil span iterator.
+	if len(spans) > 0 || rng.IntN(2) != 0 {
 		spanIter = keyspan.NewIter(cmp.Compare, spans)
 		if rand.IntN(2) == 0 {
 			spanIter = keyspan.NewInvalidatingIter(spanIter)

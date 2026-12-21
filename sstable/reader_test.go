@@ -1568,14 +1568,18 @@ func TestReaderChecksumErrors(t *testing.T) {
 									require.NoError(t, err)
 									iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 									require.NoError(t, err)
-									for kv := iter.First(); kv != nil; kv = iter.Next() {
+									kv := iter.First()
+									for kv != nil {
+										kv = iter.Next()
 									}
 									require.Regexp(t, `checksum mismatch`, iter.Error())
 									require.Regexp(t, `checksum mismatch`, iter.Close())
 
 									iter, err = r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 									require.NoError(t, err)
-									for kv := iter.Last(); kv != nil; kv = iter.Prev() {
+									kv = iter.Last()
+									for kv != nil {
+										kv = iter.Prev()
 									}
 									require.Regexp(t, `checksum mismatch`, iter.Error())
 									require.Regexp(t, `checksum mismatch`, iter.Close())
@@ -2762,7 +2766,8 @@ func TestReaderReportsCorruption(t *testing.T) {
 	for _, o := range objects {
 		require.NoError(t, remoteStorage.Delete(o))
 	}
-	for ; kv != nil; kv = iter.Next() {
+	for kv != nil {
+		kv = iter.Next()
 	}
 	iterErr := iter.Error()
 	require.ErrorContains(t, iterErr, "error passed through ReportCorruptionFn: in-mem remote storage object does not exist")

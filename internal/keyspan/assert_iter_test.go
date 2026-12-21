@@ -54,7 +54,9 @@ func TestAssertBoundsIter(t *testing.T) {
 				}()
 				var span *Span
 				var err error
-				for span, err = iter.First(); span != nil; span, err = iter.Next() {
+				span, err = iter.First()
+				for span != nil {
+					span, err = iter.Next()
 				}
 				require.NoError(t, err)
 				return "OK"

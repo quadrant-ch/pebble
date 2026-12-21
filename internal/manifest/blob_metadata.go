@@ -274,8 +274,9 @@ func parsePhysicalBlobFileDebug(p *strparse.Parser) (*PhysicalBlobFile, error) {
 		if p.Peek() != "(" {
 			return
 		}
-		for p.Next() != ")" {
-			// Skip.
+		tok := p.Next()
+		for tok != ")" {
+			tok = p.Next()
 		}
 	}
 

@@ -246,9 +246,8 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 	for i := range numIterOps {
 		p := rng.IntN(totalWeight)
 		opIndex := 0
-		if i == 0 {
-			// First op is always a First().
-		} else {
+		// First op is always a First().
+		if i != 0 {
 			for i, op := range ops {
 				if p < op.weight {
 					opIndex = i

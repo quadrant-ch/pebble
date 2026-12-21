@@ -390,12 +390,11 @@ func (c *countingFilterDecoder) Family() base.TableFilterFamily {
 }
 
 func (c *countingFilterDecoder) MayContain(filter, key []byte) bool {
+	// When degenerate is true, we override the embedded FilterPolicy's
+	// MayContain method to always return true. Doing so is a valid, if
+	// inefficient, implementation of the FilterPolicy interface.
 	got := true
-	if c.degenerate {
-		// When degenerate is true, we override the embedded FilterPolicy's
-		// MayContain method to always return true. Doing so is a valid, if
-		// inefficient, implementation of the FilterPolicy interface.
-	} else {
+	if !c.degenerate {
 		got = bloom.Decoder.MayContain(filter, key)
 	}
 	wordCount := hamletWordCount()

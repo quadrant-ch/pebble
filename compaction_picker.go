@@ -2175,12 +2175,9 @@ func newPickedManualCompaction(
 	if pc = pc.maybeAddLevel(opts, env); pc == nil {
 		return nil, false
 	}
-	if pc.outputLevel.level != outputLevel {
-		if len(pc.inputs) > 2 {
-			// Multilevel compactions relax this invariant.
-		} else {
-			panic(errors.AssertionFailedf("pebble: compaction picked unexpected output level"))
-		}
+	// Multilevel compactions relax this invariant.
+	if pc.outputLevel.level != outputLevel && len(pc.inputs) <= 2 {
+		panic(errors.AssertionFailedf("pebble: compaction picked unexpected output level"))
 	}
 	return pc, false
 }

@@ -386,17 +386,15 @@ func recoverVersion(
 	// We have already set vs.nextFileNum=1 at the beginning of the function and
 	// could have only updated it to some other non-zero value, so it cannot be
 	// 0 here.
-	if rv.minUnflushedLogNum == 0 {
-		if rv.nextFileNum >= 2 {
-			// We either have a freshly created DB, or a DB created by RocksDB
-			// that has not had a single flushed SSTable yet. This is because
-			// RocksDB bumps up nextFileNum in this case without bumping up
-			// minUnflushedLogNum, even if WALs with non-zero file numbers are
-			// present in the directory.
-		} else {
-			return nil, base.CorruptionErrorf("pebble: malformed manifest file %q for DB %q",
-				errors.Safe(manifestFilename), dirname)
-		}
+	//
+	// If minUnflushedLogNum is 0 and nextFileNum is at least 2, we either have a
+	// freshly created DB, or a DB created by RocksDB that has not had a single
+	// flushed SSTable yet. This is because RocksDB bumps up nextFileNum in this
+	// case without bumping up minUnflushedLogNum, even if WALs with non-zero
+	// file numbers are present in the directory.
+	if rv.minUnflushedLogNum == 0 && rv.nextFileNum < 2 {
+		return nil, base.CorruptionErrorf("pebble: malformed manifest file %q for DB %q",
+			errors.Safe(manifestFilename), dirname)
 	}
 	rv.nextFileNum = max(rv.nextFileNum, rv.minUnflushedLogNum+1)
 

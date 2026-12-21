@@ -585,12 +585,12 @@ func (i *singleLevelIterator[I, PI, D, PD]) resolveMaybeExcluded(dir int8) inter
 	// previous block's separator, which provides an inclusive lower bound on
 	// the original block's keys. Afterwards, we step forward to restore our
 	// index position.
-	if !PI(&i.index).Prev() {
-		// The original block points to the first block of this index block. If
-		// there's a two-level index, it could potentially provide a lower
-		// bound, but the code refactoring necessary to read it doesn't seem
-		// worth the payoff. We fall through to loading the block.
-	} else if i.bpfs.boundLimitedFilter.KeyIsWithinLowerBound(PI(&i.index).Separator()) {
+	//
+	// If Prev returns false, the original block points to the first block of
+	// this index block. If there's a two-level index, it could potentially
+	// provide a lower bound, but the code refactoring necessary to read it
+	// doesn't seem worth the payoff. We fall through to loading the block.
+	if PI(&i.index).Prev() && i.bpfs.boundLimitedFilter.KeyIsWithinLowerBound(PI(&i.index).Separator()) {
 		// The lower-bound on the original block falls within the filter's
 		// bounds, and we can skip the block (after restoring our current index
 		// position).

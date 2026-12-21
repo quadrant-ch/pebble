@@ -647,7 +647,9 @@ func checkLevelsInternal(c *checkConfig) (err error) {
 
 	mergingIter := &simpleMergingIter{}
 	mergingIter.init(c.merge, c.cmp, c.seqNum, c.formatKey, mlevels...)
-	for cont := mergingIter.step(); cont; cont = mergingIter.step() {
+	cont := mergingIter.step()
+	for cont {
+		cont = mergingIter.step()
 	}
 	if err := mergingIter.err; err != nil {
 		return err

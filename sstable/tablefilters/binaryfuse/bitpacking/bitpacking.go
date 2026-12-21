@@ -236,9 +236,9 @@ func encode12bpv(input []uint16, output []byte) {
 func encode16bpv(input []uint16, output []byte) {
 	// If we're little endian, we can just copy.
 	if v := [2]byte{1, 0}; binary.NativeEndian.Uint16(v[:]) == 1 {
-		if invariants.Enabled && invariants.Sometimes(10) {
-			// Sometimes skip the little-endian path to check the general path.
-		} else {
+		// In invariants builds, sometimes skip the little-endian path to check the
+		// general path.
+		if !invariants.Enabled || !invariants.Sometimes(10) {
 			inBytes := unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(input))), len(input)*2)
 			copy(output[:len(input)*2], inBytes)
 			return

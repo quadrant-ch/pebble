@@ -762,7 +762,8 @@ func lineByLineDiff(a, b []string) string {
 		return ""
 	}
 	firstDiff := 0
-	for ; a[firstDiff] == b[firstDiff]; firstDiff++ {
+	for a[firstDiff] == b[firstDiff] {
+		firstDiff++
 	}
 	start := max(0, firstDiff-8)
 	end := min(firstDiff+8, len(a))

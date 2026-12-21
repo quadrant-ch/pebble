@@ -1384,9 +1384,12 @@ func (w *RawColumnWriter) copyDataBlocks(
 			panic(errors.AssertionFailedf("pebble: copyDataBlocks called with blocks out of order"))
 		}
 		start := i
-		// Note the i++ in the initializing condition; this means we will always flush at least
+		// Note the i++ before the loop; this means we will always flush at least
 		// one block.
-		for i++; i < len(blocks) && (blocks[i].bh.Length+blocks[i].bh.Offset+block.TrailerLen-blocks[start].bh.Offset) <= uint64(readSizeTarget); i++ {
+		i++
+		for i < len(blocks) &&
+			(blocks[i].bh.Length+blocks[i].bh.Offset+block.TrailerLen-blocks[start].bh.Offset) <= uint64(readSizeTarget) {
+			i++
 		}
 		// i points to one index past the last block we want to read.
 		if err := readAndFlushBlocks(start, i-1); err != nil {

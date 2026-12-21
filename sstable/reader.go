@@ -1241,11 +1241,11 @@ func NewReader(ctx context.Context, f objstorage.Readable, o ReaderOptions) (*Re
 	}
 
 	if mergerName := props.MergerName; mergerName != "" && mergerName != "nullptr" {
-		if o.Merger != nil && o.Merger.Name == mergerName {
-			// opts.Merger matches.
-		} else if _, ok := o.Mergers[mergerName]; ok {
-			// Known merger.
-		} else {
+		known := o.Merger != nil && o.Merger.Name == mergerName
+		if !known {
+			_, known = o.Mergers[mergerName]
+		}
+		if !known {
 			r.err = errors.Errorf("pebble/table: %d: unknown merger %s",
 				errors.Safe(r.blockReader.FileNum()), errors.Safe(props.MergerName))
 		}
