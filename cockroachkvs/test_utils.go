@@ -53,7 +53,8 @@ func RandomKVs(rng *rand.Rand, count int, cfg KeyGenConfig, valueLen int) (keys,
 		for i := 0; i < n && len(keys) < count; i++ {
 			if cfg.PercentEmptySuffix+cfg.PercentLockSuffix > 0 {
 				if r := rng.IntN(100); r < cfg.PercentEmptySuffix+cfg.PercentLockSuffix {
-					k := append(roachKey, 0)
+					// roachKey has spare capacity and is shared by all the suffixes.
+					k := append(slices.Clone(roachKey), 0)
 					if r < cfg.PercentLockSuffix {
 						// Generate a lock key suffix.
 						for range engineKeyVersionLockTableLen {
