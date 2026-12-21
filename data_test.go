@@ -1402,7 +1402,7 @@ func runSSTablePropertiesCmd(t *testing.T, td *datadriven.TestData, d *DB) strin
 			crhumanize.Bytes(m.Size), crhumanize.Bytes(m.TableBacking.Size),
 		)
 	}
-	if len(td.Input) == 0 {
+	if td.Input == "" {
 		buf.WriteString(props.String())
 		return buf.String()
 	}

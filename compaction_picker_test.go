@@ -46,7 +46,7 @@ func loadVersion(
 	opts.EnsureDefaults()
 	d.MaybeScanArgs(t, "l-base-max-bytes", &opts.LBaseMaxBytes)
 	var files [numLevels][]*manifest.TableMetadata
-	if len(d.Input) > 0 {
+	if d.Input != "" {
 		// Parse each line as
 		//
 		// <level>: <size> [compensation]
@@ -1196,7 +1196,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 			switch d.Cmd {
 			case "define":
 				files = nil
-				if len(d.Input) == 0 {
+				if d.Input == "" {
 					return ""
 				}
 				for data := range crstrings.LinesSeq(d.Input) {

@@ -371,7 +371,7 @@ func (b *PrefixBytesBuilder) debugString(offset uint32) string {
 }
 
 func wrapStr(w io.Writer, s string, width int) {
-	for len(s) > 0 {
+	for s != "" {
 		n := min(width, len(s))
 		_, _ = fmt.Fprint(w, s[:n])
 		s = s[n:]

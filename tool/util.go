@@ -122,16 +122,16 @@ func (f *keyFormatter) setQuoted() {
 
 // Sets the appropriate formatter function for this comparer.
 func (f *keyFormatter) setForComparer(comparerName string, comparers sstable.Comparers) {
-	if f.setByUser && len(f.comparer) == 0 {
+	if f.setByUser && f.comparer == "" {
 		// User specified a different formatter, no-op.
 		return
 	}
 
-	if len(f.comparer) > 0 {
+	if f.comparer != "" {
 		// User specified a comparer to reference for formatting, which takes
 		// precedence.
 		comparerName = f.comparer
-	} else if len(comparerName) == 0 {
+	} else if comparerName == "" {
 		return
 	}
 
@@ -207,16 +207,16 @@ func (f *valueFormatter) mustSet(spec string) {
 
 // Sets the appropriate formatter function for this comparer.
 func (f *valueFormatter) setForComparer(comparerName string, comparers sstable.Comparers) {
-	if f.setByUser && len(f.comparer) == 0 {
+	if f.setByUser && f.comparer == "" {
 		// User specified a different formatter, no-op.
 		return
 	}
 
-	if len(f.comparer) > 0 {
+	if f.comparer != "" {
 		// User specified a comparer to reference for formatting, which takes
 		// precedence.
 		comparerName = f.comparer
-	} else if len(comparerName) == 0 {
+	} else if comparerName == "" {
 		return
 	}
 

@@ -47,7 +47,7 @@ func MakeParser(separators, input string) Parser {
 
 	s := input
 	off := 0
-	for len(s) > 0 {
+	for s != "" {
 		nonWhiteSpacePos := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsSpace(r) })
 		switch nonWhiteSpacePos {
 		case -1:

@@ -1496,7 +1496,7 @@ func runCompactionTest(
 				// Remove empty lines.
 				i := 0
 				for ; i < len(lines); i++ {
-					if len(lines[i]) != 0 {
+					if lines[i] != "" {
 						break
 					}
 				}
@@ -1514,7 +1514,7 @@ func runCompactionTest(
 				// Remove empty lines.
 				i := 0
 				for ; i < len(lines); i++ {
-					if len(lines[i]) != 0 {
+					if lines[i] != "" {
 						break
 					}
 				}

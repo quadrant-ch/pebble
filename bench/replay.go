@@ -274,7 +274,7 @@ func (c *ReplayConfig) ParseCustomOptions(optsStr string, opts *pebble.Options) 
 	}
 	value := strings.TrimSpace(optsStr)
 	var buf bytes.Buffer
-	for len(value) > 0 {
+	for value != "" {
 		i := strings.IndexFunc(value, func(r rune) bool {
 			return r == '[' || unicode.IsSpace(r)
 		})

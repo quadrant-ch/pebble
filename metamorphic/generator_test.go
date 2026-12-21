@@ -164,7 +164,7 @@ func TestGeneratorRandom(t *testing.T) {
 					Context: 1,
 				})
 				require.NoError(t, err)
-				if len(diff) > 0 {
+				if diff != "" {
 					t.Fatalf("Diff:\n%s", diff)
 				}
 			}

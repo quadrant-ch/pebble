@@ -2927,7 +2927,7 @@ func TestDeterminism(t *testing.T) {
 			td:     *td,
 			output: s,
 		})
-		if len(s) > 0 {
+		if s != "" {
 			s = s + "\n"
 		}
 		return s + fmt.Sprintf("%d:%s", len(sequence)-1, td.Cmd)
@@ -3069,7 +3069,7 @@ func TestDeterminism(t *testing.T) {
 				retries := 10
 				td.MaybeScanArgs(t, "count", &retries)
 				for range retries {
-					if diff := rerunSequence(); len(diff) > 0 {
+					if diff := rerunSequence(); diff != "" {
 						return diff
 					}
 				}

@@ -183,7 +183,7 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 	// For memfs, the current working directory is the same as the root directory,
 	// so we strip off any leading "/"s to make fullname a relative path, and
 	// the walk starts at y.root.
-	for len(fullname) > 0 && fullname[0] == sep[0] {
+	for fullname != "" && fullname[0] == sep[0] {
 		fullname = fullname[1:]
 	}
 	if fullname == "." {
@@ -197,7 +197,7 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 		final := i < 0
 		if !final {
 			frag, remaining = fullname[:i], fullname[i+1:]
-			for len(remaining) > 0 && remaining[0] == sep[0] {
+			for remaining != "" && remaining[0] == sep[0] {
 				remaining = remaining[1:]
 			}
 		}

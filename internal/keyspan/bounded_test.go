@@ -21,11 +21,11 @@ func TestBoundedIter(t *testing.T) {
 		for _, cmdArg := range td.CmdArgs {
 			switch cmdArg.Key {
 			case "lower":
-				if len(cmdArg.Vals[0]) > 0 {
+				if cmdArg.Vals[0] != "" {
 					lower = []byte(cmdArg.Vals[0])
 				}
 			case "upper":
-				if len(cmdArg.Vals[0]) > 0 {
+				if cmdArg.Vals[0] != "" {
 					upper = []byte(cmdArg.Vals[0])
 				}
 			}

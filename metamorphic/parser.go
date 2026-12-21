@@ -298,7 +298,7 @@ func (p *parser) parseUserKey(pos token.Pos, lit string) UserKey {
 	if err != nil {
 		panic(p.errorf(pos, "%s", err))
 	}
-	if len(s) == 0 {
+	if s == "" {
 		return nil
 	}
 	if p.opts.parseFormattedUserKey == nil {
@@ -312,7 +312,7 @@ func (p *parser) parseUserKeySuffix(pos token.Pos, lit string) UserKeySuffix {
 	if err != nil {
 		panic(p.errorf(pos, "%s", err))
 	}
-	if len(s) == 0 {
+	if s == "" {
 		return nil
 	}
 	if p.opts.parseFormattedUserKeySuffix == nil {
@@ -326,7 +326,7 @@ func unquoteBytes(lit string) []byte {
 	if err != nil {
 		panic(err)
 	}
-	if len(s) == 0 {
+	if s == "" {
 		return nil
 	}
 	return []byte(s)
@@ -601,7 +601,7 @@ func (p *parser) parseExternalObjsWithBounds(list []listElem) []externalObjWithB
 		if err != nil {
 			panic(p.errorf(list[0].pos, "error parsing synthetic prefix: %s", err))
 		}
-		if len(syntheticPrefix) > 0 {
+		if syntheticPrefix != "" {
 			if !bytes.HasPrefix(objs[i].bounds.Start, []byte(syntheticPrefix)) {
 				panic(errors.AssertionFailedf("invalid synthetic prefix %q [%x] %s [%x]",
 					objs[i].bounds.Start, objs[i].bounds.Start, syntheticPrefix, []byte(syntheticPrefix)))

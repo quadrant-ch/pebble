@@ -30,7 +30,7 @@ func TestTruncate(t *testing.T) {
 
 	datadriven.RunTest(t, "testdata/truncate", func(t *testing.T, d *datadriven.TestData) string {
 		doTruncate := func() FragmentIterator {
-			if len(d.Input) > 0 {
+			if d.Input != "" {
 				t.Fatalf("unexpected input: %s", d.Input)
 			}
 			if len(d.CmdArgs) < 1 || len(d.CmdArgs) > 3 {

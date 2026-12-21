@@ -188,7 +188,7 @@ func (p *Properties) saveToColWriter(tblFormat TableFormat, w *colblk.KeyValueBl
 	m := p.accumulateProps(tblFormat)
 	for _, key := range slices.Sorted(maps.Keys(m)) {
 		// Zero-length keys are unsupported. See below about StringData.
-		if len(key) == 0 {
+		if key == "" {
 			continue
 		}
 		// Use an unsafe conversion to avoid allocating. AddKV is not

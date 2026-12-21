@@ -2106,7 +2106,7 @@ func parseOptions(s string, fns parseOptionsFuncs) error {
 		startOff, endOff := i, i+j
 		i += j
 
-		if len(line) == 0 || line[0] == ';' || line[0] == '#' {
+		if line == "" || line[0] == ';' || line[0] == '#' {
 			// Skip blank lines and comments.
 			if fns.visitCommentOrWhitespace != nil {
 				if err := fns.visitCommentOrWhitespace(startOff, endOff, line); err != nil {

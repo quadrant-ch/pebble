@@ -187,7 +187,7 @@ func (c Cursor) Printf(format string, args ...any) Cursor {
 // cursor where the written text ends. Newlines in the string break to the next
 // row, with the column reset to the cursor's carriage return column.
 func (c Cursor) WriteString(s string) Cursor {
-	for len(s) > 0 {
+	for s != "" {
 		i := strings.IndexByte(s, '\n')
 		if i >= 0 {
 			c.b.write(c.r, c.c, s[:i])

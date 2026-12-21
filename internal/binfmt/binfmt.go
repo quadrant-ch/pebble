@@ -191,8 +191,8 @@ func (f *Formatter) String() string {
 	for _, lineData := range f.lines {
 		fmt.Fprint(&f.buf, f.linePrefix)
 		fmt.Fprint(&f.buf, lineData[0])
-		if len(lineData[1]) > 0 {
-			if len(lineData[0]) == 0 {
+		if lineData[1] != "" {
+			if lineData[0] == "" {
 				// There's no binary data on this line, just a comment. Print
 				// the comment left-aligned.
 				fmt.Fprint(&f.buf, "# ")

@@ -207,7 +207,7 @@ func TestIterator(t *testing.T) {
 		switch d.Cmd {
 		case "define":
 			merge = nil
-			if arg, ok := d.Arg("merger"); ok && len(arg.Vals[0]) > 0 && arg.Vals[0] == "deletable" {
+			if arg, ok := d.Arg("merger"); ok && arg.Vals[0] != "" && arg.Vals[0] == "deletable" {
 				merge = base.NewDeletableSumValueMerger
 			}
 			kvs = kvs[:0]

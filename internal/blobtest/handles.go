@@ -58,7 +58,7 @@ func (bv *Values) FetchHandle(
 
 	// If there was not an explicitly specified value, generate a random one
 	// deterministically from the file number, block number and offset in block.
-	if len(value) == 0 {
+	if value == "" {
 		return deriveValueFromHandle(decodedHandle), false, nil
 	}
 	return []byte(value), false, nil
@@ -176,7 +176,7 @@ func (bv *Values) Parse(input string) (h blob.Handle, remaining string, err erro
 		}
 	}
 	if !valueLenSet {
-		if len(value) > 0 {
+		if value != "" {
 			h.ValueLen = uint32(len(value))
 		} else {
 			h.ValueLen = 12
