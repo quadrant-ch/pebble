@@ -230,8 +230,8 @@ func TestIterDuringIngestThenWrite(t *testing.T) {
 
 // TestSnapshotBetweenApplyAndPublish pauses an overwrite after it is applied
 // to the memtable that also holds the old value, and before its seqnum is
-// published, then flushes concurrently and opens a snapshot. The snapshot must keep the old value, and the writer and
-// the flush must finish once the overwrite is published.
+// published, then flushes concurrently and opens a snapshot. The snapshot must
+// keep the old value, and the writer and the flush must finish once the overwrite is published.
 //
 //nolint:paralleltest // leaktest.AfterTest requires the test to run alone.
 func TestSnapshotBetweenApplyAndPublish(t *testing.T) {

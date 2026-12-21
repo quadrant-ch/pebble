@@ -164,6 +164,7 @@ func (s *RangeKeyIteratorStats) Merge(o RangeKeyIteratorStats) {
 	s.SkippedPoints += o.SkippedPoints
 }
 
+// String implements [fmt.Stringer].
 func (s *RangeKeyIteratorStats) String() string {
 	return redact.StringWithoutMarkers(s)
 }
@@ -3088,6 +3089,7 @@ func (stats *IteratorStats) Merge(o IteratorStats) {
 	stats.RangeKeyStats.Merge(o.RangeKeyStats)
 }
 
+// String implements [fmt.Stringer].
 func (stats *IteratorStats) String() string {
 	return redact.StringWithoutMarkers(stats)
 }

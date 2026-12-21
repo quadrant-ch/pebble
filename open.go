@@ -780,7 +780,7 @@ type DBDesc struct {
 	OptionsFilename string
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (d *DBDesc) String() string {
 	if !d.Exists {
 		return "uninitialized"
@@ -848,19 +848,19 @@ func Peek(dirname string, fs vfs.FS) (*DBDesc, error) {
 // ErrDBDoesNotExist is generated when ErrorIfNotExists is set and the database
 // does not exist.
 //
-// Note that errors can be wrapped with more details; use errors.Is().
+// Note that errors can be wrapped with more details; use [errors.Is]().
 var ErrDBDoesNotExist = errors.New("pebble: database does not exist")
 
 // ErrDBAlreadyExists is generated when ErrorIfExists is set and the database
 // already exists.
 //
-// Note that errors can be wrapped with more details; use errors.Is().
+// Note that errors can be wrapped with more details; use [errors.Is]().
 var ErrDBAlreadyExists = errors.New("pebble: database already exists")
 
 // ErrDBNotPristine is generated when ErrorIfNotPristine is set and the database
 // already exists and is not pristine.
 //
-// Note that errors can be wrapped with more details; use errors.Is().
+// Note that errors can be wrapped with more details; use [errors.Is]().
 var ErrDBNotPristine = errors.New("pebble: database already exists and is not pristine")
 
 func checkConsistency(v *manifest.Version, objProvider objstorage.Provider) error {

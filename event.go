@@ -70,6 +70,7 @@ type DataCorruptionInfo struct {
 	CorruptedBlockData []byte
 }
 
+// String implements [fmt.Stringer].
 func (i DataCorruptionInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -124,6 +125,7 @@ type LevelInfo struct {
 	Score  float64
 }
 
+// String implements [fmt.Stringer].
 func (i LevelInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -157,6 +159,7 @@ type BlobFileCreateInfo struct {
 	FileNum base.DiskFileNum
 }
 
+// String implements [fmt.Stringer].
 func (i BlobFileCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -175,6 +178,7 @@ type BlobFileDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i BlobFileDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -212,6 +216,7 @@ type BlobFileRewriteInfo struct {
 	Err error
 }
 
+// String implements [fmt.Stringer].
 func (i BlobFileRewriteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -323,6 +328,7 @@ func (ca compactionAnnotations) SafeFormat(w redact.SafePrinter, _ rune) {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (i CompactionInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -409,6 +415,7 @@ type FlushInfo struct {
 	Err          error
 }
 
+// String implements [fmt.Stringer].
 func (i FlushInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -499,6 +506,7 @@ type DownloadInfo struct {
 	Err          error
 }
 
+// String implements [fmt.Stringer].
 func (i DownloadInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -534,6 +542,7 @@ type ManifestCreateInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i ManifestCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -556,6 +565,7 @@ type ManifestDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i ManifestDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -579,6 +589,7 @@ type TableCreateInfo struct {
 	FileNum base.DiskFileNum
 }
 
+// String implements [fmt.Stringer].
 func (i TableCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -597,6 +608,7 @@ type TableDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i TableDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -641,6 +653,7 @@ type TableIngestInfo struct {
 	BlockReadBytes uint64
 }
 
+// String implements [fmt.Stringer].
 func (i TableIngestInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -687,6 +700,7 @@ type TableStatsInfo struct {
 	JobID int
 }
 
+// String implements [fmt.Stringer].
 func (i TableStatsInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -703,6 +717,7 @@ type TableValidatedInfo struct {
 	Meta  *manifest.TableMetadata
 }
 
+// String implements [fmt.Stringer].
 func (i TableValidatedInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -725,6 +740,7 @@ type WALCreateInfo struct {
 	Err             error
 }
 
+// String implements [fmt.Stringer].
 func (i WALCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -757,6 +773,7 @@ type WALDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i WALDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -775,6 +792,7 @@ type WriteStallBeginInfo struct {
 	Reason string
 }
 
+// String implements [fmt.Stringer].
 func (i WriteStallBeginInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -797,6 +815,7 @@ type LowDiskSpaceInfo struct {
 	PercentThreshold int
 }
 
+// String implements [fmt.Stringer].
 func (i LowDiskSpaceInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -828,6 +847,7 @@ type PossibleAPIMisuseInfo struct {
 	ExtraInfo redact.RedactableString
 }
 
+// String implements [fmt.Stringer].
 func (i PossibleAPIMisuseInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -943,6 +963,7 @@ const (
 	InvalidValue
 )
 
+// String implements [fmt.Stringer].
 func (k APIMisuseKind) String() string {
 	switch k {
 	case IneffectualSingleDelete:

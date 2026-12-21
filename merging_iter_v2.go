@@ -1299,7 +1299,7 @@ func (m *mergingIterV2) SetContext(ctx context.Context) {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m *mergingIterV2) String() string {
 	var buf strings.Builder
 	buf.WriteString("merging-v2(")

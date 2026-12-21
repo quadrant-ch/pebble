@@ -51,23 +51,36 @@ const (
 	defaultVirtualTableUnreferencedFraction = 0.3
 )
 
-// Type aliases for types moved to internal/base package.
+// Type aliases for types defined in the internal/base package.
 // These provide public access to internal types needed by external users.
 type (
-	SpanPolicy                   = base.SpanPolicy
+	// SpanPolicy contains policies that apply to a range of the key space.
+	SpanPolicy = base.SpanPolicy
+	// ValueStoragePolicyAdjustment adjusts how values are stored within a span.
 	ValueStoragePolicyAdjustment = base.ValueStoragePolicyAdjustment
-	TieringPolicy                = base.TieringPolicy
-	TieringSpanID                = base.TieringSpanID
-	TieringAttribute             = base.TieringAttribute
-	TieringPolicyAndExtractor    = base.TieringPolicyAndExtractor
-	UserKeyBounds                = base.UserKeyBounds
+	// TieringPolicy configures when data within a span moves to cold storage.
+	TieringPolicy = base.TieringPolicy
+	// TieringSpanID identifies a span that has a tiering policy.
+	TieringSpanID = base.TieringSpanID
+	// TieringAttribute is a user-specified attribute of a key-value pair that is
+	// used to decide its storage tier.
+	TieringAttribute = base.TieringAttribute
+	// TieringPolicyAndExtractor combines a TieringPolicy with a function that
+	// extracts the TieringAttribute of a key-value pair.
+	TieringPolicyAndExtractor = base.TieringPolicyAndExtractor
+	// UserKeyBounds is a user key interval with an inclusive start boundary and an
+	// inclusive or exclusive end boundary.
+	UserKeyBounds = base.UserKeyBounds
 )
 
 type (
-	TableFilterPolicy  = base.TableFilterPolicy
+	// TableFilterPolicy creates writers and decoders for table filters.
+	TableFilterPolicy = base.TableFilterPolicy
+	// TableFilterDecoder checks keys against an encoded table filter.
 	TableFilterDecoder = base.TableFilterDecoder
 )
 
+// NoFilterPolicy implements the "none" filter policy.
 var NoFilterPolicy = base.NoFilterPolicy
 
 // KeySchema exports the colblk.KeySchema type.
@@ -118,7 +131,7 @@ const (
 	IterKeyTypePointsAndRanges
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t IterKeyType) String() string {
 	switch t {
 	case IterKeyTypePointsOnly:
@@ -1495,6 +1508,7 @@ type WALFailoverOptions struct {
 	wal.FailoverOptions
 }
 
+// Validate returns an error if the options are missing a required field.
 func (o *WALFailoverOptions) Validate() error {
 	if o.Secondary.FS == nil {
 		return errors.New("Secondary.FS is required")
@@ -1923,6 +1937,8 @@ func (o *Options) Clone() *Options {
 	return &n
 }
 
+// String returns the options serialized in the format written to the OPTIONS
+// file.
 func (o *Options) String() string {
 	var buf bytes.Buffer
 
@@ -2928,6 +2944,8 @@ func (d *DB) makeBlobWriterOptions(level int) blob.FileWriterOptions {
 	}
 }
 
+// MakeObjStorageProviderSettings returns the object storage provider settings
+// for a database in the given directory.
 func (o *Options) MakeObjStorageProviderSettings(dirname string) objstorageprovider.Settings {
 	s := objstorageprovider.Settings{
 		Logger: o.Logger,

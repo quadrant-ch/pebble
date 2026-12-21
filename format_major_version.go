@@ -35,7 +35,7 @@ type FormatMajorVersion uint64
 // SafeValue implements redact.SafeValue.
 func (v FormatMajorVersion) SafeValue() {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (v FormatMajorVersion) String() string {
 	// NB: This must not change. It's used as the value for the on-disk
 	// version marker file.

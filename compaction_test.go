@@ -3853,7 +3853,8 @@ func TestTombstoneDensityCompactionMoveOptimization_GrandparentOverlapTooLarge(t
 }
 
 // TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold
-// verifies that the move optimization does NOT apply if the file's tombstone density is below the threshold.
+// verifies that the move optimization does NOT apply if the file's tombstone
+// density is below the threshold.
 func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

@@ -565,8 +565,9 @@ const (
 	IteratorLevelFlushable
 )
 
-// IteratorLevel is used with scanInternalIterator to surface additional iterator-specific info where possible.
-// Note: this is struct is only provided for point keys.
+// IteratorLevel is used with scanInternalIterator to surface additional
+// iterator-specific info where possible.
+// Note: this struct is only provided for point keys.
 type IteratorLevel struct {
 	Kind IteratorLevelKind
 	// FlushableIndex indicates the position within the flushable queue of this level.

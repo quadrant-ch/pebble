@@ -60,7 +60,7 @@ var (
 	// key.
 	ErrNotFound = base.ErrNotFound
 	// ErrClosed is panicked when an operation is performed on a closed snapshot or
-	// DB. Use errors.Is(err, ErrClosed) to check for this error.
+	// DB. Use [errors.Is](err, ErrClosed) to check for this error.
 	ErrClosed = errors.New("pebble: closed")
 	// ErrReadOnly is returned when a write operation is performed on a read-only
 	// database.
@@ -2474,7 +2474,7 @@ var backingTypeToString = [backingTypeCount]string{
 	BackingTypeExternal:      "external",
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (b BackingType) String() string {
 	return backingTypeToString[b]
 }

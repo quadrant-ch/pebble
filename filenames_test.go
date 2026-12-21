@@ -96,7 +96,7 @@ func (fs renameErrorFS) Rename(oldname string, newname string) error {
 }
 
 // noFatalLogger implements Logger, logging to the contained
-// *testing.T. Notably it does not panic on calls to Fatalf
+// [*testing.T]. Notably it does not panic on calls to Fatalf
 // to enable unit tests of fatal logic.
 type noFatalLogger struct {
 	t *testing.T

@@ -481,6 +481,7 @@ type FlushMetrics struct {
 	FlushableMemBytesIn uint64
 }
 
+// KeysMetrics holds metrics about the number of internal keys in the database.
 type KeysMetrics struct {
 	// The approximate count of internal range key set keys in the database.
 	RangeKeySetsCount uint64
@@ -508,8 +509,11 @@ type CompressionMetrics struct {
 	Zstd                        CompressionStatsForSetting
 }
 
+// CompressionStatsForSetting holds the compressed and uncompressed bytes for a
+// compression setting.
 type CompressionStatsForSetting = block.CompressionStatsForSetting
 
+// Add updates the metrics with the given compression stats.
 func (cm *CompressionMetrics) Add(stats *block.CompressionStats) {
 	for s, cs := range stats.All() {
 		switch s.Algorithm {
@@ -525,6 +529,7 @@ func (cm *CompressionMetrics) Add(stats *block.CompressionStats) {
 	}
 }
 
+// MergeWith adds the metrics in o to cm.
 func (cm *CompressionMetrics) MergeWith(o *CompressionMetrics) {
 	cm.NoCompressionBytes += o.NoCompressionBytes
 	cm.CompressedBytesWithoutStats += o.CompressedBytesWithoutStats
@@ -1329,6 +1334,7 @@ func (lm *AllLevelMetrics) Iter(walBytesWritten uint64) iter.Seq[*LevelMetrics] 
 	}
 }
 
+// String implements [fmt.Stringer].
 func (lm *AllLevelMetrics) String() string {
 	wb := ascii.Make(128 /* width */, 80 /* height */)
 

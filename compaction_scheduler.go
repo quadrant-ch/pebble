@@ -13,13 +13,27 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// CompactionGrantHandle is used to frequently update the CompactionScheduler
+// about resource consumption.
 type CompactionGrantHandle = base.CompactionGrantHandle
+
+// CompactionGrantHandleStats contains stats provided to a
+// CompactionGrantHandle.
 type CompactionGrantHandleStats = base.CompactionGrantHandleStats
+
+// CompactionGoroutineKind identifies the kind of compaction goroutine.
 type CompactionGoroutineKind = base.CompactionGoroutineKind
 
 const (
-	CompactionGoroutinePrimary           = base.CompactionGoroutinePrimary
-	CompactionGoroutineSSTableSecondary  = base.CompactionGoroutineSSTableSecondary
+	// CompactionGoroutinePrimary is the primary compaction goroutine, which
+	// iterates over the input and calls the current sstable and blob file
+	// writers.
+	CompactionGoroutinePrimary = base.CompactionGoroutinePrimary
+	// CompactionGoroutineSSTableSecondary is the secondary goroutine that
+	// writes blocks to the current sstable.
+	CompactionGoroutineSSTableSecondary = base.CompactionGoroutineSSTableSecondary
+	// CompactionGoroutineBlobFileSecondary is the secondary goroutine that
+	// writes blocks to the current blob file.
 	CompactionGoroutineBlobFileSecondary = base.CompactionGoroutineBlobFileSecondary
 )
 
@@ -293,6 +307,9 @@ func newConcurrencyLimitScheduler(ts schedulerTimeSource) *ConcurrencyLimitSched
 	return s
 }
 
+// NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest returns a
+// ConcurrencyLimitScheduler that has no periodic granter, so grants happen only
+// in response to calls into the scheduler.
 func NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest() *ConcurrencyLimitScheduler {
 	s := &ConcurrencyLimitScheduler{
 		ts: defaultTimeSource{},
@@ -301,6 +318,7 @@ func NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest() *ConcurrencyLim
 	return s
 }
 
+// Register implements the CompactionScheduler interface.
 func (s *ConcurrencyLimitScheduler) Register(numGoroutinesPerCompaction int, db DBForCompaction) {
 	s.db = db
 	if s.stopPeriodicGranterCh != nil {
@@ -313,6 +331,7 @@ func (s *ConcurrencyLimitScheduler) Register(numGoroutinesPerCompaction int, db 
 	}
 }
 
+// Unregister implements the CompactionScheduler interface.
 func (s *ConcurrencyLimitScheduler) Unregister() {
 	if s.stopPeriodicGranterCh != nil {
 		s.stopPeriodicGranterCh <- struct{}{}
@@ -327,6 +346,7 @@ func (s *ConcurrencyLimitScheduler) Unregister() {
 	}
 }
 
+// TrySchedule implements the CompactionScheduler interface.
 func (s *ConcurrencyLimitScheduler) TrySchedule() (bool, CompactionGrantHandle) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -341,16 +361,24 @@ func (s *ConcurrencyLimitScheduler) TrySchedule() (bool, CompactionGrantHandle) 
 	return false, nil
 }
 
-func (s *ConcurrencyLimitScheduler) Started()                                              {}
-func (s *ConcurrencyLimitScheduler) MeasureCPU(CompactionGoroutineKind)                    {}
+// Started implements the CompactionGrantHandle interface.
+func (s *ConcurrencyLimitScheduler) Started() {}
+
+// MeasureCPU implements the CompactionGrantHandle interface.
+func (s *ConcurrencyLimitScheduler) MeasureCPU(CompactionGoroutineKind) {}
+
+// CumulativeStats implements the CompactionGrantHandle interface.
 func (s *ConcurrencyLimitScheduler) CumulativeStats(stats base.CompactionGrantHandleStats) {}
 
+// Done implements the CompactionGrantHandle interface.
 func (s *ConcurrencyLimitScheduler) Done() {
 	s.mu.Lock()
 	s.mu.runningCompactions--
 	s.tryGrantLockedAndUnlock()
 }
 
+// UpdateGetAllowedWithoutPermission implements the CompactionScheduler
+// interface.
 func (s *ConcurrencyLimitScheduler) UpdateGetAllowedWithoutPermission() {
 	s.mu.Lock()
 	allowedWithoutPermission := s.db.GetAllowedWithoutPermission()
@@ -448,13 +476,13 @@ func (s *ConcurrencyLimitScheduler) TriggerGrantingForTest() {
 	s.tryGrantLockedAndUnlock() // This unlocks s.mu.
 }
 
-// schedulerTimeSource is used to abstract time.NewTicker for
+// schedulerTimeSource is used to abstract [time.NewTicker] for
 // ConcurrencyLimitScheduler.
 type schedulerTimeSource interface {
 	newTicker(duration time.Duration) schedulerTicker
 }
 
-// schedulerTicker is used to abstract time.Ticker for
+// schedulerTicker is used to abstract [time.Ticker] for
 // ConcurrencyLimitScheduler.
 type schedulerTicker interface {
 	stop()
@@ -470,7 +498,7 @@ func (defaultTimeSource) newTicker(duration time.Duration) schedulerTicker {
 	return (*defaultTicker)(time.NewTicker(duration))
 }
 
-// defaultTicker uses time.Ticker.
+// defaultTicker uses [time.Ticker].
 type defaultTicker time.Ticker
 
 var _ schedulerTicker = &defaultTicker{}

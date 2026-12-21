@@ -1236,7 +1236,8 @@ func (b *Batch) LogData(data []byte, _ *WriteOptions) error {
 //
 // The format depends on whether blob files are present:
 //   - InternalKeyKindIngestSST: Key is table number (varint), no value (not even value length)
-//   - InternalKeyKindIngestSSTWithBlobs: Key is table number (varint), value is blob count (varint) + blob file IDs (varints)
+//   - InternalKeyKindIngestSSTWithBlobs: Key is table number (varint), value is
+//     blob count (varint) + blob file IDs (varints)
 func (b *Batch) ingestSST(tableNum base.TableNum, blobFileIDs []base.BlobFileID) {
 	if b.Empty() {
 		b.ingestedSSTBatch = true

@@ -1973,6 +1973,8 @@ type NoMultiLevel struct{}
 
 var _ MultiLevelHeuristic = (*NoMultiLevel)(nil)
 
+// OptionNoMultiLevel returns a heuristic that never picks multilevel
+// compactions.
 func OptionNoMultiLevel() MultiLevelHeuristic {
 	return NoMultiLevel{}
 }
@@ -1983,7 +1985,9 @@ func (nml NoMultiLevel) pick(
 	return pc
 }
 
-func (nml NoMultiLevel) allowL0() bool  { return false }
+func (nml NoMultiLevel) allowL0() bool { return false }
+
+// String implements [fmt.Stringer].
 func (nml NoMultiLevel) String() string { return "none" }
 
 func (pc *pickedTableCompaction) predictedWriteAmp() float64 {
@@ -2032,6 +2036,8 @@ var _ MultiLevelHeuristic = (*WriteAmpHeuristic)(nil)
 // and no multilevel compactions involving L0.
 var defaultWriteAmpHeuristic = &WriteAmpHeuristic{}
 
+// OptionWriteAmpHeuristic returns a WriteAmpHeuristic with no propensity
+// towards multilevel compactions and no multilevel compactions involving L0.
 func OptionWriteAmpHeuristic() MultiLevelHeuristic {
 	return defaultWriteAmpHeuristic
 }
@@ -2068,7 +2074,7 @@ func (wa WriteAmpHeuristic) allowL0() bool {
 	return wa.AllowL0
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (wa WriteAmpHeuristic) String() string {
 	return fmt.Sprintf("wamp(%.2f, %t)", wa.AddPropensity, wa.AllowL0)
 }

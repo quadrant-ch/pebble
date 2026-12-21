@@ -86,4 +86,6 @@ type ShortAttribute = base.ShortAttribute
 // allocations. No code outside Pebble needs to peer into a LazyFetcher.
 type LazyFetcher = base.LazyFetcher
 
+// CompressionCounters holds counters of the logical bytes compressed and
+// decompressed, by level and block kind.
 type CompressionCounters = block.CompressionCounters

@@ -16,7 +16,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
-// Test that the EstimateDiskUsage and EstimateDiskUsageByBackingType should panic when the DB is closed.
+// TestEstimateDiskUsageClosedDB tests that EstimateDiskUsage and
+// EstimateDiskUsageByBackingType panic when the DB is closed.
 func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
