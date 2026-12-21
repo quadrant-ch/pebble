@@ -55,7 +55,7 @@ cleanup() {
     if [ "$PATCH_APPLIED" = true ]; then
         if ! git diff --quiet; then
             warn "Reverting patch changes..."
-            git checkout -- .
+            git apply --reverse "${PATCH_FILE}"
         fi
     fi
 }
@@ -211,7 +211,7 @@ log ""
 
 # Step 8: Revert the patch
 log "Reverting patch..."
-git checkout -- .
+git apply --reverse "${PATCH_FILE}"
 PATCH_APPLIED=false
 log "Patch reverted"
 
@@ -231,7 +231,7 @@ for i in $(seq 1 ${MAX_ATTEMPTS}); do
 
     set +e
     echo "::group::Phase 2 Attempt $i: Crossversion test WITH bug (seed ${SEED})"
-    go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
+    go test -failfast -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
         ./internal/metamorphic/crossversion -args \
         --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
         --version 'HEAD-buggy,HEAD,head-buggy.test' \
@@ -245,6 +245,13 @@ for i in $(seq 1 ${MAX_ATTEMPTS}); do
     set -e
 
     if [ ${ATTEMPT_EXIT_CODE} -ne 0 ]; then
+        # Timeouts and setup failures are not evidence of incompatibility.
+        attempt_log="/tmp/crossversion_smoke_test_phase2_attempt${i}.log"
+        if ! grep -q 'Metamorphic test failed:' "$attempt_log" ||
+            ! grep -q -- '--- FAIL: TestMetaCrossVersion/execution-HEAD-buggy/' "$attempt_log"; then
+            error "Attempt $i failed without a cross-version mismatch. See $attempt_log"
+            exit 1
+        fi
         log "Attempt $i FAILED (as expected) with exit code: ${ATTEMPT_EXIT_CODE}"
         PHASE2_FAILED=true
         PHASE2_EXIT_CODE=${ATTEMPT_EXIT_CODE}
@@ -286,7 +293,7 @@ log "  - Release ref: ${RELEASE_REF}"
 log "  - Phase 1 (clean cross-version): PASSED"
 log "  - Phase 1.5 (buggy single-version): PASSED"
 log "  - Phase 2 (buggy cross-version): FAILED on attempt $i/$MAX_ATTEMPTS (as expected)"
-log "  - Intentional bug: Changed metaindex block encoding threshold from v6 to v7"
+log "  - Intentional bug: Inverted the v6 metaindex encoding condition"
 log ""
 log "The crossversion test infrastructure is working correctly and can detect"
 log "backwards compatibility issues while not breaking single-version tests."
