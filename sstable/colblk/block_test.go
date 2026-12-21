@@ -19,6 +19,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/datadriven"
+	"github.com/cockroachdb/errors"
 )
 
 type testColumnSpec struct {
@@ -214,6 +215,8 @@ func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) (encoded []byt
 			// PrefixBytes are required to be lexicographically sorted.
 			slices.SortFunc(v, bytes.Compare)
 			data[col] = v
+		default:
+			panic(errors.AssertionFailedf("unexpected data type %s", schema[col].DataType))
 		}
 	}
 	buf := buildBlock(schema, rows, data)
@@ -263,6 +266,8 @@ func buildBlock(schema []testColumnSpec, rows int, data []any) []byte {
 				pbb.Put(v, sharedPrefix)
 			}
 			cw[col] = &pbb
+		default:
+			panic(errors.AssertionFailedf("unexpected data type %s", schema[col].DataType))
 		}
 	}
 	return FinishBlock(rows, cw)
@@ -304,6 +309,8 @@ func testRandomBlock(t *testing.T, rng *rand.Rand, rows int, schema []testColumn
 				got = Clone(d.RawBytes(col), rows)
 			case DataTypePrefixBytes:
 				got = Clone(d.PrefixBytes(col), rows)
+			default:
+				t.Fatalf("unexpected data type %s", spec.DataType)
 			}
 			if !reflect.DeepEqual(data[col], got) {
 				t.Fatalf("%d: %s: expected\n%+v\ngot\n%+v\n% x",

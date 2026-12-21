@@ -390,6 +390,8 @@ func (w *RawColumnWriter) Add(
 		if w.opts.IsStrictObsolete {
 			return errors.Errorf("MERGE not supported in a strict-obsolete sstable")
 		}
+	default:
+		// All other kinds are point keys that need no check.
 	}
 
 	eval, err := w.evaluatePoint(key, len(value))
@@ -500,6 +502,8 @@ func (w *RawColumnWriter) addWithBlobHandleInternal(
 		return errors.Newf("%s must be added through EncodeSpan", key.Kind())
 	case base.InternalKeyKindMerge:
 		return errors.Errorf("MERGE does not support blob value handles")
+	default:
+		// All other kinds are point keys that need no check.
 	}
 
 	eval, err := w.evaluatePoint(key, int(hotHandle.ValueLen))
@@ -684,6 +688,8 @@ func (w *RawColumnWriter) internalAdd(
 		w.dataBlock.deletionSize += len(key.UserKey)
 	case InternalKeyKindMerge:
 		w.props.NumMergeOperands++
+	default:
+		// All other kinds only count as entries.
 	}
 	w.props.RawKeySize += uint64(key.Size())
 	w.props.RawValueSize += uint64(valueLen)

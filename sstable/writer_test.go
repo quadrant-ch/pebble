@@ -1151,6 +1151,8 @@ func TestWriterBlockPropertiesErrors(t *testing.T) {
 				require.Error(t, err)
 				require.Equal(t, blockPropErr, err)
 				return
+			case errSiteFinishTable, errSiteNone:
+				// Only Close can fail; it is checked below.
 			}
 
 			err = w.Close()

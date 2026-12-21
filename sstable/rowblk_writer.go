@@ -531,6 +531,8 @@ func (w *RawRowWriter) Add(key InternalKey, value []byte, forceObsolete bool, _ 
 		w.err = errors.Errorf(
 			"pebble: range keys must be added via one of the RangeKey* functions")
 		return w.err
+	default:
+		// All other kinds are point keys.
 	}
 	return w.addPoint(key, value, forceObsolete)
 }
@@ -814,6 +816,8 @@ func (w *RawRowWriter) addPoint(key InternalKey, value []byte, forceObsolete boo
 		w.props.RawPointTombstoneValueSize += size
 	case InternalKeyKindMerge:
 		w.props.NumMergeOperands++
+	default:
+		// All other kinds only count as entries.
 	}
 	w.props.RawKeySize += uint64(key.Size())
 	w.props.RawValueSize += uint64(len(value))

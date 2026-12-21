@@ -413,6 +413,8 @@ func buildRandomSSTable(f vfs.File, cfg randomTableConfig) (*WriterMetadata, err
 			for j := range value {
 				value[j] = byte(cfg.rng.Uint32())
 			}
+		default:
+			// All other kinds are written without a value.
 		}
 		if err := w.Add(keys[i], value, false /* forceObsolete */, base.KVMeta{}); err != nil {
 			return nil, err

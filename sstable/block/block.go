@@ -192,6 +192,8 @@ func ValidateChecksum(checksumType ChecksumType, b []byte, bh Handle) error {
 			checksumFunction = func(data []byte) uint32 {
 				return uint32(xxhash.Sum64(data))
 			}
+		default:
+			// The first switch returned an error for all other types.
 		}
 		found, indexFound, bitFound := bitflip.CheckSliceForBitFlip(data, checksumFunction, expectedChecksum)
 		err := base.CorruptionErrorf("block %d/%d: %s checksum mismatch %x != %x",
