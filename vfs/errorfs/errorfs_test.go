@@ -11,7 +11,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
+	"github.com/stretchr/testify/require"
 )
+
+// TestOpKindGroups tests that every operation kind is either a read or a write.
+func TestOpKindGroups(t *testing.T) {
+	require.Zero(t, ReadOps&WriteOps, "some op is both read and write")
+	require.Equal(t, OpKinds(1)<<numOpKinds-1, ReadOps|WriteOps, "some op is neither read nor write")
+}
 
 // TestErrorFS runs data-driven tests of parsing and evaluating error injectors.
 func TestErrorFS(t *testing.T) {

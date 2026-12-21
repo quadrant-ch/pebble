@@ -141,16 +141,6 @@ var WriteOps = MakeOpKinds(
 	OpFilePreallocate,
 )
 
-//nolint:gochecknoinits // The check rejects an op kind that no group lists.
-func init() {
-	if ReadOps&WriteOps != 0 {
-		panic(errors.AssertionFailedf("some op is both read and write"))
-	}
-	if ReadOps|WriteOps != (OpKinds(1)<<numOpKinds - 1) {
-		panic(errors.AssertionFailedf("some op is neither read nor write"))
-	}
-}
-
 // OnIndex is a convenience function for constructing a dsl.OnIndex for use with
 // an error-injecting filesystem.
 func OnIndex(index int32) *InjectIndex {
