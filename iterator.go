@@ -617,7 +617,9 @@ func (i *Iterator) findNextEntry(limit []byte) {
 			// prefix. This case is explicitly handled in the switch statement below.
 			if key.Kind() != base.InternalKeyKindRangeKeySet {
 				if p := i.comparer.Split.Prefix(key.UserKey); !i.equal(i.prefixOrFullSeekKey, p) {
-					i.opts.logger.Fatalf("pebble: prefix violation: key %q does not have prefix %q\n", key.UserKey, i.prefixOrFullSeekKey)
+					i.opts.logger.Fatalf(
+						"pebble: prefix violation: key %q does not have prefix %q\n", key.UserKey, i.prefixOrFullSeekKey,
+					)
 				}
 			}
 		}
@@ -1623,7 +1625,8 @@ func testingDisableSeekOpt(key []byte, ptr uintptr) bool {
 	if !invariants.Enabled {
 		return false
 	}
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
+	// Fibonacci hash: multiply by 2^64 divided by the golden ratio and keep the
+	// top bit.
 	simpleHash := (11400714819323198485 * uint64(ptr)) >> 63
 	return len(key) > 0 && key[0]&byte(1) == 0 && simpleHash == 0
 }
@@ -1950,7 +1953,8 @@ func (i *Iterator) nextPrefix() IterValidityState {
 				return i.iterValidityState
 			}
 			if invariants.Enabled && !i.equal(i.iterKV.K.UserKey, i.key) {
-				i.opts.getLogger().Fatalf("pebble: invariant violation: First internal iterator from iterPosPrev landed on %q, not %q",
+				i.opts.getLogger().Fatalf(
+					"pebble: invariant violation: First internal iterator from iterPosPrev landed on %q, not %q",
 					i.iterKV.K.UserKey, i.key)
 			}
 		} else {
@@ -1970,7 +1974,8 @@ func (i *Iterator) nextPrefix() IterValidityState {
 				return i.iterValidityState
 			}
 			if invariants.Enabled && !i.equal(i.iterKV.K.UserKey, i.key) {
-				i.opts.getLogger().Fatalf("pebble: invariant violation: Nexting internal iterator from iterPosPrev landed on %q, not %q",
+				i.opts.getLogger().Fatalf(
+					"pebble: invariant violation: Nexting internal iterator from iterPosPrev landed on %q, not %q",
 					i.iterKV.K.UserKey, i.key)
 			}
 		}
@@ -2018,7 +2023,8 @@ func (i *Iterator) internalNextPrefix(currKeyPrefixLen int) {
 	i.iterKV = i.iter.NextPrefix(i.prefixOrFullSeekKey)
 	if invariants.Enabled && i.iterKV != nil {
 		if p := i.comparer.Split.Prefix(i.iterKV.K.UserKey); i.cmp(p, i.prefixOrFullSeekKey) < 0 {
-			panic(errors.AssertionFailedf("pebble: iter.NextPrefix did not advance beyond the current prefix: now at %q; expected to be geq %q",
+			panic(errors.AssertionFailedf(
+				"pebble: iter.NextPrefix did not advance beyond the current prefix: now at %q; expected to be geq %q",
 				i.iterKV.K, i.prefixOrFullSeekKey))
 		}
 	}

@@ -566,7 +566,9 @@ func (fs *mockDiskUsageFS) GetDiskUsage(_ string) (vfs.DiskUsage, error) {
 // missing and corrupt sstables.
 func TestSSTCorruptionEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	for _, test := range []string{"missing-file", "missing-before-open", "meta-block-corruption", "data-block-corruption"} {
+	for _, test := range []string{
+		"missing-file", "missing-before-open", "meta-block-corruption", "data-block-corruption",
+	} {
 		t.Run(test, func(t *testing.T) {
 			var mu sync.Mutex
 			var events []DataCorruptionInfo

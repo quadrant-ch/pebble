@@ -211,7 +211,9 @@ func TestMergingIterDataDriven(t *testing.T) {
 				}
 			}
 			set.point = itertest.Attach(set.point, itertest.ProbeState{Log: &buf}, pointProbes[file.TableNum]...)
-			set.rangeDeletion = attachKeyspanProbes(set.rangeDeletion, keyspanProbeContext{log: &buf}, rangeDelProbes[file.TableNum]...)
+			set.rangeDeletion = attachKeyspanProbes(
+				set.rangeDeletion, keyspanProbeContext{log: &buf}, rangeDelProbes[file.TableNum]...,
+			)
 			return set, nil
 		}
 
@@ -447,7 +449,9 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 							iters := make([]internalIterator, len(readers))
 							for i := range readers {
 								var err error
-								iters[i], err = readers[i].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+								iters[i], err = readers[i].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
 								require.NoError(b, err)
 							}
 							var stats base.InternalIteratorStats
@@ -488,7 +492,9 @@ func BenchmarkMergingIterNext(b *testing.B) {
 							iters := make([]internalIterator, len(readers))
 							for i := range readers {
 								var err error
-								iters[i], err = readers[i].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+								iters[i], err = readers[i].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
 								require.NoError(b, err)
 							}
 							var stats base.InternalIteratorStats
@@ -532,7 +538,9 @@ func BenchmarkMergingIterPrev(b *testing.B) {
 							iters := make([]internalIterator, len(readers))
 							for i := range readers {
 								var err error
-								iters[i], err = readers[i].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+								iters[i], err = readers[i].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
 								require.NoError(b, err)
 							}
 							var stats base.InternalIteratorStats
@@ -706,7 +714,9 @@ func buildLevelsForMergingIterSeqSeek(
 	for i := range readers {
 		meta := make([]*manifest.TableMetadata, len(readers[i]))
 		for j := range readers[i] {
-			iter, err := readers[i][j].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+			iter, err := readers[i][j].NewIter(
+				sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+			)
 			require.NoError(b, err)
 			smallest := iter.First()
 			meta[j] = &manifest.TableMetadata{}

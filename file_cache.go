@@ -81,7 +81,9 @@ type tableNewIters func(
 // tableNewRangeDelIter takes a tableNewIters and returns a TableNewSpanIter
 // for the rangedel iterator returned by tableNewIters.
 func tableNewRangeDelIter(newIters tableNewIters) keyspanimpl.TableNewSpanIter {
-	return func(ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+	return func(
+		ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+	) (keyspan.FragmentIterator, error) {
 		iters, err := newIters(ctx, file, nil, internalIterOpts{}, iterRangeDeletions)
 		if err != nil {
 			return nil, err
@@ -93,7 +95,9 @@ func tableNewRangeDelIter(newIters tableNewIters) keyspanimpl.TableNewSpanIter {
 // tableNewRangeKeyIter takes a tableNewIters and returns a TableNewSpanIter
 // for the range key iterator returned by tableNewIters.
 func tableNewRangeKeyIter(newIters tableNewIters) keyspanimpl.TableNewSpanIter {
-	return func(ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+	return func(
+		ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+	) (keyspan.FragmentIterator, error) {
 		iters, err := newIters(ctx, file, nil, internalIterOpts{}, iterRangeKeys)
 		if err != nil {
 			return nil, err
@@ -368,7 +372,8 @@ func createReader(
 	env := sstable.ReadEnv{}
 	if meta.Virtual {
 		if invariants.Enabled {
-			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil || meta.VirtualParams.Upper.UserKey == nil {
+			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil ||
+				meta.VirtualParams.Upper.UserKey == nil {
 				panic(errors.AssertionFailedf("virtual params not initialized"))
 			}
 		}
@@ -398,7 +403,8 @@ func (h *fileCacheHandle) withReader(
 	r := v.mustSSTableReader()
 	if meta.Virtual {
 		if invariants.Enabled {
-			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil || meta.VirtualParams.Upper.UserKey == nil {
+			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil ||
+				meta.VirtualParams.Upper.UserKey == nil {
 				panic(errors.AssertionFailedf("virtual params not initialized"))
 			}
 		}
@@ -717,7 +723,9 @@ func (h *fileCacheHandle) newPointIter(
 	transforms := file.IterTransforms()
 	transforms.HideObsoletePoints = hideObsoletePoints
 	if internalOpts.readEnv.Block.IterStats == nil && opts != nil {
-		internalOpts.readEnv.Block.IterStats = handle.SSTStatsCollector().Accumulator(uint64(uintptr(unsafe.Pointer(r))), opts.Category)
+		internalOpts.readEnv.Block.IterStats = handle.SSTStatsCollector().Accumulator(
+			uint64(uintptr(unsafe.Pointer(r))), opts.Category,
+		)
 	}
 	var blobReferences sstable.BlobReferences
 	if r.Attributes.Has(sstable.AttributeBlobValues) {

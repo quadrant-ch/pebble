@@ -1161,7 +1161,9 @@ func (c *tableCompaction) newInputIters(
 				}
 			}
 			if hasRangeKeys {
-				newRangeKeyIterWrapper := func(ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+				newRangeKeyIterWrapper := func(
+					ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+				) (keyspan.FragmentIterator, error) {
 					iters, err := newIters(ctx, file, &iterOpts, iiopts, iterRangeKeys)
 					if err != nil {
 						return nil, err
@@ -1244,7 +1246,10 @@ func (c *tableCompaction) newInputIters(
 		mi.Init(c.comparer, keyspan.NoopTransform, new(keyspanimpl.MergingBuffers), rangeKeyIters...)
 		// TODO(radu): why do we have a defragmenter here but not above?
 		di := &keyspan.DefragmentingIter{}
-		di.Init(c.comparer, mi, keyspan.DefragmentInternal, keyspan.StaticDefragmentReducer, new(keyspan.DefragmentingBuffers))
+		di.Init(
+			c.comparer, mi, keyspan.DefragmentInternal, keyspan.StaticDefragmentReducer,
+			new(keyspan.DefragmentingBuffers),
+		)
 		rangeKeyIter = di
 	}
 	return pointIter, rangeDelIter, rangeKeyIter, nil
@@ -1798,7 +1803,8 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 	if !d.opts.DisableWAL {
 		for i := range n {
 			if logNum := d.mu.mem.queue[i].logNum; logNum >= minUnflushedLogNum {
-				panic(errors.AssertionFailedf("logNum invariant violated: flushing %d items; %d:type=%T,logNum=%d; %d:type=%T,logNum=%d",
+				panic(errors.AssertionFailedf(
+					"logNum invariant violated: flushing %d items; %d:type=%T,logNum=%d; %d:type=%T,logNum=%d",
 					errors.Safe(n),
 					errors.Safe(i), errors.Safe(d.mu.mem.queue[i].flushable), logNum,
 					errors.Safe(n), errors.Safe(d.mu.mem.queue[n].flushable), minUnflushedLogNum))
@@ -2590,7 +2596,9 @@ func (d *DB) runCopyCompaction(
 	files := c.startLevel.files.Iter()
 	inputMeta := files.First()
 	if files.Next() != nil {
-		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf("got more than one file for a move compaction")
+		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf(
+			"got more than one file for a move compaction",
+		)
 	}
 	if inputMeta.BlobReferenceDepth > 0 || len(inputMeta.BlobReferences) > 0 {
 		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf(
@@ -2699,7 +2707,9 @@ func (d *DB) runCopyCompaction(
 
 		// NB: external files are always virtual.
 		var wrote uint64
-		err = d.fileCache.withReader(c.ctx, block.NoReadEnv, inputMeta.VirtualMeta(), func(r *sstable.Reader, _ sstable.ReadEnv) error {
+		err = d.fileCache.withReader(c.ctx, block.NoReadEnv, inputMeta.VirtualMeta(), func(
+			r *sstable.Reader, _ sstable.ReadEnv,
+		) error {
 			var err error
 			writerOpts := d.opts.MakeWriterOptions(c.outputLevel.level, d.TableFormat())
 			writerOpts.CompressionCounters = d.compressionCounters.Compressed.ForLevel(base.MakeLevel(c.outputLevel.level))

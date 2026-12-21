@@ -1975,7 +1975,8 @@ func (d *DB) Close() error {
 	d.mu.Lock()
 	// Sanity check compaction metrics.
 	if invariants.Enabled {
-		if d.mu.compact.compactingCount > 0 || d.mu.compact.downloadingCount > 0 || d.mu.versions.atomicInProgressBytes.Load() > 0 {
+		if d.mu.compact.compactingCount > 0 || d.mu.compact.downloadingCount > 0 ||
+			d.mu.versions.atomicInProgressBytes.Load() > 0 {
 			panic(errors.AssertionFailedf("compacting counts not 0 on close"))
 		}
 	}
@@ -3126,7 +3127,10 @@ func (d *DB) ScanStatistics(
 	if opts.LimitBytesPerSecond != 0 {
 		const minBytesPerSec = 100 * 1024
 		if opts.LimitBytesPerSecond < minBytesPerSec {
-			return stats, errors.Newf("pebble: ScanStatistics read bandwidth limit %d is below minimum %d", opts.LimitBytesPerSecond, minBytesPerSec)
+			return stats, errors.Newf(
+				"pebble: ScanStatistics read bandwidth limit %d is below minimum %d", opts.LimitBytesPerSecond,
+				minBytesPerSec,
+			)
 		}
 		// Each "token" roughly corresponds to a byte that was read.
 		tb.Init(tokenbucket.TokensPerSecond(opts.LimitBytesPerSecond), tokenbucket.Tokens(1024))

@@ -292,7 +292,9 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 			MinimumAge:  opts.ValueSeparationPolicy().RewriteMinimumAge,
 		}
 		if err := d.mu.versions.initNewDB(
-			jobID, dirname, d.objProvider, opts, rs.manifestMarker, d.FormatMajorVersion, blobRewriteHeuristic, &d.mu.Mutex); err != nil {
+			jobID, dirname, d.objProvider, opts, rs.manifestMarker, d.FormatMajorVersion, blobRewriteHeuristic,
+			&d.mu.Mutex,
+		); err != nil {
 			return nil, err
 		}
 	} else {
@@ -352,7 +354,9 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 		if walOpts.Secondary.ID == "" {
 			walOpts.Secondary.ID = opts.WALFailover.Secondary.ID
 		} else if opts.WALFailover.Secondary.ID != "" && walOpts.Secondary.ID != opts.WALFailover.Secondary.ID {
-			return nil, errors.Errorf("WAL failover secondary identifier mismatch: OPTIONS file has %q but %q was provided - wrong disk may be mounted",
+			return nil, errors.Errorf(
+				"WAL failover secondary identifier mismatch: "+
+					"OPTIONS file has %q but %q was provided - wrong disk may be mounted",
 				walOpts.Secondary.ID, opts.WALFailover.Secondary.ID)
 		}
 		walSecondaryFileOpHistogram := prometheus.NewHistogram(prometheus.HistogramOpts{
@@ -396,7 +400,9 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	}
 	fileCacheReaderOpts := d.opts.MakeReaderOptions()
 	fileCacheReaderOpts.CompressionCounters = &d.compressionCounters.Decompressed
-	d.fileCache = opts.FileCache.newHandle(d.cacheHandle, d.objProvider, d.opts.LoggerAndTracer, fileCacheReaderOpts, d.reportCorruption)
+	d.fileCache = opts.FileCache.newHandle(
+		d.cacheHandle, d.objProvider, d.opts.LoggerAndTracer, fileCacheReaderOpts, d.reportCorruption,
+	)
 	d.newIters = d.fileCache.newIters
 	d.tableNewRangeKeyIter = tableNewRangeKeyIter(d.newIters)
 
@@ -429,7 +435,9 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	if d.mu.mem.mutable == nil {
 		// Recreate the mutable memtable if replayWAL got rid of it.
 		var entry *flushableEntry
-		d.mu.mem.mutable, entry = d.newMemTable(d.mu.versions.getNextDiskFileNum(), d.mu.versions.logSeqNum.Load(), 0 /* minSize */)
+		d.mu.mem.mutable, entry = d.newMemTable(
+			d.mu.versions.getNextDiskFileNum(), d.mu.versions.logSeqNum.Load(), 0, /* minSize */
+		)
 		d.mu.mem.queue = append(d.mu.mem.queue, entry)
 	}
 	d.mu.versions.visibleSeqNum.Store(d.mu.versions.logSeqNum.Load())
@@ -667,7 +675,8 @@ func prepareOpenAndLockDirs(dirname string, opts *Options) (dirs *resolvedDirs, 
 	}
 	// Lock the secondary WAL directory, if distinct from the data directory
 	// and primary WAL directory.
-	if opts.WALFailover != nil && dirs.WALSecondary.Dirname != dirname && dirs.WALSecondary.Dirname != dirs.WALPrimary.Dirname {
+	if opts.WALFailover != nil && dirs.WALSecondary.Dirname != dirname &&
+		dirs.WALSecondary.Dirname != dirs.WALPrimary.Dirname {
 		dirs.WALSecondary.Lock, err = dirs.DirLocks.AcquireOrValidate(
 			opts.WALFailover.Secondary.Lock, dirs.WALSecondary.Dirname, dirs.WALSecondary.FS)
 		if err != nil {

@@ -138,7 +138,9 @@ func TestIngestLoad(t *testing.T) {
 				if blobtest.IsBlobHandle(data[j+1:]) {
 					ih, _, err := bv.ParseInlineHandle(data[j+1:])
 					require.NoError(t, err)
-					if err := w.AddWithBlobHandle(key, ih, base.ShortAttribute(0), false /* forceObsolete */, base.KVMeta{}); err != nil {
+					if err := w.AddWithBlobHandle(
+						key, ih, base.ShortAttribute(0), false /* forceObsolete */, base.KVMeta{},
+					); err != nil {
 						return err.Error()
 					}
 				} else {
@@ -762,7 +764,9 @@ func TestIngestLoadInvalid(t *testing.T) {
 	defer func() { _ = opts.private.fsCloser.Close() }()
 	getNextFileNum := func() base.DiskFileNum { return 1 }
 	localFiles := LocalSSTables([]LocalSST{{Path: "invalid"}})
-	if _, err := ingestLoad(context.Background(), opts, internalFormatNewest, localFiles, nil, nil, nil, nil, getNextFileNum); err == nil {
+	if _, err := ingestLoad(
+		context.Background(), opts, internalFormatNewest, localFiles, nil, nil, nil, nil, getNextFileNum,
+	); err == nil {
 		t.Fatalf("expected error, but found success")
 	}
 }
@@ -789,7 +793,9 @@ func TestIngestLocalErrors(t *testing.T) {
 		require.NoError(t, err)
 		defer func() { require.NoError(t, db.Close()) }()
 
-		_, err = db.IngestAndExciseWithBlobs(ctx, LocalSSTables{LocalSST{Path: "test.sst"}}, nil /* shared */, nil /* external */, KeyRange{})
+		_, err = db.IngestAndExciseWithBlobs(
+			ctx, LocalSSTables{LocalSST{Path: "test.sst"}}, nil /* shared */, nil /* external */, KeyRange{},
+		)
 		require.ErrorIs(t, err, ErrReadOnly)
 	})
 
@@ -980,7 +986,10 @@ func TestIngestLinkFallback(t *testing.T) {
 
 	meta := &manifest.TableMetadata{TableNum: 1}
 	meta.InitPhysicalBacking()
-	err = ingestLinkLocal(context.Background(), 0, opts, objProvider, []ingestLocalMeta{{TableMetadata: meta, local: LocalSST{Path: "source"}}})
+	err = ingestLinkLocal(
+		context.Background(), 0, opts, objProvider,
+		[]ingestLocalMeta{{TableMetadata: meta, local: LocalSST{Path: "source"}}},
+	)
 	require.NoError(t, err)
 
 	dest, err := mem.Open("000001.sst")
@@ -1397,7 +1406,9 @@ func testIngestSharedImpl(
 				VisitPointKey: func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
 					val, _, err := value.Value(nil)
 					require.NoError(t, err)
-					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{}))
+					require.NoError(t, w.Add(
+						base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{},
+					))
 					return nil
 				},
 				VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
@@ -1425,7 +1436,10 @@ func testIngestSharedImpl(
 			require.NoError(t, err)
 			require.NoError(t, w.Close())
 
-			_, err = to.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs, nil /* external */, KeyRange{Start: startKey, End: endKey})
+			_, err = to.IngestAndExcise(
+				context.Background(), []string{sstPath}, sharedSSTs, nil, /* external */
+				KeyRange{Start: startKey, End: endKey},
+			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d shared SSTs", len(sharedSSTs))
 
@@ -1485,7 +1499,8 @@ func testIngestSharedImpl(
 			exciseBounds := exciseSpan.UserKeyBounds()
 			for level := range current.Levels {
 				iter := current.Levels[level].Iter()
-				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil && d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
+				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil &&
+					d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
 					leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, level, tightExciseBounds)
 					if err != nil {
 						d.mu.Lock()
@@ -1924,7 +1939,9 @@ func TestIngestExternal(t *testing.T) {
 				VisitPointKey: func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
 					val, _, err := value.Value(nil)
 					require.NoError(t, err)
-					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{}))
+					require.NoError(t, w.Add(
+						base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{},
+					))
 					return nil
 				},
 				VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
@@ -1951,7 +1968,10 @@ func TestIngestExternal(t *testing.T) {
 			})
 			require.NoError(t, err)
 			require.NoError(t, w.Close())
-			_, err = to.IngestAndExcise(context.Background(), []string{sstPath}, nil /* shared */, externalFiles, KeyRange{Start: startKey, End: endKey})
+			_, err = to.IngestAndExcise(
+				context.Background(), []string{sstPath}, nil /* shared */, externalFiles,
+				KeyRange{Start: startKey, End: endKey},
+			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d external SSTs", len(externalFiles))
 
@@ -2553,7 +2573,9 @@ func TestIngestCompact(t *testing.T) {
 
 	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{})
 	key := []byte("a")
-	require.NoError(t, w.Add(base.MakeInternalKey(key, 0, InternalKeyKindSet), nil, false /* forceObsolete */, base.KVMeta{}))
+	require.NoError(t, w.Add(
+		base.MakeInternalKey(key, 0, InternalKeyKindSet), nil, false /* forceObsolete */, base.KVMeta{},
+	))
 	require.NoError(t, w.Close())
 
 	// Make N copies of the sstable.
@@ -3332,7 +3354,7 @@ func TestIngestCleanup(t *testing.T) {
 		closeFiles           []base.TableNum
 		cleanupFiles         []base.TableNum
 		closeBlobFiles       []base.DiskFileNum
-		cleanupBlobFiles     []base.DiskFileNum                   // blob files linked for last table, but table not linked yet.
+		cleanupBlobFiles     []base.DiskFileNum                   // blob files whose table is not linked yet.
 		cleanupMetaBlobFiles map[base.TableNum][]base.DiskFileNum // blob files per table in meta.
 		wantErr              string
 	}{
@@ -3388,7 +3410,9 @@ func TestIngestCleanup(t *testing.T) {
 			// Create the table files in the VFS.
 			metaMap := make(map[base.TableNum]objstorage.Writable)
 			for _, fn := range fns {
-				w, _, err := objProvider.Create(t.Context(), base.FileTypeTable, base.PhysicalTableDiskFileNum(fn), objstorage.CreateOptions{})
+				w, _, err := objProvider.Create(
+					t.Context(), base.FileTypeTable, base.PhysicalTableDiskFileNum(fn), objstorage.CreateOptions{},
+				)
 				require.NoError(t, err)
 				metaMap[fn] = w
 			}

@@ -233,11 +233,16 @@ func (r *rangeKeyIngestValidator) Validate(nextFileSmallestKey *keyspan.Span) er
 		if r.comparer.Split.HasSuffix(r.lastRangeKey.End) {
 			if nextFileSmallestKey == nil || !r.comparer.Equal(r.lastRangeKey.End, nextFileSmallestKey.Start) {
 				// The last range key has a suffix, and it doesn't defragment cleanly with this range key.
-				return errors.AssertionFailedf("pebble: ingest sstable has suffixed largest range key that does not match the start key of the next sstable: %s",
+				return errors.AssertionFailedf(
+					"pebble: ingest sstable has suffixed largest range key that does not match "+
+						"the start key of the next sstable: %s",
 					r.comparer.FormatKey(r.lastRangeKey.End))
-			} else if !keyspan.DefragmentInternal.ShouldDefragment(r.comparer.CompareRangeSuffixes, &r.lastRangeKey, nextFileSmallestKey) {
+			} else if !keyspan.DefragmentInternal.ShouldDefragment(
+				r.comparer.CompareRangeSuffixes, &r.lastRangeKey, nextFileSmallestKey,
+			) {
 				// The last range key has a suffix, and it doesn't defragment cleanly with this range key.
-				return errors.AssertionFailedf("pebble: ingest sstable has suffixed range key that won't defragment with next sstable: %s",
+				return errors.AssertionFailedf(
+					"pebble: ingest sstable has suffixed range key that won't defragment with next sstable: %s",
 					r.comparer.FormatKey(r.lastRangeKey.End))
 			}
 		}
@@ -339,7 +344,9 @@ func ingestLoad1(
 		// Build blob files and sst blob file references.
 		// constructBlobFileMetadataForIngestedTable will close the blob readables.
 		blobFilesClosed = true
-		res.blobMetas, err = constructBlobFileMetadataForIngestedTable(ctx, opts, fmv, cacheHandle, meta, r, blobFiles, blobFileNums)
+		res.blobMetas, err = constructBlobFileMetadataForIngestedTable(
+			ctx, opts, fmv, cacheHandle, meta, r, blobFiles, blobFileNums,
+		)
 		if err != nil {
 			return ingestLocalResult{}, err
 		}
@@ -693,7 +700,10 @@ func ingestLoad(
 		if err != nil {
 			return ingestLoadResult{}, err
 		}
-		res, err := ingestLoad1(ctx, opts, fmv, readable, cacheHandle, compressionCounters, tableNum, rangeKeyValidator, blobReadables, blobFileNums)
+		res, err := ingestLoad1(
+			ctx, opts, fmv, readable, cacheHandle, compressionCounters, tableNum, rangeKeyValidator, blobReadables,
+			blobFileNums,
+		)
 		if err != nil {
 			return ingestLoadResult{}, err
 		}
@@ -759,14 +769,20 @@ func ingestSortAndVerify(cmp Compare, lr ingestLoadResult, exciseSpan KeyRange) 
 	// fit within the exciseSpan.
 	for _, f := range lr.shared {
 		if !exciseSpan.Contains(cmp, f.Smallest()) || !exciseSpan.Contains(cmp, f.Largest()) {
-			return errors.Newf("pebble: shared file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start, exciseSpan.End, f.String())
+			return errors.Newf(
+				"pebble: shared file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start, exciseSpan.End,
+				f.String(),
+			)
 		}
 	}
 
 	if lr.externalFilesHaveLevel {
 		for _, f := range lr.external {
 			if !exciseSpan.Contains(cmp, f.Smallest()) || !exciseSpan.Contains(cmp, f.Largest()) {
-				return base.AssertionFailedf("pebble: external file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start, exciseSpan.End, f.String())
+				return base.AssertionFailedf(
+					"pebble: external file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start,
+					exciseSpan.End, f.String(),
+				)
 			}
 		}
 	}
@@ -1751,8 +1767,11 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 	if len(shared) > 0 && d.opts.RemoteStorage == nil {
 		panic(errors.AssertionFailedf("cannot ingest shared sstables with nil SharedStorage"))
 	}
-	if (args.ExciseSpan.Valid() || len(shared) > 0 || len(external) > 0) && d.FormatMajorVersion() < FormatVirtualSSTables {
-		return IngestOperationStats{}, errors.New("pebble: format major version too old for excise, shared or external sstable ingestion")
+	if (args.ExciseSpan.Valid() || len(shared) > 0 || len(external) > 0) &&
+		d.FormatMajorVersion() < FormatVirtualSSTables {
+		return IngestOperationStats{}, errors.New(
+			"pebble: format major version too old for excise, shared or external sstable ingestion",
+		)
 	}
 	if len(external) > 0 && d.FormatMajorVersion() < FormatSyntheticPrefixSuffix {
 		for i := range external {
@@ -2054,7 +2073,10 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 		}
 		// Assign the sstables to the correct level in the LSM and apply the
 		// version edit.
-		ve, manifestUpdateDuration, err = d.ingestApply(ctx, jobID, loadResult, mut, args.ExciseSpan, args.ExciseBoundsPolicy, allocated, exciseSeqNum, args.SkipRemoteProbe)
+		ve, manifestUpdateDuration, err = d.ingestApply(
+			ctx, jobID, loadResult, mut, args.ExciseSpan, args.ExciseBoundsPolicy, allocated, exciseSeqNum,
+			args.SkipRemoteProbe,
+		)
 	}
 
 	// Only one ingest can occur at a time because if not, one would block waiting

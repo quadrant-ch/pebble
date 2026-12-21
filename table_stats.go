@@ -586,7 +586,9 @@ func (d *DB) estimateSizesBeneath(
 			backingProps, ok := tableBeneath.TableBacking.Properties()
 			if !ok {
 				// If properties aren't available, we need to read the properties block.
-				err := d.fileCache.withReader(ctx, block.NoReadEnv, tableBeneath, func(v *sstable.Reader, _ sstable.ReadEnv) (err error) {
+				err := d.fileCache.withReader(ctx, block.NoReadEnv, tableBeneath, func(
+					v *sstable.Reader, _ sstable.ReadEnv,
+				) (err error) {
 					loadedProps, err := v.ReadPropertiesBlock(ctx, nil /* buffer pool */)
 					if err != nil {
 						return err

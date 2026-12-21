@@ -331,7 +331,9 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 		latest.l0Organizer.ResetForTesting(vers)
 	}
 
-	pickAuto := func(env compactionEnv, pickerByScore *compactionPickerByScore) (ptc *pickedTableCompaction, allowedCompactions int) {
+	pickAuto := func(
+		env compactionEnv, pickerByScore *compactionPickerByScore,
+	) (ptc *pickedTableCompaction, allowedCompactions int) {
 		inProgressCompactions := len(env.inProgressCompactions)
 		allowedCompactions = pickerByScore.getCompactionConcurrency()
 		if inProgressCompactions >= allowedCompactions {
@@ -693,7 +695,10 @@ func TestCompactionPickerL0(t *testing.T) {
 			var result strings.Builder
 			if ptc != nil {
 				checkClone(t, ptc)
-				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				fmt.Fprintf(&result, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&result, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
 				if !ptc.outputLevel.files.Empty() {
@@ -724,13 +729,19 @@ func TestCompactionPickerL0(t *testing.T) {
 			if ptc == nil {
 				return "no compaction"
 			}
-			c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+			c := newCompaction(
+				context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+				neverSeparateValues,
+			)
 			return strconv.FormatUint(c.maxOutputFileSize, 10)
 		case "max-overlap-bytes":
 			if ptc == nil {
 				return "no compaction"
 			}
-			c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+			c := newCompaction(
+				context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+				neverSeparateValues,
+			)
 			return strconv.FormatUint(c.maxOverlapBytes, 10)
 		}
 		return "unrecognized command: " + td.Cmd
@@ -831,7 +842,10 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 			var result strings.Builder
 			fmt.Fprintf(&result, "picker.getCompactionConcurrency: %d\n", allowedCompactions)
 			if pc != nil {
-				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				fmt.Fprintf(&result, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&result, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
 				if !ptc.outputLevel.files.Empty() {
@@ -1139,7 +1153,8 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 				fmt.Fprintf(&buf, "init-multi-level(%d,%d,%d)\n", pc.startLevel.level, extraLevel,
 					pc.outputLevel.level)
 				fmt.Fprintf(&buf, "Original WriteAmp %.2f; ML WriteAmp %.2f\n", origPC.predictedWriteAmp(), pc.predictedWriteAmp())
-				fmt.Fprintf(&buf, "Original OverlappingRatio %.2f; ML OverlappingRatio %.2f\n", origPC.overlappingRatio(), pc.overlappingRatio())
+				fmt.Fprintf(&buf, "Original OverlappingRatio %.2f; ML OverlappingRatio %.2f\n",
+					origPC.overlappingRatio(), pc.overlappingRatio())
 			}
 			return buf.String()
 
@@ -1309,7 +1324,10 @@ func TestCompactionOutputFileSize(t *testing.T) {
 				ptc := testutils.CheckedCast[*pickedTableCompaction](t, pc)
 				fmt.Fprintf(&buf, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&buf, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
-				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				fmt.Fprintf(&buf, "maxOutputFileSize: %d\n", c.maxOutputFileSize)
 			} else {
 				return "nil"

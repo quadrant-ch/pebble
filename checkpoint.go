@@ -447,7 +447,9 @@ func (d *DB) Checkpoint(
 	// manifest is consistent.
 	var excludedBlobFiles map[manifest.DeletedBlobFileEntry]*manifest.PhysicalBlobFile
 	if len(includedBlobFiles) < len(versionBlobFiles) {
-		excludedBlobFiles = make(map[manifest.DeletedBlobFileEntry]*manifest.PhysicalBlobFile, len(versionBlobFiles)-len(includedBlobFiles))
+		excludedBlobFiles = make(
+			map[manifest.DeletedBlobFileEntry]*manifest.PhysicalBlobFile, len(versionBlobFiles)-len(includedBlobFiles),
+		)
 		for _, meta := range versionBlobFiles {
 			if _, ok := includedBlobFiles[meta.FileID]; !ok {
 				excludedBlobFiles[manifest.DeletedBlobFileEntry{

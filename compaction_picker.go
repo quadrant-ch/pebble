@@ -1010,7 +1010,9 @@ func (p *compactionPickerByScore) calculateLevelScores(
 		// Adjustments for in-progress compactions.
 		compensatedLevelSize += sizeAdjust[level].compensated()
 		scores[level].compensatedFillFactor = float64(compensatedLevelSize) / float64(p.levelMaxBytes[level])
-		scores[level].fillFactor = float64(p.vers.Levels[level].AggregateSize()+sizeAdjust[level].actual()) / float64(p.levelMaxBytes[level])
+		scores[level].fillFactor = float64(
+			p.vers.Levels[level].AggregateSize()+sizeAdjust[level].actual(),
+		) / float64(p.levelMaxBytes[level])
 	}
 
 	// Adjust each level's fill factor by the fill factor of the next level to get
@@ -1476,7 +1478,10 @@ func (p *compactionPickerByScore) pickAutoScore(env compactionEnv) pickedCompact
 
 		// info.level > 0.
 		var ok bool
-		info.file, ok = pickCompactionSeedFile(p.vers, &p.latestVersionState.virtualBackings, p.opts, info.level, info.outputLevel, env.earliestSnapshotSeqNum, env.problemSpans)
+		info.file, ok = pickCompactionSeedFile(
+			p.vers, &p.latestVersionState.virtualBackings, p.opts, info.level, info.outputLevel,
+			env.earliestSnapshotSeqNum, env.problemSpans,
+		)
 		if !ok {
 			continue
 		}
@@ -1664,7 +1669,9 @@ func (p *compactionPickerByScore) pickedCompactionFromCandidateFile(
 			}
 		}
 		if !found {
-			panic(errors.AssertionFailedf("file %s not found in level %d as expected", candidate.TableNum, errors.Safe(startLevel)))
+			panic(errors.AssertionFailedf(
+				"file %s not found in level %d as expected", candidate.TableNum, errors.Safe(startLevel),
+			))
 		}
 	}
 
@@ -1890,7 +1897,9 @@ func (p *compactionPickerByScore) pickTombstoneDensityCompaction(
 		}
 	}
 
-	return p.pickedCompactionFromCandidateFile(candidate, env, level, defaultOutputLevel(level, p.baseLevel), compactionKindTombstoneDensity)
+	return p.pickedCompactionFromCandidateFile(
+		candidate, env, level, defaultOutputLevel(level, p.baseLevel), compactionKindTombstoneDensity,
+	)
 }
 
 // pickAutoLPositive picks an automatic compaction for the candidate

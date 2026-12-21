@@ -65,7 +65,10 @@ func TestTreeSteps(t *testing.T) {
 			case "level-iter":
 				v := d.DebugCurrentVersion()
 				var opts IterOptions
-				iter := newLevelIter(t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[1].Iter(), manifest.Level(1), internalIterOpts{})
+				iter := newLevelIter(
+					t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[1].Iter(), manifest.Level(1),
+					internalIterOpts{},
+				)
 				defer func() { _ = iter.Close() }()
 				rec := treeStepsStartRecording(t, td, iter)
 				out := itertest.RunInternalIterCmd(t, td, iter, itertest.Verbose)
@@ -80,7 +83,10 @@ func TestTreeSteps(t *testing.T) {
 						continue
 					}
 					var opts IterOptions
-					li := newLevelIter(t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[l].Iter(), manifest.Level(l), internalIterOpts{})
+					li := newLevelIter(
+						t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[l].Iter(), manifest.Level(l),
+						internalIterOpts{},
+					)
 					levelIters = append(levelIters, mergingIterLevel{iter: li})
 					li.initRangeDel(&levelIters[len(levelIters)-1])
 				}

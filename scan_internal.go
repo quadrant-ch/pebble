@@ -44,7 +44,9 @@ const (
 // level >= sharedLevelsStart) was found to not be in shared storage according
 // to objstorage.Provider, or not shareable for another reason such as for
 // containing keys newer than the snapshot sequence number.
-var ErrInvalidSkipSharedIteration = errors.New("pebble: cannot use skip-shared iteration due to non-shareable files in lower levels")
+var ErrInvalidSkipSharedIteration = errors.New(
+	"pebble: cannot use skip-shared iteration due to non-shareable files in lower levels",
+)
 
 // SharedSSTMeta represents an sstable on shared storage that can be ingested
 // by another pebble instance. This struct must contain all fields that are
@@ -401,7 +403,8 @@ func (p *pointCollapsingIterator) findNextEntry() *base.InternalKV {
 			// Fast forward to the next user key.
 			p.saveKey()
 			p.iterKV = p.iter.Next()
-			for p.iterKV != nil && p.savedKey.SeqNum() >= p.iterKV.SeqNum() && p.comparer.Equal(p.iterKV.K.UserKey, p.savedKey.UserKey) {
+			for p.iterKV != nil && p.savedKey.SeqNum() >= p.iterKV.SeqNum() &&
+				p.comparer.Equal(p.iterKV.K.UserKey, p.savedKey.UserKey) {
 				p.iterKV = p.iter.Next()
 			}
 			continue
@@ -677,11 +680,15 @@ func (d *DB) truncateExternalFile(
 	}
 
 	if cmp(sst.StartKey, sst.EndKey) > 0 {
-		return nil, base.AssertionFailedf("pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey)
+		return nil, base.AssertionFailedf(
+			"pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey,
+		)
 	}
 
 	if cmp(sst.StartKey, sst.EndKey) == 0 && !sst.EndKeyIsInclusive {
-		return nil, base.AssertionFailedf("pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey)
+		return nil, base.AssertionFailedf(
+			"pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey,
+		)
 	}
 
 	return sst, nil
@@ -711,7 +718,8 @@ func (d *DB) truncateSharedFile(
 		return nil, false, err
 	}
 	needsLowerTruncate := cmp(lower, file.Smallest().UserKey) > 0
-	needsUpperTruncate := cmp(upper, file.Largest().UserKey) < 0 || (cmp(upper, file.Largest().UserKey) == 0 && !file.Largest().IsExclusiveSentinel())
+	needsUpperTruncate := cmp(upper, file.Largest().UserKey) < 0 ||
+		(cmp(upper, file.Largest().UserKey) == 0 && !file.Largest().IsExclusiveSentinel())
 	// Fast path: file is entirely within [lower, upper).
 	if !needsLowerTruncate && !needsUpperTruncate {
 		return sst, false, nil
@@ -750,7 +758,8 @@ func (d *DB) truncateSharedFile(
 		if rangeDelIter != nil {
 			if span, err := rangeDelIter.SeekGE(lower); err != nil {
 				return nil, false, err
-			} else if span != nil && (len(sst.SmallestPointKey.UserKey) == 0 || base.InternalCompare(cmp, span.SmallestKey(), sst.SmallestPointKey) < 0) {
+			} else if span != nil && (len(sst.SmallestPointKey.UserKey) == 0 ||
+				base.InternalCompare(cmp, span.SmallestKey(), sst.SmallestPointKey) < 0) {
 				sst.SmallestPointKey.CopyFrom(span.SmallestKey())
 				foundPointKey = true
 			}
@@ -789,7 +798,8 @@ func (d *DB) truncateSharedFile(
 		if rangeDelIter != nil {
 			if span, err := rangeDelIter.SeekLT(upper); err != nil {
 				return nil, false, err
-			} else if span != nil && (len(sst.LargestPointKey.UserKey) == 0 || base.InternalCompare(cmp, span.LargestKey(), sst.LargestPointKey) > 0) {
+			} else if span != nil && (len(sst.LargestPointKey.UserKey) == 0 ||
+				base.InternalCompare(cmp, span.LargestKey(), sst.LargestPointKey) > 0) {
 				sst.LargestPointKey.CopyFrom(span.LargestKey())
 				foundPointKey = true
 			}
@@ -888,7 +898,8 @@ func scanInternalImpl(
 		firstLevelWithRemote := opts.skipLevelForOpts()
 		for level := firstLevelWithRemote; level < numLevels; level++ {
 			files := current.Levels[level].Iter()
-			for f := files.SeekGE(cmp, opts.LowerBound); f != nil && cmp(f.Smallest().UserKey, opts.UpperBound) < 0; f = files.Next() {
+			for f := files.SeekGE(cmp, opts.LowerBound); f != nil &&
+				cmp(f.Smallest().UserKey, opts.UpperBound) < 0; f = files.Next() {
 				if cmp(opts.LowerBound, f.Largest().UserKey) == 0 && f.Largest().IsExclusiveSentinel() {
 					continue
 				}
@@ -912,11 +923,15 @@ func scanInternalImpl(
 				}
 
 				if objMeta.IsExternal() && opts.VisitExternalFile == nil {
-					return errors.Wrapf(ErrInvalidSkipSharedIteration, "external file is present but no external file visitor is defined")
+					return errors.Wrapf(
+						ErrInvalidSkipSharedIteration, "external file is present but no external file visitor is defined",
+					)
 				}
 
 				if !base.Visible(f.SeqNums.High, seqNum, base.SeqNumMax) {
-					return errors.Wrapf(ErrInvalidSkipSharedIteration, "file %s contains keys newer than snapshot", objMeta.DiskFileNum)
+					return errors.Wrapf(
+						ErrInvalidSkipSharedIteration, "file %s contains keys newer than snapshot", objMeta.DiskFileNum,
+					)
 				}
 
 				if level != firstLevelWithRemote && (!objMeta.IsShared() && !objMeta.IsExternal()) {

@@ -1890,7 +1890,9 @@ func (o *Options) TargetFileSize(outputLevel, baseLevel int) int64 {
 		return o.TargetFileSizes[0]
 	}
 	if baseLevel > outputLevel {
-		panic(errors.AssertionFailedf("invalid base level %d (output level %d)", errors.Safe(baseLevel), errors.Safe(outputLevel)))
+		panic(errors.AssertionFailedf(
+			"invalid base level %d (output level %d)", errors.Safe(baseLevel), errors.Safe(outputLevel),
+		))
 	}
 	return o.TargetFileSizes[outputLevel-baseLevel+1]
 }
@@ -2732,7 +2734,9 @@ func (o *Options) CheckCompatibility(storeDir, previousOptions string) error {
 			previousWALDir = value
 		case "WAL Failover.secondary_dir":
 			previousWALSecondaryDir := value
-			if err := o.checkWALDir(storeDir, previousWALSecondaryDir, "WALFailover.Secondary changed from previous options"); err != nil {
+			if err := o.checkWALDir(
+				storeDir, previousWALSecondaryDir, "WALFailover.Secondary changed from previous options",
+			); err != nil {
 				return err
 			}
 		}
@@ -2787,7 +2791,10 @@ func (o *Options) checkWALDir(storeDir, walDir, errContext string) error {
 	}
 
 	if o.Unsafe.AllowMissingWALDirs {
-		o.Logger.Infof("directory %q may contain relevant WALs but is not in WALRecoveryDirs (AllowMissingWALDirs enabled)", walDir)
+		o.Logger.Infof(
+			"directory %q may contain relevant WALs but is not in WALRecoveryDirs (AllowMissingWALDirs enabled)",
+			walDir,
+		)
 		return nil
 	}
 
@@ -2856,7 +2863,8 @@ func (o *Options) Validate() error {
 			fmt.Fprintf(&buf, "ValueSeparationPolicy.MaxBlobReferenceDepth (%d) must be > 0\n", policy.MaxBlobReferenceDepth)
 		}
 		if policy.GarbageRatioHighPriority < policy.GarbageRatioLowPriority {
-			fmt.Fprintf(&buf, "ValueSeparationPolicy.GarbageRatioHighPriority (%f) must be >= ValueSeparationPolicy.GarbageRatioLowPriority (%f)\n",
+			fmt.Fprintf(&buf, "ValueSeparationPolicy.GarbageRatioHighPriority (%f) must be >= "+
+				"ValueSeparationPolicy.GarbageRatioLowPriority (%f)\n",
 				policy.GarbageRatioHighPriority, policy.GarbageRatioLowPriority)
 		}
 	}

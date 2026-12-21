@@ -595,7 +595,8 @@ func (d *DB) replayWAL(
 			br := b.Reader()
 			if kind, _, _, ok, err := br.Next(); err != nil {
 				return nil, 0, err
-			} else if ok && (kind == InternalKeyKindIngestSST || kind == InternalKeyKindIngestSSTWithBlobs || kind == InternalKeyKindExcise) {
+			} else if ok && (kind == InternalKeyKindIngestSST || kind == InternalKeyKindIngestSSTWithBlobs ||
+				kind == InternalKeyKindExcise) {
 				// We're in the flushable ingests (+ possibly excises) case.
 				//
 				// Ingests require an up-to-date view of the LSM to determine the target
@@ -746,7 +747,10 @@ func (d *DB) replayIngestedFlushable(
 			blobFileNums = append(blobFileNums, base.DiskFileNum(blobFileID))
 		}
 		// NB: ingestLoad1 will close readable.
-		res, err := ingestLoad1(context.TODO(), d.opts, d.FormatMajorVersion(), readable, d.cacheHandle, &d.compressionCounters, base.PhysicalTableFileNum(fileNums[i]), disableRangeKeyChecks(), blobReadables, blobFileNums)
+		res, err := ingestLoad1(
+			context.TODO(), d.opts, d.FormatMajorVersion(), readable, d.cacheHandle, &d.compressionCounters,
+			base.PhysicalTableFileNum(fileNums[i]), disableRangeKeyChecks(), blobReadables, blobFileNums,
+		)
 		if err != nil {
 			return nil, errors.Wrap(err, "pebble: error when loading flushable ingest files")
 		}

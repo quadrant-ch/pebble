@@ -230,7 +230,9 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 	defer func() { _ = objProvider.Close() }()
 
 	for i := range fileCacheTestNumTables {
-		w, _, err := objProvider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(i), objstorage.CreateOptions{})
+		w, _, err := objProvider.Create(
+			context.Background(), base.FileTypeTable, base.DiskFileNum(i), objstorage.CreateOptions{},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -269,7 +271,9 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 		FileCache: t.fileCache,
 	}
 	opts.EnsureDefaults()
-	h := t.fileCache.newHandle(t.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
+	h := t.fileCache.newHandle(
+		t.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn,
+	)
 	return h, fs
 }
 
@@ -1306,7 +1310,9 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 		FileCache: fcs.fileCache,
 	}
 	opts.EnsureDefaults()
-	c := opts.FileCache.newHandle(fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
+	c := opts.FileCache.newHandle(
+		fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn,
+	)
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
 
@@ -1456,7 +1462,9 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 		LoggerAndTracer: &base.LoggerWithNoopTracer{Logger: base.DefaultLogger},
 	}
 	opts.EnsureDefaults()
-	h := fcs.fileCache.newHandle(fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
+	h := fcs.fileCache.newHandle(
+		fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn,
+	)
 	defer func() { _ = h.Close() }()
 
 	makeTable(1)
@@ -1533,17 +1541,22 @@ func (d *DB) checkVirtualBounds(m *manifest.TableMetadata) {
 
 		// Check that iterator keys are within bounds.
 		for kv := pointIter.First(); kv != nil; kv = pointIter.Next() {
-			if d.cmp(kv.K.UserKey, m.PointKeyBounds.Smallest().UserKey) < 0 || d.cmp(kv.K.UserKey, m.PointKeyBounds.LargestUserKey()) > 0 {
+			if d.cmp(kv.K.UserKey, m.PointKeyBounds.Smallest().UserKey) < 0 ||
+				d.cmp(kv.K.UserKey, m.PointKeyBounds.LargestUserKey()) > 0 {
 				panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, kv.K.UserKey))
 			}
 		}
 		s, err := rangeDelIter.First()
 		for ; s != nil; s, err = rangeDelIter.Next() {
 			if d.cmp(s.SmallestKey().UserKey, m.PointKeyBounds.Smallest().UserKey) < 0 {
-				panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey))
+				panic(errors.Newf(
+					"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey,
+				))
 			}
 			if d.cmp(s.LargestKey().UserKey, m.PointKeyBounds.Largest().UserKey) > 0 {
-				panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey))
+				panic(errors.Newf(
+					"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey,
+				))
 			}
 		}
 		if err != nil {
@@ -1573,10 +1586,14 @@ func (d *DB) checkVirtualBounds(m *manifest.TableMetadata) {
 	s, err := rangeKeyIter.First()
 	for ; s != nil; s, err = rangeKeyIter.Next() {
 		if d.cmp(s.SmallestKey().UserKey, m.RangeKeyBounds.SmallestUserKey()) < 0 {
-			panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey))
+			panic(errors.Newf(
+				"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey,
+			))
 		}
 		if d.cmp(s.LargestKey().UserKey, m.RangeKeyBounds.LargestUserKey()) > 0 {
-			panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey))
+			panic(errors.Newf(
+				"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey,
+			))
 		}
 	}
 	if err != nil {

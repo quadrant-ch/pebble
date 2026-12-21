@@ -115,7 +115,9 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 
 	var tableNum base.TableNum
 	newIters :=
-		func(ctx context.Context, file *manifest.TableMetadata, _ *IterOptions, iio internalIterOpts, _ iterKinds) (iterSet, error) {
+		func(
+			ctx context.Context, file *manifest.TableMetadata, _ *IterOptions, iio internalIterOpts, _ iterKinds,
+		) (iterSet, error) {
 			r := readers[file.TableNum]
 			rangeDelIter, err := r.NewRawRangeDelIter(ctx, sstable.NoFragmentTransforms, iio.readEnv)
 			if err != nil {
@@ -370,7 +372,9 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 
 		err := performValidationForSSTable(decoder, tableNum, referenced)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "bitmap mismatch for refID=0 blockID=0: expected=[0 1 2] encoded=[0] for sstable 000001")
+		require.Contains(
+			t, err.Error(), "bitmap mismatch for refID=0 blockID=0: expected=[0 1 2] encoded=[0] for sstable 000001",
+		)
 	})
 
 	t.Run("value_size_mismatch", func(t *testing.T) {
@@ -384,7 +388,9 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 
 		err := performValidationForSSTable(decoder, tableNum, referenced)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "value size mismatch for refID=0 blockID=0: expected=50 encoded=30 for sstable 000001")
+		require.Contains(
+			t, err.Error(), "value size mismatch for refID=0 blockID=0: expected=50 encoded=30 for sstable 000001",
+		)
 	})
 
 	t.Run("missing_reference", func(t *testing.T) {
@@ -399,7 +405,10 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 
 		err := performValidationForSSTable(decoder, tableNum, referenced)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "refID=0 blockIDs=[1] referenced by sstable 000001 is/are not present in blob reference liveness block")
+		require.Contains(
+			t, err.Error(),
+			"refID=0 blockIDs=[1] referenced by sstable 000001 is/are not present in blob reference liveness block",
+		)
 	})
 
 	t.Run("success_case", func(t *testing.T) {

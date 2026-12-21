@@ -49,7 +49,9 @@ var ErrNotIndexed = errors.New("pebble: batch not indexed")
 var ErrInvalidBatch = batchrepr.ErrInvalidBatch
 
 // ErrBatchTooLarge indicates that the size of this batch is over the limit of 4GB.
-var ErrBatchTooLarge = base.MarkCorruptionError(errors.Newf("pebble: batch too large: >= %s", humanize.Bytes.Uint64(maxBatchSize)))
+var ErrBatchTooLarge = base.MarkCorruptionError(errors.Newf(
+	"pebble: batch too large: >= %s", humanize.Bytes.Uint64(maxBatchSize),
+))
 
 // batchKindCategory groups InternalKeyKinds by how the batch record walkers
 // should handle them. The zero value (batchKindInvalid) marks kinds that are
@@ -62,7 +64,7 @@ const (
 	batchKindRangeDel                         // RANGEDEL.
 	batchKindRangeKey                         // RANGEKEY{SET,UNSET,DEL}.
 	batchKindLogData                          // LOGDATA — no counters, no memtable size, no index.
-	batchKindIngestOrExcise                   // INGESTSST{,WithBlobs} / EXCISE — no memtable size; not legal in Batch.Apply.
+	batchKindIngestOrExcise                   // INGESTSST{,WithBlobs} / EXCISE — no memtable size; illegal in Apply.
 )
 
 // batchKindInfo encodes per-kind facts the batch record walkers need.

@@ -217,7 +217,9 @@ func (vs *versionSet) initNewDB(
 	// Note that a "snapshot" version edit is written to the manifest when it is
 	// created.
 	vs.manifestFileNum = vs.getNextDiskFileNum()
-	err := vs.createManifest(vs.dirname, vs.manifestFileNum, vs.minUnflushedLogNum, vs.nextFileNum.Load(), nil /* virtualBackings */)
+	err := vs.createManifest(
+		vs.dirname, vs.manifestFileNum, vs.minUnflushedLogNum, vs.nextFileNum.Load(), nil, /* virtualBackings */
+	)
 	if err == nil {
 		if err = vs.manifest.Flush(); err != nil {
 			vs.opts.Logger.Fatalf("MANIFEST flush failed: %v", err)
@@ -534,7 +536,9 @@ func (vs *versionSet) UpdateVersionLocked(
 		// we've created the new manifest with the previous version state, we'll
 		// append the version edit `ve` to the tail of the new manifest.
 		if newManifestFileNum != 0 {
-			if err := vs.createManifest(vs.dirname, newManifestFileNum, minUnflushedLogNum, nextFileNum, newManifestVirtualBackings); err != nil {
+			if err := vs.createManifest(
+				vs.dirname, newManifestFileNum, minUnflushedLogNum, nextFileNum, newManifestVirtualBackings,
+			); err != nil {
 				vs.opts.EventListener.ManifestCreated(ManifestCreateInfo{
 					JobID:   int(vu.JobID),
 					Path:    base.MakeFilepath(vs.fs, vs.dirname, base.FileTypeManifest, newManifestFileNum),
@@ -915,10 +919,8 @@ func (vs *versionSet) createManifest(
 	// Add all tables marked for compaction.
 	if vs.getFormatMajorVersion() >= FormatMarkForCompactionInVersionEdit {
 		for meta, level := range vs.currentVersion().MarkedForCompaction.Ascending() {
-			snapshot.TablesMarkedForCompaction = append(snapshot.TablesMarkedForCompaction, manifest.TableMarkedForCompactionEntry{
-				Level:    level,
-				TableNum: meta.TableNum,
-			})
+			entry := manifest.TableMarkedForCompactionEntry{Level: level, TableNum: meta.TableNum}
+			snapshot.TablesMarkedForCompaction = append(snapshot.TablesMarkedForCompaction, entry)
 		}
 	}
 
@@ -1079,7 +1081,10 @@ func setBasicLevelMetrics(lm *AllLevelMetrics, newVersion *manifest.Version) {
 		if invariants.Enabled {
 			levelFiles := newVersion.Levels[i].Slice()
 			if size := levelFiles.TableSizeSum(); l.Tables.Bytes != size {
-				panic(errors.AssertionFailedf("versionSet metrics L%d Size = %d, actual size = %d", errors.Safe(i), errors.Safe(l.Tables.Bytes), errors.Safe(size)))
+				panic(errors.AssertionFailedf(
+					"versionSet metrics L%d Size = %d, actual size = %d", errors.Safe(i), errors.Safe(l.Tables.Bytes),
+					errors.Safe(size),
+				))
 			}
 			refSize := uint64(0)
 			for f := range levelFiles.All() {

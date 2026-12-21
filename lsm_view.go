@@ -179,7 +179,8 @@ func (b *lsmViewBuilder) tableDetails(
 		case meta.IsExternal():
 			backingInfo = "external; "
 		}
-		outf("virtual; backed by %s (%ssize: %s)", m.TableBacking.DiskFileNum, backingInfo, humanize.Bytes.Uint64(m.TableBacking.Size))
+		outf("virtual; backed by %s (%ssize: %s)",
+			m.TableBacking.DiskFileNum, backingInfo, humanize.Bytes.Uint64(m.TableBacking.Size))
 	}
 	outf("seqnums: %s", m.SeqNums)
 	if m.SyntheticPrefixAndSuffix.HasPrefix() {
@@ -193,7 +194,10 @@ func (b *lsmViewBuilder) tableDetails(
 	var iters iterSet
 	if b.scanTables {
 		var err error
-		iters, err = newIters(context.Background(), m, nil /* opts */, internalIterOpts{}, iterPointKeys|iterRangeDeletions|iterRangeKeys)
+		iters, err = newIters(
+			context.Background(), m, nil /* opts */, internalIterOpts{},
+			iterPointKeys|iterRangeDeletions|iterRangeKeys,
+		)
 		if err != nil {
 			outf("error opening table: %v", err)
 		} else {

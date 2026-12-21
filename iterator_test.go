@@ -3341,7 +3341,9 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 	// Populate an initial database with point keys at every key in the `ks`
 	// keyspace.
 	populated := withStateSetup(b, vfs.NewMem(), opts(), populateKeyspaceSetup(ks))
-	for _, gapLength := range []int{100, 1_000, 10_000, 100_000, 200_000, 400_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000} {
+	for _, gapLength := range []int{
+		100, 1_000, 10_000, 100_000, 200_000, 400_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000,
+	} {
 		b.Run(fmt.Sprintf("gap=%d", gapLength), func(b *testing.B) {
 			// Extend the `populated` initial database with DELs deleting all
 			// the middle keys in the keyspace in a contiguous swath of
@@ -3413,7 +3415,8 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 					if batch.Len() >= 10<<10 /* 10 kib */ {
 						count := batch.Count()
 						require.NoError(tb, batch.Commit(NoSync))
-						if newTotal := progress.Add(uint64(count)); (newTotal / (ks.Count() / 100)) != (newTotal-uint64(count))/(ks.Count()/100) {
+						newTotal := progress.Add(uint64(count))
+						if percent := ks.Count() / 100; newTotal/percent != (newTotal-uint64(count))/percent {
 							tb.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
 						}
 						batch = d.NewBatch()
@@ -3612,7 +3615,9 @@ func BenchmarkQueueWorkload(b *testing.B) {
 	for _, deleteRatio := range deleteRatios {
 		for _, valueSize := range valueSizes {
 			for _, numInitOps := range initOps {
-				b.Run(fmt.Sprintf("initial_ops=%d/deleteRatio=%.2f/valueSize=%d", numInitOps, deleteRatio, valueSize), func(b *testing.B) {
+				b.Run(fmt.Sprintf(
+					"initial_ops=%d/deleteRatio=%.2f/valueSize=%d", numInitOps, deleteRatio, valueSize,
+				), func(b *testing.B) {
 					runBenchmarkQueueWorkload(b, deleteRatio, numInitOps, valueSize)
 				})
 			}

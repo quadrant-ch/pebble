@@ -823,7 +823,8 @@ func (l *levelIterV2) Prev() (kv *base.InternalKV) {
 			// to represent that empty span. After emitting, files.Current() is
 			// nil, so a subsequent Prev() will exhaust.
 			if l.lower != nil {
-				if firstFile := l.files.PeekNext(); firstFile != nil && l.comparer.Compare(l.lower, firstFile.PointKeyBounds.SmallestUserKey()) < 0 {
+				if firstFile := l.files.PeekNext(); firstFile != nil &&
+					l.comparer.Compare(l.lower, firstFile.PointKeyBounds.SmallestUserKey()) < 0 {
 					return l.emitBoundary(l.lower, -1)
 				}
 			}

@@ -548,7 +548,10 @@ func TestPickCompaction(t *testing.T) {
 		pc, got := vs.picker.pickAutoScore(compactionEnv{diskAvailBytes: math.MaxUint64}), ""
 		if pc != nil {
 			tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
-			c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+			c := newCompaction(
+				context.TODO(), tableCompaction, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+				neverSeparateValues,
+			)
 
 			gotStart := fileNums(c.startLevel.files)
 			gotML := ""
@@ -629,7 +632,9 @@ func TestAutomaticFlush(t *testing.T) {
 					fetcher, blobContext := sstable.LoadValBlobContext(&v.BlobFiles, d.fileCache, &meta.BlobReferences)
 					defer func() { _ = fetcher.Close() }()
 
-					f, err := provider.OpenForReading(context.Background(), base.FileTypeTable, meta.TableBacking.DiskFileNum, objstorage.OpenOptions{})
+					f, err := provider.OpenForReading(
+						context.Background(), base.FileTypeTable, meta.TableBacking.DiskFileNum, objstorage.OpenOptions{},
+					)
 					if err != nil {
 						return errors.WithStack(err)
 					}
@@ -1717,7 +1722,10 @@ func TestCompactionOutputLevel(t *testing.T) {
 				d.ScanArgs(t, "start", &start)
 				d.ScanArgs(t, "base", &baseLevel)
 				pc := newPickedTableCompaction(version, l0Organizer, start, defaultOutputLevel(start, baseLevel), baseLevel)
-				c := newCompaction(context.TODO(), pc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), pc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				return fmt.Sprintf("output=%d", c.outputLevel.level)
 
 			default:
@@ -3689,7 +3697,10 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 
 	// Create the compaction.
 	tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
-	c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+	c := newCompaction(
+		context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage,
+		neverSeparateValues,
+	)
 
 	// The compaction should be converted to a move.
 	require.Equal(t, compactionKindMove, c.kind, "expected compaction to be optimized to a move")
@@ -3806,10 +3817,15 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 
 	// Create the compaction.
 	tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
-	c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+	c := newCompaction(
+		context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage,
+		neverSeparateValues,
+	)
 
 	// The compaction should NOT be converted to a move.
-	require.NotEqual(t, compactionKindMove, c.kind, "move optimization should NOT apply when there is overlap in output level")
+	require.NotEqual(
+		t, compactionKindMove, c.kind, "move optimization should NOT apply when there is overlap in output level",
+	)
 	require.Equal(t, compactionKindTombstoneDensity, c.kind, "compaction should be categorized as tombstone-density")
 
 	t.Logf("Compaction kind: %v", c.kind)

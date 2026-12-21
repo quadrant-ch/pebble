@@ -700,7 +700,10 @@ type findFilesFunc func(v *manifest.Version) (found bool, files [numLevels][]*ma
 // compaction.
 func (d *DB) markFilesForCompactionLocked(findFn findFilesFunc) error {
 	if d.FormatMajorVersion() < FormatMarkForCompactionInVersionEdit {
-		return errors.Newf("pebble: marking files for compaction requires format major version %d or higher", FormatMarkForCompactionInVersionEdit)
+		return errors.Newf(
+			"pebble: marking files for compaction requires format major version %d or higher",
+			FormatMarkForCompactionInVersionEdit,
+		)
 	}
 	jobID := d.newJobIDLocked()
 

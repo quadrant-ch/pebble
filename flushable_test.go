@@ -57,7 +57,10 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 
 		// We can reuse the ingestLoad function for this test even if we're
 		// not actually ingesting a file.
-		lr, err := ingestLoad(context.Background(), d.opts, d.FormatMajorVersion(), paths, nil, nil, d.cacheHandle, &d.compressionCounters, d.mu.versions.getNextDiskFileNum)
+		lr, err := ingestLoad(
+			context.Background(), d.opts, d.FormatMajorVersion(), paths, nil, nil, d.cacheHandle,
+			&d.compressionCounters, d.mu.versions.getNextDiskFileNum,
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,7 +147,9 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 			}
 			paths := LocalSSTables(localSSTs)
 			meta := loadFileMeta(paths, exciseSpan, startSeqNum)
-			flushable = newIngestedFlushable(meta, d.opts.Comparer, d.newIters, d.tableNewRangeKeyIter, exciseSpan, startSeqNum, nil /* blobFiles */)
+			flushable = newIngestedFlushable(
+				meta, d.opts.Comparer, d.newIters, d.tableNewRangeKeyIter, exciseSpan, startSeqNum, nil, /* blobFiles */
+			)
 			return ""
 		case "iter":
 			iter := flushable.newIter(nil)

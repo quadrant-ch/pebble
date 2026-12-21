@@ -1899,7 +1899,9 @@ func TestSSTablesWithApproximateSpanBytes(t *testing.T) {
 	_, err = d.SSTables(WithProperties(), WithApproximateSpanBytes())
 	require.Error(t, err)
 
-	tableInfos, err := d.SSTables(WithProperties(), WithKeyRangeFilter([]byte("a"), []byte("e")), WithApproximateSpanBytes())
+	tableInfos, err := d.SSTables(
+		WithProperties(), WithKeyRangeFilter([]byte("a"), []byte("e")), WithApproximateSpanBytes(),
+	)
 	require.NoError(t, err)
 
 	for _, levelTables := range tableInfos {

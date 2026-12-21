@@ -273,7 +273,10 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 		hasPoint, hasRange := iter.HasPointAndRange()
 		hasEither := hasPoint || hasRange
 		if hasEither != valid {
-			fmt.Fprintf(&b, "mismatched valid/HasPointAndRange states: valid=%t HasPointAndRange=(%t,%t)\n", valid, hasPoint, hasRange)
+			fmt.Fprintf(
+				&b, "mismatched valid/HasPointAndRange states: valid=%t HasPointAndRange=(%t,%t)\n", valid, hasPoint,
+				hasRange,
+			)
 		}
 
 		if valid {
@@ -287,7 +290,8 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 func parseIterOptions(
 	opts *IterOptions, ref *IterOptions, parts []string,
 ) (foundAny bool, err error) {
-	const usageString = "[lower=<lower>] [upper=<upper>] [key-types=point|range|both] [mask-suffix=<suffix>] [mask-filter=<bool>] [only-durable=<bool>] point-filters=reuse|none]\n"
+	const usageString = "[lower=<lower>] [upper=<upper>] [key-types=point|range|both] [mask-suffix=<suffix>] " +
+		"[mask-filter=<bool>] [only-durable=<bool>] point-filters=reuse|none]\n"
 	for _, part := range parts {
 		arg := strings.SplitN(part, "=", 2)
 		if len(arg) != 2 {
@@ -1182,7 +1186,9 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 	// Collect any blob files created.
 	if !valueSeparator.bv.IsEmpty() {
 		newBlobObject := func(fileNum base.DiskFileNum) (objstorage.Writable, error) {
-			writable, _, err := d.objProvider.Create(context.Background(), base.FileTypeBlob, fileNum, objstorage.CreateOptions{})
+			writable, _, err := d.objProvider.Create(
+				context.Background(), base.FileTypeBlob, fileNum, objstorage.CreateOptions{},
+			)
 			return writable, err
 		}
 		blobWriterOpts := d.makeBlobWriterOptions(0)
@@ -1534,7 +1540,8 @@ func runExciseDryRunCmd(td *datadriven.TestData, d *DB) (*manifest.VersionEdit, 
 	exciseBounds := exciseSpan.UserKeyBounds()
 	for l, ls := range current.AllLevelsAndSublevels() {
 		iter := ls.Iter()
-		for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil && d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
+		for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil &&
+			d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
 			leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, l.Level(), tightExciseBounds)
 			if err != nil {
 				return nil, errors.Errorf("error when excising %s: %s", m.TableNum, err.Error())
@@ -1568,7 +1575,9 @@ func runIngestAndExciseCmd(td *datadriven.TestData, d *DB) error {
 		}
 	}
 
-	if _, err := d.IngestAndExcise(context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan); err != nil {
+	if _, err := d.IngestAndExcise(
+		context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan,
+	); err != nil {
 		return err
 	}
 	return nil
@@ -1602,7 +1611,8 @@ func runIngestExternalCmd(
 		usageErr := func(info any) {
 			tb.Helper()
 			td.Fatalf(tb, "error parsing %q: %v; "+
-				"usage: obj bounds=(smallest,largest) [size=x] [synthetic-prefix=prefix] [synthetic-suffix=suffix] [no-point-keys] [has-range-keys]",
+				"usage: obj bounds=(smallest,largest) [size=x] [synthetic-prefix=prefix] "+
+				"[synthetic-suffix=suffix] [no-point-keys] [has-range-keys]",
 				line, info,
 			)
 		}

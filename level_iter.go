@@ -377,7 +377,8 @@ func (l *levelIter) findFileGE(key []byte, flags base.SeekGEFlags) *manifest.Tab
 		// a table which can't possibly contain the target key and is required
 		// for correctness by mergingIter.SeekGE (see the comment in that
 		// function).
-		if m.PointKeyBounds.Largest().IsExclusiveSentinel() && l.comparer.Compare(m.PointKeyBounds.LargestUserKey(), key) == 0 {
+		if m.PointKeyBounds.Largest().IsExclusiveSentinel() &&
+			l.comparer.Compare(m.PointKeyBounds.LargestUserKey(), key) == 0 {
 			m = l.files.Next()
 			continue
 		}
@@ -567,7 +568,8 @@ func (l *levelIter) loadFile(file *manifest.TableMetadata, dir int) loadFileRetu
 		// any keys within the iteration prefix. Loading the next file is
 		// unnecessary. This has been observed in practice on slow shared
 		// storage. See #3575.
-		if l.prefix != nil && l.comparer.Compare(l.comparer.Split.Prefix(file.PointKeyBounds.SmallestUserKey()), l.prefix) > 0 {
+		if l.prefix != nil &&
+			l.comparer.Compare(l.comparer.Split.Prefix(file.PointKeyBounds.SmallestUserKey()), l.prefix) > 0 {
 			// Note that because l.iter is nil, a subsequent call to
 			// SeekPrefixGE with TrySeekUsingNext()=true will load the file
 			// (returning newFileLoaded) and disable TrySeekUsingNext before
@@ -665,7 +667,10 @@ func (l *levelIter) internalSeekGE(
 	key []byte, flags base.SeekGEFlags, shouldReturnMeta bool,
 ) (kv *base.InternalKV, kvMeta base.KVMeta) {
 	if treesteps.Enabled && treesteps.IsRecording(l) {
-		op := treesteps.StartOpf(l, "SeekGE%s(%q%s)", crstrings.If(shouldReturnMeta, "WithMeta"), key, crstrings.If(flags != 0, ", "+flags.String()))
+		op := treesteps.StartOpf(
+			l, "SeekGE%s(%q%s)", crstrings.If(shouldReturnMeta, "WithMeta"), key,
+			crstrings.If(flags != 0, ", "+flags.String()),
+		)
 		defer func() {
 			op.Finishf("= %s", kv.String())
 		}()

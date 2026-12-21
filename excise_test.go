@@ -290,7 +290,10 @@ func TestExcise(t *testing.T) {
 			if err != nil {
 				td.Fatalf(t, "%s", err.Error())
 			}
-			return fmt.Sprintf("would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables), ve.DebugString(base.DefaultFormatter))
+			return fmt.Sprintf(
+				"would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables),
+				ve.DebugString(base.DefaultFormatter),
+			)
 		case "confirm-backing":
 			// Confirms that the files have the same TableBacking.
 			tableNums := make(map[base.TableNum]struct{})
@@ -627,7 +630,9 @@ func TestConcurrentExcise(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, w.Close())
 
-			_, err = to.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs, nil, KeyRange{Start: startKey, End: endKey})
+			_, err = to.IngestAndExcise(
+				context.Background(), []string{sstPath}, sharedSSTs, nil, KeyRange{Start: startKey, End: endKey},
+			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d shared SSTs", len(sharedSSTs))
 
@@ -687,7 +692,8 @@ func TestConcurrentExcise(t *testing.T) {
 			exciseBounds := exciseSpan.UserKeyBounds()
 			for level := range current.Levels {
 				iter := current.Levels[level].Iter()
-				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil && d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
+				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil &&
+					d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
 					leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, level, tightExciseBounds)
 					if err != nil {
 						d.mu.Lock()

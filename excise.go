@@ -280,7 +280,9 @@ func looseLeftTableBounds(
 		if largestRangeKey.IsUpperBoundFor(cmp, exciseSpanStart) {
 			largestRangeKey = base.MakeExclusiveSentinelKey(InternalKeyKindRangeKeyMin, exciseSpanStart)
 		}
-		leftTable.ExtendRangeKeyBounds(cmp, originalTable.RangeKeyKinds, originalTable.RangeKeyBounds.Smallest(), largestRangeKey)
+		leftTable.ExtendRangeKeyBounds(
+			cmp, originalTable.RangeKeyKinds, originalTable.RangeKeyBounds.Smallest(), largestRangeKey,
+		)
 	}
 }
 
@@ -308,7 +310,9 @@ func looseRightTableBounds(
 		if !smallestRangeKey.IsUpperBoundFor(cmp, exciseSpanEnd) {
 			smallestRangeKey = base.MakeInternalKey(exciseSpanEnd, 0, base.InternalKeyKindRangeKeyMax)
 		}
-		rightTable.ExtendRangeKeyBounds(cmp, originalTable.RangeKeyKinds, smallestRangeKey, originalTable.RangeKeyBounds.Largest())
+		rightTable.ExtendRangeKeyBounds(
+			cmp, originalTable.RangeKeyKinds, smallestRangeKey, originalTable.RangeKeyBounds.Largest(),
+		)
 	}
 }
 
@@ -384,7 +388,8 @@ func determineRightTableBounds(
 	exciseSpanEnd base.UserKeyBoundary,
 	iters iterSet,
 ) error {
-	if originalTable.HasPointKeys && !exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.PointKeyBounds.Largest()) {
+	if originalTable.HasPointKeys &&
+		!exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.PointKeyBounds.Largest()) {
 		if kv := iters.Point().SeekGE(exciseSpanEnd.Key, base.SeekGEFlagsNone); kv != nil {
 			if exciseSpanEnd.Kind == base.Inclusive && cmp(exciseSpanEnd.Key, kv.K.UserKey) == 0 {
 				return base.AssertionFailedf("cannot excise with an inclusive end key and data overlap at end key")
@@ -414,7 +419,8 @@ func determineRightTableBounds(
 			}, originalTable.PointKeyBounds.Largest())
 		}
 	}
-	if originalTable.HasRangeKeys && !exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.RangeKeyBounds.Largest()) {
+	if originalTable.HasRangeKeys &&
+		!exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.RangeKeyBounds.Largest()) {
 		rkey, err := iters.RangeKey().SeekGE(exciseSpanEnd.Key)
 		if err != nil {
 			return err

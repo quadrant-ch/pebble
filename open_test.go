@@ -492,7 +492,10 @@ func TestOpenAlreadyLocked(t *testing.T) {
 			},
 		},
 	}
-	runTest := func(t *testing.T, tmpDirs [4]string, setupLocks func(opts *Options, dirname, walDirname, secondaryWalDirname string, fs vfs.FS) error, fs vfs.FS) {
+	runTest := func(
+		t *testing.T, tmpDirs [4]string,
+		setupLocks func(opts *Options, dirname, walDirname, secondaryWalDirname string, fs vfs.FS) error, fs vfs.FS,
+	) {
 		dataDir := tmpDirs[0]
 		dataDir2 := tmpDirs[1]
 		walDir := tmpDirs[2]

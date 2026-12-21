@@ -99,7 +99,10 @@ func TestLevelIter(t *testing.T) {
 				}
 			}
 
-			iter := newLevelIter(context.Background(), opts, testkeys.Comparer, newIters, files.Iter(), manifest.Level(level), internalIterOpts{})
+			iter := newLevelIter(
+				context.Background(), opts, testkeys.Comparer, newIters, files.Iter(), manifest.Level(level),
+				internalIterOpts{},
+			)
 			defer func() { _ = iter.Close() }()
 			// Fake up the range deletion initialization.
 			iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
@@ -144,7 +147,10 @@ func TestLevelIter(t *testing.T) {
 				return newIters(ctx, file, opts, internalOpts, kinds)
 			}
 
-			iter := newLevelIter(context.Background(), opts, testkeys.Comparer, newIters2, files.Iter(), manifest.Level(level), internalIterOpts{})
+			iter := newLevelIter(
+				context.Background(), opts, testkeys.Comparer, newIters2, files.Iter(), manifest.Level(level),
+				internalIterOpts{},
+			)
 			iter.SeekGE([]byte(key), base.SeekGEFlagsNone)
 			lower, upper := tableOpts.GetLowerBound(), tableOpts.GetUpperBound()
 			return fmt.Sprintf("[%s,%s]\n", lower, upper)
@@ -210,7 +216,9 @@ func (lt *levelIterTest) newIters(
 		set.point = iter
 	}
 	if kinds.RangeDeletion() {
-		rangeDelIter, err := lt.readers[file.TableNum].NewRawRangeDelIter(ctx, file.FragmentIterTransforms(), sstable.NoReadEnv)
+		rangeDelIter, err := lt.readers[file.TableNum].NewRawRangeDelIter(
+			ctx, file.FragmentIterTransforms(), sstable.NoReadEnv,
+		)
 		if err != nil {
 			return iterSet{}, errors.CombineErrors(err, set.CloseAll())
 		}
@@ -368,7 +376,10 @@ func TestLevelIterBoundaries(t *testing.T) {
 			}
 			if iter == nil {
 				slice := manifest.NewLevelSliceKeySorted(lt.cmp.Compare, lt.metas)
-				iter = newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, lt.newIters, slice.Iter(), manifest.Level(level), internalIterOpts{})
+				iter = newLevelIter(
+					context.Background(), IterOptions{}, testkeys.Comparer, lt.newIters, slice.Iter(), manifest.Level(level),
+					internalIterOpts{},
+				)
 				// Fake up the range deletion initialization.
 				iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
 					if rangeDelIter != nil {
@@ -513,7 +524,9 @@ func TestLevelIterSeek(t *testing.T) {
 				}
 				iter.rangeDelIter = rangeDelIter
 			}))
-			return itertest.RunInternalIterCmd(t, d, iter, itertest.Verbose, itertest.WithSpan(iter.getRangeDel), itertest.WithStats(&stats))
+			return itertest.RunInternalIterCmd(
+				t, d, iter, itertest.Verbose, itertest.WithSpan(iter.getRangeDel), itertest.WithStats(&stats),
+			)
 
 		case "iters-created":
 			return strconv.Itoa(lt.itersCreated)
@@ -622,10 +635,15 @@ func BenchmarkLevelIterSeekGE(b *testing.B) {
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
 								//nolint:contextcheck // The function under test takes no context.
-								iter, err := readers[file.TableNum].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+								iter, err := readers[file.TableNum].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 							rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 							b.ResetTimer()
@@ -668,7 +686,10 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 									sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 							// Fake up the range deletion initialization, to resemble the usage
 							// in a mergingIter.
 							l.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
@@ -721,7 +742,10 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 		for _, useNext := range []bool{false, true} {
 			b.Run(fmt.Sprintf("skip=%d/use-next=%t", skip, useNext),
 				func(b *testing.B) {
-					l := newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+					l := newLevelIter(
+						context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level),
+						internalIterOpts{},
+					)
 					// Fake up the range deletion initialization, to resemble the usage
 					// in a mergingIter.
 					l.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
@@ -773,7 +797,10 @@ func BenchmarkLevelIterNext(b *testing.B) {
 									nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 
 							b.ResetTimer()
 							for range b.N {
@@ -810,7 +837,10 @@ func BenchmarkLevelIterPrev(b *testing.B) {
 									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 
 							b.ResetTimer()
 							for range b.N {
