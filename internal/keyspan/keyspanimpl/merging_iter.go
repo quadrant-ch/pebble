@@ -453,6 +453,7 @@ func (m *MergingIter) SeekGE(key []byte) (*keyspan.Span, error) {
 	if err := m.switchToMinHeap(); err != nil {
 		return nil, err
 	} else if len(m.heap.items) == 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 
@@ -589,6 +590,7 @@ func (m *MergingIter) SeekLT(key []byte) (*keyspan.Span, error) {
 	if err := m.switchToMaxHeap(); err != nil {
 		return nil, err
 	} else if len(m.heap.items) == 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	// Check for the case 3 described above. It's possible that when we switch
@@ -656,6 +658,7 @@ func (m *MergingIter) Last() (*keyspan.Span, error) {
 // Next advances the iterator to the next span.
 func (m *MergingIter) Next() (*keyspan.Span, error) {
 	if m.dir == +1 && (m.end == nil || m.start == nil) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	if m.dir != +1 {
@@ -669,6 +672,7 @@ func (m *MergingIter) Next() (*keyspan.Span, error) {
 // Prev advances the iterator to the previous span.
 func (m *MergingIter) Prev() (*keyspan.Span, error) {
 	if m.dir == -1 && (m.end == nil || m.start == nil) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	if m.dir != -1 {
@@ -914,6 +918,7 @@ func (m *MergingIter) findNextFragmentSet() (*keyspan.Span, error) {
 	}
 	// Exhausted.
 	m.clear()
+	//nolint:nilnil // A nil span reports that the iterator is exhausted.
 	return nil, nil
 }
 
@@ -996,6 +1001,7 @@ func (m *MergingIter) findPrevFragmentSet() (*keyspan.Span, error) {
 	}
 	// Exhausted.
 	m.clear()
+	//nolint:nilnil // A nil span reports that the iterator is exhausted.
 	return nil, nil
 }
 

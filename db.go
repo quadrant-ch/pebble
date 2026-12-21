@@ -2063,6 +2063,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 			d.maybeScheduleFlush()
 			return mem, err
 		}
+		//nolint:nilnil // A nil memtable means that nothing overlaps the range.
 		return nil, nil
 	}()
 

@@ -62,6 +62,7 @@ func (e *testCommitEnv) write(b *Batch, wg *sync.WaitGroup, _ *error) (*memTable
 		wg.Done()
 		<-e.queueSemChan
 	}
+	//nolint:nilnil // The test pipeline has no memtable.
 	return nil, nil
 }
 
@@ -347,6 +348,7 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 			if syncWG != nil {
 				syncWG.Done()
 			}
+			//nolint:nilnil // The test pipeline has no memtable.
 			return nil, nil
 		},
 		afterPublish: func() {},

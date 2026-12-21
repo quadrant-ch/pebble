@@ -688,6 +688,7 @@ func (h *fileCacheHandle) newPointIter(
 			return nil, err
 		} else if !ok {
 			// No point keys within the table match the filters.
+			//nolint:nilnil // A nil iterator means that no keys match the filters.
 			return nil, nil
 		}
 	}
@@ -901,6 +902,7 @@ func newRangeKeyIter(
 		if err != nil {
 			return nil, err
 		} else if !ok {
+			//nolint:nilnil // A nil iterator means that no keys match the filters.
 			return nil, nil
 		}
 	}

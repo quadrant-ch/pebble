@@ -205,6 +205,7 @@ func (i *fragmentIter) applySpanTransforms() error {
 func (i *fragmentIter) gatherForward(kv *base.InternalKV) (*keyspan.Span, error) {
 	i.span = keyspan.Span{}
 	if kv == nil || !i.blockIter.Valid() {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	// Use the i.keyBuf array to back the Keys slice to prevent an allocation
@@ -249,6 +250,7 @@ func (i *fragmentIter) gatherForward(kv *base.InternalKV) (*keyspan.Span, error)
 func (i *fragmentIter) gatherBackward(kv *base.InternalKV) (*keyspan.Span, error) {
 	i.span = keyspan.Span{}
 	if kv == nil || !i.blockIter.Valid() {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 

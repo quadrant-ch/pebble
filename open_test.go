@@ -1739,6 +1739,7 @@ func TestCheckConsistency(t *testing.T) {
 
 	parseMeta := func(s string) (*manifest.TableMetadata, error) {
 		if len(s) == 0 {
+			//nolint:nilnil // A nil table means that the input is empty.
 			return nil, nil
 		}
 		parts := strings.Split(s, ":")

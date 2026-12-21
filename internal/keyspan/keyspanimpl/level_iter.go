@@ -182,6 +182,7 @@ func (l *LevelIter) SeekGE(key []byte) (*keyspan.Span, error) {
 	file := l.files.SeekGE(l.cmp, key)
 	if file == nil {
 		l.setPosBeforeFile(nil)
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	if l.straddleSpansEnabled() && l.cmp(key, file.RangeKeyBounds.SmallestUserKey()) < 0 {
@@ -222,6 +223,7 @@ func (l *LevelIter) SeekLT(key []byte) (*keyspan.Span, error) {
 	file := l.files.SeekLT(l.cmp, key)
 	if file == nil {
 		l.setPosAfterFile(nil)
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	if l.straddleSpansEnabled() && l.cmp(file.RangeKeyBounds.LargestUserKey(), key) < 0 {
@@ -260,6 +262,7 @@ func (l *LevelIter) First() (*keyspan.Span, error) {
 	file := l.files.First()
 	if file == nil {
 		l.setPosBeforeFile(nil)
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	if err := l.setPosAtFile(file); err != nil {
@@ -276,6 +279,7 @@ func (l *LevelIter) Last() (*keyspan.Span, error) {
 	file := l.files.Last()
 	if file == nil {
 		l.setPosAfterFile(nil)
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	if err := l.setPosAtFile(file); err != nil {
@@ -294,6 +298,7 @@ func (l *LevelIter) Next() (*keyspan.Span, error) {
 			return l.First()
 		}
 		// Iterator is exhausted.
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	switch l.pos {
@@ -322,6 +327,7 @@ func (l *LevelIter) Prev() (*keyspan.Span, error) {
 			return l.Last()
 		}
 		// Iterator is exhausted.
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	switch l.pos {
@@ -352,6 +358,7 @@ func (l *LevelIter) moveToNextFile() (*keyspan.Span, error) {
 		nextFile := l.files.Next()
 		if nextFile == nil {
 			l.setPosBeforeFile(nil)
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		// Emit a straddle span, if necessary.
@@ -378,6 +385,7 @@ func (l *LevelIter) moveToPrevFile() (*keyspan.Span, error) {
 		prevFile := l.files.Prev()
 		if prevFile == nil {
 			l.setPosAfterFile(nil)
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		// Emit a straddle span, if necessary.

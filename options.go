@@ -2198,6 +2198,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				if hooks != nil && hooks.NewComparer != nil {
 					return hooks.NewComparer(name)
 				}
+				//nolint:nilnil // A nil comparer means that the name is unknown, and the caller handles it.
 				return nil, nil
 			}
 		}

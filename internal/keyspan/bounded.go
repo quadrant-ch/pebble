@@ -152,6 +152,7 @@ func (i *BoundedIter) Next() (*Span, error) {
 		// out of bounds.
 		if i.iterSpan != nil && i.upper != nil && i.cmp(i.iterSpan.End, i.upper) >= 0 {
 			i.pos = posAtUpperLimit
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		// Similarly, if the span extends to the next prefix and we're in prefix
@@ -160,12 +161,14 @@ func (i *BoundedIter) Next() (*Span, error) {
 			ei := i.split(i.iterSpan.End)
 			if i.cmp(i.iterSpan.End[:ei], *i.prefix) > 0 {
 				i.pos = posAtUpperLimit
+				//nolint:nilnil // A nil span reports that the iterator is exhausted.
 				return nil, nil
 			}
 		}
 		return i.checkForwardBound(i.checkPrefixSpanStart(i.iter.Next()))
 	case posAtUpperLimit:
 		// Already exhausted.
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	default:
 		panic(errors.AssertionFailedf("unreachable"))
@@ -177,6 +180,7 @@ func (i *BoundedIter) Prev() (*Span, error) {
 	switch i.pos {
 	case posAtLowerLimit:
 		// Already exhausted.
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	case posAtIterSpan:
 		// If the span at the underlying iterator position extends to or beyond
@@ -184,6 +188,7 @@ func (i *BoundedIter) Prev() (*Span, error) {
 		// necessarily out of bounds.
 		if i.iterSpan != nil && i.lower != nil && i.cmp(i.iterSpan.Start, i.lower) <= 0 {
 			i.pos = posAtLowerLimit
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		// Similarly, if the span extends to or beyond the current prefix and
@@ -192,6 +197,7 @@ func (i *BoundedIter) Prev() (*Span, error) {
 			si := i.split(i.iterSpan.Start)
 			if i.cmp(i.iterSpan.Start[:si], *i.prefix) < 0 {
 				i.pos = posAtLowerLimit
+				//nolint:nilnil // A nil span reports that the iterator is exhausted.
 				return nil, nil
 			}
 		}

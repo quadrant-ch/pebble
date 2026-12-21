@@ -66,6 +66,7 @@ type TransformerIter struct {
 
 func (t *TransformerIter) applyTransform(span *Span) (*Span, error) {
 	if span == nil {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	t.span = Span{

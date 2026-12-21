@@ -93,6 +93,7 @@ func (r *testReader) waitUntilFinishedWait() (*string, error) {
 		r.mu.cond.Wait()
 	}
 	if r.mu.waitedNeedToRead {
+		//nolint:nilnil // A nil value means that the caller must read.
 		return nil, nil
 	}
 	if r.mu.waitedErr != nil {

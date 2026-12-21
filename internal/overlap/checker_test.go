@@ -193,6 +193,7 @@ func (tt *testTables) Points(
 	t := tt.get(m)
 	tt.openedIterators = append(tt.openedIterators, t.name+"/points")
 	if len(t.points) == 0 && rand.IntN(2) == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such keys.
 		return nil, nil
 	}
 	return base.NewFakeIter(base.DefaultComparer, t.points), nil
@@ -204,6 +205,7 @@ func (tt *testTables) RangeDels(
 	t := tt.get(m)
 	tt.openedIterators = append(tt.openedIterators, t.name+"/range-del")
 	if len(t.rangeDels) == 0 && rand.IntN(2) == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such keys.
 		return nil, nil
 	}
 	return keyspan.NewIter(bytes.Compare, t.rangeDels), nil
@@ -215,6 +217,7 @@ func (tt *testTables) RangeKeys(
 	t := tt.get(m)
 	tt.openedIterators = append(tt.openedIterators, t.name+"/range-key")
 	if len(t.rangeKeys) == 0 && rand.IntN(2) == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such keys.
 		return nil, nil
 	}
 	return keyspan.NewIter(bytes.Compare, t.rangeKeys), nil

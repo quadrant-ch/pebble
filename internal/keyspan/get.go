@@ -21,6 +21,7 @@ func Get(cmp base.Compare, iter FragmentIterator, key []byte) (*Span, error) {
 	case err != nil:
 		return nil, err
 	case iterSpan != nil && cmp(iterSpan.Start, key) > 0:
+		//nolint:nilnil // A nil span means that the iterator has no span at the key.
 		return nil, nil
 	default:
 		return iterSpan, nil

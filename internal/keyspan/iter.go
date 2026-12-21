@@ -141,6 +141,7 @@ func (i *Iter) SeekGE(key []byte) (*Span, error) {
 	// i.index == upper, f(i.index-1) == false, and f(upper) (= f(i.index)) ==
 	// true => answer is i.index.
 	if i.index >= len(i.spans) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
@@ -170,6 +171,7 @@ func (i *Iter) SeekLT(key []byte) (*Span, error) {
 	// the largest whose key is < the key sought.
 	i.index--
 	if i.index < 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
@@ -178,6 +180,7 @@ func (i *Iter) SeekLT(key []byte) (*Span, error) {
 // First implements FragmentIterator.First.
 func (i *Iter) First() (*Span, error) {
 	if len(i.spans) == 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index = 0
@@ -187,6 +190,7 @@ func (i *Iter) First() (*Span, error) {
 // Last implements FragmentIterator.Last.
 func (i *Iter) Last() (*Span, error) {
 	if len(i.spans) == 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index = len(i.spans) - 1
@@ -196,10 +200,12 @@ func (i *Iter) Last() (*Span, error) {
 // Next implements FragmentIterator.Next.
 func (i *Iter) Next() (*Span, error) {
 	if i.index >= len(i.spans) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index++
 	if i.index >= len(i.spans) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
@@ -208,10 +214,12 @@ func (i *Iter) Next() (*Span, error) {
 // Prev implements FragmentIterator.Prev.
 func (i *Iter) Prev() (*Span, error) {
 	if i.index < 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index--
 	if i.index < 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil

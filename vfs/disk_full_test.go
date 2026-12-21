@@ -242,6 +242,7 @@ func (fs *enospcMockFS) Lock(name string) (io.Closer, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
 	}
+	//nolint:nilnil // The mock lock has nothing to close.
 	return nil, nil
 }
 

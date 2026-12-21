@@ -311,6 +311,7 @@ func (r *Reader) NewRawRangeDelIter(
 	ctx context.Context, transforms FragmentIterTransforms, env ReadEnv,
 ) (iter keyspan.FragmentIterator, err error) {
 	if r.rangeDelBH.Length == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such block.
 		return nil, nil
 	}
 	h, err := r.readRangeDelBlock(ctx, env.Block, noReadHandle, r.rangeDelBH)
@@ -351,6 +352,7 @@ func (r *Reader) NewRawRangeKeyIter(
 	}
 
 	if r.rangeKeyBH.Length == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such block.
 		return nil, nil
 	}
 	h, err := r.readRangeKeyBlock(ctx, env.Block, noReadHandle, r.rangeKeyBH)

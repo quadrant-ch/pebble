@@ -1263,6 +1263,7 @@ func (c *tableCompaction) newRangeDelIter(
 		return nil, err
 	} else if iterSet.rangeDeletion == nil {
 		// The file doesn't contain any range deletions.
+		//nolint:nilnil // A nil iterator means that the table has no range deletions.
 		return nil, nil
 	}
 	// Ensure that rangeDelIter is not closed until the compaction is

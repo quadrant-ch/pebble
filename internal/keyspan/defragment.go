@@ -222,6 +222,7 @@ func (i *DefragmentingIter) SeekGE(key []byte) (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	case i.iterSpan.Empty():
 		i.iterPos = iterPosCurr
@@ -263,6 +264,7 @@ func (i *DefragmentingIter) SeekLT(key []byte) (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	case i.iterSpan.Empty():
 		i.iterPos = iterPosCurr
@@ -303,6 +305,7 @@ func (i *DefragmentingIter) First() (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	default:
 		return i.defragmentForward()
@@ -318,6 +321,7 @@ func (i *DefragmentingIter) Last() (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	default:
 		return i.defragmentBackward()
@@ -356,6 +360,7 @@ func (i *DefragmentingIter) Next() (*Span, error) {
 		}
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 
@@ -380,6 +385,7 @@ func (i *DefragmentingIter) Next() (*Span, error) {
 		// Already at the next span.
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		return i.defragmentForward()
@@ -395,6 +401,7 @@ func (i *DefragmentingIter) Prev() (*Span, error) {
 		// Already at the previous span.
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		return i.defragmentBackward()
@@ -444,6 +451,7 @@ func (i *DefragmentingIter) Prev() (*Span, error) {
 		// fragments, defragment backward.
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		return i.defragmentBackward()

@@ -14,12 +14,14 @@ var DiscardFile vfs.File = (*discardFile)(nil)
 
 type discardFile struct{}
 
-func (*discardFile) Close() error                                   { return nil }
-func (*discardFile) Read(p []byte) (int, error)                     { return len(p), nil }
-func (*discardFile) ReadAt(p []byte, off int64) (int, error)        { return len(p), nil }
-func (*discardFile) Write(p []byte) (int, error)                    { return len(p), nil }
-func (*discardFile) WriteAt(p []byte, ofs int64) (int, error)       { return len(p), nil }
-func (*discardFile) Preallocate(offset, length int64) error         { return nil }
+func (*discardFile) Close() error                             { return nil }
+func (*discardFile) Read(p []byte) (int, error)               { return len(p), nil }
+func (*discardFile) ReadAt(p []byte, off int64) (int, error)  { return len(p), nil }
+func (*discardFile) Write(p []byte) (int, error)              { return len(p), nil }
+func (*discardFile) WriteAt(p []byte, ofs int64) (int, error) { return len(p), nil }
+func (*discardFile) Preallocate(offset, length int64) error   { return nil }
+
+//nolint:nilnil // The discarded file has no info.
 func (*discardFile) Stat() (vfs.FileInfo, error)                    { return nil, nil }
 func (*discardFile) Sync() error                                    { return nil }
 func (*discardFile) SyncTo(length int64) (fullSync bool, err error) { return false, nil }
