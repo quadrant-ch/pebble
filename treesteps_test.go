@@ -147,9 +147,8 @@ func treeStepsStartRecording(
 	if depth != 0 {
 		opts = append(opts, treesteps.MaxTreeDepth(depth))
 	}
-	name := td.Pos
 	// Make the name consistent across platforms.
-	name = strings.ReplaceAll(td.Pos, "\\", "/")
+	name := strings.ReplaceAll(td.Pos, "\\", "/")
 	// Remove the line number, as that will change the URL when unrelated parts of
 	// the test file change.
 	name = strings.SplitN(name, ":", 2)[0]
