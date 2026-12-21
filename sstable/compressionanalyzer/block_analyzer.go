@@ -53,8 +53,8 @@ func (a *BlockAnalyzer) ResetCompressors() {
 
 // Close releases the analyzer's compressors and decompressors.
 func (a *BlockAnalyzer) Close() {
-	for _, c := range a.compressors {
-		c.Close()
+	for i := range a.compressors {
+		a.compressors[i].Close()
 	}
 	for _, d := range a.decompressors {
 		d.Close()

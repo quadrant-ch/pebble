@@ -2563,7 +2563,7 @@ func BenchmarkDelete(b *testing.B) {
 		}()
 
 		b.StartTimer()
-		for _, key := range keys {
+		for _, key := range &keys {
 			_ = d.Set(key, val, nil)
 			if useSingleDelete {
 				_ = d.SingleDelete(key, nil)
