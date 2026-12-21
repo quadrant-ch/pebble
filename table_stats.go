@@ -141,7 +141,7 @@ func (d *DB) collectTableStats() bool {
 	maybeCompact := false
 	for _, c := range collected {
 		sanityCheckStats(c.TableMetadata, &c.TableStats, d.opts.Logger, "collected stats")
-		c.TableMetadata.PopulateStats(&c.TableStats)
+		c.PopulateStats(&c.TableStats)
 		maybeCompact = maybeCompact || tableTombstoneCompensation(c.TableMetadata) > 0
 	}
 

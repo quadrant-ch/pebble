@@ -207,7 +207,7 @@ func compactionBlobReferenceDepth(levels []compactionLevel) manifest.BlobReferen
 		if level.level == 0 {
 			for _, sublevel := range level.l0SublevelInfo {
 				var sublevelDepth int
-				for t := range sublevel.LevelSlice.All() {
+				for t := range sublevel.All() {
 					sublevelDepth = max(sublevelDepth, int(t.BlobReferenceDepth))
 				}
 				depth += manifest.BlobReferenceDepth(sublevelDepth)

@@ -304,7 +304,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 	// rowVisible reports whether row r is visible under transforms (i.e. not
 	// hidden via HideObsoletePoints).
 	rowVisible := func(r int, transforms blockiter.Transforms) bool {
-		return !(transforms.HideObsoletePoints && blockObsolete[r])
+		return !transforms.HideObsoletePoints || !blockObsolete[r]
 	}
 
 	// expectedSeekPrefixGE returns the expected (key, prefixDidNotMatch) for

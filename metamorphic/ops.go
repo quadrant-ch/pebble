@@ -1286,7 +1286,7 @@ func (o *newIterUsingCloneOp) run(t *Test, h historyRecorder) {
 	// We treat the zero options as an indication that we want to keep the options
 	// of the original iterator. This way, we don't depend on iterOptions() and
 	// whether it returns nil or not.
-	if !o.iterOpts.IsZero() {
+	if !o.IsZero() {
 		cloneOpts.IterOptions = iterOptions(t.testOpts.KeyFormat, o.iterOpts)
 	}
 	i, err := iter.iter.Clone(cloneOpts)

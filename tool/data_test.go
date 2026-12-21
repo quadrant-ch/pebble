@@ -110,7 +110,7 @@ func runTests(t *testing.T, path string) {
 						continue
 					}
 					// Replace path separator in case we are running on Windows.
-					src := strings.Replace(args[i], "/", string(os.PathSeparator), -1)
+					src := strings.ReplaceAll(args[i], "/", string(os.PathSeparator))
 					dest := vfs.Default.PathBase(src)
 					if ok, err := vfs.Clone(vfs.Default, fs, src, dest); err != nil {
 						return err.Error()

@@ -76,7 +76,7 @@ func (m *blockMap) Close() {
 
 func (m *blockMap) findByValue(v *entry) bool {
 	var found bool
-	m.Map.All(func(_ key, e *entry) bool {
+	m.All(func(_ key, e *entry) bool {
 		if v == e {
 			found = true
 			return false

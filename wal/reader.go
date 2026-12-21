@@ -371,7 +371,7 @@ func (r *virtualWALReader) nextFile() error {
 		return io.EOF
 	}
 
-	fs, path := r.LogicalLog.SegmentLocation(r.currIndex)
+	fs, path := r.SegmentLocation(r.currIndex)
 	r.off.PreviousFilesBytes += r.off.Physical
 	r.off.PhysicalFile = path
 	r.off.Physical = 0

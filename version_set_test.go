@@ -237,20 +237,20 @@ func TestVersionSet(t *testing.T) {
 		buf.WriteString(vs.latest.virtualBackings.String())
 		printObjectBreakdown := func(kind string, zombies zombieObjects, obsolete []deletepacer.ObsoleteFile) {
 			if zombies.Count() == 0 {
-				buf.WriteString(fmt.Sprintf("no zombie %s\n", kind))
+				fmt.Fprintf(&buf, "no zombie %s\n", kind)
 			} else {
 				nums := slices.Collect(maps.Keys(zombies.objs))
 				slices.Sort(nums)
-				buf.WriteString(fmt.Sprintf("zombie %s:", kind))
+				fmt.Fprintf(&buf, "zombie %s:", kind)
 				for _, n := range nums {
 					fmt.Fprintf(&buf, " %s", n)
 				}
 				buf.WriteString("\n")
 			}
 			if len(obsolete) == 0 {
-				buf.WriteString(fmt.Sprintf("no obsolete %s\n", kind))
+				fmt.Fprintf(&buf, "no obsolete %s\n", kind)
 			} else {
-				buf.WriteString(fmt.Sprintf("obsolete %s:", kind))
+				fmt.Fprintf(&buf, "obsolete %s:", kind)
 				for _, fi := range obsolete {
 					fmt.Fprintf(&buf, " %s", fi.FileNum)
 				}
@@ -304,8 +304,8 @@ func TestVersionSetSeqNums(t *testing.T) {
 		bytes.Buffer
 	}
 	fs := vfs.WithLogging(vfs.NewMem(), func(format string, args ...any) {
-		buf.Mutex.Lock()
-		defer buf.Mutex.Unlock()
+		buf.Lock()
+		defer buf.Unlock()
 		fmt.Fprintf(&buf.Buffer, format, args...)
 		fmt.Fprintln(&buf)
 	})
@@ -490,7 +490,7 @@ func abbreviateLargeKey(k []byte) []byte {
 			duplicateCount++
 		} else {
 			if duplicateCount > 0 {
-				buf.WriteString(fmt.Sprintf("(%s,%d)", string(b), duplicateCount+1))
+				fmt.Fprintf(&buf, "(%s,%d)", string(b), duplicateCount+1)
 			} else {
 				buf.WriteByte(b)
 			}

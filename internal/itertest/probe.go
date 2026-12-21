@@ -58,7 +58,7 @@ var _ Predicate = OpKind(0)
 func (o OpKind) String() string { return opNames[o] }
 
 // Evaluate implements Predicate.
-func (o OpKind) Evaluate(pctx *ProbeContext) bool { return pctx.Op.Kind == o }
+func (o OpKind) Evaluate(pctx *ProbeContext) bool { return pctx.Kind == o }
 
 // Op describes an individual iterator operation being performed.
 type Op struct {
@@ -139,11 +139,11 @@ var _ base.InternalIterator = (*probeIterator)(nil)
 func (p *probeIterator) handleOp(preProbeOp Op) *base.InternalKV {
 	p.probeCtx.Op = preProbeOp
 	if preProbeOp.Return.KV == nil && p.iter != nil {
-		p.probeCtx.Op.Return.Err = p.iter.Error()
+		p.probeCtx.Return.Err = p.iter.Error()
 	}
 
 	p.probe.Probe(&p.probeCtx)
-	return p.probeCtx.Op.Return.KV
+	return p.probeCtx.Return.KV
 }
 
 func (p *probeIterator) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
@@ -220,7 +220,7 @@ func (p *probeIterator) Prev() *base.InternalKV {
 }
 
 func (p *probeIterator) Error() error {
-	return p.probeCtx.Op.Return.Err
+	return p.probeCtx.Return.Err
 }
 
 func (p *probeIterator) Close() error {

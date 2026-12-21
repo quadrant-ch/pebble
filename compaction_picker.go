@@ -343,16 +343,16 @@ func newPickedCompactionFromL0(
 
 func (pc *pickedTableCompaction) String() string {
 	var builder strings.Builder
-	builder.WriteString(fmt.Sprintf(`Score=%f, `, pc.score))
-	builder.WriteString(fmt.Sprintf(`Kind=%s, `, pc.kind))
-	builder.WriteString(fmt.Sprintf(`AdjustedOutputLevel=%d, `, adjustedOutputLevel(pc.outputLevel.level, pc.baseLevel)))
-	builder.WriteString(fmt.Sprintf(`bounds=%s, `, pc.bounds))
-	builder.WriteString(fmt.Sprintf(`version=%s, `, pc.version))
-	builder.WriteString(fmt.Sprintf(`inputs=%s, `, pc.inputs))
-	builder.WriteString(fmt.Sprintf(`startlevel=%s, `, pc.startLevel))
-	builder.WriteString(fmt.Sprintf(`outputLevel=%s, `, pc.outputLevel))
-	builder.WriteString(fmt.Sprintf(`l0SublevelInfo=%s, `, pc.startLevel.l0SublevelInfo))
-	builder.WriteString(fmt.Sprintf(`lcf=%s`, pc.lcf))
+	fmt.Fprintf(&builder, `Score=%f, `, pc.score)
+	fmt.Fprintf(&builder, `Kind=%s, `, pc.kind)
+	fmt.Fprintf(&builder, `AdjustedOutputLevel=%d, `, adjustedOutputLevel(pc.outputLevel.level, pc.baseLevel))
+	fmt.Fprintf(&builder, `bounds=%s, `, pc.bounds)
+	fmt.Fprintf(&builder, `version=%s, `, pc.version)
+	fmt.Fprintf(&builder, `inputs=%s, `, pc.inputs)
+	fmt.Fprintf(&builder, `startlevel=%s, `, pc.startLevel)
+	fmt.Fprintf(&builder, `outputLevel=%s, `, pc.outputLevel)
+	fmt.Fprintf(&builder, `l0SublevelInfo=%s, `, pc.startLevel.l0SublevelInfo)
+	fmt.Fprintf(&builder, `lcf=%s`, pc.lcf)
 	return builder.String()
 }
 

@@ -92,7 +92,7 @@ func NewWorkloadCollector(srcDir string) *WorkloadCollector {
 	wc.config.srcDir = srcDir
 	wc.mu.copyCond.L = &wc.mu.Mutex
 	wc.mu.fileState = make(map[string]workloadCaptureState)
-	wc.copier.Cond.L = &wc.mu.Mutex
+	wc.copier.L = &wc.mu.Mutex
 	return wc
 }
 

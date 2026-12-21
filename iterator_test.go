@@ -450,7 +450,7 @@ func TestReadSampling(t *testing.T) {
 			}
 			for i := range d.mu.compact.readCompactions.size {
 				rc := d.mu.compact.readCompactions.at(i)
-				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+				fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 			}
 			d.mu.Unlock()
 			return sb.String()
@@ -466,7 +466,7 @@ func TestReadSampling(t *testing.T) {
 			}
 			for i := range iter.readSampling.pendingCompactions.size {
 				rc := iter.readSampling.pendingCompactions.at(i)
-				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+				fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 			}
 			return sb.String()
 
@@ -1609,9 +1609,10 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 	}
 	parseBounds := func(td *datadriven.TestData) (lower, upper []byte) {
 		for _, arg := range td.CmdArgs {
-			if arg.Key == "lower" {
+			switch arg.Key {
+			case "lower":
 				lower = []byte(arg.Vals[0])
-			} else if arg.Key == "upper" {
+			case "upper":
 				upper = []byte(arg.Vals[0])
 			}
 		}

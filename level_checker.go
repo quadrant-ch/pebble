@@ -320,7 +320,7 @@ func iterateAndCheckTombstones(
 		if cmp(lastTombstone.Start, t.Start) == 0 && lastTombstone.level > t.level {
 			return errors.Errorf("encountered tombstone %s in %s"+
 				" that has a lower seqnum than the same tombstone in %s",
-				t.Span.Pretty(formatKey), levelOrMemtable(t.lsmLevel, t.tableNum),
+				t.Pretty(formatKey), levelOrMemtable(t.lsmLevel, t.tableNum),
 				levelOrMemtable(lastTombstone.lsmLevel, lastTombstone.tableNum))
 		}
 		lastTombstone = t

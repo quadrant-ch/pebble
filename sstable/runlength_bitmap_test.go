@@ -29,10 +29,11 @@ func TestRunLengthBitmap(t *testing.T) {
 			enc.Init()
 			var i int
 			for _, r := range td.Input {
-				if r == '1' {
+				switch r {
+				case '1':
 					enc.Set(i)
 					i++
-				} else if r == '0' {
+				case '0':
 					i++
 				}
 			}

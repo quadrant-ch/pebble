@@ -1723,10 +1723,8 @@ func (s *l0Sublevels) intraL0CompactionUsingSeed(
 	var lastCandidate *L0CompactionFiles
 	interval := &s.orderedIntervals[intervalIndex]
 	slIndex := len(interval.files) - 1
-	for {
-		if interval.files[slIndex] == f {
-			break
-		}
+	for interval.files[slIndex] != f {
+
 		slIndex--
 	}
 	// The first iteration of this loop produces an intra-L0 compaction at the
@@ -2155,7 +2153,7 @@ func (o *L0Organizer) PrepareUpdate(bve *BulkVersionEdit, newVersion *Version) L
 	}
 
 	if len(deletedL0Tables) == 0 {
-		if files, ok := o.l0Sublevels.canUseAddL0Files(addedL0Tables, newLevelMeta); ok {
+		if files, ok := o.canUseAddL0Files(addedL0Tables, newLevelMeta); ok {
 			return L0PreparedUpdate{
 				generation: o.generation,
 				addL0Files: files,
@@ -2196,7 +2194,7 @@ func (o *L0Organizer) PerformUpdate(prepared L0PreparedUpdate, newVersion *Versi
 	o.levelMetadata = newVersion.Levels[0]
 	o.generation++
 	if prepared.addL0Files != nil {
-		newSublevels := o.l0Sublevels.addL0Files(prepared.addL0Files, o.flushSplitBytes, &o.levelMetadata)
+		newSublevels := o.addL0Files(prepared.addL0Files, o.flushSplitBytes, &o.levelMetadata)
 		// In invariants mode, sometimes rebuild from scratch to verify that
 		// AddL0Files did the right thing. Note that NewL0Sublevels updates
 		// state in l0Sublevels, so we don't want to do this every time.
@@ -2218,7 +2216,7 @@ func (o *L0Organizer) PerformUpdate(prepared L0PreparedUpdate, newVersion *Versi
 	} else {
 		o.l0Sublevels = prepared.newSublevels
 	}
-	newVersion.L0SublevelFiles = o.l0Sublevels.Levels
+	newVersion.L0SublevelFiles = o.Levels
 }
 
 // SubLevelOf returns the sublevel of the given L0 file.
@@ -2236,7 +2234,7 @@ func (o *L0Organizer) ResetForTesting(v *Version) {
 	if err != nil {
 		panic(errors.AssertionFailedf("error generating L0Sublevels: %s", err))
 	}
-	v.L0SublevelFiles = o.l0Sublevels.Levels
+	v.L0SublevelFiles = o.Levels
 }
 
 // verifyLevelMetadataTransition verifies that newLevel matches oldLevel after

@@ -2948,8 +2948,8 @@ func TestDeterminism(t *testing.T) {
 					return buf.String()
 				})
 			case "run":
-				var mkfs func() vfs.FS = func() vfs.FS { return vfs.NewMem() }
-				var beforeStep func() = func() {}
+				var mkfs = func() vfs.FS { return vfs.NewMem() }
+				var beforeStep = func() {}
 				for _, cmdArg := range td.CmdArgs {
 					switch cmdArg.Key {
 					case "io-latency", "step-latency":
@@ -2957,13 +2957,14 @@ func TestDeterminism(t *testing.T) {
 						require.NoError(t, err)
 						mean, err := time.ParseDuration(cmdArg.Vals[1])
 						require.NoError(t, err)
-						if cmdArg.Key == "io-latency" {
+						switch cmdArg.Key {
+						case "io-latency":
 							prevMkfs := mkfs
 							mkfs = func() vfs.FS {
 								return errorfs.Wrap(prevMkfs(), errorfs.RandomLatency(
 									errorfs.Randomly(p, 0), mean, 0 /* seed */, 0 /* no limit */))
 							}
-						} else if cmdArg.Key == "step-latency" {
+						case "step-latency":
 							beforeStep = func() {
 								if rand.Float64() < p {
 									time.Sleep(time.Duration(min(rand.ExpFloat64(), 20.0) * float64(mean)))

@@ -1381,7 +1381,7 @@ func (d *crashAfterLogCreationDir) Sync() error {
 	// was created.
 	if d.fs.state.CompareAndSwap(1, 2) {
 		// The atomic 1->2 transition can only happen once, so there is no race.
-		d.fs.saved = d.fs.MemFS.CrashClone(vfs.CrashCloneCfg{UnsyncedDataPercent: 0})
+		d.fs.saved = d.fs.CrashClone(vfs.CrashCloneCfg{UnsyncedDataPercent: 0})
 	}
 	return nil
 }

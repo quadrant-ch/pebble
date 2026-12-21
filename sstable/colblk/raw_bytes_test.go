@@ -124,7 +124,7 @@ func BenchmarkRawBytes(b *testing.B) {
 				b.SetBytes(32 << 10)
 				for range b.N {
 					data := buildRawBytes(slices)
-					fmt.Fprint(io.Discard, data)
+					fmt.Fprint(io.Discard, string(data))
 				}
 			})
 		}
@@ -139,7 +139,7 @@ func BenchmarkRawBytes(b *testing.B) {
 				b.SetBytes(32 << 10)
 				for range b.N {
 					for j := range slices {
-						fmt.Fprint(io.Discard, rb.At(j))
+						fmt.Fprint(io.Discard, string(rb.At(j)))
 					}
 				}
 			})

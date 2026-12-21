@@ -99,7 +99,7 @@ func (w *objWriter) Close() error {
 	if w.File == nil {
 		return nil
 	}
-	err := w.File.Sync()
+	err := w.Sync()
 	err = errors.CombineErrors(err, w.File.Close())
 	err = errors.CombineErrors(err, w.store.sync())
 	*w = objWriter{}

@@ -287,7 +287,7 @@ func (kg *cockroachKeyGenerator) randKey(
 			panic(errors.AssertionFailedf("invalid bounds [%q, %q)", bounds.Start, bounds.End))
 		}
 		suffixIdx = kg.skewedSuffixInt(0.01)
-		for i := 0; !(startSuffixIdx >= suffixIdx && endSuffixIdx < suffixIdx); i++ {
+		for i := 0; startSuffixIdx < suffixIdx || endSuffixIdx >= suffixIdx; i++ {
 			if i > 10 {
 				// This value is always >= startSuffix and < endSuffix.
 				suffixIdx = (startSuffixIdx + endSuffixIdx) / 2

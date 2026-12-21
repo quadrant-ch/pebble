@@ -173,7 +173,7 @@ func (p *Parser) BracketedRange() string {
 		p.Errf("expected bracketed range, but no tokens found")
 	}
 	open := p.Peek()
-	if !(open == "[") {
+	if open != "[" {
 		p.Errf("expected opening bracket, got %q", open)
 	}
 

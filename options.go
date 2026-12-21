@@ -1828,7 +1828,7 @@ func (o *Options) EnsureDefaults() {
 		o.FlushSplitBytes = 2 * o.TargetFileSizes[0]
 	}
 	if o.WALFailover != nil {
-		o.WALFailover.FailoverOptions.EnsureDefaults()
+		o.WALFailover.EnsureDefaults()
 	}
 	if o.UseDeprecatedCompensatedScore == nil {
 		o.UseDeprecatedCompensatedScore = func() bool { return false }
@@ -2032,19 +2032,19 @@ func (o *Options) String() string {
 	}
 
 	if o.WALFailover != nil {
-		unhealthyThreshold, _ := o.WALFailover.FailoverOptions.UnhealthyOperationLatencyThreshold()
+		unhealthyThreshold, _ := o.WALFailover.UnhealthyOperationLatencyThreshold()
 		fmt.Fprintf(&buf, "\n")
 		fmt.Fprintf(&buf, "[WAL Failover]\n")
 		fmt.Fprintf(&buf, "  secondary_dir=%s\n", o.WALFailover.Secondary.Dirname)
 		if o.WALFailover.Secondary.ID != "" {
 			fmt.Fprintf(&buf, "  secondary_identifier=%s\n", o.WALFailover.Secondary.ID)
 		}
-		fmt.Fprintf(&buf, "  primary_dir_probe_interval=%s\n", o.WALFailover.FailoverOptions.PrimaryDirProbeInterval)
-		fmt.Fprintf(&buf, "  healthy_probe_latency_threshold=%s\n", o.WALFailover.FailoverOptions.HealthyProbeLatencyThreshold)
-		fmt.Fprintf(&buf, "  healthy_interval=%s\n", o.WALFailover.FailoverOptions.HealthyInterval)
-		fmt.Fprintf(&buf, "  unhealthy_sampling_interval=%s\n", o.WALFailover.FailoverOptions.UnhealthySamplingInterval)
+		fmt.Fprintf(&buf, "  primary_dir_probe_interval=%s\n", o.WALFailover.PrimaryDirProbeInterval)
+		fmt.Fprintf(&buf, "  healthy_probe_latency_threshold=%s\n", o.WALFailover.HealthyProbeLatencyThreshold)
+		fmt.Fprintf(&buf, "  healthy_interval=%s\n", o.WALFailover.HealthyInterval)
+		fmt.Fprintf(&buf, "  unhealthy_sampling_interval=%s\n", o.WALFailover.UnhealthySamplingInterval)
 		fmt.Fprintf(&buf, "  unhealthy_operation_latency_threshold=%s\n", unhealthyThreshold)
-		fmt.Fprintf(&buf, "  elevated_write_stall_threshold_lag=%s\n", o.WALFailover.FailoverOptions.ElevatedWriteStallThresholdLag)
+		fmt.Fprintf(&buf, "  elevated_write_stall_threshold_lag=%s\n", o.WALFailover.ElevatedWriteStallThresholdLag)
 	}
 
 	for i := range o.Levels {

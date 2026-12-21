@@ -286,7 +286,7 @@ func (kg *testkeyKeyGenerator) randKey(newKeyProbability float64, bounds *pebble
 			panic(errors.AssertionFailedf("invalid bounds [%q, %q)", bounds.Start, bounds.End))
 		}
 		suffix = kg.skewedSuffixInt(0.01)
-		for i := 0; !(cmpSuffix(startSuffix, suffix) <= 0 && cmpSuffix(suffix, endSuffix) < 0); i++ {
+		for i := 0; cmpSuffix(startSuffix, suffix) > 0 || cmpSuffix(suffix, endSuffix) >= 0; i++ {
 			if i > 10 {
 				// This value is always >= startSuffix and < endSuffix.
 				suffix = (startSuffix + endSuffix) / 2

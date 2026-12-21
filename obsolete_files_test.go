@@ -96,7 +96,7 @@ type statTrackingFS struct {
 
 func (fs *statTrackingFS) Stat(name string) (vfs.FileInfo, error) {
 	// Check if this is a MANIFEST or OPTIONS file by looking at the basename.
-	baseName := fs.FS.PathBase(name)
+	baseName := fs.PathBase(name)
 	if strings.HasPrefix(baseName, "MANIFEST-") || strings.HasPrefix(baseName, "OPTIONS-") {
 		fs.statCount++
 		// The name must be prefixed with the database directory. A bare

@@ -130,7 +130,7 @@ func (l *ycsbLoader) loadCooked(path string) {
 		s := bufio.NewScanner(strings.NewReader(data))
 		for s.Scan() {
 			line := s.Text()
-			line = strings.Replace(line, ",", " ", -1)
+			line = strings.ReplaceAll(line, ",", " ")
 
 			var r ycsbRun
 			var day string

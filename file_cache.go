@@ -651,7 +651,7 @@ func (h *fileCacheHandle) newPointIter(
 	handle *fileCacheHandle,
 ) (internalIterator, error) {
 	var (
-		hideObsoletePoints bool = false
+		hideObsoletePoints = false
 		pointKeyFilters    []BlockPropertyFilter
 		filterer           *sstable.BlockPropertiesFilterer
 	)

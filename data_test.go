@@ -1222,7 +1222,7 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 
 func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
 	// In the original test file, parse the command args first.
-	var forceTombstoneDensityRatio float64 = -1.0
+	var forceTombstoneDensityRatio = -1.0
 	for _, arg := range td.CmdArgs {
 		if arg.Key == "force-tombstone-density-ratio" && len(arg.Vals) > 0 {
 			ratio, err := strconv.ParseFloat(arg.Vals[0], 64)

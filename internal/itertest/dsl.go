@@ -92,8 +92,8 @@ func (p *ErrorProbe) Error() error {
 // Probe implements the Probe interface, replacing the iterator return value
 // with an error.
 func (p *ErrorProbe) Probe(pctx *ProbeContext) {
-	pctx.Op.Return.Err = p.err
-	pctx.Op.Return.KV = nil
+	pctx.Return.Err = p.err
+	pctx.Return.KV = nil
 }
 
 // If a conditional Probe. If its predicate evaluates to true, it probes using
@@ -157,7 +157,7 @@ func (p UserKey) String() string { return fmt.Sprintf("(UserKey %q)", string(p))
 
 // Evaluate implements Predicate.
 func (p UserKey) Evaluate(pctx *ProbeContext) bool {
-	return pctx.Op.Return.KV != nil && pctx.Comparer.Equal(pctx.Op.Return.KV.K.UserKey, p)
+	return pctx.Return.KV != nil && pctx.Equal(pctx.Return.KV.K.UserKey, p)
 }
 
 // ReturnKV returns a Probe that modifies an operation's return value to the
@@ -172,7 +172,7 @@ type returnKV struct {
 
 // Probe implements Probe.
 func (kv *returnKV) Probe(pctx *ProbeContext) {
-	pctx.Op.Return.KV = kv.InternalKV
+	pctx.Return.KV = kv.InternalKV
 }
 
 // Noop returns a Probe that does nothing.
@@ -190,5 +190,5 @@ type returnNil struct{}
 
 func (returnNil) String() string { return "Nil" }
 func (returnNil) Probe(pctx *ProbeContext) {
-	pctx.Op.Return.KV = nil
+	pctx.Return.KV = nil
 }

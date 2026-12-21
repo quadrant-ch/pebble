@@ -254,14 +254,14 @@ func (t *TestIter) init(lower, upper []byte) {
 			base.SeqNumMax,
 			base.InternalKeyKindSpanBoundary,
 		)
-		if i > 0 && !(effectiveUpper == nil && i == len(t.boundaries)-1) {
+		if i > 0 && (effectiveUpper != nil || i != len(t.boundaries)-1) {
 			t.entries = append(t.entries, testEntry{
 				kv:        base.InternalKV{K: bdryKey},
 				regionIdx: i - 1,
 				skipBwd:   true,
 			})
 		}
-		if i < len(t.boundaries)-1 && !(effectiveLower == nil && i == 0) {
+		if i < len(t.boundaries)-1 && (effectiveLower != nil || i != 0) {
 			t.entries = append(t.entries, testEntry{
 				kv:        base.InternalKV{K: bdryKey},
 				regionIdx: i,

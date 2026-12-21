@@ -206,15 +206,16 @@ func TestFailoverWriter(t *testing.T) {
 					if td.HasArg("sem-count") {
 						td.ScanArgs(t, "sem-count", &closeSemCount)
 					}
-					if closeKind == waitForCloseToFinish {
+					switch closeKind {
+					case waitForCloseToFinish:
 						closeWG.Wait()
-					} else if closeKind == closeAsync {
+					case closeAsync:
 						closeWG = &sync.WaitGroup{}
 						closeWG.Go(func() {
 							closeOffset, closeErr = w.Close()
 						})
 						return ""
-					} else if closeKind == closeSync {
+					case closeSync:
 						closeOffset, closeErr = w.Close()
 					}
 					var b strings.Builder
@@ -552,7 +553,7 @@ func (fs *blockingFS) maybeBlock(baseFilename string, op blockingConf) {
 }
 
 func (fs *blockingFS) Create(name string, category vfs.DiskWriteCategory) (vfs.File, error) {
-	baseFilename := fs.FS.PathBase(name)
+	baseFilename := fs.PathBase(name)
 	fs.maybeBlock(baseFilename, blockingCreate)
 	f, err := fs.FS.Create(name, category)
 	if err != nil {
@@ -562,7 +563,7 @@ func (fs *blockingFS) Create(name string, category vfs.DiskWriteCategory) (vfs.F
 }
 
 func (fs *blockingFS) OpenDir(name string) (vfs.File, error) {
-	baseFilename := fs.FS.PathBase(name)
+	baseFilename := fs.PathBase(name)
 	fs.maybeBlock(baseFilename, blockingOpenDir)
 	f, err := fs.FS.OpenDir(name)
 	if err != nil {

@@ -65,13 +65,14 @@ func runReplayTest(t *testing.T, path string) {
 			name := td.CmdArgs[0].String()
 			pacerVariant := td.CmdArgs[1].String()
 			var pacer Pacer
-			if pacerVariant == "reference" {
+			switch pacerVariant {
+			case "reference":
 				pacer = PaceByReferenceReadAmp{}
-			} else if pacerVariant == "fixed" {
+			case "fixed":
 				i, err := strconv.Atoi(td.CmdArgs[2].String())
 				require.NoError(t, err)
 				pacer = PaceByFixedReadAmp(i)
-			} else {
+			default:
 				pacer = Unpaced{}
 			}
 
@@ -717,7 +718,7 @@ func buildFlushOnlyWorkload(t *testing.T) vfs.FS {
 // directory that flushes enough randomly generated keys that replaying it
 // should generate a non-trivial number of compactions.
 func getHeavyWorkload(t *testing.T) vfs.FS {
-	heavyWorkload.Once.Do(func() {
+	heavyWorkload.Do(func() {
 		t.Run("buildHeavyWorkload", func(t *testing.T) {
 			heavyWorkload.fs = buildHeavyWorkload(t)
 		})

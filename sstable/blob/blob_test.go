@@ -50,10 +50,10 @@ func TestBlobWriter(t *testing.T) {
 			w := NewFileWriter(000001, obj, opts)
 			vBlockID := 0
 			for l := range crstrings.LinesSeq(td.Input) {
-				switch {
-				case l == "---flush---":
+				switch l {
+				case "---flush---":
 					w.flush()
-				case l == "---add-vblock---":
+				case "---add-vblock---":
 					w.beginNewVirtualBlock(BlockID(vBlockID))
 					vBlockID++
 				default:
@@ -90,9 +90,9 @@ func TestBlobWriter(t *testing.T) {
 
 func scanFileWriterOptions(t *testing.T, td *datadriven.TestData) FileWriterOptions {
 	var (
-		targetBlockSize    int = 128
-		blockSizeThreshold int = 90
-		format                 = 0
+		targetBlockSize    = 128
+		blockSizeThreshold = 90
+		format             = 0
 	)
 	td.MaybeScanArgs(t, "target-block-size", &targetBlockSize)
 	td.MaybeScanArgs(t, "block-size-threshold", &blockSizeThreshold)

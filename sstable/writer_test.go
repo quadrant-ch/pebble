@@ -371,10 +371,8 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			m.Properties.ValueBlocksSize)
 	}
 
-	parallelism := false
-	if rand.IntN(2) == 0 {
-		parallelism = true
-	}
+	parallelism := rand.IntN(2) == 0
+
 	t.Logf("writer parallelism %t", parallelism)
 	attributeExtractor := func(
 		key []byte, keyPrefixLen int, value []byte) (base.ShortAttribute, error) {

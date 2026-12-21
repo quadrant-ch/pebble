@@ -29,8 +29,8 @@ func filesEqual(a, b string) error {
 	}
 
 	// Normalize newlines.
-	aBytes = bytes.Replace(aBytes, []byte{13, 10} /* \r\n */, []byte{10} /* \n */, -1)
-	bBytes = bytes.Replace(bBytes, []byte{13, 10}, []byte{10}, -1)
+	aBytes = bytes.ReplaceAll(aBytes, []byte{13, 10} /* \r\n */, []byte{10} /* \n */)
+	bBytes = bytes.ReplaceAll(bBytes, []byte{13, 10}, []byte{10})
 
 	d, _ := difflib.GetUnifiedDiffString(difflib.UnifiedDiff{
 		A: difflib.SplitLines(string(aBytes)),

@@ -436,12 +436,12 @@ func (m *MergingIter) SeekGE(key []byte) (*keyspan.Span, error) {
 	// Assume that the tightest boundary ≤ k is the current heap root (cases 1 &
 	// 2). After we switch to a min heap, we'll check for the third case and
 	// adjust the start boundary if necessary.
-	m.start = m.heap.items[0].boundKey.key
+	m.start = m.heap.items[0].key
 
 	// Before switching the direction of the heap, save a copy of the start
 	// boundary if it's the end boundary of some child span. Next-ing the child
 	// iterator might switch files and invalidate the memory of the bound.
-	if m.heap.items[0].boundKey.kind == boundKindFragmentEnd {
+	if m.heap.items[0].kind == boundKindFragmentEnd {
 		m.buf = append(m.buf[:0], m.start...)
 		m.start = m.buf
 	}
@@ -460,14 +460,14 @@ func (m *MergingIter) SeekGE(key []byte) (*keyspan.Span, error) {
 	// heap directions, we discover a start boundary of some child span that is
 	// equal to the seek key `key`. In this case, we want this key to be our
 	// start boundary.
-	if m.heap.items[0].boundKey.kind == boundKindFragmentStart &&
-		m.comparer.Equal(m.heap.items[0].boundKey.key, key) {
+	if m.heap.items[0].kind == boundKindFragmentStart &&
+		m.comparer.Equal(m.heap.items[0].key, key) {
 		// Call findNextFragmentSet, which will set m.start to the heap root and
 		// proceed forward.
 		return m.findNextFragmentSet()
 	}
 
-	m.end = m.heap.items[0].boundKey.key
+	m.end = m.heap.items[0].key
 	if found, s, err := m.synthesizeKeys(+1); err != nil {
 		return nil, err
 	} else if found && s != nil {
@@ -572,12 +572,12 @@ func (m *MergingIter) SeekLT(key []byte) (*keyspan.Span, error) {
 	// Assume that the tightest boundary ≥ k is the current heap root (cases 1 &
 	// 2). After we switch to a max heap, we'll check for the third case and
 	// adjust the end boundary if necessary.
-	m.end = m.heap.items[0].boundKey.key
+	m.end = m.heap.items[0].key
 
 	// Before switching the direction of the heap, save a copy of the end
 	// boundary if it's the start boundary of some child span. Prev-ing the
 	// child iterator might switch files and invalidate the memory of the bound.
-	if m.heap.items[0].boundKey.kind == boundKindFragmentStart {
+	if m.heap.items[0].kind == boundKindFragmentStart {
 		m.buf = append(m.buf[:0], m.end...)
 		m.end = m.buf
 	}
@@ -595,14 +595,14 @@ func (m *MergingIter) SeekLT(key []byte) (*keyspan.Span, error) {
 	// heap directions, we discover an end boundary of some child span that is
 	// equal to the seek key `key`. In this case, we want this key to be our end
 	// boundary.
-	if m.heap.items[0].boundKey.kind == boundKindFragmentEnd &&
-		m.comparer.Equal(m.heap.items[0].boundKey.key, key) {
+	if m.heap.items[0].kind == boundKindFragmentEnd &&
+		m.comparer.Equal(m.heap.items[0].key, key) {
 		// Call findPrevFragmentSet, which will set m.end to the heap root and
 		// proceed backwards.
 		return m.findPrevFragmentSet()
 	}
 
-	m.start = m.heap.items[0].boundKey.key
+	m.start = m.heap.items[0].key
 	if found, s, err := m.synthesizeKeys(-1); err != nil {
 		return nil, err
 	} else if found && s != nil {
@@ -863,13 +863,13 @@ func (m *MergingIter) findNextFragmentSet() (*keyspan.Span, error) {
 		//
 		// When advancing to l-m#2, we must set m.start to 'l', which originated
 		// from [a,l)#1's end boundary.
-		m.start = m.heap.items[0].boundKey.key
+		m.start = m.heap.items[0].key
 
 		// Before calling nextEntry, consider whether it might invalidate our
 		// start boundary. If the start boundary key originated from an end
 		// boundary, then we need to copy the start key before advancing the
 		// underlying iterator to the next Span.
-		if m.heap.items[0].boundKey.kind == boundKindFragmentEnd {
+		if m.heap.items[0].kind == boundKindFragmentEnd {
 			m.buf = append(m.buf[:0], m.start...)
 			m.start = m.buf
 		}
@@ -895,7 +895,7 @@ func (m *MergingIter) findNextFragmentSet() (*keyspan.Span, error) {
 		// The current entry at the top of the heap is the first key > m.start.
 		// It must become the end bound for the span we will return to the user.
 		// In the above example, the root of the heap is L1's end(d).
-		m.end = m.heap.items[0].boundKey.key
+		m.end = m.heap.items[0].key
 
 		// Each level within m.levels may have a span that overlaps the
 		// fragmented key span [m.start, m.end). Update m.keys to point to them
@@ -945,13 +945,13 @@ func (m *MergingIter) findPrevFragmentSet() (*keyspan.Span, error) {
 		//
 		// When Preving to a-b#2, we must set m.end to 'b', which originated
 		// from [b,m)#1's start boundary.
-		m.end = m.heap.items[0].boundKey.key
+		m.end = m.heap.items[0].key
 
 		// Before calling prevEntry, consider whether it might invalidate our
 		// end boundary. If the end boundary key originated from a start
 		// boundary, then we need to copy the end key before advancing the
 		// underlying iterator to the previous Span.
-		if m.heap.items[0].boundKey.kind == boundKindFragmentStart {
+		if m.heap.items[0].kind == boundKindFragmentStart {
 			m.buf = append(m.buf[:0], m.end...)
 			m.end = m.buf
 		}
@@ -977,7 +977,7 @@ func (m *MergingIter) findPrevFragmentSet() (*keyspan.Span, error) {
 		// The current entry at the top of the heap is the first key < m.end.
 		// It must become the start bound for the span we will return to the
 		// user. In the above example, the root of the heap is L1's start(a).
-		m.start = m.heap.items[0].boundKey.key
+		m.start = m.heap.items[0].key
 
 		// Each level within m.levels may have a set of keys that overlap the
 		// fragmented key span [m.start, m.end). Update m.keys to point to them
@@ -1000,7 +1000,7 @@ func (m *MergingIter) findPrevFragmentSet() (*keyspan.Span, error) {
 }
 
 func (m *MergingIter) heapRoot() []byte {
-	return m.heap.items[0].boundKey.key
+	return m.heap.items[0].key
 }
 
 // synthesizeKeys is called by find{Next,Prev}FragmentSet to populate and

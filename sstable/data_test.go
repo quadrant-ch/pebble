@@ -221,7 +221,7 @@ func runIterCmd(
 		parts := strings.Fields(line)
 		switch parts[0] {
 		case "seek-ge":
-			if !(len(parts) == 2 || len(parts) == 3 && parts[2] == "try-seek-using-next") {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				panic("seek-ge <key> [<try-seek-using-next]")
 			}
 			prefix = nil
@@ -232,7 +232,7 @@ func runIterCmd(
 			kv = iter.SeekGE([]byte(strings.TrimSpace(parts[1])), flags)
 			kv = skipMaskedKeys(+1, kv)
 		case "seek-prefix-ge":
-			if !(len(parts) == 2 || len(parts) == 3 && parts[2] == "try-seek-using-next") {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				panic("seek-prefix-ge <key> [<try-seek-using-next]")
 			}
 			k := []byte(strings.TrimSpace(parts[1]))

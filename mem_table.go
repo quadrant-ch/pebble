@@ -132,7 +132,7 @@ func newMemTable(opts memTableOptions) *memTable {
 	if opts.Options == nil {
 		opts.Options = &Options{}
 	}
-	opts.Options.EnsureDefaults()
+	opts.EnsureDefaults()
 	m := new(memTable)
 	m.init(opts)
 	return m

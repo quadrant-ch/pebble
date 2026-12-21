@@ -304,7 +304,7 @@ func (cr *cachedReader) GetUnsafeValue(
 		// the virtualBlocks column. We also retrieve a 'value ID offset' which
 		// should be added to the value handle's value ID to get the index of
 		// the value within the physical block.
-		var physicalBlockIndex int = int(vh.BlockID)
+		var physicalBlockIndex = int(vh.BlockID)
 		var valueIDOffset BlockValueID
 		if cr.indexBlock.dec.virtualBlockCount > 0 {
 			physicalBlockIndex, valueIDOffset = cr.indexBlock.dec.RemapVirtualBlockID(vh.BlockID)

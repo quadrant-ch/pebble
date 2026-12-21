@@ -309,7 +309,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 			b.ResetTimer()
 			for range b.N {
 				data := build(len(userKeys))
-				fmt.Fprint(io.Discard, data)
+				fmt.Fprint(io.Discard, string(data))
 			}
 		})
 

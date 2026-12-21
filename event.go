@@ -270,8 +270,8 @@ func formatBlobFileNums(blobs []BlobFileInfo) string {
 		}
 		buf.WriteString(blob.DiskFileNum.String())
 		if blob.MVCCGarbageSize > 0 {
-			buf.WriteString(fmt.Sprintf(" (MVCCGarbage: %s)",
-				redact.Safe(crhumanize.Percent(blob.MVCCGarbageSize, blob.ValueSize))))
+			fmt.Fprintf(&buf, " (MVCCGarbage: %s)",
+				redact.Safe(crhumanize.Percent(blob.MVCCGarbageSize, blob.ValueSize)))
 		}
 	}
 	return buf.String()

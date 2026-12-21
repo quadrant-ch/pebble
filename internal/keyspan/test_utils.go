@@ -168,8 +168,8 @@ type errorProbe struct {
 func (p *errorProbe) String() string { return p.name }
 func (p *errorProbe) Error() error   { return p.err }
 func (p *errorProbe) probe(pctx *probeContext) {
-	pctx.op.Err = p.err
-	pctx.op.Span = nil
+	pctx.Err = p.err
+	pctx.Span = nil
 }
 
 // ifProbe is a conditional probe. If its predicate evaluates to true, it probes
@@ -202,8 +202,8 @@ func (p returnSpan) String() string {
 }
 
 func (p returnSpan) probe(pctx *probeContext) {
-	pctx.op.Span = p.s
-	pctx.op.Err = nil
+	pctx.Span = p.s
+	pctx.Err = nil
 }
 
 type noop struct{}
@@ -217,19 +217,19 @@ type loggingProbe struct {
 
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *probeContext) {
-	opStr := strings.TrimPrefix(pctx.op.Kind.String(), "Op")
+	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
 	fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
-	if pctx.op.SeekKey != nil {
-		fmt.Fprintf(pctx.log, "%q", pctx.op.SeekKey)
+	if pctx.SeekKey != nil {
+		fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
 	}
 	fmt.Fprint(pctx.log, ") = ")
-	if pctx.op.Span == nil {
+	if pctx.Span == nil {
 		fmt.Fprint(pctx.log, "nil")
-		if pctx.op.Err != nil {
-			fmt.Fprintf(pctx.log, " <err=%q>", pctx.op.Err)
+		if pctx.Err != nil {
+			fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
 		}
 	} else {
-		fmt.Fprint(pctx.log, pctx.op.Span.String())
+		fmt.Fprint(pctx.log, pctx.Span.String())
 	}
 	fmt.Fprintln(pctx.log)
 }
@@ -263,7 +263,7 @@ const (
 func (o OpKind) String() string { return opNames[o] }
 
 // Evaluate implements dsl.Predicate.
-func (o OpKind) Evaluate(pctx *probeContext) bool { return pctx.op.Kind == o }
+func (o OpKind) Evaluate(pctx *probeContext) bool { return pctx.Kind == o }
 
 var opNames = [numOpKinds]string{
 	OpSeekGE: "OpSeekGE",
@@ -293,10 +293,10 @@ type startKey struct{}
 
 func (s startKey) String() string { return "StartKey" }
 func (s startKey) value(pctx *probeContext) any {
-	if pctx.op.Span == nil {
+	if pctx.Span == nil {
 		return nil
 	}
-	return pctx.op.Span.Start
+	return pctx.Span.Start
 }
 
 type probeIterator struct {
@@ -311,7 +311,7 @@ var _ FragmentIterator = (*probeIterator)(nil)
 func (p *probeIterator) handleOp(preProbeOp op) (*Span, error) {
 	p.probeCtx.op = preProbeOp
 	p.probe.probe(&p.probeCtx)
-	return p.probeCtx.op.Span, p.probeCtx.op.Err
+	return p.probeCtx.Span, p.probeCtx.Err
 }
 
 func (p *probeIterator) SeekGE(key []byte) (*Span, error) {

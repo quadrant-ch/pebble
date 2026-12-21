@@ -2060,7 +2060,7 @@ func TestCompactionReadTriggered(t *testing.T) {
 				}
 				for i := range d.mu.compact.readCompactions.size {
 					rc := d.mu.compact.readCompactions.at(i)
-					sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+					fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 				}
 				d.mu.Unlock()
 				return sb.String()

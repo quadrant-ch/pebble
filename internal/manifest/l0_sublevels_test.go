@@ -405,7 +405,7 @@ func TestL0Sublevels(t *testing.T) {
 				return "no compaction picked"
 			}
 			var builder strings.Builder
-			builder.WriteString(fmt.Sprintf("compaction picked with stack depth reduction %d\n", lcf.seedIntervalStackDepthReduction))
+			fmt.Fprintf(&builder, "compaction picked with stack depth reduction %d\n", lcf.seedIntervalStackDepthReduction)
 			for i, file := range lcf.Files {
 				builder.WriteString(file.TableNum.String())
 				if i < len(lcf.Files)-1 {
@@ -414,7 +414,7 @@ func TestL0Sublevels(t *testing.T) {
 			}
 			startKey := sublevels.orderedIntervals[lcf.seedInterval].startKey
 			endKey := sublevels.orderedIntervals[lcf.seedInterval+1].startKey
-			builder.WriteString(fmt.Sprintf("\nseed interval: %s-%s\n", startKey.key, endKey.key))
+			fmt.Fprintf(&builder, "\nseed interval: %s-%s\n", startKey.key, endKey.key)
 			builder.WriteString(visualizeSublevels(sublevels, lcf.FilesIncluded, fileMetas[1:]))
 
 			return builder.String()

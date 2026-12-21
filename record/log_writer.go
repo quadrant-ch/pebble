@@ -220,7 +220,7 @@ func (q *pendingSyncsWithSyncQueue) push(ps PendingSync) {
 }
 
 func (q *pendingSyncsWithSyncQueue) snapshotForPop() pendingSyncsSnapshot {
-	head, tail, realLength := q.syncQueue.load()
+	head, tail, realLength := q.load()
 	q.snapshotBacking = syncQueueSnapshot{
 		head: head,
 		tail: tail,

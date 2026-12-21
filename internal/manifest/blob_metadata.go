@@ -639,15 +639,15 @@ type BlobRewriteHeuristicStats struct {
 // String implements fmt.Stringer.
 func (s BlobRewriteHeuristicStats) String() string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("Counts:{FullyReferenced: %d, Eligible: %d, TooRecent: %d}",
-		s.CountFilesFullyReferenced, s.CountFilesEligible, s.CountFilesTooRecent))
+	fmt.Fprintf(&sb, "Counts:{FullyReferenced: %d, Eligible: %d, TooRecent: %d}",
+		s.CountFilesFullyReferenced, s.CountFilesEligible, s.CountFilesTooRecent)
 	if s.NextEligible.FileID != 0 {
-		sb.WriteString(fmt.Sprintf("\nNextEligible: %s (%.1f%% live, created at %d)",
-			s.NextEligible, s.NextEligibleLivePct, s.NextEligible.Physical.CreationTime))
+		fmt.Fprintf(&sb, "\nNextEligible: %s (%.1f%% live, created at %d)",
+			s.NextEligible, s.NextEligibleLivePct, s.NextEligible.Physical.CreationTime)
 	}
 	if s.NextRewrite.FileID != 0 {
-		sb.WriteString(fmt.Sprintf("\nNextRewrite: %s (%.1f%% live, created at %d)",
-			s.NextRewrite, s.NextRewriteLivePct, s.NextRewrite.Physical.CreationTime))
+		fmt.Fprintf(&sb, "\nNextRewrite: %s (%.1f%% live, created at %d)",
+			s.NextRewrite, s.NextRewriteLivePct, s.NextRewrite.Physical.CreationTime)
 	}
 	return sb.String()
 }

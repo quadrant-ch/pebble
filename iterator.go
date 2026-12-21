@@ -924,11 +924,10 @@ func (i *Iterator) sampleRead() {
 			l := li.layer.Level()
 			if f := li.iterFile; f != nil {
 				var containsKey bool
-				if i.pos == iterPosNext || i.pos == iterPosCurForward ||
-					i.pos == iterPosCurForwardPaused {
+				switch i.pos {
+				case iterPosNext, iterPosCurForward, iterPosCurForwardPaused:
 					containsKey = i.cmp(f.PointKeyBounds.SmallestUserKey(), i.key) <= 0
-				} else if i.pos == iterPosPrev || i.pos == iterPosCurReverse ||
-					i.pos == iterPosCurReversePaused {
+				case iterPosPrev, iterPosCurReverse, iterPosCurReversePaused:
 					containsKey = i.cmp(f.PointKeyBounds.LargestUserKey(), i.key) >= 0
 				}
 				// Do nothing if the current key is not contained in f's
@@ -2566,7 +2565,7 @@ func (i *Iterator) Close() error {
 	}
 
 	if i.rangeKey != nil {
-		i.rangeKey.rangeKeyBuffers.PrepareForReuse()
+		i.rangeKey.PrepareForReuse()
 		*i.rangeKey = iteratorRangeKeyState{
 			rangeKeyBuffers: i.rangeKey.rangeKeyBuffers,
 		}

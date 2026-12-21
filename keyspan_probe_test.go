@@ -160,8 +160,8 @@ type errorProbe struct {
 func (p *errorProbe) String() string { return p.name }
 func (p *errorProbe) Error() error   { return p.err }
 func (p *errorProbe) probe(pctx *keyspanProbeContext) {
-	pctx.keyspanOp.Err = p.err
-	pctx.keyspanOp.Span = nil
+	pctx.Err = p.err
+	pctx.Span = nil
 }
 
 // ifProbe is a conditional probe. If its predicate evaluates to true, it probes
@@ -194,8 +194,8 @@ func (p returnSpan) String() string {
 }
 
 func (p returnSpan) probe(pctx *keyspanProbeContext) {
-	pctx.keyspanOp.Span = p.s
-	pctx.keyspanOp.Err = nil
+	pctx.Span = p.s
+	pctx.Err = nil
 }
 
 type noop struct{}
@@ -209,19 +209,19 @@ type loggingProbe struct {
 
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *keyspanProbeContext) {
-	opStr := strings.TrimPrefix(pctx.keyspanOp.Kind.String(), "Op")
+	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
 	fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
-	if pctx.keyspanOp.SeekKey != nil {
-		fmt.Fprintf(pctx.log, "%q", pctx.keyspanOp.SeekKey)
+	if pctx.SeekKey != nil {
+		fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
 	}
 	fmt.Fprint(pctx.log, ") = ")
-	if pctx.keyspanOp.Span == nil {
+	if pctx.Span == nil {
 		fmt.Fprint(pctx.log, "nil")
-		if pctx.keyspanOp.Err != nil {
-			fmt.Fprintf(pctx.log, " <err=%q>", pctx.keyspanOp.Err)
+		if pctx.Err != nil {
+			fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
 		}
 	} else {
-		fmt.Fprint(pctx.log, pctx.keyspanOp.Span.String())
+		fmt.Fprint(pctx.log, pctx.Span.String())
 	}
 	fmt.Fprintln(pctx.log)
 }
@@ -252,7 +252,7 @@ const (
 )
 
 func (o keyspanOpKind) String() string                          { return opNames[o] }
-func (o keyspanOpKind) Evaluate(pctx *keyspanProbeContext) bool { return pctx.keyspanOp.Kind == o }
+func (o keyspanOpKind) Evaluate(pctx *keyspanProbeContext) bool { return pctx.Kind == o }
 
 var opNames = [numKeyspanOpKinds]string{
 	opSpanSeekGE: "opSpanSeekGE",
@@ -282,20 +282,20 @@ type startKey struct{}
 
 func (s startKey) String() string { return "StartKey" }
 func (s startKey) value(pctx *keyspanProbeContext) any {
-	if pctx.keyspanOp.Span == nil {
+	if pctx.Span == nil {
 		return nil
 	}
-	return pctx.keyspanOp.Span.Start
+	return pctx.Span.Start
 }
 
 type seekKey struct{}
 
 func (s seekKey) String() string { return "SeekKey" }
 func (s seekKey) value(pctx *keyspanProbeContext) any {
-	if pctx.keyspanOp.SeekKey == nil {
+	if pctx.SeekKey == nil {
 		return nil
 	}
-	return pctx.keyspanOp.SeekKey
+	return pctx.SeekKey
 }
 
 type probeKeyspanIterator struct {
@@ -310,7 +310,7 @@ var _ keyspan.FragmentIterator = (*probeKeyspanIterator)(nil)
 func (p *probeKeyspanIterator) handleOp(preProbeOp keyspanOp) (*keyspan.Span, error) {
 	p.probeCtx.keyspanOp = preProbeOp
 	p.probe.probe(&p.probeCtx)
-	return p.probeCtx.keyspanOp.Span, p.probeCtx.keyspanOp.Err
+	return p.probeCtx.Span, p.probeCtx.Err
 }
 
 func (p *probeKeyspanIterator) SeekGE(key []byte) (*keyspan.Span, error) {

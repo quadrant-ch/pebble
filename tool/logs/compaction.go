@@ -753,15 +753,15 @@ func (s windowSummary) String() string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("node: %s, store: %s\n", nodeID, storeID))
-	sb.WriteString(fmt.Sprintf("   from: %s\n", s.tStart.Format(timeFmtSlim)))
-	sb.WriteString(fmt.Sprintf("     to: %s\n", s.tEnd.Format(timeFmtSlim)))
+	fmt.Fprintf(&sb, "node: %s, store: %s\n", nodeID, storeID)
+	fmt.Fprintf(&sb, "   from: %s\n", s.tStart.Format(timeFmtSlim))
+	fmt.Fprintf(&sb, "     to: %s\n", s.tEnd.Format(timeFmtSlim))
 	var count, sum int
 	for _, ra := range s.readAmps {
 		count++
 		sum += ra.readAmp
 	}
-	sb.WriteString(fmt.Sprintf("  r-amp: %.1f\n", float64(sum)/float64(count)))
+	fmt.Fprintf(&sb, "  r-amp: %.1f\n", float64(sum)/float64(count))
 	sb.WriteString("\n")
 
 	// Print flush+ingest statistics.
@@ -1529,7 +1529,7 @@ func runCompactionLogs(cmd *cobra.Command, args []string) error {
 // "10MB") or the 23.1 humanize.IEC.Uint64 (e.g. "10 B", "10 M"), converting a
 // human-readable value into a raw number of bytes.
 func unHumanize(s string) uint64 {
-	if len(s) < 2 || !(s[0] >= '0' && s[0] <= '9') {
+	if len(s) < 2 || (s[0] < '0' || s[0] > '9') {
 		panic(errors.Newf("invalid bytes value %q", s))
 	}
 	if s[len(s)-1] == 'B' {

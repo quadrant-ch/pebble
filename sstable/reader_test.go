@@ -119,7 +119,7 @@ func TestVirtualReader(t *testing.T) {
 
 func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize int) {
 	// A faux filenum used to create fake filemetadata for testing.
-	var fileNum int = 1
+	var fileNum = 1
 	nextFileNum := func() base.FileNum {
 		fileNum++
 		return base.FileNum(fileNum - 1)

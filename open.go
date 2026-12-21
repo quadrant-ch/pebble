@@ -268,7 +268,7 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	d.mu.tableValidation.cond.L = &d.mu.Mutex
 	d.mu.compact.inProgress = make(map[compaction]struct{})
 	d.mu.compact.noOngoingFlushStartTime = crtime.NowMono()
-	d.mu.snapshots.snapshotList.init()
+	d.mu.snapshots.init()
 	d.mu.snapshots.ongoingExcises = make(map[SeqNum]KeyRange)
 	d.mu.snapshots.ongoingExcisesRemovedCond = sync.NewCond(&d.mu.Mutex)
 	d.mu.formatVers.vers.Store(uint64(formatVersion))
@@ -731,8 +731,8 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 			}
 			err = parseOptions(string(data), parseOptionsFuncs{
 				visitKeyValue: func(i, j int, section, key, value string) error {
-					switch {
-					case section == "Version":
+					switch section {
+					case "Version":
 						switch key {
 						case "pebble_version":
 							version = value

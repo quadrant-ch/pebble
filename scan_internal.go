@@ -1087,7 +1087,7 @@ func (i *scanInternalIterator) constructPointIter(
 	mlevels = mlevels[:numMergingLevels]
 	levels = levels[:numLevelIters]
 	rangeDelLevels = rangeDelLevels[:numLevelIters]
-	i.opts.IterOptions.snapshotForHideObsoletePoints = i.seqNum
+	i.opts.snapshotForHideObsoletePoints = i.seqNum
 	i.opts.IterOptions.Category = category
 
 	addLevelIterForFiles := func(files manifest.LevelIterator, level manifest.Layer) {
@@ -1183,7 +1183,7 @@ func (i *scanInternalIterator) constructRangeKeyIter() error {
 	i.rangeKey.rangeKeyIter = i.rangeKey.iterConfig.Init(
 		i.comparer, i.seqNum, i.opts.LowerBound, i.opts.UpperBound,
 		nil /* hasPrefix */, nil /* prefix */, true, /* internalKeys */
-		&i.rangeKey.rangeKeyBuffers.internal)
+		&i.rangeKey.internal)
 
 	// Next are the flushables: memtables and large batches.
 	if i.readState != nil {

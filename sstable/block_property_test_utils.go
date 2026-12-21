@@ -81,7 +81,7 @@ func (f TestKeysMaskingFilter) SetSuffix(suffix []byte) error {
 	if err != nil {
 		return err
 	}
-	f.BlockIntervalFilter.SetInterval(uint64(ts), math.MaxUint64)
+	f.SetInterval(uint64(ts), math.MaxUint64)
 	return nil
 }
 

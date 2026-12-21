@@ -170,7 +170,7 @@ func (p *dirProber) init(
 }
 
 func (p *dirProber) probeLoop() {
-	ticker := p.timeSource.newTicker(p.interval)
+	ticker := p.newTicker(p.interval)
 	ticker.stop()
 	tickerCh := ticker.ch()
 	shouldContinue := true
@@ -184,7 +184,7 @@ func (p *dirProber) probeLoop() {
 			}
 			probeDur := func() time.Duration {
 				// Delete, create, write, sync.
-				start := p.timeSource.now()
+				start := p.now()
 				_ = p.fs.Remove(p.filename)
 				f, err := p.fs.Create(p.filename, "pebble-wal")
 				if err != nil {
@@ -330,7 +330,7 @@ func newFailoverMonitor(opts failoverMonitorOptions) *failoverMonitor {
 	m := &failoverMonitor{
 		opts: opts,
 	}
-	m.mu.lastAccumulateIntoDurations = opts.timeSource.now()
+	m.mu.lastAccumulateIntoDurations = opts.now()
 	m.prober.init(opts.dirs[primaryDirIndex].FS,
 		opts.dirs[primaryDirIndex].FS.PathJoin(opts.dirs[primaryDirIndex].Dirname, "probe-file"),
 		opts.PrimaryDirProbeInterval, opts.stopper, opts.timeSource, opts.proberIterationForTesting)
@@ -345,7 +345,7 @@ func (m *failoverMonitor) noWriter() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.mu.writer = nil
-	m.accumulateDurationLocked(m.opts.timeSource.now())
+	m.accumulateDurationLocked(m.opts.now())
 }
 
 // writerCreateFunc is allowed to return nil, if there is an error. It is not
@@ -387,7 +387,7 @@ func (m *failoverMonitor) accumulateDurationLocked(now time.Time) {
 func (m *failoverMonitor) stats() FailoverStats {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.accumulateDurationLocked(m.opts.timeSource.now())
+	m.accumulateDurationLocked(m.opts.now())
 	return FailoverStats{
 		DirSwitchCount:         m.mu.dirSwitchCount,
 		PrimaryWriteDuration:   m.mu.primaryWriteDuration,
@@ -405,7 +405,7 @@ type lastWriterInfo struct {
 }
 
 func (m *failoverMonitor) monitorLoop(shouldQuiesce <-chan struct{}) {
-	ticker := m.opts.timeSource.newTicker(m.opts.UnhealthySamplingInterval)
+	ticker := m.opts.newTicker(m.opts.UnhealthySamplingInterval)
 	if m.opts.monitorIterationForTesting != nil {
 		m.opts.monitorIterationForTesting <- struct{}{}
 	}
@@ -440,8 +440,8 @@ func (m *failoverMonitor) monitorLoop(shouldQuiesce <-chan struct{}) {
 			// lastWriter since an operator can fix the underlying misconfiguration.
 			unhealthyThreshold, failoverEnabled := m.opts.UnhealthyOperationLatencyThreshold()
 
-			if !(lastWriter.errorCounts[secondaryDirIndex] >= highSecondaryErrorCountThreshold &&
-				dirIndex == primaryDirIndex) && failoverEnabled {
+			if (lastWriter.errorCounts[secondaryDirIndex] < highSecondaryErrorCountThreshold ||
+				dirIndex != primaryDirIndex) && failoverEnabled {
 				// Switching heuristics. Subject to change based on real world experience.
 				if writerErr != nil {
 					// An error causes an immediate switch, since a LogWriter with an
@@ -485,7 +485,7 @@ func (m *failoverMonitor) monitorLoop(shouldQuiesce <-chan struct{}) {
 				}
 				dir := m.opts.dirs[dirIndex]
 				m.mu.Lock()
-				now := m.opts.timeSource.now()
+				now := m.opts.now()
 				m.accumulateDurationLocked(now)
 				m.mu.dirIndex = dirIndex
 				m.mu.dirSwitchCount++
@@ -519,7 +519,7 @@ type segmentWithSizeEtc struct {
 }
 
 func cmpSegmentWithSizeEtc(a, b segmentWithSizeEtc) int {
-	return cmp.Compare(a.segment.logNameIndex, b.segment.logNameIndex)
+	return cmp.Compare(a.logNameIndex, b.logNameIndex)
 }
 
 type failoverManager struct {
@@ -560,7 +560,7 @@ func (wm *failoverManager) init(o Options, initial Logs) error {
 	if o.timeSource == nil {
 		o.timeSource = defaultTime{}
 	}
-	o.FailoverOptions.EnsureDefaults()
+	o.EnsureDefaults()
 
 	// Synchronously ensure that we're able to write to the secondary before we
 	// proceed. An operator doesn't want to encounter an issue writing to the

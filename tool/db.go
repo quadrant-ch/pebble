@@ -1103,7 +1103,7 @@ func (d *dbT) addProps(objProvider objstorage.Provider, m *manifest.TableMetadat
 	opts := d.opts.MakeReaderOptions()
 	opts.Mergers = d.mergers
 	opts.Comparers = d.comparers
-	opts.ReaderOptions.CacheOpts = sstableinternal.CacheOptions{
+	opts.CacheOpts = sstableinternal.CacheOptions{
 		FileNum: m.TableBacking.DiskFileNum,
 	}
 	r, err := sstable.NewReader(ctx, f, opts)

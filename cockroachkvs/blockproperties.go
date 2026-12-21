@@ -64,7 +64,7 @@ func (m *MVCCWallTimeIntervalRangeKeyMask) SetSuffix(suffix []byte) error {
 	if err != nil {
 		return err
 	}
-	m.BlockIntervalFilter.SetInterval(wall, math.MaxUint64)
+	m.SetInterval(wall, math.MaxUint64)
 	return nil
 }
 

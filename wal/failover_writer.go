@@ -664,7 +664,7 @@ func (ww *failoverWriter) switchToNewDir(dir dirAndFileHandle) error {
 		} else {
 			if dir.Dir != ww.opts.secondaryDir {
 				panic(errors.AssertionFailedf(
-					"dir %q matches neither primary nor secondary", dir.Dir.Dirname))
+					"dir %q matches neither primary nor secondary", dir.Dirname))
 			}
 			histogram = ww.opts.secondaryFileOpHistogram
 		}

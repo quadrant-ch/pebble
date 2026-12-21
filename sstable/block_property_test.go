@@ -1323,7 +1323,7 @@ func runBlockPropsCmd(r *Reader) string {
 	}
 
 	for valid := i.First(); valid; valid = i.Next() {
-		sb.WriteString(fmt.Sprintf("%s:\n", i.Separator()))
+		fmt.Fprintf(&sb, "%s:\n", i.Separator())
 		bhp, err := i.BlockHandleWithProperties()
 		if err != nil {
 			return err.Error()
@@ -1346,7 +1346,7 @@ func runBlockPropsCmd(r *Reader) string {
 					return err
 				}
 				for valid := subiter.First(); valid; valid = subiter.Next() {
-					sb.WriteString(fmt.Sprintf("  %s:\n", subiter.Separator()))
+					fmt.Fprintf(&sb, "  %s:\n", subiter.Separator())
 					dataBH, err := subiter.BlockHandleWithProperties()
 					if err != nil {
 						return err

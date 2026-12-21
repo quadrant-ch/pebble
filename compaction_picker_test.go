@@ -920,7 +920,7 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 			}
 			for i := range rcList.size {
 				rc := rcList.at(i)
-				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+				fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 			}
 			return sb.String()
 
@@ -1452,7 +1452,7 @@ func TestCompactionPickerPickFile(t *testing.T) {
 			if !ok {
 				return "(none)"
 			}
-			return lf.TableMetadata.String()
+			return lf.String()
 
 		default:
 			return "unknown command: " + td.Cmd
