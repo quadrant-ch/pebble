@@ -481,12 +481,14 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 		var quiesced bool
 		quiesced, lastStarted = r.compactionsAppearQuiesced(lastStarted)
 		if workloadExhausted && !alreadyCompleted && quiesced {
+			quiesceTimer := time.NewTimer(time.Second)
 			select {
 			case <-compactionCh:
+				quiesceTimer.Stop()
 				// A new compaction just finished; compactions have not
 				// quiesced.
 				continue
-			case <-time.After(time.Second):
+			case <-quiesceTimer.C:
 				// No compactions completed. If it still looks like they've
 				// quiesced according to the metrics, consider them quiesced.
 				// Save the metrics snapshot so Wait() can use the metrics
@@ -753,15 +755,17 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
 			r.stepsApplied <- step
 		case ingestStepKind:
-			//nolint:contextcheck // Canceling the replay must not interrupt an ingestion.
-			if err := r.d.Ingest(context.Background(), step.tablesToIngest); err != nil {
+			// Canceling the replay must not interrupt an ingestion.
+			if err := r.d.Ingest(context.WithoutCancel(ctx), step.tablesToIngest); err != nil {
 				return err
 			}
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
 			r.stepsApplied <- step
 		case ingestAndExciseStepKind:
-			//nolint:contextcheck // Canceling the replay must not interrupt an ingestion.
-			if _, err := r.d.IngestAndExcise(context.Background(), step.tablesToIngest, nil /* shared */, nil /* external */, step.exciseSpan); err != nil {
+			// Canceling the replay must not interrupt an ingestion.
+			_, err := r.d.IngestAndExcise(context.WithoutCancel(ctx), step.tablesToIngest,
+				nil /* shared */, nil /* external */, step.exciseSpan)
+			if err != nil {
 				return err
 			}
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
