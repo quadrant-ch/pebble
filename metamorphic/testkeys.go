@@ -401,7 +401,7 @@ func randBytes(rng *rand.Rand, minLen, maxLen int) []byte {
 			q = lettersCharsPerRand
 		}
 		buf[i] = letters[r%lettersLen]
-		r = r / lettersLen
+		r /= lettersLen
 		q--
 	}
 	return buf

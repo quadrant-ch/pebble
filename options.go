@@ -2100,7 +2100,7 @@ func parseOptions(s string, fns parseOptionsFuncs) error {
 		if j < 0 {
 			j = len(rem)
 		} else {
-			j += 1 // Include the newline.
+			j++ // Include the newline.
 		}
 		line := strings.TrimSpace(s[i : i+j])
 		startOff, endOff := i, i+j

@@ -412,7 +412,7 @@ func (s *Skiplist) findSplice(key base.InternalKey, ins *Inserter) (found bool) 
 	// levels.
 
 	var next *node
-	for level = level - 1; level >= 0; level-- {
+	for level--; level >= 0; level-- {
 		prevLevelNext := next
 
 		for {

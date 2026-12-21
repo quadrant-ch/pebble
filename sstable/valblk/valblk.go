@@ -402,7 +402,7 @@ func littleEndianPut(v uint64, b []byte, n int) {
 	_ = b[n-1] // bounds check.
 	for i := range n {
 		b[i] = byte(v)
-		v = v >> 8
+		v >>= 8
 	}
 }
 
@@ -412,7 +412,7 @@ func lenLittleEndian(v uint64) int {
 	n := 0
 	for range 8 {
 		n++
-		v = v >> 8
+		v >>= 8
 		if v == 0 {
 			break
 		}

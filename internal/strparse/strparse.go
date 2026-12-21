@@ -68,7 +68,7 @@ func MakeParser(separators, input string) Parser {
 				s = s[wsPos:]
 			case 0:
 				p.tokens = append(p.tokens, token{tok: s[:1], offset: off})
-				off += 1
+				off++
 				s = s[1:]
 			default:
 				if wsPos != -1 && wsPos < pos {

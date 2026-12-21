@@ -1341,7 +1341,7 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 		// The trailer is written in little endian, so the key kind is the first
 		// byte in the trailer that is encoded in the slice [unshared-8:unshared].
 		keyKind := base.InternalKeyKind(*(*byte)(unsafe.Add(ptr, unshared-8)))
-		keyKind = keyKind & base.InternalKeyKindSSTableInternalObsoleteMask
+		keyKind &= base.InternalKeyKindSSTableInternalObsoleteMask
 		prefixChanged := false
 		if keyKind == base.InternalKeyKindSet {
 			if invariants.Enabled && value == 0 {

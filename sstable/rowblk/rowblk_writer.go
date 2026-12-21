@@ -107,7 +107,7 @@ func (w *Writer) EntryCount() int {
 // CurKey returns the most recently written key.
 func (w *Writer) CurKey() base.InternalKey {
 	k := base.DecodeInternalKey(w.curKey)
-	k.Trailer = k.Trailer & TrailerObsoleteMask
+	k.Trailer &= TrailerObsoleteMask
 	return k
 }
 
@@ -149,7 +149,7 @@ func (w *Writer) storeWithOptionalValuePrefix(
 		w.nextRestart = w.nEntries + w.RestartInterval
 		restart := uint32(len(w.buf))
 		if w.setHasSameKeyPrefixSinceLastRestart {
-			restart = restart | setHasSameKeyPrefixRestartMask
+			restart |= setHasSameKeyPrefixRestartMask
 		}
 		w.setHasSameKeyPrefixSinceLastRestart = true
 		w.restarts = append(w.restarts, restart)
@@ -275,7 +275,7 @@ func (w *Writer) AddWithOptionalValuePrefix(
 	}
 	w.curKey = w.curKey[:size]
 	if isObsolete {
-		key.Trailer = key.Trailer | TrailerObsoleteBit
+		key.Trailer |= TrailerObsoleteBit
 	}
 	key.Encode(w.curKey)
 

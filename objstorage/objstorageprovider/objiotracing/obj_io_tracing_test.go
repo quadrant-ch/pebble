@@ -90,7 +90,7 @@ func TestTracing(t *testing.T) {
 		res := 0
 		for _, e := range events {
 			if check(e) {
-				res += 1
+				res++
 			}
 		}
 		return res
@@ -116,7 +116,7 @@ func TestTracing(t *testing.T) {
 	fileNums := make(map[base.DiskFileNum]int)
 	for _, e := range events {
 		require.NotZero(t, e.FileNum)
-		fileNums[e.FileNum] += 1
+		fileNums[e.FileNum]++
 	}
 	require.GreaterOrEqual(t, len(fileNums), 2)
 

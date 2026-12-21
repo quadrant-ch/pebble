@@ -2928,7 +2928,7 @@ func TestDeterminism(t *testing.T) {
 			output: s,
 		})
 		if s != "" {
-			s = s + "\n"
+			s += "\n"
 		}
 		return s + fmt.Sprintf("%d:%s", len(sequence)-1, td.Cmd)
 	}

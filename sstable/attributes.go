@@ -43,7 +43,7 @@ func (a Attributes) Has(attr Attributes) bool {
 
 // Add sets the bits in attr to a.
 func (a *Attributes) Add(attr Attributes) {
-	*a = *a | attr
+	*a |= attr
 }
 
 // String converts the Attributes fs to a string representation for testing.

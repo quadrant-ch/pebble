@@ -367,7 +367,7 @@ func randCockroachPrefix(rng *rand.Rand, minLen, maxLen int) []byte {
 			q = lettersCharsPerRand
 		}
 		buf[i] = letters[r%lettersLen]
-		r = r / lettersLen
+		r /= lettersLen
 		q--
 	}
 	buf[n] = 0x00 // Delimiter byte.

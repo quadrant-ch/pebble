@@ -1372,7 +1372,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 				if !randSuffix {
 					name = "fixedTS"
 				}
-				name = name + testCaseName
+				name += testCaseName
 				f, err := mem.Create(name, vfs.WriteCategoryUnspecified)
 				require.NoError(t, err)
 

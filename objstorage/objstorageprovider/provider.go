@@ -562,7 +562,7 @@ func (p *provider) CheckpointState(fs vfs.FS, dir string, fileNums []base.DiskFi
 			)
 		}
 		// Prevent this object from deletion, at least for the life of this instance.
-		p.mu.protectedObjects[fileNums[i]] = p.mu.protectedObjects[fileNums[i]] + 1
+		p.mu.protectedObjects[fileNums[i]]++
 	}
 
 	if p.remote.catalog != nil {
@@ -610,7 +610,7 @@ func (p *provider) removeMetadata(fileNum base.DiskFileNum) {
 func (p *provider) protectObject(fileNum base.DiskFileNum) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.mu.protectedObjects[fileNum] = p.mu.protectedObjects[fileNum] + 1
+	p.mu.protectedObjects[fileNum]++
 }
 
 func (p *provider) unprotectObject(fileNum base.DiskFileNum) {

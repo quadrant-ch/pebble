@@ -176,7 +176,7 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 		r.passed = true
 		fmt.Println(r)
 
-		desiredRate = desiredRate + incBase*(1<<(streak-1))
+		desiredRate += incBase * (1 << (streak - 1))
 		setLimit(desiredRate)
 
 		rateAcc = 0

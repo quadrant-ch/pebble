@@ -219,7 +219,7 @@ func (l *Layout) Describe(
 			}
 
 			tpNode.Childf("%03d  version: %d", offset, version)
-			offset = offset + 4
+			offset += 4
 			tpNode.Childf("%03d  magic number: 0x%x", offset, magicNumber)
 			continue
 		}

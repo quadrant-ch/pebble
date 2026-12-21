@@ -214,7 +214,7 @@ func (c Cursor) Repeat(n int, ch rune) Cursor {
 // NewlineReturn returns a cursor at the next line, with the column set to the
 // cursor's carriage return column.
 func (c Cursor) NewlineReturn() Cursor {
-	c.r += 1
+	c.r++
 	c.c = c.carriageReturnCol
 	return c
 }

@@ -66,7 +66,7 @@ func (vp ValuePrefix) ShortAttribute() base.ShortAttribute {
 func ValueBlockHandlePrefix(setHasSameKeyPrefix bool, attribute base.ShortAttribute) ValuePrefix {
 	prefix := valueKindIsValueBlockHandle | ValuePrefix(attribute)
 	if setHasSameKeyPrefix {
-		prefix = prefix | setHasSameKeyPrefixMask
+		prefix |= setHasSameKeyPrefixMask
 	}
 	return prefix
 }
@@ -75,7 +75,7 @@ func ValueBlockHandlePrefix(setHasSameKeyPrefix bool, attribute base.ShortAttrib
 func InPlaceValuePrefix(setHasSameKeyPrefix bool) ValuePrefix {
 	prefix := valueKindIsInPlaceValue
 	if setHasSameKeyPrefix {
-		prefix = prefix | setHasSameKeyPrefixMask
+		prefix |= setHasSameKeyPrefixMask
 	}
 	return prefix
 }
@@ -84,7 +84,7 @@ func InPlaceValuePrefix(setHasSameKeyPrefix bool) ValuePrefix {
 func BlobValueHandlePrefix(setHasSameKeyPrefix bool, attr base.ShortAttribute) ValuePrefix {
 	prefix := valueKindIsBlobHandle | ValuePrefix(attr)
 	if setHasSameKeyPrefix {
-		prefix = prefix | setHasSameKeyPrefixMask
+		prefix |= setHasSameKeyPrefixMask
 	}
 	return prefix
 }

@@ -34,7 +34,7 @@ func TestIndexBlockEncoding(t *testing.T) {
 			for i = 0; i < len(lines); i++ {
 				line := lines[i]
 				if line == "virtual-block-mappings" {
-					i += 1
+					i++
 					break
 				}
 				fields := strings.Fields(line)
