@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"math/bits"
+	"strconv"
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
@@ -485,7 +486,7 @@ func uintsToBinFormatter(
 	if uintFormatter == nil {
 		uintFormatter = func(v, base uint64) string {
 			if base == 0 {
-				return fmt.Sprint(v)
+				return strconv.FormatUint(v, 10)
 			}
 			return fmt.Sprintf("%d + %d = %d", v, base, base+v)
 		}

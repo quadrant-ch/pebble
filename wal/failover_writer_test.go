@@ -236,7 +236,7 @@ func TestFailoverWriter(t *testing.T) {
 								syncs[i].Done.Wait()
 								err := *syncs[i].Err
 								if err != nil {
-									infoStr = fmt.Sprintf("sync error %s", err.Error())
+									infoStr = "sync error " + err.Error()
 								}
 							}
 							fmt.Fprintf(&b, "  record %d: %s\n", i, infoStr)
@@ -324,7 +324,7 @@ func TestFailoverWriter(t *testing.T) {
 						case "initial-file-size":
 							td.ScanArgs(t, "initial-file-size", &initialFileSize)
 						default:
-							return fmt.Sprintf("unknown arg %s", cmdArg.Key)
+							return "unknown arg " + cmdArg.Key
 						}
 					}
 					fs := vfs.FS(memFS)
@@ -475,7 +475,7 @@ func TestFailoverWriter(t *testing.T) {
 					return ""
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			})
 	})

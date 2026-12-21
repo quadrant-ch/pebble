@@ -502,7 +502,7 @@ func TestL0Sublevels(t *testing.T) {
 			builder.WriteString(visualizeSublevels(sublevels, nil, fileMetas[1:]))
 			return builder.String()
 		}
-		return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+		return "unrecognized command: " + td.Cmd
 	})
 }
 

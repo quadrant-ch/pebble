@@ -78,11 +78,11 @@ func TestExternalIterator(t *testing.T) {
 			opts, files := getOptsAndFiles(td)
 			it, err := NewExternalIter(o, &opts, files)
 			if err != nil {
-				return fmt.Sprintf("error: %s", err.Error())
+				return "error: " + err.Error()
 			}
 			return runIterCmd(td, it, true /* close iter */)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

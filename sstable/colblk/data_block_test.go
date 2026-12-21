@@ -164,7 +164,7 @@ func TestDataBlock(t *testing.T) {
 				}
 				return itertest.RunInternalIterCmd(t, td, &dataBlockIterInternalIterator{&it}, o...)
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 	})

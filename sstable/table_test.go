@@ -416,7 +416,7 @@ func TestWriterRoundTrip(t *testing.T) {
 				"none":       nil,
 				"bloom10bit": bloom.FilterPolicy(10),
 			} {
-				t.Run(fmt.Sprintf("bloom=%s", name), func(t *testing.T) {
+				t.Run("bloom="+name, func(t *testing.T) {
 					fs := vfs.NewMem()
 					err := buildHamletTestSST(
 						fs, "test.sst", block.DefaultCompression, fp,

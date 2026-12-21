@@ -47,7 +47,7 @@ func TestSpan_Visible(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -67,7 +67,7 @@ func TestSpan_VisibleAt(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -89,7 +89,7 @@ func TestSpan_CoversAt(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

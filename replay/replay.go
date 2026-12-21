@@ -242,7 +242,7 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 
 	for _, reason := range []string{"L0", "memtable"} {
 		groups = append(groups, benchmarkSection{
-			label: fmt.Sprintf("WriteStall/%s", reason),
+			label: "WriteStall/" + reason,
 			values: []benchfmt.Value{
 				{Value: float64(m.WriteStalls[reason]), Unit: "stalls"},
 				{Value: float64(m.WriteStallsDuration[reason].Seconds()), Unit: "stallsec/op"},

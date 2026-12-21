@@ -6,7 +6,6 @@ package colblk
 
 import (
 	"bytes"
-	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
@@ -158,7 +157,7 @@ func TestBlockWriter(t *testing.T) {
 			d := DecodeBlock(block, 0)
 			return d.FormattedString()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

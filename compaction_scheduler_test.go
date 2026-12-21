@@ -164,7 +164,7 @@ func TestConcurrencyLimitScheduler(t *testing.T) {
 				return printAndReset()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }

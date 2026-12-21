@@ -243,7 +243,7 @@ func TestEventListener(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

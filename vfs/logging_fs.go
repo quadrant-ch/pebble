@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 // WithLogging wraps an FS and logs filesystem modification operations to the
@@ -41,11 +42,13 @@ func (fs *loggingFS) Create(name string, category DiskWriteCategory) (File, erro
 func (fs *loggingFS) Open(name string, opts ...OpenOption) (File, error) {
 	var optsStr string
 	if len(opts) > 0 {
-		optsStr = " (options:"
+		var sb strings.Builder
+		sb.WriteString(" (options:")
 		for i := range opts {
-			optsStr += fmt.Sprintf(" %T", opts[i])
+			fmt.Fprintf(&sb, " %T", opts[i])
 		}
-		optsStr += ")"
+		sb.WriteString(")")
+		optsStr = sb.String()
 	}
 	fs.logFn("open: %s%s", name, optsStr)
 	f, err := fs.FS.Open(name, opts...)

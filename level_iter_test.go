@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -147,7 +148,7 @@ func TestLevelIter(t *testing.T) {
 			return fmt.Sprintf("[%s,%s]\n", lower, upper)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -393,7 +394,7 @@ func TestLevelIterBoundaries(t *testing.T) {
 			return fmt.Sprintf("file %s [not loaded]", iter.iterFile.TableNum)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -510,9 +511,9 @@ func TestLevelIterSeek(t *testing.T) {
 			return itertest.RunInternalIterCmd(t, d, iter, itertest.Verbose, itertest.WithSpan(iter.getRangeDel), itertest.WithStats(&stats))
 
 		case "iters-created":
-			return fmt.Sprintf("%d", lt.itersCreated)
+			return strconv.Itoa(lt.itersCreated)
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

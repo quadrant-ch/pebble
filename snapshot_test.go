@@ -104,35 +104,35 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 				switch parts[0] {
 				case "set":
 					if len(parts) != 3 {
-						return fmt.Sprintf("%s expects 2 arguments", parts[0])
+						return parts[0] + " expects 2 arguments"
 					}
 					err = d.Set([]byte(parts[1]), []byte(parts[2]), nil)
 				case "del":
 					if len(parts) != 2 {
-						return fmt.Sprintf("%s expects 1 argument", parts[0])
+						return parts[0] + " expects 1 argument"
 					}
 					err = d.Delete([]byte(parts[1]), nil)
 				case "merge":
 					if len(parts) != 3 {
-						return fmt.Sprintf("%s expects 2 arguments", parts[0])
+						return parts[0] + " expects 2 arguments"
 					}
 					err = d.Merge([]byte(parts[1]), []byte(parts[2]), nil)
 				case "snapshot":
 					if len(parts) != 2 {
-						return fmt.Sprintf("%s expects 1 argument", parts[0])
+						return parts[0] + " expects 1 argument"
 					}
 					snapshots[parts[1]] = newSnapshot(d)
 				case "compact":
 					if len(parts) != 2 {
-						return fmt.Sprintf("%s expects 1 argument", parts[0])
+						return parts[0] + " expects 1 argument"
 					}
 					keys := strings.Split(parts[1], "-")
 					if len(keys) != 2 {
-						return fmt.Sprintf("malformed key range: %s", parts[1])
+						return "malformed key range: " + parts[1]
 					}
 					err = d.Compact(context.Background(), []byte(keys[0]), []byte(keys[1]), false)
 				default:
-					return fmt.Sprintf("unknown op: %s", parts[0])
+					return "unknown op: " + parts[0]
 				}
 				if err != nil {
 					return err.Error()
@@ -189,7 +189,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 				case "prev":
 					iter.Prev()
 				default:
-					return fmt.Sprintf("unknown op: %s", parts[0])
+					return "unknown op: " + parts[0]
 				}
 				if iter.Valid() {
 					fmt.Fprintf(&b, "%s:%s\n", iter.Key(), iter.Value())
@@ -202,7 +202,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 			return b.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

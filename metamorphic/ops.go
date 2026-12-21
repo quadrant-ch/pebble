@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cockroachdb/errors"
@@ -1517,7 +1518,7 @@ func iteratorPos(kf KeyFormat, i *retryableIter) string {
 }
 
 func validBoolToStr(valid bool) string {
-	return fmt.Sprintf("%t", valid)
+	return strconv.FormatBool(valid)
 }
 
 func validityStateToStr(validity pebble.IterValidityState) (bool, string) {

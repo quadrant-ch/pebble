@@ -234,7 +234,7 @@ func TestIterator(t *testing.T) {
 			return fmt.Sprintf("%sstats: %s\n", iterOutput, stats.String())
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -372,7 +372,7 @@ func TestReadSampling(t *testing.T) {
 
 		case "set":
 			if d == nil {
-				return fmt.Sprintf("%s: db is not defined", td.Cmd)
+				return td.Cmd + ": db is not defined"
 			}
 
 			var allowedSeeks int64
@@ -389,7 +389,7 @@ func TestReadSampling(t *testing.T) {
 
 		case "show":
 			if d == nil {
-				return fmt.Sprintf("%s: db is not defined", td.Cmd)
+				return td.Cmd + ": db is not defined"
 			}
 
 			var tableNum int64
@@ -422,7 +422,7 @@ func TestReadSampling(t *testing.T) {
 			if foundAllowedSeeks == -1 {
 				return fmt.Sprintf("invalid file num: %d", tableNum)
 			}
-			return fmt.Sprintf("%d", foundAllowedSeeks)
+			return strconv.FormatInt(foundAllowedSeeks, 10)
 
 		case "iter":
 			if iter == nil || iter.iter == nil {
@@ -440,7 +440,7 @@ func TestReadSampling(t *testing.T) {
 
 		case "read-compactions":
 			if d == nil {
-				return fmt.Sprintf("%s: db is not defined", td.Cmd)
+				return td.Cmd + ": db is not defined"
 			}
 
 			d.mu.Lock()
@@ -457,7 +457,7 @@ func TestReadSampling(t *testing.T) {
 
 		case "iter-read-compactions":
 			if iter == nil {
-				return fmt.Sprintf("%s: iter is not defined", td.Cmd)
+				return td.Cmd + ": iter is not defined"
 			}
 
 			var sb strings.Builder
@@ -480,7 +480,7 @@ func TestReadSampling(t *testing.T) {
 			return ""
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -544,7 +544,7 @@ func TestIteratorTableFilter(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -606,7 +606,7 @@ func TestIteratorNextPrev(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -663,7 +663,7 @@ func TestIteratorStats(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -779,7 +779,7 @@ func TestIteratorSeekOpt(t *testing.T) {
 			return builder.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -919,7 +919,7 @@ func TestIteratorSeekOptErrors(t *testing.T) {
 			return runIterCmd(d, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -978,7 +978,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 			coll := c
 			bpCollectors = append(bpCollectors, func() BlockPropertyCollector {
 				return sstable.NewBlockIntervalCollector(
-					fmt.Sprintf("%d", coll.id),
+					strconv.FormatUint(uint64(coll.id), 10),
 					&testBlockIntervalMapper{numLength: 2, offsetFromEnd: coll.offset},
 					nil, /* range key collector */
 				)
@@ -1020,7 +1020,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 						}
 						collectors = append(collectors, collector{id: uint16(id), offset: offset})
 					default:
-						return fmt.Sprintf("unknown key: %s", arg.Key)
+						return "unknown key: " + arg.Key
 					}
 				}
 				createDB(collectors)
@@ -1056,9 +1056,9 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 							return err.Error()
 						}
 						opts.PointKeyFilters = append(opts.PointKeyFilters,
-							sstable.NewBlockIntervalFilter(fmt.Sprintf("%d", id), uint64(lower), uint64(upper), nil))
+							sstable.NewBlockIntervalFilter(strconv.Itoa(id), uint64(lower), uint64(upper), nil))
 					default:
-						return fmt.Sprintf("unknown key: %s", arg.Key)
+						return "unknown key: " + arg.Key
 					}
 				}
 				rand.Shuffle(len(opts.PointKeyFilters), func(i, j int) {
@@ -1069,7 +1069,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 				return runIterCmd(td, iter, true)
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -2790,7 +2790,7 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 	// TODO(jackson): Benchmark lazy-combined iteration versus not.
 	// TODO(jackson): Benchmark seeks.
 	for _, rkSuffix := range []string{"@10", "@50", "@75", "@100"} {
-		b.Run(fmt.Sprintf("range-keys-suffixes=%s", rkSuffix), func(b *testing.B) {
+		b.Run("range-keys-suffixes="+rkSuffix, func(b *testing.B) {
 			// Clone the filesystem so that each subbenchmark may mutate state.
 			opts := opts.Clone()
 			opts.FS = vfs.NewMem()

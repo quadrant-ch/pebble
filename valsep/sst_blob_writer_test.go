@@ -144,7 +144,7 @@ func runDataDriven(t *testing.T, file string) {
 			}
 			return outputBuf.String()
 		default:
-			return fmt.Sprintf("unrecognized command %s", td.Cmd)
+			return "unrecognized command " + td.Cmd
 		}
 	})
 }

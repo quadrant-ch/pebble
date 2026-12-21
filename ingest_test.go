@@ -174,7 +174,7 @@ func TestIngestLoad(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -196,7 +196,7 @@ func TestIngestLoadRand(t *testing.T) {
 
 	sstPaths := make([]string, 1+rng.IntN(10))
 	for i := range sstPaths {
-		sstPaths[i] = fmt.Sprint(i)
+		sstPaths[i] = strconv.Itoa(i)
 	}
 	paths := make(LocalSSTables, len(sstPaths))
 	for i, path := range sstPaths {
@@ -407,7 +407,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 			if exciseStr != "" {
 				fields := strings.Split(exciseStr, "-")
 				if len(fields) != 2 {
-					return fmt.Sprintf("malformed excise span: %s", exciseStr)
+					return "malformed excise span: " + exciseStr
 				}
 				exciseSpan.Start = []byte(fields[0])
 				exciseSpan.End = []byte(fields[1])
@@ -821,7 +821,7 @@ func TestIngestSortAndVerify(t *testing.T) {
 				for i, data := range crstrings.Lines(d.Input) {
 					parts := strings.Split(data, "-")
 					if len(parts) != 2 {
-						return fmt.Sprintf("malformed test case: %s", d.Input)
+						return "malformed test case: " + d.Input
 					}
 					smallest := base.ParseInternalKey(parts[0])
 					largest := base.ParseInternalKey(parts[1])
@@ -846,7 +846,7 @@ func TestIngestSortAndVerify(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 	})
@@ -1162,7 +1162,7 @@ func TestOverlappingIngestedSSTs(t *testing.T) {
 			return runGetCmd(t, td, d)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil && !closed {
@@ -1251,7 +1251,7 @@ func testIngestSharedImpl(
 	}
 	reset(t)
 
-	datadriven.RunTest(t, fmt.Sprintf("testdata/%s", fileName), func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/"+fileName, func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "restart":
 			for _, e := range efos {
@@ -1518,7 +1518,7 @@ func testIngestSharedImpl(
 			}
 			return "ok"
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -1530,7 +1530,7 @@ func TestIngestShared(t *testing.T) {
 		if strategy == remote.CreateOnSharedLower {
 			strategyStr = "lower"
 		}
-		t.Run(fmt.Sprintf("createOnShared=%s", strategyStr), func(t *testing.T) {
+		t.Run("createOnShared="+strategyStr, func(t *testing.T) {
 			fileName := "ingest_shared"
 			if strategy == remote.CreateOnSharedLower {
 				fileName = "ingest_shared_lower"
@@ -1811,7 +1811,7 @@ func TestIngestExternal(t *testing.T) {
 				case "via-backing-file-download":
 					viaBackingFileDownload = true
 				default:
-					return fmt.Sprintf("unexpected key: %s", arg.Key)
+					return "unexpected key: " + arg.Key
 				}
 			}
 			l := []byte(td.CmdArgs[0].Key)
@@ -1931,7 +1931,7 @@ func TestIngestExternal(t *testing.T) {
 			return fmt.Sprintf("replicated %d external SSTs", len(externalFiles))
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -2002,7 +2002,7 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 					opts.WithFSDefaults()
 					defer opts.private.fsCloser.Close()
 					if len(d.CmdArgs) > 1 {
-						return fmt.Sprintf("%s expects at most 1 argument", d.Cmd)
+						return d.Cmd + " expects at most 1 argument"
 					}
 					if len(d.CmdArgs) == 1 {
 						opts.Comparer = m[d.CmdArgs[0].String()]
@@ -2034,7 +2034,7 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 					return buf.String()
 
 				default:
-					return fmt.Sprintf("unknown command: %s", d.Cmd)
+					return "unknown command: " + d.Cmd
 				}
 			})
 		})
@@ -2202,7 +2202,7 @@ func TestIngestTargetLevel(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -2255,7 +2255,7 @@ func TestIngest(t *testing.T) {
 				case "enable-split":
 					split = true
 				default:
-					return fmt.Sprintf("unexpected key: %s", cmd.Key)
+					return "unexpected key: " + cmd.Key
 				}
 			}
 			reset(split)
@@ -2326,7 +2326,7 @@ func TestIngest(t *testing.T) {
 			}
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil {

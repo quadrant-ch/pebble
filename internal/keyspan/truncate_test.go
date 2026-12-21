@@ -6,7 +6,6 @@ package keyspan
 
 import (
 	"bytes"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -77,7 +76,7 @@ func TestTruncate(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

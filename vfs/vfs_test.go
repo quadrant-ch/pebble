@@ -260,7 +260,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

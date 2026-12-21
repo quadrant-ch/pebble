@@ -187,7 +187,7 @@ func TestMergingIterV2(t *testing.T) {
 			return itertest.RunInternalIterCmd(t, d, iter, itertest.Verbose)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

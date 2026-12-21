@@ -437,7 +437,7 @@ func TestLargeKeys(t *testing.T) {
 		case "properties":
 			return runSSTablePropertiesCmd(t, td, d)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

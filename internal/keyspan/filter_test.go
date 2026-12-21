@@ -5,7 +5,6 @@
 package keyspan
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -59,11 +58,11 @@ func TestFilteringIter(t *testing.T) {
 						case "key-kind-del":
 							filter = makeFilter(base.InternalKeyKindRangeKeyDelete)
 						default:
-							return fmt.Sprintf("unknown filter: %s", s)
+							return "unknown filter: " + s
 						}
 					}
 				default:
-					return fmt.Sprintf("unknown command: %s", cmdArg.Key)
+					return "unknown command: " + cmdArg.Key
 				}
 			}
 			innerIter := NewIter(cmp, spans)
@@ -72,7 +71,7 @@ func TestFilteringIter(t *testing.T) {
 			return RunFragmentIteratorCmd(iter, td.Input, nil)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", cmd)
+			return "unknown command: " + cmd
 		}
 	})
 }

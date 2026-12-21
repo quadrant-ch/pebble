@@ -314,7 +314,7 @@ func TestIterHistories(t *testing.T) {
 				td.ScanArgs(t, "refresh-batch", &cloneOpts.RefreshBatchView)
 				fromIter := iters[from]
 				if foundAny, err := parseIterOptions(&iterOpts, &fromIter.opts, strings.Fields(td.Input)); err != nil {
-					return fmt.Sprintf("clone: %s", err.Error())
+					return "clone: " + err.Error()
 				} else if foundAny {
 					cloneOpts.IterOptions = &iterOpts
 				}

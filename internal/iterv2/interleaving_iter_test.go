@@ -5,7 +5,6 @@
 package iterv2
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -85,7 +84,7 @@ func TestInterleavingIter(t *testing.T) {
 			return RunIterOps(t, &iter, d.Input)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

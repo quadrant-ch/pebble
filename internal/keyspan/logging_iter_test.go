@@ -5,7 +5,6 @@
 package keyspan
 
 import (
-	"fmt"
 	"regexp"
 	"testing"
 
@@ -41,7 +40,7 @@ func TestLoggingIter(t *testing.T) {
 			return r.ReplaceAllString(out, "")
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

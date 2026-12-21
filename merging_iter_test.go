@@ -86,7 +86,7 @@ func TestMergingIterSeek(t *testing.T) {
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -145,7 +145,7 @@ func TestMergingIterNextPrev(t *testing.T) {
 					return itertest.RunInternalIterCmd(t, d, iter)
 
 				default:
-					return fmt.Sprintf("unknown command: %s", d.Cmd)
+					return "unknown command: " + d.Cmd
 				}
 			})
 		})
@@ -337,7 +337,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 				itertest.Verbose, itertest.WithStats(&stats))
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

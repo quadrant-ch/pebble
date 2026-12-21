@@ -151,7 +151,7 @@ func TestLevelIterV2(t *testing.T) {
 			return iterv2.RunIterOps(t, iter, d.Input)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

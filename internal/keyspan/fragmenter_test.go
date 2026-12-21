@@ -161,7 +161,7 @@ func TestFragmenter(t *testing.T) {
 			return strings.Join(results, " ")
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -185,7 +185,7 @@ func TestFragmenter_Values(t *testing.T) {
 			}()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

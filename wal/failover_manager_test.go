@@ -199,7 +199,7 @@ func TestDirProber(t *testing.T) {
 							return err.Error()
 						}
 					default:
-						return fmt.Sprintf("unknown arg %s", cmdArg.Key)
+						return "unknown arg " + cmdArg.Key
 					}
 				}
 				fsToWrap := vfs.FS(memFS)
@@ -263,7 +263,7 @@ func TestDirProber(t *testing.T) {
 				return fmt.Sprintf("now: %dms", ts.now().UnixNano()/int64(time.Millisecond))
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -335,7 +335,7 @@ func TestManagerFailover(t *testing.T) {
 					case "reuse-fs", "disable-failover":
 						// Ignore, already handled above.
 					default:
-						return fmt.Sprintf("unknown arg %s", cmdArg.Key)
+						return "unknown arg " + cmdArg.Key
 					}
 				}
 				fsToWrap := vfs.FS(memFS)
@@ -548,7 +548,7 @@ func TestManagerFailover(t *testing.T) {
 				return b.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }

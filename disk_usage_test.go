@@ -144,7 +144,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			return fmt.Sprintf("total: %d, remote: %d, external: %d", total, remote, external)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

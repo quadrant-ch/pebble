@@ -12,6 +12,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -764,7 +765,7 @@ func writeWALSyncRecords(t *testing.T, numRecords int, recordSizes []int) *syncF
 	for i := range numRecords {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
-		data := []byte(strings.Repeat(fmt.Sprintf("%d", i%10), recordSizes[i]))
+		data := []byte(strings.Repeat(strconv.Itoa(i%10), recordSizes[i]))
 		offset, err := w.SyncRecord(data, &syncWG, &syncErr)
 		require.NoError(t, err)
 		syncWG.Wait()

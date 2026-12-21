@@ -1811,7 +1811,7 @@ func TestCheckConsistency(t *testing.T) {
 				return ""
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }

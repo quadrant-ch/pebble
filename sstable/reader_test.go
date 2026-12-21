@@ -377,7 +377,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 			return runIterCmd(td, iter, true, runIterCmdOpts...)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -459,7 +459,7 @@ func TestReaderHideObsolete(t *testing.T) {
 			IndexBlockSize: blockSize,
 			Comparer:       testkeys.Comparer,
 		}
-		t.Run(fmt.Sprintf("blockSize=%s", dName), func(t *testing.T) {
+		t.Run("blockSize="+dName, func(t *testing.T) {
 			runTestReader(
 				t, opts, "testdata/reader_hide_obsolete",
 				nil /* Reader */, true)
@@ -470,7 +470,7 @@ func TestReaderHideObsolete(t *testing.T) {
 			IndexBlockSize: 1 << 30, // Force a single-level index block.
 			Comparer:       testkeys.Comparer,
 		}
-		t.Run(fmt.Sprintf("singleLevel/blockSize=%s", dName), func(t *testing.T) {
+		t.Run("singleLevel/blockSize="+dName, func(t *testing.T) {
 			runTestReader(
 				t, opts, "testdata/reader_hide_obsolete",
 				nil /* Reader */, true)
@@ -488,7 +488,7 @@ func TestHamletReader(t *testing.T) {
 		require.NoError(t, err)
 
 		t.Run(
-			fmt.Sprintf("sst=%s", fixture.Filename),
+			"sst="+fixture.Filename,
 			func(t *testing.T) {
 				runTestReader(t, WriterOptions{}, "testdata/hamletreader", r, false)
 			},
@@ -817,7 +817,7 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 				}
 				return b.String()
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 	})
@@ -1375,7 +1375,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 					} else {
 						keyToWrite = key
 					}
-					require.NoError(t, w.Set(keyToWrite, []byte(fmt.Sprint(keyIdx))))
+					require.NoError(t, w.Set(keyToWrite, []byte(strconv.FormatUint(keyIdx, 10))))
 					skipIdx := localRng.Uint64N(5) + 1
 					keyIdx += skipIdx
 				}
@@ -1460,7 +1460,7 @@ func TestReaderChecksumErrors(t *testing.T) {
 			for _, twoLevelIndex := range []bool{false, true} {
 				t.Run(fmt.Sprintf("two-level-index=%t", twoLevelIndex), func(t *testing.T) {
 					for _, corruptionType := range []string{"first-byte", "random-bit"} {
-						t.Run(fmt.Sprintf("corruption-type=%s", corruptionType), func(t *testing.T) {
+						t.Run("corruption-type="+corruptionType, func(t *testing.T) {
 							mem := vfs.NewMem()
 
 							{
@@ -2434,7 +2434,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 				c.Unref()
 			}()
 			for _, method := range []string{"seek-ge", "next-prefix"} {
-				b.Run(fmt.Sprintf("method=%s", method), func(b *testing.B) {
+				b.Run("method="+method, func(b *testing.B) {
 					for _, readValue := range []bool{false, true} {
 						b.Run(fmt.Sprintf("read-value=%t", readValue), func(b *testing.B) {
 							iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
@@ -2546,7 +2546,7 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 		return r
 	}
 	for _, format := range []TableFormat{TableFormatPebblev3, TableFormatPebblev4} {
-		b.Run(fmt.Sprintf("format=%s", format.String()), func(b *testing.B) {
+		b.Run("format="+format.String(), func(b *testing.B) {
 			// 150MiB results in a high cache hit rate for both formats.
 			for _, cacheSize := range []int64{1, 150 << 20} {
 				b.Run(fmt.Sprintf("cache-size=%s", humanize.Bytes.Int64(cacheSize)),

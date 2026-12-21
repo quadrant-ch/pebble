@@ -255,7 +255,7 @@ func TestCompactionDeleteOnlyHints(t *testing.T) {
 				return fileNumRegexp.ReplaceAllString(s, "${1}XXXXXX:")
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }

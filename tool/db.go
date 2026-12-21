@@ -1147,7 +1147,7 @@ func (d *dbT) addProps(objProvider objstorage.Provider, m *manifest.TableMetadat
 
 func makePlural(singular string, count int64) string {
 	if count > 1 {
-		return fmt.Sprintf("%ss", singular)
+		return singular + "s"
 	}
 	return singular
 }

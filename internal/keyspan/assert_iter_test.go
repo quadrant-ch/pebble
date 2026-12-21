@@ -59,7 +59,7 @@ func TestAssertBoundsIter(t *testing.T) {
 			}()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", cmd)
+			return "unknown command: " + cmd
 		}
 	})
 }

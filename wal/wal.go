@@ -67,7 +67,7 @@ func (li LogNameIndex) String() string {
 func makeLogFilename(wn NumWAL, index LogNameIndex) string {
 	if index == 0 {
 		// Use a backward compatible name, for simplicity.
-		return fmt.Sprintf("%s.log", base.DiskFileNum(wn).String())
+		return base.DiskFileNum(wn).String() + ".log"
 	}
 	return fmt.Sprintf("%s-%s.log", base.DiskFileNum(wn).String(), index)
 }

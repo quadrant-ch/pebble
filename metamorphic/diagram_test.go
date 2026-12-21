@@ -5,7 +5,6 @@
 package metamorphic
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
@@ -22,7 +21,7 @@ func TestDiagram(t *testing.T) {
 			return res
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

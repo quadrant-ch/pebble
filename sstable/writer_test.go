@@ -352,7 +352,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -532,7 +532,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -593,7 +593,7 @@ func TestWriterWithBlobValueHandles(t *testing.T) {
 			})
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -698,7 +698,7 @@ func TestWriterWithTieringHistogram(t *testing.T) {
 			})
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -832,9 +832,9 @@ func TestSizeEstimate(t *testing.T) {
 				return "success"
 			case "clear":
 				sizeEstimate.clear()
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "size":
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "add_inflight":
 				if len(td.CmdArgs) != 1 {
 					return "add_inflight <inflight size estimate>"
@@ -844,7 +844,7 @@ func TestSizeEstimate(t *testing.T) {
 					return "invalid inflight size"
 				}
 				sizeEstimate.addInflight(inflightSize)
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "entry_written":
 				if len(td.CmdArgs) != 2 {
 					return "entry_written <new_total_size> <prev_inflight_size>"
@@ -858,15 +858,15 @@ func TestSizeEstimate(t *testing.T) {
 					return "invalid inflight size"
 				}
 				sizeEstimate.writtenWithTotal(uint64(newTotalSize), inflightSize)
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "num_written_entries":
-				return fmt.Sprintf("%d", sizeEstimate.numWrittenEntries)
+				return strconv.FormatUint(sizeEstimate.numWrittenEntries, 10)
 			case "num_inflight_entries":
-				return fmt.Sprintf("%d", sizeEstimate.numInflightEntries)
+				return strconv.FormatUint(sizeEstimate.numInflightEntries, 10)
 			case "num_entries":
-				return fmt.Sprintf("%d", sizeEstimate.numWrittenEntries+sizeEstimate.numInflightEntries)
+				return strconv.FormatUint(sizeEstimate.numWrittenEntries+sizeEstimate.numInflightEntries, 10)
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -1334,7 +1334,7 @@ func BenchmarkWriter(b *testing.B) {
 		keys[i] = key
 	}
 	for _, format := range []TableFormat{TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6} {
-		b.Run(fmt.Sprintf("format=%s", format.String()), func(b *testing.B) {
+		b.Run("format="+format.String(), func(b *testing.B) {
 			runWriterBench(b, keys, nil, format)
 		})
 	}
@@ -1380,7 +1380,7 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 			for _, filter := range []bool{true, false} {
 				b.Run(fmt.Sprintf("filter=%t", filter), func(b *testing.B) {
 					for _, comp := range compressions {
-						b.Run(fmt.Sprintf("compression=%s", comp.Name), func(b *testing.B) {
+						b.Run("compression="+comp.Name, func(b *testing.B) {
 							opts := WriterOptions{
 								BlockRestartInterval: 16,
 								BlockSize:            bs,

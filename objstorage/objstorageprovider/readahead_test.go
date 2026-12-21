@@ -51,7 +51,7 @@ func TestMaybeReadahead(t *testing.T) {
 			fmt.Fprintf(&buf, "limit:      %d", rs.limit)
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

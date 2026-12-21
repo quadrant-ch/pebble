@@ -6,7 +6,6 @@ package keyspanimpl
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -442,7 +441,7 @@ func TestLevelIter(t *testing.T) {
 			return keyspan.RunFragmentIteratorCmd(iter, d.Input, extraInfo)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

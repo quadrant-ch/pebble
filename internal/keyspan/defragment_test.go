@@ -60,7 +60,7 @@ func TestDefragmentingIter(t *testing.T) {
 					case "always":
 						equal = alwaysEqual
 					default:
-						return fmt.Sprintf("unknown reducer %s", val)
+						return "unknown reducer " + val
 					}
 				case "reducer":
 					if len(cmdArg.Vals) != 1 {
@@ -72,12 +72,12 @@ func TestDefragmentingIter(t *testing.T) {
 					case "static":
 						reducer = staticReducer
 					default:
-						return fmt.Sprintf("unknown reducer %s", val)
+						return "unknown reducer " + val
 					}
 				case "probes":
 					probes = parseProbes(cmdArg.Vals...)
 				default:
-					return fmt.Sprintf("unknown command: %s", cmd)
+					return "unknown command: " + cmd
 				}
 			}
 			innerIter := attachProbes(NewIter(cmp, spans), probeContext{log: &buf}, probes...)

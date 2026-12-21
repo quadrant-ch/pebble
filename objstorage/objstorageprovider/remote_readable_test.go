@@ -106,7 +106,7 @@ func TestRemoteReadHandle(t *testing.T) {
 			return str
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

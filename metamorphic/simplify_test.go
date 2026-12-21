@@ -5,7 +5,6 @@
 package metamorphic
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
@@ -20,7 +19,7 @@ func TestSimplifyKeys(t *testing.T) {
 			return string(res)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

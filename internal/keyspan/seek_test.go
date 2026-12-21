@@ -48,7 +48,7 @@ func TestSeek(t *testing.T) {
 			for line := range crstrings.LinesSeq(d.Input) {
 				parts := strings.Fields(line)
 				if len(parts) != 2 {
-					return fmt.Sprintf("malformed input: %s", line)
+					return "malformed input: " + line
 				}
 				seq := base.ParseSeqNum(parts[1])
 				span, err := seek(cmp, iter, []byte(parts[0]))
@@ -64,7 +64,7 @@ func TestSeek(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

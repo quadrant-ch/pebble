@@ -127,7 +127,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 				case "excise":
 					parts := strings.Split(arg.Vals[0], "-")
 					if len(parts) != 2 {
-						return fmt.Sprintf("invalid excise range: %s", arg.Vals[0])
+						return "invalid excise range: " + arg.Vals[0]
 					}
 					exciseSpan.Start = []byte(parts[0])
 					exciseSpan.End = []byte(parts[1])
@@ -196,7 +196,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 			}
 			return "false"
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

@@ -98,7 +98,7 @@ func runSetTest(t *testing.T, path string) {
 			excise := td.HasArg("exciseAllowed")
 			picked, ok := set.PickCompaction(versions[versionIndex], excise)
 			if !ok {
-				return fmt.Sprintf("none\n%s", set.String())
+				return "none\n" + set.String()
 			}
 			return fmt.Sprintf("%s\n%s", picked.String(), set.String())
 		case "mark-as-compacting":
@@ -107,7 +107,7 @@ func runSetTest(t *testing.T, path string) {
 			tables[base.DiskFileNum(tableNum)].CompactionState = manifest.CompactionStateCompacting
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

@@ -237,7 +237,7 @@ func newYcsb(
 		if w == 0 {
 			continue
 		}
-		wstr := fmt.Sprint(int(100 * w))
+		wstr := strconv.Itoa(int(100 * w))
 		fill := strings.Repeat("_", 3-len(wstr))
 		if fill == "" {
 			fill = "_"

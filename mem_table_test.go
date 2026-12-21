@@ -115,13 +115,14 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("7.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Check an iterator.
-	s, x := "", m.newIter(nil)
+	var sb strings.Builder
+	x := m.newIter(nil)
 	for kv := x.SeekGE([]byte("mango"), base.SeekGEFlagsNone); kv != nil; kv = x.Next() {
 		v, _, err := kv.Value(nil)
 		require.NoError(t, err)
-		s += fmt.Sprintf("%s/%s.", kv.K.UserKey, v)
+		fmt.Fprintf(&sb, "%s/%s.", kv.K.UserKey, v)
 	}
-	if want := "peach/yellow.plum/purple."; s != want {
+	if s, want := sb.String(), "peach/yellow.plum/purple."; s != want {
 		t.Fatalf("8.iter: got %q, want %q", s, want)
 	}
 	if err = x.Close(); err != nil {
@@ -257,18 +258,16 @@ func TestMemTableIter(t *testing.T) {
 					switch arg.Key {
 					case "lower":
 						if len(arg.Vals) != 1 {
-							return fmt.Sprintf(
-								"%s expects at most 1 value for lower", d.Cmd)
+							return d.Cmd + " expects at most 1 value for lower"
 						}
 						options.LowerBound = []byte(arg.Vals[0])
 					case "upper":
 						if len(arg.Vals) != 1 {
-							return fmt.Sprintf(
-								"%s expects at most 1 value for upper", d.Cmd)
+							return d.Cmd + " expects at most 1 value for upper"
 						}
 						options.UpperBound = []byte(arg.Vals[0])
 					default:
-						return fmt.Sprintf("unknown arg: %s", arg.Key)
+						return "unknown arg: " + arg.Key
 					}
 				}
 				iter := mem.newIter(&options)
@@ -276,7 +275,7 @@ func TestMemTableIter(t *testing.T) {
 				return itertest.RunInternalIterCmd(t, d, iter)
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 	}
@@ -322,7 +321,7 @@ func TestMemTableDeleteRange(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

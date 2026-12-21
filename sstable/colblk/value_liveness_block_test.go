@@ -33,7 +33,7 @@ func TestValueLivenessBlock(t *testing.T) {
 			fmt.Fprint(&buf, decoder.DebugString())
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

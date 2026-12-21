@@ -108,7 +108,7 @@ func TestTriggerIter(t *testing.T) {
 			return RunIterOps(t, &iter, d.Input) + tt.drain()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

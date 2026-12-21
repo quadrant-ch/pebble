@@ -1577,7 +1577,7 @@ func runCompactionTest(
 			d.opts.SpanPolicyFunc = MakeStaticSpanPolicyFunc(d.cmp, spanPolicies...)
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil {
@@ -1713,7 +1713,7 @@ func TestCompactionOutputLevel(t *testing.T) {
 				return fmt.Sprintf("output=%d", c.outputLevel.level)
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -1870,7 +1870,7 @@ func TestCompactionTombstones(t *testing.T) {
 				return s
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -1940,7 +1940,7 @@ func TestCompactionReadTriggeredQueue(t *testing.T) {
 				return showRC(rc)
 			case "print-size":
 				// Print the size of the queue.
-				return fmt.Sprintf("%d", queue.size)
+				return strconv.Itoa(queue.size)
 			case "print-queue":
 				// Print each element of the queue on a separate line.
 				var sb strings.Builder
@@ -1954,7 +1954,7 @@ func TestCompactionReadTriggeredQueue(t *testing.T) {
 				}
 				return sb.String()
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		},
 	)
@@ -2083,7 +2083,7 @@ func TestCompactionReadTriggered(t *testing.T) {
 				return s
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -2198,7 +2198,7 @@ func TestCompactionAllowZeroSeqNum(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -2249,7 +2249,7 @@ func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 				return result
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -2471,7 +2471,7 @@ func TestCompactionCheckOrdering(t *testing.T) {
 				return result
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -2786,7 +2786,7 @@ func TestMarkedForCompaction(t *testing.T) {
 			return s
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil {
@@ -3557,7 +3557,7 @@ func TestCompactionCorruption(t *testing.T) {
 			})
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 
 		return ""

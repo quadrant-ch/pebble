@@ -193,7 +193,7 @@ func TestCatalog(t *testing.T) {
 			return strings.Join(paths, "\n")
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

@@ -140,7 +140,7 @@ func TestGeneratorRandom(t *testing.T) {
 	}
 
 	for i := range cfgs {
-		t.Run(fmt.Sprintf("config=%s", cfgs[i]), func(t *testing.T) {
+		t.Run("config="+cfgs[i], func(t *testing.T) {
 			cfg := DefaultOpConfig
 			if cfgs[i] == "multiInstance" {
 				cfg = func() OpConfig {

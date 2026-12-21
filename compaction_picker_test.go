@@ -59,7 +59,7 @@ func loadVersion(
 			parts := strings.Split(data, " ")
 			parts[0] = strings.TrimSuffix(strings.TrimSpace(parts[0]), ":")
 			if len(parts) < 2 {
-				return nil, nil, nil, fmt.Sprintf("malformed test:\n%s", d.Input)
+				return nil, nil, nil, "malformed test:\n" + d.Input
 			}
 			level, err := strconv.Atoi(strings.TrimPrefix(parts[0], "L"))
 			if err != nil {
@@ -281,7 +281,7 @@ func TestCompactionPickerByScoreLevelMaxBytes(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -534,7 +534,7 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 
 				return fmt.Sprintf("L%d->L%d, retryLater = %v", pc.startLevel.level, pc.outputLevel.level, retryLater)
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -555,7 +555,7 @@ func TestCompactionPickerEstimatedCompactionDebt(t *testing.T) {
 				return fmt.Sprintf("%d\n", p.estimatedCompactionDebt())
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -717,15 +717,15 @@ func TestCompactionPickerL0(t *testing.T) {
 				return "no compaction"
 			}
 			c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
-			return fmt.Sprintf("%d", c.maxOutputFileSize)
+			return strconv.FormatUint(c.maxOutputFileSize, 10)
 		case "max-overlap-bytes":
 			if ptc == nil {
 				return "no compaction"
 			}
 			c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
-			return fmt.Sprintf("%d", c.maxOverlapBytes)
+			return strconv.FormatUint(c.maxOverlapBytes, 10)
 		}
-		return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+		return "unrecognized command: " + td.Cmd
 	})
 }
 
@@ -836,7 +836,7 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 			return result.String()
 
 		default:
-			return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+			return "unrecognized command: " + td.Cmd
 		}
 	})
 }
@@ -954,7 +954,7 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 			}
 			return result.String()
 		}
-		return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+		return "unrecognized command: " + td.Cmd
 	})
 }
 
@@ -1130,7 +1130,7 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	}
 
@@ -1208,7 +1208,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 				pc.version = newVersion(opts, filesLevelled)
 
 				if len(d.CmdArgs) != 1 {
-					return fmt.Sprintf("%s expects 1 argument", d.Cmd)
+					return d.Cmd + " expects 1 argument"
 				}
 				index, err := strconv.ParseInt(d.CmdArgs[0].String(), 10, 64)
 				if err != nil {
@@ -1229,7 +1229,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -1299,7 +1299,7 @@ func TestCompactionOutputFileSize(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+			return "unrecognized command: " + td.Cmd
 		}
 	})
 }
@@ -1455,7 +1455,7 @@ func TestCompactionPickerPickFile(t *testing.T) {
 			return lf.TableMetadata.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -1667,7 +1667,7 @@ func TestCompactionPickerScores(t *testing.T) {
 			return runWaitForTableStatsCmd(td, d)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

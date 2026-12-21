@@ -66,14 +66,15 @@ func (t *TreeNode) String() string {
 }
 
 func (t *TreeNode) print(parent treeprinter.Node) {
-	name := t.Name
+	var name strings.Builder
+	name.WriteString(t.Name)
 	for i := range t.Ops {
-		name += fmt.Sprintf("  ← %s", t.Ops[i])
+		name.WriteString("  ← " + t.Ops[i])
 	}
-	n := parent.Child(name)
+	n := parent.Child(name.String())
 	for _, p := range t.Properties {
 		if p[1] == "" {
-			n.AddLine(fmt.Sprintf("   %s", p[0]))
+			n.AddLine("   " + p[0])
 		} else {
 			n.AddLine(fmt.Sprintf("   %s: %s", p[0], p[1]))
 		}

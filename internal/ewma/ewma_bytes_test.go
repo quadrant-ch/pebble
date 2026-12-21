@@ -5,8 +5,8 @@
 package ewma
 
 import (
-	"fmt"
 	"math"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -49,7 +49,7 @@ func TestBytes(t *testing.T) {
 // TestBytesHalfLife verifies that the alpha and decay calculations are accurate.
 func TestBytesHalfLife(t *testing.T) {
 	for _, n := range []int64{1, 2, 3, 10, 100, 1000, 10_000, 1 << 20, 128 << 20, 1 << 30} {
-		t.Run(fmt.Sprint(n), func(t *testing.T) {
+		t.Run(strconv.FormatInt(n, 10), func(t *testing.T) {
 			var b Bytes
 			b.Init(n)
 			const eps = 1e-8

@@ -6,7 +6,6 @@ package pebble
 
 import (
 	"context"
-	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -179,7 +178,7 @@ func TestCleaner(t *testing.T) {
 				return err.Error()
 			}
 			sort.Strings(paths)
-			return fmt.Sprintf("%s\n", strings.Join(paths, "\n"))
+			return strings.Join(paths, "\n") + "\n"
 
 		case "open":
 			if len(td.CmdArgs) < 1 || len(td.CmdArgs) > 3 {
@@ -227,7 +226,7 @@ func TestCleaner(t *testing.T) {
 			return memLog.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

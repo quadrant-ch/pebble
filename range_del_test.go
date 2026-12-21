@@ -99,7 +99,7 @@ func TestRangeDel(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

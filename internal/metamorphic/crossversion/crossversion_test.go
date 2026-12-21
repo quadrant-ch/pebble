@@ -148,7 +148,7 @@ func runCrossVersion(
 		versionSeeds[i] = prng.Uint64()
 	}
 
-	rootDir := filepath.Join(tempDir, fmt.Sprint(seed))
+	rootDir := filepath.Join(tempDir, strconv.FormatInt(seed, 10))
 	if err := os.MkdirAll(rootDir, os.ModePerm); err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func runCrossVersion(
 		}
 		if h, diff := metamorphic.CompareHistories(t, histories); h > 0 {
 			var dirs dirsToSave
-			dirs.add(rootDir, fmt.Sprint(seed))
+			dirs.add(rootDir, strconv.FormatInt(seed, 10))
 			fatalf(t, &fatalOnce, dirs,
 				"Divergence when using different initial states.\n"+
 					"  initial state 1: %s (%s)\n"+
@@ -272,7 +272,7 @@ func runVersion(
 
 	// The outer 'execution-<label>' subtest will block until all of the
 	// individual subtests have completed.
-	t.Run(fmt.Sprintf("execution-%s", vers.Label), func(t *testing.T) {
+	t.Run("execution-"+vers.Label, func(t *testing.T) {
 		if len(initialStates) == 1 && initialStates[0].path == "" {
 			t.Logf("Will run the metamorphic test to generate first set of initial states.")
 		} else {

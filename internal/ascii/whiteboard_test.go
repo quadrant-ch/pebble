@@ -5,7 +5,6 @@
 package ascii
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/crlib/crstrings"
@@ -34,7 +33,7 @@ func TestASCIIBoardDatadriven(t *testing.T) {
 			}
 			return board.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

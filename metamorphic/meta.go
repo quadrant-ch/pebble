@@ -225,7 +225,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0644))
 
 		args := []string{
-			"-keep=" + fmt.Sprint(runOpts.keep),
+			"-keep=" + strconv.FormatBool(runOpts.keep),
 			"-run-dir=" + runDir,
 			"-test.run=" + topLevelTestName + "$",
 			"--op-timeout=" + runOpts.opTimeout.String(),

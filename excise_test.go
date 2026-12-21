@@ -115,7 +115,7 @@ func TestExcise(t *testing.T) {
 				case "tiny-blocks":
 					blockSize = 1
 				default:
-					return fmt.Sprintf("unexpected arg: %s", td.CmdArgs[i].Key)
+					return "unexpected arg: " + td.CmdArgs[i].Key
 				}
 			}
 			reset(blockSize)
@@ -253,20 +253,18 @@ func TestExcise(t *testing.T) {
 					}
 				case "lower":
 					if len(td.CmdArgs[i].Vals) != 1 {
-						return fmt.Sprintf(
-							"%s expects at most 1 value for lower", td.Cmd)
+						return td.Cmd + " expects at most 1 value for lower"
 					}
 					opts.LowerBound = []byte(td.CmdArgs[i].Vals[0])
 				case "upper":
 					if len(td.CmdArgs[i].Vals) != 1 {
-						return fmt.Sprintf(
-							"%s expects at most 1 value for upper", td.Cmd)
+						return td.Cmd + " expects at most 1 value for upper"
 					}
 					opts.UpperBound = []byte(td.CmdArgs[i].Vals[0])
 				case "snapshot":
 					reader = efos[td.CmdArgs[i].Vals[0]]
 				default:
-					return fmt.Sprintf("unexpected argument: %s", td.CmdArgs[i].Key)
+					return "unexpected argument: " + td.CmdArgs[i].Key
 				}
 			}
 			iter, _ := reader.NewIter(opts)
@@ -780,7 +778,7 @@ func TestConcurrentExcise(t *testing.T) {
 			err := <-compactionErrs
 			return err.Error()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

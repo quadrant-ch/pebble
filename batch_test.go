@@ -1056,7 +1056,7 @@ func TestBatchGet(t *testing.T) {
 
 				case "get":
 					if len(td.CmdArgs) != 1 {
-						return fmt.Sprintf("%s expects 1 argument", td.Cmd)
+						return td.Cmd + " expects 1 argument"
 					}
 					v, closer, err := b.Get([]byte(td.CmdArgs[0].String()))
 					if err != nil {
@@ -1066,7 +1066,7 @@ func TestBatchGet(t *testing.T) {
 					return string(v)
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			})
 		})
@@ -1110,18 +1110,16 @@ func TestBatchIter(t *testing.T) {
 							switch arg.Key {
 							case "lower":
 								if len(arg.Vals) != 1 {
-									return fmt.Sprintf(
-										"%s expects at most 1 value for lower", d.Cmd)
+									return d.Cmd + " expects at most 1 value for lower"
 								}
 								options.LowerBound = []byte(arg.Vals[0])
 							case "upper":
 								if len(arg.Vals) != 1 {
-									return fmt.Sprintf(
-										"%s expects at most 1 value for upper", d.Cmd)
+									return d.Cmd + " expects at most 1 value for upper"
 								}
 								options.UpperBound = []byte(arg.Vals[0])
 							default:
-								return fmt.Sprintf("unknown arg: %s", arg.Key)
+								return "unknown arg: " + arg.Key
 							}
 						}
 						iter := b.newInternalIter(&options)
@@ -1129,7 +1127,7 @@ func TestBatchIter(t *testing.T) {
 						return itertest.RunInternalIterCmd(t, d, iter)
 
 					default:
-						return fmt.Sprintf("unknown command: %s", d.Cmd)
+						return "unknown command: " + d.Cmd
 					}
 				})
 			})
@@ -1292,7 +1290,7 @@ func TestBatchRangeOps(t *testing.T) {
 
 		case "scan":
 			if len(td.CmdArgs) > 1 {
-				return fmt.Sprintf("%s expects at most 1 argument", td.Cmd)
+				return td.Cmd + " expects at most 1 argument"
 			}
 			var fragmentIter keyspan.FragmentIterator
 			var internalIter base.InternalIterator
@@ -1332,7 +1330,7 @@ func TestBatchRangeOps(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -1376,7 +1374,7 @@ func TestFlushableBatchIter(t *testing.T) {
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -1560,7 +1558,7 @@ func TestFlushableBatch(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -1606,7 +1604,7 @@ func TestFlushableBatchDeleteRange(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

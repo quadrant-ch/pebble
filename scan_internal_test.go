@@ -197,7 +197,7 @@ func TestScanStatistics(t *testing.T) {
 			for _, level := range showLevels {
 				lvl, err := strconv.Atoi(level)
 				if err != nil || lvl >= numLevels {
-					return fmt.Sprintf("invalid level %s", level)
+					return "invalid level " + level
 				}
 
 				fmt.Fprintf(&b, "Level %d:\n", lvl)
@@ -548,14 +548,14 @@ func TestScanInternal(t *testing.T) {
 					name := arg.Vals[0]
 					snap, ok := snaps[name]
 					if !ok {
-						return fmt.Sprintf("no snapshot found for name %s", name)
+						return "no snapshot found for name " + name
 					}
 					reader = snap
 				case "file-only-snapshot":
 					name := arg.Vals[0]
 					efos, ok := efos[name]
 					if !ok {
-						return fmt.Sprintf("no snapshot found for name %s", name)
+						return "no snapshot found for name " + name
 					}
 					reader = efos
 				case "skip-shared":
@@ -652,7 +652,7 @@ func TestPointCollapsingIter(t *testing.T) {
 			return itertest.RunInternalIterCmd(t, d, pcIter, itertest.Verbose)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

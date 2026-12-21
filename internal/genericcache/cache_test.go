@@ -102,7 +102,7 @@ func TestClockPro(t *testing.T) {
 
 		ref, err := c.FindOrCreate(context.Background(), intKey(key), struct{}{})
 		require.NoError(t, err)
-		require.Equal(t, fmt.Sprint(key), *ref.Value())
+		require.Equal(t, strconv.Itoa(key), *ref.Value())
 		ref.Unref()
 
 		hit := c.shards[0].hits.Load() != oldHits

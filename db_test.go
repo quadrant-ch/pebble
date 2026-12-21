@@ -1684,7 +1684,7 @@ func TestDBConcurrentCommitCompactFlush(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Go(func() {
-			_ = d.Set([]byte(fmt.Sprint(i)), nil, nil)
+			_ = d.Set([]byte(strconv.Itoa(i)), nil, nil)
 			var err error
 			switch i % 3 {
 			case 0:
@@ -1727,7 +1727,7 @@ func TestDBConcurrentCompactClose(t *testing.T) {
 			w := sstable.NewWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{
 				TableFormat: d.TableFormat(),
 			})
-			require.NoError(t, w.Set([]byte(fmt.Sprint(j)), nil))
+			require.NoError(t, w.Set([]byte(strconv.Itoa(j)), nil))
 			require.NoError(t, w.Close())
 			require.NoError(t, d.Ingest(context.Background(), []string{path}))
 		}
@@ -2749,7 +2749,7 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	// writes will not block indefinitely since failover has or will happen, and
 	// wal.Manager.ElevateWriteStallThresholdForFailover() will return true.
 	for i := range 200 {
-		require.NoError(t, d.Set([]byte(fmt.Sprintf("%d", i)), value, nil))
+		require.NoError(t, d.Set([]byte(strconv.Itoa(i)), value, nil))
 	}
 	// Validate that the default write stall threshold was exceeded.
 	require.Greater(
@@ -2807,7 +2807,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 		// After ~8 writes, the default write stall threshold is exceeded.
 		// It is observed by the above goroutine, which removes the stall.
 		for i := range 50 {
-			require.NoError(t, d.Set([]byte(fmt.Sprintf("%d", i)), value, nil))
+			require.NoError(t, d.Set([]byte(strconv.Itoa(i)), value, nil))
 		}
 		done <- struct{}{}
 	}()
@@ -3001,7 +3001,7 @@ func TestDeterminism(t *testing.T) {
 				}
 				return "ok"
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -3162,7 +3162,7 @@ func TestLoadBlockSema(t *testing.T) {
 	}
 
 	for _, n := range []int64{1, 2, 4} {
-		t.Run(fmt.Sprintf("%d", n), func(t *testing.T) {
+		t.Run(strconv.FormatInt(n, 10), func(t *testing.T) {
 			sema.UpdateCapacity(n)
 			fs.maxReadCount.Store(0)
 			var wg sync.WaitGroup

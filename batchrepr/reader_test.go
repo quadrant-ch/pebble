@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -25,7 +26,7 @@ func TestReader(t *testing.T) {
 		switch td.Cmd {
 		case "is-empty":
 			repr := readRepr(t, td.Input)
-			return fmt.Sprint(IsEmpty(repr))
+			return strconv.FormatBool(IsEmpty(repr))
 
 		case "scan":
 			repr := readRepr(t, td.Input)

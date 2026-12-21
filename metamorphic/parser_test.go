@@ -5,7 +5,6 @@
 package metamorphic
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
@@ -28,7 +27,7 @@ func TestParser(t *testing.T) {
 			}
 			return formatOps(kf, ops)
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -36,7 +35,7 @@ func TestParser(t *testing.T) {
 func TestParserRandom(t *testing.T) {
 	cfgs := []string{"default", "multiInstance"}
 	for i := range cfgs {
-		t.Run(fmt.Sprintf("config=%s", cfgs[i]), func(t *testing.T) {
+		t.Run("config="+cfgs[i], func(t *testing.T) {
 			cfg := DefaultOpConfig()
 			if cfgs[i] == "multiInstance" {
 				cfg = multiInstanceConfig()

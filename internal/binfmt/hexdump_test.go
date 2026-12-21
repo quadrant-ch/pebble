@@ -1,7 +1,6 @@
 package binfmt
 
 import (
-	"fmt"
 	"os"
 	"testing"
 
@@ -30,7 +29,7 @@ func TestHexFmt(t *testing.T) {
 			}
 			return HexDump(data, width, d.HasArg("include-offsets"))
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

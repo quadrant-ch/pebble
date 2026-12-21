@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -105,7 +106,7 @@ func TestCommitPipeline(t *testing.T) {
 	for i := range n {
 		wg.Go(func() {
 			var b Batch
-			_ = b.Set([]byte(fmt.Sprint(i)), nil, nil)
+			_ = b.Set([]byte(strconv.Itoa(i)), nil, nil)
 			_ = p.Commit(&b, false, false)
 		})
 	}
@@ -147,7 +148,7 @@ func TestCommitPipelineSync(t *testing.T) {
 			for i := range n {
 				wg.Go(func() {
 					var b Batch
-					require.NoError(t, b.Set([]byte(fmt.Sprint(i)), nil, nil))
+					require.NoError(t, b.Set([]byte(strconv.Itoa(i)), nil, nil))
 					require.NoError(t, p.Commit(&b, true, noSyncWait))
 					if noSyncWait {
 						require.NoError(t, b.SyncWait())

@@ -169,7 +169,7 @@ func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {
 
 			var buf bytes.Buffer
 			for _, f := range fileNums {
-				buf.WriteString(fmt.Sprintf("%s\n", f.String()))
+				buf.WriteString(f.String() + "\n")
 			}
 			return buf.String()
 
@@ -201,7 +201,7 @@ func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {
 				return err.Error()
 			}
 			sort.Strings(paths)
-			return fmt.Sprintf("%s\n", strings.Join(paths, "\n"))
+			return strings.Join(paths, "\n") + "\n"
 
 		case "open":
 			if len(td.CmdArgs) < 1 {
@@ -253,7 +253,7 @@ func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {
 			return memLog.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

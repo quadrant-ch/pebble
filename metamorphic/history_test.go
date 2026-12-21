@@ -6,7 +6,6 @@ package metamorphic
 
 import (
 	"bytes"
-	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -53,7 +52,7 @@ func TestReorderHistory(t *testing.T) {
 			lines = reorderHistory(lines)
 			return strings.Join(lines, "")
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

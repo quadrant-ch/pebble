@@ -210,7 +210,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 		case "set-options":
 			opts := iter.opts
 			if _, err := parseIterOptions(&opts, &iter.opts, parts[1:]); err != nil {
-				return fmt.Sprintf("set-options: %s", err.Error())
+				return "set-options: " + err.Error()
 			}
 			iter.SetOptions(&opts)
 			valid = iter.Valid()
@@ -227,7 +227,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 			if len(parts) > 1 {
 				var iterOpts IterOptions
 				if foundAny, err := parseIterOptions(&iterOpts, &iter.opts, parts[1:]); err != nil {
-					return fmt.Sprintf("clone: %s", err.Error())
+					return "clone: " + err.Error()
 				} else if foundAny {
 					opts.IterOptions = &iterOpts
 				}
@@ -236,7 +236,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 						var err error
 						opts.RefreshBatchView, err = strconv.ParseBool(arg[1])
 						if err != nil {
-							return fmt.Sprintf("clone: refresh-batch: %s", err.Error())
+							return "clone: refresh-batch: " + err.Error()
 						}
 					}
 				}
@@ -260,7 +260,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 			}
 			continue
 		default:
-			return fmt.Sprintf("unknown op: %s", parts[0])
+			return "unknown op: " + parts[0]
 		}
 
 		valid = valid || validityState == IterValid
@@ -1140,11 +1140,13 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 					// If the value looks like a blob reference, read until the closing brace.
 					if valueStr == "blob" && p.Peek() == "{" {
 						tok := p.Next()
-						valueStr += " " + tok
+						var sb strings.Builder
+						sb.WriteString(valueStr + " " + tok)
 						for !p.Done() && tok != "}" {
 							tok = p.Next()
-							valueStr += " " + tok
+							sb.WriteString(" " + tok)
 						}
+						valueStr = sb.String()
 					}
 
 					value = []byte(valueStr)

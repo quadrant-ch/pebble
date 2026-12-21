@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -105,7 +106,7 @@ func ensureYCSBFixture(
 	}
 	cfg := DefaultYCSBConfig()
 	cfg.InitialKeys = initialKeys
-	cfg.Values = randvar.NewBytesFlag(fmt.Sprintf("%d", valueSize))
+	cfg.Values = randvar.NewBytesFlag(strconv.Itoa(valueSize))
 
 	weights, err := ycsbParseWorkload(cfg.Workload)
 	if err != nil {
@@ -150,7 +151,7 @@ func runYCSBWorkload(b *testing.B, fixtureDir, workload string, valueSize, initi
 	cfg.PrepopulatedKeys = initialKeys
 	// Cap operations at b.N. The workers exit when y.numOps >= cfg.NumOps.
 	cfg.NumOps = uint64(b.N)
-	cfg.Values = randvar.NewBytesFlag(fmt.Sprintf("%d", valueSize))
+	cfg.Values = randvar.NewBytesFlag(strconv.Itoa(valueSize))
 
 	// Open the fixture with compactions disabled and checkpoint it. The
 	// checkpoint hard-links sstables so this is effectively free in time and

@@ -181,7 +181,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 					case "write-unfragmented":
 						writeUnfragmented = true
 					default:
-						return fmt.Sprintf("unknown arg: %s", arg.Key)
+						return "unknown arg: " + arg.Key
 					}
 				}
 				keySchema := colblk.DefaultKeySchema(testkeys.Comparer, 16)
@@ -274,7 +274,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 					}
 					merge = failMerger.Merge
 				default:
-					return fmt.Sprintf("unknown arg: %s", arg.Key)
+					return "unknown arg: " + arg.Key
 				}
 			}
 
@@ -299,7 +299,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 			}
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

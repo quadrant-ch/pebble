@@ -774,7 +774,7 @@ func testFileCacheFrequentlyUsedInternal(t *testing.T, rangeIter bool) {
 func TestFileCacheFrequentlyUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i, iterType := range []string{"point", "range"} {
-		t.Run(fmt.Sprintf("iter=%s", iterType), func(t *testing.T) {
+		t.Run("iter="+iterType, func(t *testing.T) {
 			testFileCacheFrequentlyUsedInternal(t, i == 1)
 		})
 	}
@@ -915,7 +915,7 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 func TestFileCacheEvictions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i, iterType := range []string{"point", "range"} {
-		t.Run(fmt.Sprintf("iter=%s", iterType), func(t *testing.T) {
+		t.Run("iter="+iterType, func(t *testing.T) {
 			testFileCacheEvictionsInternal(t, i == 1)
 		})
 	}

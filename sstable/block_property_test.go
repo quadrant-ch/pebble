@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"math"
@@ -204,7 +205,7 @@ func stringToInterval(str []byte) BlockInterval {
 
 func addTestPointKeys(t *testing.T, bic BlockPropertyCollector, suffixes ...int) {
 	for _, suffix := range suffixes {
-		k := base.MakeInternalKey([]byte(fmt.Sprint(suffix)), 0, InternalKeyKindSet)
+		k := base.MakeInternalKey([]byte(strconv.Itoa(suffix)), 0, InternalKeyKindSet)
 		require.NoError(t, bic.AddPointKey(k, nil))
 	}
 }
@@ -216,7 +217,7 @@ func addTestRangeKeys(t *testing.T, bic BlockPropertyCollector, suffixes ...int)
 	for _, suffix := range suffixes {
 		s.Keys = append(s.Keys, keyspan.Key{
 			Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeKeySet),
-			Suffix:  []byte(fmt.Sprint(suffix)),
+			Suffix:  []byte(strconv.Itoa(suffix)),
 			Value:   []byte("foo"),
 		})
 	}
@@ -883,7 +884,7 @@ func TestBlockProperties(t *testing.T) {
 				case "range-filter":
 					ranges = append(ranges, filter)
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			}
 
@@ -1003,7 +1004,7 @@ func TestBlockProperties(t *testing.T) {
 			return runIterCmd(td, iter, false)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -1114,7 +1115,7 @@ type boundLimitedWrapper struct {
 func (bl *boundLimitedWrapper) Name() string { return bl.inner.Name() }
 
 func (bl *boundLimitedWrapper) Intersects(prop []byte) (bool, error) {
-	propString := fmt.Sprintf("%x", prop)
+	propString := hex.EncodeToString(prop)
 	i, err := DecodeBlockInterval(prop)
 	if err == nil {
 		// If it decodes as an interval, pretty print it as an interval.
@@ -1129,7 +1130,7 @@ func (bl *boundLimitedWrapper) Intersects(prop []byte) (bool, error) {
 }
 
 func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
-	propString := fmt.Sprintf("%x", prop)
+	propString := hex.EncodeToString(prop)
 	i, err := DecodeBlockInterval(prop)
 	if err == nil {
 		// If it decodes as an interval, pretty print it as an interval.
@@ -1251,7 +1252,7 @@ func runBlockPropertiesBuildCmd(td *datadriven.TestData) (r *Reader, out string)
 				case "nil-points-and-ranges":
 					mapper = nil
 				default:
-					return r, fmt.Sprintf("unknown collector: %s", c)
+					return r, "unknown collector: " + c
 				}
 				name := c
 				opts.BlockPropertyCollectors = append(

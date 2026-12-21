@@ -6,7 +6,6 @@ package sstable
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
@@ -41,7 +40,7 @@ func TestReaderLazyLoading(t *testing.T) {
 		case "iter-lazy":
 			return runIterLazyCmd(t, td, r)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

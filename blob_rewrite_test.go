@@ -263,7 +263,7 @@ func TestBlobRewriteRandomized(t *testing.T) {
 		for i := range numKVs {
 			var key, value []byte
 			key, alloc = alloc.Copy([]byte(fmt.Sprintf("%06d", i)))
-			value, alloc = alloc.Copy(append([]byte(fmt.Sprintf("%d", i)),
+			value, alloc = alloc.Copy(append([]byte(strconv.Itoa(i)),
 				bytes.Repeat([]byte{'v'}, rng.IntN(100))...))
 			keys[i] = key
 			values[i] = value

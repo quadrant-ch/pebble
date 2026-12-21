@@ -5,6 +5,7 @@
 package batchrepr
 
 import (
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"testing"
@@ -51,7 +52,7 @@ func TestWriter(t *testing.T) {
 
 func prettyBinaryRepr(repr []byte) string {
 	if len(repr) < HeaderLen {
-		return fmt.Sprintf("%x", repr)
+		return hex.EncodeToString(repr)
 	}
 
 	f := binfmt.New(repr).LineWidth(40)

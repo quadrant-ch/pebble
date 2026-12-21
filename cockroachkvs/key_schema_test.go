@@ -33,7 +33,7 @@ import (
 func TestKeySchema(t *testing.T) {
 	for _, file := range []string{"suffix_types", "block_encoding", "seek"} {
 		t.Run(file, func(t *testing.T) {
-			runDataDrivenTest(t, fmt.Sprintf("testdata/%s", file))
+			runDataDrivenTest(t, "testdata/"+file)
 		})
 	}
 }
@@ -117,7 +117,7 @@ func runDataDrivenTest(t *testing.T, path string) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

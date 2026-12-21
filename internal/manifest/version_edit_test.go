@@ -719,7 +719,7 @@ func TestVersionEditApply(t *testing.T) {
 				return newv.DebugString()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }

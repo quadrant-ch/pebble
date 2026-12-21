@@ -5,7 +5,6 @@
 package keyspan
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/crlib/crstrings"
@@ -30,7 +29,7 @@ func TestIter(t *testing.T) {
 			defer iter.Close()
 			return RunFragmentIteratorCmd(iter, d.Input, nil)
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"iter"
 	"math"
 	"slices"
+	"strconv"
 	"time"
 	"unsafe"
 
@@ -817,7 +818,7 @@ var (
 		table.Div(),
 		table.String("cancelled", 10, table.AlignRight, func(i compactionMetricsInfo) string { return i.cancelled }),
 		table.Div(),
-		table.String("failed", 8, table.AlignRight, func(i compactionMetricsInfo) string { return fmt.Sprint(i.failed) }),
+		table.String("failed", 8, table.AlignRight, func(i compactionMetricsInfo) string { return strconv.FormatInt(i.failed, 10) }),
 		table.Div(),
 		table.String("problem spans", 16, table.AlignRight, func(i compactionMetricsInfo) string { return i.problemSpans }),
 		table.Div(),
@@ -1116,7 +1117,7 @@ func (m *Metrics) String() string {
 		case !m.Table.InitialStatsCollectionComplete:
 			return "loading"
 		case m.Table.PendingStatsCollectionCount > 0:
-			return fmt.Sprintf("%s pending", humanizeCount(m.Table.PendingStatsCollectionCount))
+			return humanizeCount(m.Table.PendingStatsCollectionCount) + " pending"
 		default:
 			return "all loaded"
 		}

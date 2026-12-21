@@ -54,7 +54,7 @@ func runReplayTest(t *testing.T, path string) {
 			return buf.String()
 		case "corpus":
 			for _, arg := range td.CmdArgs {
-				t.Run(fmt.Sprintf("corpus/%s", arg.String()), func(t *testing.T) {
+				t.Run("corpus/"+arg.String(), func(t *testing.T) {
 					collectCorpus(t, fs, arg.String())
 				})
 			}
@@ -79,7 +79,7 @@ func runReplayTest(t *testing.T, path string) {
 			// a run directory suffixed with the line number: eg, 'run-235'.
 			lineOffset := strings.LastIndexByte(td.Pos, ':')
 			require.Positive(t, lineOffset)
-			runDir := fmt.Sprintf("run-%s", td.Pos[lineOffset+1:])
+			runDir := "run-" + td.Pos[lineOffset+1:]
 			if err := fs.MkdirAll(runDir, os.ModePerm); err != nil {
 				return err.Error()
 			}

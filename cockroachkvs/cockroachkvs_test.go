@@ -6,6 +6,7 @@ package cockroachkvs
 
 import (
 	"bytes"
+	"encoding/hex"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -230,9 +231,9 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 			for i := range row {
 				require.NoError(t, tbl.Append([]string{
 					asciiOrHex(roachKeys.At(i)),
-					fmt.Sprintf("%d", mvccWallTimes.At(i)),
-					fmt.Sprintf("%d", mvccLogicalTimes.At(i)),
-					fmt.Sprintf("%x", untypedVersions.At(i)),
+					strconv.FormatUint(mvccWallTimes.At(i), 10),
+					strconv.FormatUint(mvccLogicalTimes.At(i), 10),
+					hex.EncodeToString(untypedVersions.At(i)),
 				}))
 			}
 			require.NoError(t, tbl.Render())
@@ -705,7 +706,7 @@ func parseInternalKey(keyStr string) base.InternalKey {
 	userKeyStr, trailerStr := splitStringAt(keyStr, " #")
 	return base.InternalKey{
 		UserKey: parseUserKey(userKeyStr),
-		Trailer: base.ParseInternalKey(fmt.Sprintf("foo#%s", trailerStr)).Trailer,
+		Trailer: base.ParseInternalKey("foo#" + trailerStr).Trailer,
 	}
 }
 

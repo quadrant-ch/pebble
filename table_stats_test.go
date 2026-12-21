@@ -198,7 +198,7 @@ func TestTableStats(t *testing.T) {
 			return runSSTablePropertiesCmd(t, td, d)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -281,7 +281,7 @@ func TestTableRangeDeletionIter(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", cmd)
+			return "unknown command: " + cmd
 		}
 	})
 }

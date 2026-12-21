@@ -365,7 +365,7 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 		if s.filter == nil {
 			fmt.Fprintf(stdout, "%s\n", path)
 		} else {
-			prefix = fmt.Sprintf("%s: ", path)
+			prefix = path + ": "
 		}
 
 		blobContext := sstable.DebugHandlesBlobContext

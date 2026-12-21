@@ -737,7 +737,7 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 						case "pebble_version":
 							version = value
 						case "rocksdb_version":
-							version = fmt.Sprintf("rocksdb v%s", value)
+							version = "rocksdb v" + value
 						}
 					}
 					return nil

@@ -5,7 +5,6 @@
 package table
 
 import (
-	"fmt"
 	"strconv"
 	"testing"
 
@@ -56,7 +55,7 @@ func TestTable(t *testing.T) {
 		case "cats-tuple-index":
 			def = Define[Cat](
 				StringWithTupleIndex("idx", 3, AlignLeft, func(tupleIndex int, r Cat) string {
-					return fmt.Sprintf("%d", tupleIndex)
+					return strconv.Itoa(tupleIndex)
 				}),
 				Div(),
 				String("name", 7, align, func(c Cat) string { return c.Name }),
@@ -81,7 +80,7 @@ func TestTable(t *testing.T) {
 			)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 		wb.Reset(1)
 		if td.HasArg("odd") {

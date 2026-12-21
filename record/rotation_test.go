@@ -32,7 +32,7 @@ func TestRotation(t *testing.T) {
 
 		case "should-rotate":
 			nextSnapshotSize := oneIntArg()
-			return fmt.Sprint(rh.ShouldRotate(nextSnapshotSize))
+			return strconv.FormatBool(rh.ShouldRotate(nextSnapshotSize))
 
 		case "rotate":
 			snapshotSize := oneIntArg()

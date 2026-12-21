@@ -68,7 +68,7 @@ func TestKeyspanBlock(t *testing.T) {
 			iter.init(base.DefaultComparer.Compare, &kr, transforms)
 			return keyspan.RunFragmentIteratorCmd(&iter, td.Input, nil)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

@@ -124,7 +124,7 @@ func TestMarker(t *testing.T) {
 			td.ScanArgs(t, "marker", &marker)
 			m := markers[memFS.PathJoin(dir, marker)]
 			require.NotNil(t, m)
-			return fmt.Sprintf("%d", m.NextIter())
+			return strconv.FormatUint(m.NextIter(), 10)
 
 		case "read":
 			var dir, marker string

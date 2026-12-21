@@ -67,13 +67,13 @@ func (c *ReplayConfig) args() (args []string) {
 		args = append(args, "--run-dir", c.RunDir)
 	}
 	if c.Count != 0 {
-		args = append(args, "--count", fmt.Sprint(c.Count))
+		args = append(args, "--count", strconv.Itoa(c.Count))
 	}
 	if c.MaxWritesMB != 0 {
-		args = append(args, "--max-writes", fmt.Sprint(c.MaxWritesMB))
+		args = append(args, "--max-writes", strconv.FormatUint(c.MaxWritesMB, 10))
 	}
 	if c.MaxCacheSize != 0 {
-		args = append(args, "--max-cache-size", fmt.Sprint(c.MaxCacheSize))
+		args = append(args, "--max-cache-size", strconv.FormatInt(c.MaxCacheSize, 10))
 	}
 	if c.StreamLogs {
 		args = append(args, "--stream-logs")

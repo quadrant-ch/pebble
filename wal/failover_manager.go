@@ -7,6 +7,7 @@ package wal
 import (
 	"cmp"
 	crand "crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	mathrand "math/rand/v2"
@@ -82,7 +83,7 @@ func generateStableIdentifier() (string, error) {
 
 	var id [16]byte
 	crand.Read(id[:])
-	return fmt.Sprintf("%x", id), nil
+	return hex.EncodeToString(id[:]), nil
 }
 
 // readSecondaryIdentifier reads the identifier from the secondary directory.

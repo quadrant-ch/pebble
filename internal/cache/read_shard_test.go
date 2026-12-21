@@ -158,7 +158,7 @@ func TestReadShard(t *testing.T) {
 					r := newTestReader(ctx, handleID(id), base.DiskFileNum(fileNum), uint64(offset), &mu)
 					val := r.getAsync(c)
 					if val != nil {
-						return fmt.Sprintf("val: %s", *val)
+						return "val: " + *val
 					}
 					readers[name] = r
 					synctest.Wait()
@@ -226,7 +226,7 @@ func TestReadShard(t *testing.T) {
 					}()
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			})
 	})

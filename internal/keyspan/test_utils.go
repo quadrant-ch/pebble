@@ -479,7 +479,7 @@ func RunFragmentIteratorCmd(iter FragmentIterator, input string, extraInfo func(
 		case "prev":
 			span, err = iter.Prev()
 		default:
-			return fmt.Sprintf("unknown op: %s", parts[0])
+			return "unknown op: " + parts[0]
 		}
 		switch {
 		case err != nil:

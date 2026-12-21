@@ -430,7 +430,7 @@ func TestMetrics(t *testing.T) {
 				}
 				delete(iters, name)
 			} else {
-				return fmt.Sprintf("%s: not found", name)
+				return name + ": not found"
 			}
 
 			// The deletion of obsolete files happens asynchronously when an iterator
@@ -574,7 +574,7 @@ func TestMetrics(t *testing.T) {
 			return ""
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
+	"strconv"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestUnsafeUints(t *testing.T) {
 	for _, r := range interestingIntRanges {
 		t.Run(r.ExpectedEncoding.String(), func(t *testing.T) {
 			for _, rows := range []int{1, 10, 100, 10000} {
-				t.Run(fmt.Sprint(rows), func(t *testing.T) {
+				t.Run(strconv.Itoa(rows), func(t *testing.T) {
 					vals := make([]uint64, rows)
 					for i := range vals {
 						vals[i] = r.Rand(rng)

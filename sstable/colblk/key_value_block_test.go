@@ -46,7 +46,7 @@ func TestMetaIndexBlock(t *testing.T) {
 			fmt.Fprint(&buf, decoder.DebugString())
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -72,7 +72,7 @@ func TestPropertiesBlock(t *testing.T) {
 			fmt.Fprint(&buf, decoder.DebugString())
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
