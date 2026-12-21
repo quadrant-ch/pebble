@@ -300,7 +300,6 @@ func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc fun
 			f, err := os.Create(path)
 			if err != nil {
 				log.Fatalf("unable to create cpu profile: %s", err)
-				return
 			}
 			if err := startFunc(f); err != nil {
 				log.Fatalf("unable to start cpu profile: %v", err)
