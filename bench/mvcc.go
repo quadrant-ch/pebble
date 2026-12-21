@@ -15,7 +15,7 @@ import (
 // MVCC routines adapted from CockroachDB sources. Used to perform
 // apples-to-apples benchmarking for CockroachDB's usage of RocksDB.
 
-func mvccForwardScan(d DB, start, end, ts []byte) (int, int64) {
+func mvccForwardScan(d DB, start, end, ts []byte) (numKeys int, numBytes int64) {
 	it := d.NewIter(&pebble.IterOptions{
 		LowerBound: cockroachkvs.EncodeMVCCKey(nil, start, 0, 0),
 		UpperBound: cockroachkvs.EncodeMVCCKey(nil, end, 0, 0),
@@ -39,7 +39,7 @@ func mvccForwardScan(d DB, start, end, ts []byte) (int, int64) {
 	return count, nbytes
 }
 
-func mvccReverseScan(d DB, start, end, ts []byte) (int, int64) {
+func mvccReverseScan(d DB, start, end, ts []byte) (numKeys int, numBytes int64) {
 	it := d.NewIter(&pebble.IterOptions{
 		LowerBound: cockroachkvs.EncodeMVCCKey(nil, start, 0, 0),
 		UpperBound: cockroachkvs.EncodeMVCCKey(nil, end, 0, 0),

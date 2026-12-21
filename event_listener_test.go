@@ -408,7 +408,7 @@ func (l *mockLogger) Fatalf(format string, args ...any) {
 	}
 }
 
-func newCountingMockLogger(t *testing.T) (*mockLogger, *int, *int) {
+func newCountingMockLogger(t *testing.T) (logger *mockLogger, infoCalls, errorCalls *int) {
 	var infoCount, errorCount int
 	return &mockLogger{
 		infoFunc: func(_ string, _ ...any) {

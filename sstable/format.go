@@ -332,7 +332,7 @@ func (f TableFormat) newIndexIter() blockiter.Index {
 }
 
 // AsTuple returns the TableFormat's (Magic String, Version) tuple.
-func (f TableFormat) AsTuple() (string, uint32) {
+func (f TableFormat) AsTuple() (magic string, version uint32) {
 	switch f {
 	case TableFormatLevelDB:
 		return levelDBMagic, 0

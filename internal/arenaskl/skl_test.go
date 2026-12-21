@@ -806,7 +806,7 @@ func randomKey(rng *rand.Rand, b []byte) base.InternalKey {
 // with n keys and a slice of 2n+1 sorted keys, alternating between keys not in
 // the skiplist and keys in the skiplist. The even-indexed keys can be used as
 // seek keys to test searches that do not find exact key matches.
-func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
+func randomTestkeysSkiplist(rng *rand.Rand, size int) (list *Skiplist, sortedKeys [][]byte) {
 	ks := testkeys.Alpha(5)
 	keys := make([][]byte, 2*size+1)
 	for i := range keys {

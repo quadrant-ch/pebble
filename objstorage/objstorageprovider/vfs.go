@@ -74,7 +74,7 @@ func (ls *localLockedState) objChanged(meta objstorage.ObjectMetadata) {
 
 func (p *provider) localPath(
 	fileType base.FileType, fileNum base.DiskFileNum, tier base.StorageTier,
-) (vfs.FS, string) {
+) (fs vfs.FS, path string) {
 	fs, dir := p.localTierFS(tier)
 	return fs, base.MakeFilepath(fs, dir, fileType, fileNum)
 }
@@ -88,7 +88,7 @@ func (p *provider) localFS(tier base.StorageTier) vfs.FS {
 
 // localTierFS returns the filesystem and directory backing the given tier. It
 // falls back to the hot tier when no cold tier filesystem is configured.
-func (p *provider) localTierFS(tier base.StorageTier) (vfs.FS, string) {
+func (p *provider) localTierFS(tier base.StorageTier) (fs vfs.FS, dir string) {
 	if coldFS := p.st.Local.ColdTier.FS; tier == base.ColdTier && coldFS != nil {
 		return coldFS, p.st.Local.ColdTier.FSDirName
 	}

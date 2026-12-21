@@ -72,7 +72,7 @@ func (c *Compressor) Close() {
 // Compress a block, appending the compressed data to dst[:0].
 //
 // In addition to the buffer, returns the algorithm that was used.
-func (c *Compressor) Compress(dst, src []byte, kind Kind) (CompressionIndicator, []byte) {
+func (c *Compressor) Compress(dst, src []byte, kind Kind) (indicator CompressionIndicator, compressed []byte) {
 	c.inputBytes[kind] += uint64(len(src))
 
 	compressor := *c.compressors.ForKind(kind)

@@ -259,7 +259,7 @@ func (g *generator) add(op op) {
 }
 
 // prefixKeyRange generates a [start, end) pair consisting of two prefix keys.
-func (g *generator) prefixKeyRange() ([]byte, []byte) {
+func (g *generator) prefixKeyRange() (start, end []byte) {
 	keys := uniqueKeys(g.keyManager.kf.Comparer.Compare, 2, func() []byte {
 		return g.keyGenerator.RandPrefix(0.01)
 	})

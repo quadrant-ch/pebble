@@ -112,7 +112,7 @@ func (h InlineHandle) Encode(b []byte) int {
 
 // DecodeInlineHandlePreface decodes the blob reference index and value length
 // from the beginning of a variable-width encoded InlineHandle.
-func DecodeInlineHandlePreface(src []byte) (InlineHandlePreface, []byte) {
+func DecodeInlineHandlePreface(src []byte) (preface InlineHandlePreface, rest []byte) {
 	ptr := unsafe.Pointer(&src[0])
 	var refIdx uint32
 	if a := *((*uint8)(ptr)); a < 128 {

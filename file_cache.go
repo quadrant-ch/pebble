@@ -306,7 +306,7 @@ func (h *fileCacheHandle) SSTStatsCollector() *block.CategoryStatsCollector {
 // Metrics returns metrics for the file cache. Note that the CacheMetrics track
 // the global cache which is shared between multiple handles (stores). The
 // FilterMetrics are per-handle.
-func (h *fileCacheHandle) Metrics() (FileCacheMetrics, FilterMetrics) {
+func (h *fileCacheHandle) Metrics() (cacheMetrics FileCacheMetrics, filterMetrics FilterMetrics) {
 	m := h.fileCache.c.Metrics()
 
 	// The generic cache maintains a count of entries, but it doesn't know which

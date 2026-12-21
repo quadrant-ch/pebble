@@ -45,7 +45,7 @@ func (a A) reserve(n int) A {
 }
 
 // Alloc allocates a new chunk of memory with the specified length.
-func (a A) Alloc(n int) (A, []byte) {
+func (a A) Alloc(n int) (newAlloc A, buf []byte) {
 	if cap(a)-len(a) < n {
 		a = a.reserve(n)
 	}
@@ -56,7 +56,7 @@ func (a A) Alloc(n int) (A, []byte) {
 }
 
 // Copy allocates a new chunk of memory, initializing it from src.
-func (a A) Copy(src []byte) (A, []byte) {
+func (a A) Copy(src []byte) (newAlloc A, copied []byte) {
 	var alloc []byte
 	a, alloc = a.Alloc(len(src))
 	copy(alloc, src)

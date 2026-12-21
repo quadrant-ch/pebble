@@ -21,7 +21,7 @@ import (
 )
 
 // setupTwoLevelBenchmarkData creates test data designed for two-level indexes.
-func setupTwoLevelBenchmarkData(b *testing.B, blockSize int) (*Reader, [][]byte) {
+func setupTwoLevelBenchmarkData(b *testing.B, blockSize int) (reader *Reader, userKeys [][]byte) {
 	b.Helper()
 
 	// Generate a large dataset to ensure two-level index creation
@@ -164,7 +164,7 @@ func BenchmarkTwoLevelIteratorSeekGE(b *testing.B) {
 }
 
 // setupBloomFilterData creates test data with bloom filter.
-func setupBloomFilterData(b *testing.B) (*Reader, []string) {
+func setupBloomFilterData(b *testing.B) (reader *Reader, userKeys []string) {
 	b.Helper()
 
 	mem := vfs.NewMem()
@@ -202,7 +202,7 @@ func setupBloomFilterData(b *testing.B) (*Reader, []string) {
 	readable, err := objstorage.NewSimpleReadable(f)
 	require.NoError(b, err)
 
-	reader, err := NewReader(context.Background(), readable, ReaderOptions{
+	reader, err = NewReader(context.Background(), readable, ReaderOptions{
 		Comparer: testkeys.Comparer,
 	})
 	require.NoError(b, err)

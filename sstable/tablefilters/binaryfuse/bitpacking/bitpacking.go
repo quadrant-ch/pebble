@@ -303,7 +303,7 @@ func Decode(data []byte, i uint, bpv int) uint16 {
 // it was encoded with the given bpv.
 //
 // Supports bpv = 4, 8, 10, 12, 16. Panics if bpv is not one of these values.
-func Decode3(data []byte, i1, i2, i3 uint, bpv int) (uint16, uint16, uint16) {
+func Decode3(data []byte, i1, i2, i3 uint, bpv int) (v1, v2, v3 uint16) {
 	maxIdx := max(max(i1, i2), i3)
 	switch bpv {
 	case 8:

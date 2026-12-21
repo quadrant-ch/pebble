@@ -171,7 +171,7 @@ func (d *DB) resolveEdgeSizes(ssts []midKeySST, kr KeyRange, epsilon uint64) (ui
 // granularity via mergeWalkStraddlers.
 func (d *DB) findMidKey(
 	ctx context.Context, ssts []midKeySST, kr KeyRange, target, epsilon uint64,
-) ([]byte, uint64, error) {
+) (midKey []byte, accumulated uint64, err error) {
 	slices.SortFunc(ssts, func(a, b midKeySST) int {
 		return d.cmp(a.upperBound, b.upperBound)
 	})
@@ -212,7 +212,7 @@ func (d *DB) findMidKey(
 // accumulating sizes until the deficit is reached.
 func (d *DB) mergeWalkStraddlers(
 	ctx context.Context, ssts []midKeySST, kr KeyRange, deficit, epsilon uint64,
-) ([]byte, uint64, error) {
+) (midKey []byte, accumulated uint64, err error) {
 	type straddler struct {
 		entries []sstable.BlockEntry
 		pos     int

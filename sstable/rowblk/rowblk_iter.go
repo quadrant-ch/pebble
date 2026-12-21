@@ -2040,7 +2040,7 @@ func (i *RawIter) All() iter.Seq2[[]byte, []byte] {
 	}
 }
 
-func decodeVarint(ptr unsafe.Pointer) (uint32, unsafe.Pointer) {
+func decodeVarint(ptr unsafe.Pointer) (value uint32, rest unsafe.Pointer) {
 	b0 := *((*uint8)(ptr))
 	if b0 < 128 {
 		return uint32(b0),

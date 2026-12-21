@@ -505,7 +505,7 @@ func abbreviateLargeKey(k []byte) []byte {
 	return buf.Bytes()
 }
 
-func splitAt(s, chars string) (string, string) {
+func splitAt(s, chars string) (before, after string) {
 	i := strings.IndexAny(s, chars)
 	if i == -1 {
 		return s, ""

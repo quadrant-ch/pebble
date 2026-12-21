@@ -171,7 +171,7 @@ func buildForIngest(
 // and metadata.
 func buildForIngestWithBlobs(
 	t *Test, dbID objID, b *pebble.Batch, sstIndex int, path string, f vfs.File, db *pebble.DB,
-) (string, []string, *sstable.WriterMetadata, error) {
+) (sstPath string, blobFilePaths []string, writerMeta *sstable.WriterMetadata, err error) {
 	var blobPaths []string
 	blobFileCount := 0
 

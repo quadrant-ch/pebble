@@ -752,7 +752,7 @@ func createTestSST(
 	keys []string,
 	filterPolicy base.TableFilterPolicy,
 	filterDecoder base.TableFilterDecoder,
-) (*Reader, func()) {
+) (reader *Reader, cleanup func()) {
 	return createTestSSTWithOptions(t, keys, filterPolicy, filterDecoder, false)
 }
 
@@ -763,7 +763,7 @@ func createTestSSTWithOptions(
 	filterPolicy base.TableFilterPolicy,
 	filterDecoder base.TableFilterDecoder,
 	forceTwoLevel bool,
-) (*Reader, func()) {
+) (reader *Reader, cleanup func()) {
 	mem := vfs.NewMem()
 
 	f, err := mem.Create("test.sst", vfs.WriteCategoryUnspecified)
@@ -796,7 +796,7 @@ func createTestSSTWithOptions(
 		readerOpts.FilterDecoders = []base.TableFilterDecoder{filterDecoder}
 	}
 
-	reader, err := newReader(f, readerOpts)
+	reader, err = newReader(f, readerOpts)
 	require.NoError(t, err)
 
 	return reader, func() {

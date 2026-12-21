@@ -88,7 +88,7 @@ func (v *InternalValue) Value(buf []byte) (val []byte, callerOwned bool, err err
 // returned InternalValue -- this is needed to avoid an allocation.
 //
 // See LazyValue.Clone for more details.
-func (v *InternalValue) Clone(buf []byte, fetcher *LazyFetcher) (InternalValue, []byte) {
+func (v *InternalValue) Clone(buf []byte, fetcher *LazyFetcher) (cloned InternalValue, newBuf []byte) {
 	lv, buf := v.lazyValue.Clone(buf, fetcher)
 	return InternalValue{lazyValue: lv}, buf
 }

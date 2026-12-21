@@ -204,7 +204,7 @@ func EncodeHandle(dst []byte, v Handle) int {
 
 // DecodeLenFromHandle decodes the value length from the beginning of a
 // variaible-width encoded Handle.
-func DecodeLenFromHandle(src []byte) (uint32, []byte) {
+func DecodeLenFromHandle(src []byte) (valueLen uint32, rest []byte) {
 	ptr := unsafe.Pointer(&src[0])
 	var v uint32
 	if a := *((*uint8)(ptr)); a < 128 {

@@ -467,7 +467,7 @@ func reduceUints[N constraints.Integer](minimum uint64, values []uint64, dst []N
 
 // computeMinMax computes the minimum and the maximum of the provided slice of
 // unsigned integers.
-func computeMinMax[I constraints.Unsigned](values []I) (I, I) {
+func computeMinMax[I constraints.Unsigned](values []I) (minVal, maxVal I) {
 	minimum := I(0) - 1
 	maximum := I(0)
 	for _, v := range values {

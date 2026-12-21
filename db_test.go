@@ -3124,7 +3124,7 @@ func parseOrdering(s string) orderingNode {
 	return n
 }
 
-func parseOrderingTokens(tokens []string) (orderingNode, int) {
+func parseOrderingTokens(tokens []string) (node orderingNode, numTokens int) {
 	if len(tokens) == 0 {
 		return nil, 0
 	}

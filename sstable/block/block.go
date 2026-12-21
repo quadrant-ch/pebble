@@ -80,7 +80,7 @@ func (h HandleWithProperties) EncodeVarints(dst []byte) []byte {
 // may validate that the number of bytes decoded is equal to the length of src,
 // which will be false if the properties are not decoded. In those cases the
 // caller should use DecodeHandleWithProperties.
-func DecodeHandle(src []byte) (Handle, int) {
+func DecodeHandle(src []byte) (handle Handle, bytesRead int) {
 	offset, n := binary.Uvarint(src)
 	length, m := binary.Uvarint(src[n:])
 	if n == 0 || m == 0 {

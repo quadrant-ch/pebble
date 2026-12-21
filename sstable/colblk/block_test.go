@@ -178,7 +178,7 @@ func dataTypeFromName(name string) DataType {
 // returns the serialized raw block and a []interface{} slice containing the
 // generated data. The type of each element of the slice is dependent on the
 // corresponding column's type.
-func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []any) {
+func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) (encoded []byte, columns []any) {
 	data := make([]any, len(schema))
 	for col := range data {
 		switch schema[col].DataType {

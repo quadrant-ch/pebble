@@ -1519,7 +1519,7 @@ func validBoolToStr(valid bool) string {
 	return strconv.FormatBool(valid)
 }
 
-func validityStateToStr(validity pebble.IterValidityState) (bool, string) {
+func validityStateToStr(validity pebble.IterValidityState) (valid bool, state string) {
 	// We can't distinguish between IterExhausted and IterAtLimit in a
 	// deterministic manner.
 	switch validity {

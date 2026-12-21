@@ -520,7 +520,7 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 // window NumInProgress > 0 but started == completed, and using
 // NumInProgress would prevent quiescence detection during cascading
 // compactions.
-func (r *Runner) compactionsAppearQuiesced(lastStarted int64) (bool, int64) {
+func (r *Runner) compactionsAppearQuiesced(lastStarted int64) (quiesced bool, started int64) {
 	r.compactionOrFlushMu.Lock()
 	defer r.compactionOrFlushMu.Unlock()
 	s := r.compactionOrFlushMu.started

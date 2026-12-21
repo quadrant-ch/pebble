@@ -244,7 +244,7 @@ func (p *dirProber) stop() {
 	close(p.enabled)
 }
 
-func (p *dirProber) getMeanMax(interval time.Duration) (time.Duration, time.Duration) {
+func (p *dirProber) getMeanMax(interval time.Duration) (meanLatency, maxLatency time.Duration) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	numSamples := p.mu.nextProbeIndex - p.mu.firstProbeIndex

@@ -1265,7 +1265,7 @@ func shouldFlush(
 	return flushGovernor.ShouldFlush(estimatedBlockSize, newSize)
 }
 
-func cloneKeyWithBuf(k InternalKey, a bytealloc.A) (bytealloc.A, InternalKey) {
+func cloneKeyWithBuf(k InternalKey, a bytealloc.A) (newAlloc bytealloc.A, cloned InternalKey) {
 	if len(k.UserKey) == 0 {
 		return a, k
 	}

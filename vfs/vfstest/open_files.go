@@ -18,7 +18,7 @@ import (
 // files. The second return value is a func that when invoked prints the stacks
 // that opened the currently open files. If no files are open, the func writes
 // nothing.
-func WithOpenFileTracking(inner vfs.FS) (vfs.FS, func(io.Writer)) {
+func WithOpenFileTracking(inner vfs.FS) (fs vfs.FS, dumpStacks func(io.Writer)) {
 	wrappedFS := &openFilesFS{
 		inner: inner,
 		files: make(map[*openFile]struct{}),

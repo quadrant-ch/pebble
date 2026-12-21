@@ -452,7 +452,7 @@ func (e listElem) expectToken(p *parser, expTok token.Token) {
 
 // pop checks that the first element of the list matches the expected token,
 // removes it from the list and returns the pos and literal.
-func (p *parser) pop(list *[]listElem, expTok token.Token) (token.Pos, string) {
+func (p *parser) pop(list *[]listElem, expTok token.Token) (tokPos token.Pos, literal string) {
 	(*list)[0].expectToken(p, expTok)
 	pos := (*list)[0].pos
 	lit := (*list)[0].lit

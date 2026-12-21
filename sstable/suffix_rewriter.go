@@ -393,7 +393,7 @@ func NewMemReader(sst []byte, o ReaderOptions) (*Reader, error) {
 // mangle it.
 func readBlockBuf(
 	sstBytes []byte, bh block.Handle, checksumType block.ChecksumType, buf []byte,
-) ([]byte, []byte, error) {
+) (data, newBuf []byte, err error) {
 	raw := sstBytes[bh.Offset : bh.Offset+bh.Length+block.TrailerLen]
 	if err := block.ValidateChecksum(checksumType, raw, bh); err != nil {
 		return nil, buf, err

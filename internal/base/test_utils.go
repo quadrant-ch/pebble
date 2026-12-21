@@ -52,8 +52,8 @@ func (m *deletableSumValueMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 
 func (m *deletableSumValueMerger) DeletableFinish(
 	includesBase bool,
-) ([]byte, bool, io.Closer, error) {
-	value, closer, err := m.Finish(includesBase)
+) (value []byte, deleted bool, closer io.Closer, err error) {
+	value, closer, err = m.Finish(includesBase)
 	return value, len(value) == 0, closer, err
 }
 

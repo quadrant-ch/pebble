@@ -332,7 +332,7 @@ func newL0Sublevels(
 // to be sorted; they get sorted and deduped in this function.
 func mergeIntervals(
 	old, result []fileInterval, added []intervalKeyTemp, compare Compare,
-) ([]fileInterval, []int) {
+) (merged []fileInterval, oldToNew []int) {
 	slices.SortFunc(added, func(a, b intervalKeyTemp) int {
 		return intervalKeyCompare(compare, a.intervalKey, b.intervalKey)
 	})

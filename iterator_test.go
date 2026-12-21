@@ -1102,7 +1102,7 @@ func randValue(n int, rng *rand.Rand) []byte {
 	return buf
 }
 
-func randKey(n int, rng *rand.Rand) ([]byte, int) {
+func randKey(n int, rng *rand.Rand) (key []byte, keySuffix int) {
 	keyPrefix := randValue(n, rng)
 	suffix := rng.IntN(100)
 	return append(keyPrefix, []byte(fmt.Sprintf("%02d", suffix))...), suffix

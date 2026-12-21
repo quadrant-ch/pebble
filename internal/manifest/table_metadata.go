@@ -260,7 +260,7 @@ func (m *TableMetadata) Unref(obsoleteFiles ObsoleteFilesSet) {
 }
 
 // InternalKeyBounds returns the set of overall table bounds.
-func (m *TableMetadata) InternalKeyBounds() (InternalKey, InternalKey) {
+func (m *TableMetadata) InternalKeyBounds() (smallest, largest InternalKey) {
 	return m.Smallest(), m.Largest()
 }
 

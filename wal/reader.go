@@ -51,7 +51,7 @@ func (s segment) SafeFormat(w redact.SafePrinter, _ rune) {
 func (ll LogicalLog) NumSegments() int { return len(ll.segments) }
 
 // SegmentLocation returns the FS and path for the i-th physical segment file.
-func (ll LogicalLog) SegmentLocation(i int) (vfs.FS, string) {
+func (ll LogicalLog) SegmentLocation(i int) (fs vfs.FS, segmentPath string) {
 	s := ll.segments[i]
 	path := s.dir.FS.PathJoin(s.dir.Dirname, makeLogFilename(ll.Num, s.logNameIndex))
 	return s.dir.FS, path

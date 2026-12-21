@@ -84,11 +84,11 @@ func (i *retryableIter) RangeKeyChanged() bool {
 	return i.iter.RangeKeyChanged()
 }
 
-func (i *retryableIter) HasPointAndRange() (bool, bool) {
+func (i *retryableIter) HasPointAndRange() (hasPoint, hasRange bool) {
 	return i.iter.HasPointAndRange()
 }
 
-func (i *retryableIter) RangeBounds() ([]byte, []byte) {
+func (i *retryableIter) RangeBounds() (start, end []byte) {
 	return i.iter.RangeBounds()
 }
 

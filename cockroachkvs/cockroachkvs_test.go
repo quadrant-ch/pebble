@@ -387,7 +387,7 @@ func TestKeySeekerIsLowerBound(t *testing.T) {
 	}
 }
 
-func getSyntheticSuffix(t *testing.T, td *datadriven.TestData) ([]byte, string, bool) {
+func getSyntheticSuffix(t *testing.T, td *datadriven.TestData) (suffix []byte, suffixStr string, found bool) {
 	var syntheticSuffix []byte
 	var syntheticSuffixStr string
 	cmdArg, ok := td.Arg("synthetic-suffix")
