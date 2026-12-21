@@ -18,11 +18,16 @@ import (
 type Placement uint8
 
 const (
+	// Local indicates that the file is stored on the local filesystem.
 	Local Placement = 1 + iota
+	// Shared indicates that the object is stored on shared storage.
 	Shared
+	// External indicates that the object is stored on external storage and is
+	// not managed by Pebble.
 	External
 )
 
+// String implements [fmt.Stringer].
 func (p Placement) String() string {
 	switch p {
 	case Local:

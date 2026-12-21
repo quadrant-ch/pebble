@@ -11,6 +11,8 @@ type BlobFileAnnotator[T any] struct {
 	annotator[T, BlobFileMetadata]
 }
 
+// MakeBlobFileAnnotator returns a BlobFileAnnotator that computes annotations
+// with the given functions and caches them under the given index.
 func MakeBlobFileAnnotator[T any](
 	idx BlobFileAnnotationIdx, funcs BlobFileAnnotatorFuncs[T],
 ) BlobFileAnnotator[T] {

@@ -25,6 +25,7 @@ func (DeleteCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
 	return fs.Remove(path)
 }
 
+// String implements [fmt.Stringer].
 func (DeleteCleaner) String() string {
 	return "delete"
 }
@@ -55,6 +56,7 @@ func (ArchiveCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (ArchiveCleaner) String() string {
 	return "archive"
 }

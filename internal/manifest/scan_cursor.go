@@ -39,7 +39,7 @@ func (c *ScanCursor) AtEnd() bool {
 	return c.Level >= NumLevels
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c *ScanCursor) String() string {
 	return fmt.Sprintf("level=%d key=%q seqNum=%d", c.Level, c.Key, c.SeqNum)
 }

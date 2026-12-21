@@ -788,7 +788,7 @@ func (v *VersionEdit) DebugString(fmtKey base.FormatKey) string {
 	return v.string(true /* verbose */, fmtKey)
 }
 
-// String implements fmt.Stringer for a VersionEdit.
+// String implements [fmt.Stringer] for a VersionEdit.
 func (v *VersionEdit) String() string {
 	return v.string(false /* verbose */, base.DefaultFormatter)
 }

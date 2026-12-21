@@ -22,6 +22,7 @@ type DirLockSet struct {
 	acquired []*DirLock
 }
 
+// String implements [fmt.Stringer].
 func (s *DirLockSet) String() string {
 	var buf strings.Builder
 	buf.WriteString("{")
@@ -123,6 +124,8 @@ func (l *DirLock) refForOpen() error {
 	return nil
 }
 
+// Refs returns the current reference count of the lock. It is used for testing
+// purposes.
 func (l *DirLock) Refs() int {
 	// Return the current reference count. This is used for testing purposes.
 	return int(l.refs.Load())

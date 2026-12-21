@@ -62,6 +62,8 @@ type CPUMeasurer interface {
 	MeasureCPU(CompactionGoroutineKind)
 }
 
+// NoopCPUMeasurer is a CPUMeasurer that does nothing.
 type NoopCPUMeasurer struct{}
 
+// MeasureCPU implements the CPUMeasurer interface.
 func (NoopCPUMeasurer) MeasureCPU(CompactionGoroutineKind) {}

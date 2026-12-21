@@ -36,9 +36,7 @@ func cmpKey(a, b InternalKey) int {
 	return base.InternalCompare(base.DefaultComparer.Compare, a, b)
 }
 
-//////////////////////////////////////////
-//        Invariant verification        //
-////////////////////////////////////////.//
+// Invariant verification.
 
 // Verify asserts that the tree's structural invariants all hold.
 func (t *btree[M]) Verify(tt *testing.T) {
@@ -140,9 +138,7 @@ func (n *node[M]) recurse(f func(child *node[M], pos int16)) {
 	}
 }
 
-//////////////////////////////////////////
-//              Unit Tests              //
-////////////////////////////////////////.//
+// Unit tests.
 
 func key(i int) InternalKey {
 	if i < 0 || i > 9999999 {
@@ -650,9 +646,7 @@ func TestRandomizedBTree(t *testing.T) {
 	}
 }
 
-//////////////////////////////////////////
-//              Benchmarks              //
-////////////////////////////////////////.//
+// Benchmarks.
 
 // perm returns a random permutation of items with keys in the range [0, n).
 func perm(n int) (out []*TableMetadata) {

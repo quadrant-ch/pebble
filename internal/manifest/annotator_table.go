@@ -23,6 +23,8 @@ type TableAnnotator[T any] struct {
 	partialOverlapFunc func(*TableMetadata, base.UserKeyBounds) T
 }
 
+// MakeTableAnnotator returns a TableAnnotator that computes annotations with
+// the given functions and caches them under the given index.
 func MakeTableAnnotator[T any](
 	idx TableAnnotationIdx, funcs TableAnnotatorFuncs[T],
 ) TableAnnotator[T] {
@@ -245,6 +247,8 @@ func MakePickFileAnnotator(
 	})
 }
 
+// PickFileAnnotatorFuncs contains the functions that define how a table is
+// picked by a pick-file annotator.
 type PickFileAnnotatorFuncs struct {
 	// Filter takes a TableMetadata and returns whether it is eligible to be
 	// picked by this PickFileAggregator. The second return value indicates

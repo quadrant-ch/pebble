@@ -6,7 +6,7 @@ package base
 
 import "io"
 
-// CloseHelper wraps an io.Closer in a wrapper that ignores extra calls to
+// CloseHelper wraps an [io.Closer] in a wrapper that ignores extra calls to
 // Close. It is useful to ensure cleanup in error paths (using defer) without
 // double-closing.
 func CloseHelper(closer io.Closer) io.Closer {

@@ -147,15 +147,19 @@ type ValueStoragePolicyAdjustment struct {
 	MinimumMVCCGarbageSize int
 }
 
+// IsSet returns true if any adjustment is configured.
 func (vsp *ValueStoragePolicyAdjustment) IsSet() bool {
 	return *vsp != (ValueStoragePolicyAdjustment{})
 }
 
+// ContainsOverrides returns true if the adjustment overrides any of the global
+// value separation settings, other than disabling blob separation entirely.
 func (vsp *ValueStoragePolicyAdjustment) ContainsOverrides() bool {
 	return vsp.OverrideBlobSeparationMinimumSize > 0 || vsp.DisableSeparationBySuffix ||
 		vsp.MinimumMVCCGarbageSize > 0
 }
 
+// String implements [fmt.Stringer].
 func (vsp ValueStoragePolicyAdjustment) String() string {
 	var f []string
 	if vsp.DisableSeparationBySuffix {
@@ -176,7 +180,7 @@ func (vsp ValueStoragePolicyAdjustment) String() string {
 // TieringAttribute is a user-specified attribute for the key-value pair.
 //
 // Currently, the value is always a unix timestamp in seconds (what
-// time.Time.Unix() returns), but this could be extended in the future.
+// [time.Time.Unix]() returns), but this could be extended in the future.
 // and should be opaque to most of the Pebble code.
 //
 // The zero value is reserved to mean "no attribute" or "unknown".
@@ -210,10 +214,12 @@ type TieringPolicy struct {
 	AgeThreshold time.Duration
 }
 
+// IsSet returns true if the policy enables tiering.
 func (tp TieringPolicy) IsSet() bool {
 	return tp.SpanID != 0
 }
 
+// String implements [fmt.Stringer].
 func (tp TieringPolicy) String() string {
 	if tp.SpanID == 0 {
 		return ""

@@ -48,7 +48,10 @@ type CorruptBlockData struct {
 	Data  []byte
 }
 
+// Error implements the error interface.
 func (e *CorruptBlockData) Error() string { return e.cause.Error() }
+
+// Unwrap returns the underlying cause of the corruption.
 func (e *CorruptBlockData) Unwrap() error { return e.cause }
 
 // AttachCorruptBlockData wraps an error with a copy of the raw block data.

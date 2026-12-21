@@ -109,6 +109,7 @@ func (f *FakeIter) SetCloseErr(closeErr error) {
 	f.closeErr = closeErr
 }
 
+// String implements [fmt.Stringer].
 func (f *FakeIter) String() string {
 	return "fake"
 }

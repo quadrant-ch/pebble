@@ -92,6 +92,7 @@ func (l Layer) Sublevel() int {
 	return int(l.value)
 }
 
+// String implements [fmt.Stringer].
 func (l Layer) String() string {
 	switch l.kind {
 	case levelLayer:

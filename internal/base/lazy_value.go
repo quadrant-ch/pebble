@@ -218,7 +218,7 @@ func (lv *LazyValue) TryGetShortAttribute() (ShortAttribute, bool) {
 // inside the returned LazyValue -- this is needed to avoid an allocation.
 // Most callers have at most K cloned LazyValues, where K is hard-coded, so
 // they can have a pool of exactly K LazyFetcher structs they can reuse in
-// these calls. The alternative of allocating LazyFetchers from a sync.Pool is
+// these calls. The alternative of allocating LazyFetchers from a [sync.Pool] is
 // not viable since we have no code trigger for returning to the pool
 // (LazyValues are simply GC'd).
 //

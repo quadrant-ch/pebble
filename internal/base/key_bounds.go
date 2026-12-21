@@ -32,7 +32,8 @@ func (k *KeyRange) Contains(cmp Compare, key InternalKey) bool {
 	return (v < 0 || (v == 0 && key.IsExclusiveSentinel())) && cmp(k.Start, key.UserKey) <= 0
 }
 
-// UserKeyBounds returns the KeyRange as UserKeyBounds. Also implements the internal `bounded` interface.
+// UserKeyBounds returns the KeyRange as UserKeyBounds. Also implements the
+// internal `bounded` interface.
 func (k KeyRange) UserKeyBounds() UserKeyBounds {
 	return UserKeyBoundsEndExclusive(k.Start, k.End)
 }
@@ -223,6 +224,7 @@ func (b UserKeyBounds) Clone() UserKeyBounds {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (b UserKeyBounds) String() string {
 	return b.Format(DefaultFormatter)
 }

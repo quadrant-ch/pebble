@@ -152,7 +152,7 @@ type Successor func(dst, a []byte) []byte
 //	Split(k2) == len(k2) and Compare(a, k2) < 0 and Compare(k2, k) < 0
 //
 // As an example, an implementation built on the natural byte ordering using
-// bytes.Compare could append a `\0` to `a`.
+// [bytes.Compare] could append a `\0` to `a`.
 //
 // The appended key must be valid to pass to Compare.
 type ImmediateSuccessor func(dst, a []byte) []byte
@@ -311,7 +311,7 @@ func (c *Comparer) HasPrefix(key, prefix []byte) bool {
 }
 
 // DefaultComparer is the default implementation of the Comparer interface.
-// It uses the natural ordering, consistent with bytes.Compare.
+// It uses the natural ordering, consistent with [bytes.Compare].
 var DefaultComparer = &Comparer{
 	ComparePointSuffixes: bytes.Compare,
 	CompareRangeSuffixes: bytes.Compare,
@@ -405,7 +405,7 @@ type FormatBytes []byte
 
 const lowerhex = "0123456789abcdef"
 
-// Format implements the fmt.Formatter interface.
+// Format implements the [fmt.Formatter] interface.
 func (p FormatBytes) Format(s fmt.State, c rune) {
 	buf := make([]byte, 0, len(p))
 	for _, b := range p {

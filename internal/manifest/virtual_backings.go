@@ -319,6 +319,7 @@ func (bv *VirtualBackings) ReplacementCandidate() (
 	return v.referencedDataFraction(), v.backing, tables
 }
 
+// String implements [fmt.Stringer].
 func (bv *VirtualBackings) String() string {
 	nums := bv.DiskFileNums()
 

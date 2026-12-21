@@ -294,7 +294,7 @@ func (ls LevelSlice) All() iter.Seq[*TableMetadata] {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (ls LevelSlice) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "%d tables: ", ls.length)
@@ -440,7 +440,7 @@ const (
 	KeyTypeRange
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (kt KeyType) String() string {
 	switch kt {
 	case KeyTypePointAndRange:
@@ -465,6 +465,7 @@ type LevelIterator struct {
 	filter KeyType
 }
 
+// String implements [fmt.Stringer].
 func (i LevelIterator) String() string {
 	var buf bytes.Buffer
 	iter := i.iter.clone()
@@ -764,6 +765,8 @@ func (i *LevelIterator) SeekLT(cmp Compare, userKey []byte) *TableMetadata {
 	return m
 }
 
+// Current returns the table at the current position, or nil if the iterator is
+// exhausted.
 func (i *LevelIterator) Current() *TableMetadata {
 	if !i.iter.valid() {
 		return nil

@@ -221,7 +221,7 @@ const (
 	AnyRangeKeys
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (r RangeKeyKinds) String() string {
 	switch r {
 	case NoRangeKeys:
@@ -316,6 +316,8 @@ func (m *TableMetadata) FragmentIterTransforms() sstable.FragmentIterTransforms 
 	}
 }
 
+// PhysicalMeta returns the metadata for a physical table. It panics if the
+// table is virtual.
 func (m *TableMetadata) PhysicalMeta() *TableMetadata {
 	if m.Virtual {
 		panic(errors.AssertionFailedf("pebble: table metadata does not belong to a physical sstable"))
@@ -323,6 +325,8 @@ func (m *TableMetadata) PhysicalMeta() *TableMetadata {
 	return m
 }
 
+// VirtualMeta returns the metadata for a virtual table. It panics if the table
+// is not virtual.
 func (m *TableMetadata) VirtualMeta() *TableMetadata {
 	if !m.Virtual {
 		panic(errors.AssertionFailedf("pebble: table metadata does not belong to a virtual sstable"))
@@ -345,7 +349,7 @@ func (m *TableMetadata) EstimatedReferenceSize() uint64 {
 	return size
 }
 
-// ObjectInfo implements the base.ObjectInfo interface.
+// FileInfo implements the base.ObjectInfo interface.
 func (m *TableMetadata) FileInfo() (base.FileType, base.DiskFileNum) {
 	return base.FileTypeTable, m.TableBacking.DiskFileNum
 }
@@ -861,7 +865,7 @@ func (m *TableMetadata) ScaleStatisticFloat(value float64) float64 {
 	return value * float64(size) / float64(backingSize)
 }
 
-// String implements fmt.Stringer, printing the file number and the overall
+// String implements [fmt.Stringer], printing the file number and the overall
 // table bounds.
 func (m *TableMetadata) String() string {
 	return fmt.Sprintf("%s:[%s-%s]", m.TableNum, m.Smallest(), m.Largest())
@@ -1336,7 +1340,7 @@ func (s CompactionState) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Print(redact.SafeString(s.String()))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s CompactionState) String() string {
 	switch s {
 	case CompactionStateNotCompacting:

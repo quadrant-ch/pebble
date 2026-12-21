@@ -102,7 +102,7 @@ func (m BlobFileMetadata) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Printf("%s physical:{%s}", m.FileID, m.Physical)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m BlobFileMetadata) String() string {
 	return redact.StringWithoutMarkers(m)
 }
@@ -154,7 +154,7 @@ func (m *PhysicalBlobFile) SafeFormat(w redact.SafePrinter, _ rune) {
 		redact.Safe(m.ValueSize), humanize.Bytes.Uint64(m.ValueSize))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m *PhysicalBlobFile) String() string {
 	return redact.StringWithoutMarkers(m)
 }
@@ -499,7 +499,7 @@ type AggregateBlobFileStats struct {
 	ReferencesCount uint64
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s AggregateBlobFileStats) String() string {
 	return fmt.Sprintf("Files:{Count: %d, Size: %d, ValueSize: %d}, References:{ValueSize: %d, BackingValueSize: %d, Count: %d}",
 		s.Count, s.PhysicalSize, s.ValueSize, s.ReferencedValueSize, s.ReferencedBackingValueSize, s.ReferencesCount)
@@ -636,7 +636,7 @@ type BlobRewriteHeuristicStats struct {
 	NextRewriteLivePct        float64
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s BlobRewriteHeuristicStats) String() string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "Counts:{FullyReferenced: %d, Eligible: %d, TooRecent: %d}",
@@ -747,7 +747,7 @@ func (s *CurrentBlobFileSet) Stats() (AggregateBlobFileStats, BlobRewriteHeurist
 	return s.stats, rewriteStats
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s *CurrentBlobFileSet) String() string {
 	stats, rewriteStats := s.Stats()
 	var sb strings.Builder
@@ -1054,7 +1054,7 @@ type currentBlobFileHeap[O currentBlobFileOrdering] struct {
 	ordering O
 }
 
-// Assert that *currentBlobFileHeap implements heap.Interface.
+// Assert that *currentBlobFileHeap implements [heap.Interface].
 var _ heap.Interface = (*currentBlobFileHeap[currentBlobFileOrdering])(nil)
 
 func (s *currentBlobFileHeap[O]) Len() int { return len(s.items) }

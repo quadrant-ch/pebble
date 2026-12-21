@@ -221,6 +221,7 @@ type Version struct {
 	prev, next *Version
 }
 
+// Comparer returns the comparer used by the version.
 func (v *Version) Comparer() *base.Comparer {
 	return v.cmp
 }
@@ -258,7 +259,7 @@ func removeFromRangeKeySetRegions(tree *regiontree.T[[]byte, int], f *TableMetad
 	tree.Update(start, end, func(p int) int { return p - 1 })
 }
 
-// String implements fmt.Stringer, printing the TableMetadata for each level in
+// String implements [fmt.Stringer], printing the TableMetadata for each level in
 // the Version.
 func (v *Version) String() string {
 	return v.string(v.cmp.FormatKey, false)

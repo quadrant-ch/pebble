@@ -108,7 +108,7 @@ type BlobFileMapping interface {
 // A DiskFileNum identifies a file or object with exists on disk.
 type DiskFileNum uint64
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (dfn DiskFileNum) String() string { return fmt.Sprintf("%06d", uint64(dfn)) }
 
 // SafeFormat implements redact.SafeFormatter.
@@ -171,7 +171,7 @@ func (ft FileType) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Print(redact.SafeString(fileTypeStrings[ft]))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (ft FileType) String() string {
 	return redact.StringWithoutMarkers(ft)
 }

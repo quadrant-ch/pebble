@@ -520,10 +520,13 @@ func (s *InternalIteratorStats) Merge(from InternalIteratorStats) {
 	s.SeparatedPointValue.ValueBytesFetched += from.SeparatedPointValue.ValueBytesFetched
 }
 
+// String implements [fmt.Stringer].
 func (s *InternalIteratorStats) String() string {
 	return redact.StringWithoutMarkers(s)
 }
 
+// TotalBlockReads returns the block read statistics summed over all block
+// kinds.
 func (s *InternalIteratorStats) TotalBlockReads() BlockReadStats {
 	var total BlockReadStats
 	for i := range blockkind.NumKinds {
