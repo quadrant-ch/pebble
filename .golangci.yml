@@ -180,6 +180,16 @@ linters:
       # loops a copy is cheaper.
       - linters: [gocritic]
         text: "^(hugeParam|rangeValCopy):"
+      # Benchmarks and the metamorphic harness need fast random numbers,
+      # seeded where runs must be reproducible; nothing in them is a secret.
+      - path: ^(bench|metamorphic)/
+        linters: [gosec]
+        text: G404
+      # These programs and harnesses open files the operator names or files
+      # they created themselves.
+      - path: ^(bench|tool|metamorphic)/
+        linters: [gosec]
+        text: G304
       # Command-line programs write their output to stdout.
       - path: ^(bench|cmd|tool|internal/pacertoy)/
         linters: [forbidigo]

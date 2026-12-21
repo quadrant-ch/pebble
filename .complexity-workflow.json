@@ -882,6 +882,129 @@
       "path": "objstorage/objstorageprovider/objiotracing/obj_io_tracing_on.go",
       "symbol": "Tracer.workerCloseFile",
       "reason": "Debug-only tracing build: the worker goroutine has no caller to return an error to, and a trace with gaps would mislead."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/bench.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/fsbench.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/queue.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/replay.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/scan.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/sync.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/tombstone.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/write_bench.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PRINT_IN_LIB",
+      "path": "bench/ycsb.go",
+      "reason": "The benchmark package exists to print progress and results to stdout for the command-line program."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/build.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/cockroachkvs.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/generator.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/history.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/ops.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/options.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/simplify.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/testkeys.go",
+      "reason": "The metamorphic harness panics to report a test failure and stop the run."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "metamorphic/parser.go",
+      "reason": "The parser unwinds with panics, and parse recovers them into a returned error."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "replay/workload_capture.go",
+      "symbol": "WorkloadCollector.copyFiles",
+      "reason": "The copier runs in a background goroutine and Stop and WaitAndStop return no error; continuing would leave a silently incomplete capture."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "replay/workload_capture.go",
+      "symbol": "WorkloadCollector.copyManifests",
+      "reason": "The copier runs in a background goroutine and Stop and WaitAndStop return no error; continuing would leave a silently incomplete capture."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "replay/workload_capture.go",
+      "symbol": "WorkloadCollector.copySSTablesAndBlobs",
+      "reason": "The copier runs in a background goroutine and Stop and WaitAndStop return no error; continuing would leave a silently incomplete capture."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "tool/logs/compaction.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "metamorphic/parser.go",
+      "reason": "Operation arguments are pointers to different field types, which the parser tells apart with a type switch."
+    },
+    {
+      "rule": "ANY_DENSITY",
+      "path": "tool/db.go",
+      "reason": "The values go straight to Printf, whose arguments are any."
     }
   ]
 }
