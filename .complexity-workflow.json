@@ -808,6 +808,80 @@
       "path": "sstable/reader_iter.go",
       "symbol": "init",
       "reason": "The pool constructors refer to the pools, so package-level initializers would form an initialization cycle; init only assigns the pools."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "wal/failover_manager.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "wal/failover_writer.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/file_lock_unix.go",
+      "reason": "Closing a lock that is not held is a broken invariant, so it panics on purpose."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "cockroachkvs/cockroachkvs.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. ParseFormattedKey and ParseFormattedKeySuffix document that they panic on malformed text; their signatures have no error result."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/atomicfs/marker.go",
+      "symbol": "Marker.Move",
+      "reason": "A failed directory fsync is unrecoverable, so the engine must stop; this contract is documented."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/atomicfs/marker.go",
+      "symbol": "Marker.SyncDir",
+      "reason": "A failed directory fsync is unrecoverable, so the engine must stop; this contract is documented."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/errorfs/dsl.go",
+      "symbol": "parseFileReadAtOp",
+      "reason": "Parser convention: Parser.Parse recovers the panic and returns it as an error."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/errorfs/dsl.go",
+      "symbol": "parseRandomly",
+      "reason": "Parser convention: Parser.Parse recovers the panic and returns it as an error."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/errorfs/dsl.go",
+      "symbol": "pathMatch.Evaluate",
+      "reason": "Test harness: the only error is a bad pattern in the test itself, and Predicate can not return an error."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "vfs/errorfs/latency.go",
+      "symbol": "parseRandomLatency",
+      "reason": "Parser convention: Parser.Parse recovers the panic and returns it as an error."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "objstorage/objstorageprovider/objiotracing/obj_io_tracing_on.go",
+      "symbol": "Tracer.workerWriteTraces",
+      "reason": "Debug-only tracing build: the worker goroutine has no caller to return an error to, and a trace with gaps would mislead."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "objstorage/objstorageprovider/objiotracing/obj_io_tracing_on.go",
+      "symbol": "Tracer.workerNewFile",
+      "reason": "Debug-only tracing build: the worker goroutine has no caller to return an error to, and a trace with gaps would mislead."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "objstorage/objstorageprovider/objiotracing/obj_io_tracing_on.go",
+      "symbol": "Tracer.workerCloseFile",
+      "reason": "Debug-only tracing build: the worker goroutine has no caller to return an error to, and a trace with gaps would mislead."
     }
   ]
 }
