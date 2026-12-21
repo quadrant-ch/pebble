@@ -71,7 +71,7 @@ func BenchmarkDirectIOWrite(b *testing.B) {
 
 			b.SetBytes(int64(len(buf)))
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				if f == nil {
 					b.StopTimer()
 					f, err = os.OpenFile(filename, syscall.O_DIRECT|os.O_RDWR, 0666)

@@ -234,7 +234,7 @@ func TestBlockIterReverseDirections(t *testing.T) {
 	}
 	blk := w.Finish()
 
-	for targetPos := 0; targetPos < w.RestartInterval; targetPos++ {
+	for targetPos := range w.RestartInterval {
 		t.Run("", func(t *testing.T) {
 			i, err := NewIter(bytes.Compare, nil, nil, blk, blockiter.NoTransforms)
 			require.NoError(t, err)

@@ -267,7 +267,7 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 			for _, category := range tc.writeCategories {
 				f, err := fs.Create("test", category)
 				require.NoError(t, err)
-				for i := 0; i < tc.numWrites; i++ {
+				for range tc.numWrites {
 					n, err := f.Write(writeBuffer)
 					require.NoError(t, err)
 					require.Equal(t, writeSizeInBytes, uint64(n))

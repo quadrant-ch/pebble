@@ -1948,7 +1948,7 @@ func TestCompactionReadTriggeredQueue(t *testing.T) {
 					sb.WriteString("(empty)")
 				}
 
-				for i := 0; i < queue.size; i++ {
+				for i := range queue.size {
 					rc := queue.at(i)
 					sb.WriteString(showRC(rc))
 				}
@@ -2058,7 +2058,7 @@ func TestCompactionReadTriggered(t *testing.T) {
 				if d.mu.compact.readCompactions.size == 0 {
 					sb.WriteString("(none)")
 				}
-				for i := 0; i < d.mu.compact.readCompactions.size; i++ {
+				for i := range d.mu.compact.readCompactions.size {
 					rc := d.mu.compact.readCompactions.at(i)
 					sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
 				}

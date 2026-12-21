@@ -443,7 +443,7 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 							rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								m.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 							}
 							m.Close()
@@ -479,7 +479,7 @@ func BenchmarkMergingIterNext(b *testing.B) {
 								func(a []byte) int { return len(a) }, iters...)
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								kv := m.Next()
 								if kv == nil {
 									kv = m.First()
@@ -519,7 +519,7 @@ func BenchmarkMergingIterPrev(b *testing.B) {
 								func(a []byte) int { return len(a) }, iters...)
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								kv := m.Prev()
 								if kv == nil {
 									kv = m.Last()
@@ -752,7 +752,7 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 				m := buildMergingIter(readers, levelSlices)
 				keyCount := len(keys)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					pos := i % (keyCount - 1)
 					m.SetBounds(keys[pos], keys[pos+1])
 					// SeekGE will return keys[pos].
@@ -793,7 +793,7 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 
 					m.SeekPrefixGE(keys[pos], keys[pos], base.SeekGEFlagsNone)
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						pos += skip
 						var flags base.SeekGEFlags
 						if useNext {
@@ -836,7 +836,7 @@ func BenchmarkMergingIterSeekAndNextWithDominantL6AndLongKey(b *testing.B) {
 					b, ch, blockSize, restartInterval, levelCount, keyPrefix, 0 /* keyOffset */, false, false, false)
 				m := buildMergingIter(readers, levelSlices)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					k := m.SeekGE(keys[0], base.SeekGEFlagsNone)
 					for k != nil {
 						k = m.Next()

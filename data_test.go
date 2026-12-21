@@ -1744,7 +1744,7 @@ func parseDBOptionsArgs(opts *Options, args []datadriven.CmdArg) error {
 			}
 		case "inject-errors":
 			injs := make([]errorfs.Injector, len(cmdArg.Vals))
-			for i := 0; i < len(cmdArg.Vals); i++ {
+			for i := range len(cmdArg.Vals) {
 				inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 				if err != nil {
 					return err

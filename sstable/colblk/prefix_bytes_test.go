@@ -234,7 +234,7 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 
 	var prevKey []byte
 	var prevPrevKey []byte
-	for i := 0; i < int(ks.Count()); i++ {
+	for i := range int(ks.Count()) {
 		versionCount := int(rng.Int64N(10))
 		k := testkeys.Key(ks, uint64(i))
 		for range versionCount {
@@ -307,7 +307,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 
 		b.Run("building", func(b *testing.B) {
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				data := build(len(userKeys))
 				fmt.Fprint(io.Discard, data)
 			}
@@ -320,7 +320,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 			b.ResetTimer()
 			var pbi PrefixBytesIter
 			pbi.Buf = make([]byte, 0, maxLen)
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				j := i % n
 				if j == 0 {
 					pb.SetAt(&pbi, j)
@@ -349,7 +349,7 @@ func (b *PrefixBytesBuilder) debugString(offset uint32) string {
 	fmt.Fprintf(&sb, "\nblockPrefixLen=%d; currentBundleLen=%d; currentBundleKeys=%d",
 		sz.blockPrefixLen, sz.currentBundleDistinctLen, sz.currentBundleDistinctKeys)
 	fmt.Fprint(&sb, "\nOffsets:")
-	for i := 0; i < b.offsets.count; i++ {
+	for i := range b.offsets.count {
 		if i%10 == 0 {
 			fmt.Fprintf(&sb, "\n  %04d", b.offsets.elems[i])
 		} else {

@@ -162,7 +162,7 @@ func BenchmarkPointLookupSeparatedValues(b *testing.B) {
 			b.Logf("%s\n", m.String())
 
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				func() {
 					iter, err := db.NewIter(nil)
 					if err != nil {

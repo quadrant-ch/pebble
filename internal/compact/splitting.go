@@ -464,7 +464,7 @@ func (f *Frontiers) Init(cmp base.Compare) {
 // String implements fmt.Stringer.
 func (f *Frontiers) String() string {
 	var buf bytes.Buffer
-	for i := 0; i < len(f.items); i++ {
+	for i := range len(f.items) {
 		if i > 0 {
 			fmt.Fprint(&buf, ", ")
 		}

@@ -47,7 +47,7 @@ func TestUnsafeUints(t *testing.T) {
 								t.Fatalf("mismatch at row %d: got %X, expected %X", i, v, vals[i])
 							}
 						}
-						for i := 0; i < rows-1; i++ {
+						for i := range rows - 1 {
 							a, b := offsets.At2(i)
 							if uint64(a) != vals[i] || uint64(b) != vals[i+1] {
 								t.Fatalf("mismatch at row %d: got %X,%X, expected %X,%X", i, a, b, vals[i], vals[i+1])
@@ -109,7 +109,7 @@ func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRa
 		}
 		b.ResetTimer()
 		var result uint8
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			result ^= uint8(s.At(reads[i&255]))
 		}
 		b.StopTimer()
@@ -140,7 +140,7 @@ func benchmarkUnsafeOffsets(b *testing.B, rng *rand.Rand, rows int, intRange int
 		}
 		b.ResetTimer()
 		var result uint8
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			result ^= uint8(s.At(reads[i&255]))
 		}
 		b.StopTimer()

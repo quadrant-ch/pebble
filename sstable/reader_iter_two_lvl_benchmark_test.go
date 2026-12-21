@@ -83,7 +83,7 @@ func BenchmarkTwoLevelIteratorConstruction(b *testing.B) {
 		opts := IterOptions{}
 		b.ResetTimer()
 
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			var iter Iterator
 			var err error
 
@@ -107,7 +107,7 @@ func BenchmarkTwoLevelIteratorFirst(b *testing.B) {
 		opts := IterOptions{}
 		b.ResetTimer()
 
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			var iter Iterator
 			var err error
 
@@ -138,7 +138,7 @@ func BenchmarkTwoLevelIteratorSeekGE(b *testing.B) {
 
 		b.ResetTimer()
 
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			var iter Iterator
 			var err error
 			iter, err = newRowBlockTwoLevelIterator(context.Background(), reader, opts)
@@ -219,7 +219,7 @@ func BenchmarkTwoLevelIteratorSeekPrefixGE_NoHit(b *testing.B) {
 
 		b.ResetTimer()
 
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			var iter Iterator
 			var err error
 			iter, err = newRowBlockTwoLevelIterator(context.Background(), reader, opts)
@@ -253,7 +253,7 @@ func BenchmarkTwoLevelIteratorSeekPrefixGE_Hit(b *testing.B) {
 
 		b.ResetTimer()
 
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			var iter Iterator
 			var err error
 			iter, err = newRowBlockTwoLevelIterator(context.Background(), reader, opts)
@@ -298,7 +298,7 @@ func BenchmarkTwoLevelLazyLoadingConstruction(b *testing.B) {
 			b.ResetTimer()
 			b.ReportAllocs()
 
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, err := newRowBlockTwoLevelIterator(context.Background(), reader, opts)
 				if err != nil {
 					b.Fatal(err)
@@ -337,7 +337,7 @@ func BenchmarkTwoLevelLazyLoadingFirstAccess(b *testing.B) {
 			b.ResetTimer()
 			b.ReportAllocs()
 
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, err := newRowBlockTwoLevelIterator(context.Background(), reader, opts)
 				if err != nil {
 					b.Fatal(err)
@@ -382,7 +382,7 @@ func BenchmarkTwoLevelLazyLoadingBloomFilterComparison(b *testing.B) {
 			b.ResetTimer()
 			b.ReportAllocs()
 
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, err := newRowBlockTwoLevelIterator(context.Background(), reader, opts)
 				if err != nil {
 					b.Fatal(err)
@@ -420,7 +420,7 @@ func BenchmarkTwoLevelLazyLoadingIteratorReuse(b *testing.B) {
 	b.ResetTimer()
 	b.ReportAllocs()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		// Get iterator from pool (simulating reuse).
 		iter := pool.Get().(*twoLevelIteratorRowBlocks)
 		iter.secondLevel.init(context.Background(), reader, opts)
@@ -499,7 +499,7 @@ func BenchmarkTwoLevelLazyLoadingOperations(b *testing.B) {
 			b.ResetTimer()
 			b.ReportAllocs()
 
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, err := newRowBlockTwoLevelIterator(context.Background(), reader, opts)
 				if err != nil {
 					b.Fatal(err)
@@ -545,7 +545,7 @@ func BenchmarkTwoLevelLazyLoadingMemoryUsage(b *testing.B) {
 			b.ResetTimer()
 			b.ReportAllocs()
 
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, err := newRowBlockTwoLevelIterator(context.Background(), reader, opts)
 				if err != nil {
 					b.Fatal(err)
@@ -611,7 +611,7 @@ func BenchmarkTwoLevelLazyLoadingTableFormats(b *testing.B) {
 			b.ResetTimer()
 			b.ReportAllocs()
 
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				var iter Iterator
 				var err error
 

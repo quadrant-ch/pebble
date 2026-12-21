@@ -190,7 +190,7 @@ func benchmarkDataBlockWriter(b *testing.B, prefixSize, valueSize int) {
 	w.Init(&testKeysSchema, NoTieringColumns())
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		w.Reset()
 		var j int
 		for w.Size() < targetBlockSize {
@@ -318,7 +318,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 	) {
 		seekPrefixLen := split(seekKey)
 		seekPrefix := seekKey[:seekPrefixLen]
-		for r := 0; r < nRows; r++ {
+		for r := range nRows {
 			if !rowVisible(r, transforms) {
 				continue
 			}

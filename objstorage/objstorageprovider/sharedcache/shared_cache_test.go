@@ -70,7 +70,7 @@ func TestSharedCache(t *testing.T) {
 				// With invariants on, Write will modify its input buffer.
 				objData = make([]byte, size)
 				wrote := make([]byte, size)
-				for i := range size {
+				for i := range int(size) {
 					objData[i] = byte(i)
 					wrote[i] = byte(i)
 				}
@@ -156,7 +156,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 					size := rng.Int64N(cacheSize-1) + 1
 					objData := make([]byte, size)
 					wrote := make([]byte, size)
-					for i := 0; i < int(size); i++ {
+					for i := range int(size) {
 						objData[i] = byte(i)
 						wrote[i] = byte(i)
 					}

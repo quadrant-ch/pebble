@@ -159,7 +159,7 @@ func benchmarkRandSeekInSST(
 	const numQueryKeys = 65536
 	queryKeys := randomQueryKeys(rng, numQueryKeys, keys, keyCfg.BaseWallTime)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		key := queryKeys[i%numQueryKeys]
 		iter, err := reader.NewPointIter(ctx, sstable.IterOptions{
 			FilterBlockSizeLimit: sstable.NeverUseFilterBlock,
@@ -196,7 +196,7 @@ func benchmarkCockroachDataColBlockWriter(b *testing.B, keyConfig KeyGenConfig, 
 	w.Init(&KeySchema, colblk.NoTieringColumns())
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		w.Reset()
 		var count int
 		for w.Size() < targetBlockSize {
@@ -334,7 +334,7 @@ func benchmarkCockroachDataColBlockIter(
 	b.Run("Next", func(b *testing.B) {
 		kv := it.First()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if kv == nil {
 				kv = it.First()
 			} else {
@@ -354,7 +354,7 @@ func benchmarkCockroachDataColBlockIter(
 			}
 			queryKeys := randomQueryKeys(rng, numQueryKeys, keys, baseWallTime)
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				k := queryKeys[i%numQueryKeys]
 				if kv := it.SeekGE(k, base.SeekGEFlagsNone); kv == nil {
 					// SeekGE should always end up finding a key if we are querying for the

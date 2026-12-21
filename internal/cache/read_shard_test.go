@@ -287,7 +287,7 @@ func TestReadShardConcurrent(t *testing.T) {
 		differentReaders = append(differentReaders, readers)
 	}
 	for _, r := range differentReaders {
-		for j := 0; j < r.numReaders; j++ {
+		for j := range r.numReaders {
 			go func(r *testSyncReaders, index int) {
 				v, rh, _, _, _, err := r.handle.GetWithReadHandle(context.Background(), r.fileNum, r.offset, base.MakeLevel(0), CategorySSTableData)
 				require.NoError(t, err)

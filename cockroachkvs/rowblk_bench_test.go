@@ -33,7 +33,7 @@ func benchmarkCockroachDataRowBlockWriter(b *testing.B, keyConfig KeyGenConfig, 
 	var w rowblk.Writer
 	w.RestartInterval = 16
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		w.Reset()
 		var j int
 		var prevKeyLen int
@@ -95,7 +95,7 @@ func benchmarkCockroachDataRowBlockIter(b *testing.B, keyConfig KeyGenConfig, va
 	b.Run("Next", func(b *testing.B) {
 		kv := it.First()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if kv == nil {
 				kv = it.First()
 			} else {
@@ -108,7 +108,7 @@ func benchmarkCockroachDataRowBlockIter(b *testing.B, keyConfig KeyGenConfig, va
 	b.Run("SeekGE", func(b *testing.B) {
 		rng := rand.New(rand.NewPCG(0, seed))
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			k := keys[rng.IntN(count)]
 			if kv := it.SeekGE(k, base.SeekGEFlagsNone); kv == nil {
 				b.Fatalf("%q not found", k)

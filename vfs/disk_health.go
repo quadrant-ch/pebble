@@ -637,7 +637,7 @@ func (d *diskHealthCheckingFS) timeFilesystemOp(
 			d.startTickerLocked()
 		}
 
-		for i := 0; i < len(d.mu.inflight); i++ {
+		for i := range len(d.mu.inflight) {
 			if d.mu.inflight[i].startTime.Load() == 0 {
 				// This slot is not in use. Claim it.
 				s = d.mu.inflight[i]

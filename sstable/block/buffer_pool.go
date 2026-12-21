@@ -206,7 +206,7 @@ func (p *BufferPool) Release() {
 // buffers allocated and M is the initialSize passed to Init.
 func (p *BufferPool) Alloc(n int) Buf {
 	unusableBufferIdx := -1
-	for i := 0; i < len(p.pool); i++ {
+	for i := range len(p.pool) {
 		if p.pool[i].b == nil {
 			if len(p.pool[i].v.RawBuffer()) >= n {
 				p.pool[i].b = p.pool[i].v.RawBuffer()[:n]

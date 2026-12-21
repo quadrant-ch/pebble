@@ -1204,7 +1204,7 @@ func loadFlushedSSTableKeys(
 
 	// Add the keys to the batch in the order they were committed when the
 	// workload was captured.
-	for i := 0; i < len(bufs.keys); i++ {
+	for i := range len(bufs.keys) {
 		var err error
 		switch bufs.keys[i].Kind() {
 		case base.InternalKeyKindDelete:

@@ -138,7 +138,7 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 
 	// Build reference TestIter.
 	var fileBoundarySpans []keyspan.Span
-	for i := 0; i < len(metas); i++ {
+	for i := range len(metas) {
 		bKey := metas[i].PointKeyBounds.SmallestUserKey()
 		fileBoundarySpans = append(fileBoundarySpans, keyspan.Span{
 			Start: bKey,

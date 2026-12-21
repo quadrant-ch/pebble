@@ -617,7 +617,7 @@ func BenchmarkLevelIterSeekGE(b *testing.B) {
 							rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								l.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 							}
 							l.Close()
@@ -665,7 +665,7 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 							}))
 							keyCount := len(keys)
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for i := range b.N {
 								pos := i % (keyCount - 1)
 								l.SetBounds(keys[pos], keys[pos+1])
 								// SeekGE will return keys[pos].
@@ -718,7 +718,7 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 					pos := 0
 					l.SeekPrefixGE(keys[pos], keys[pos], base.SeekGEFlagsNone)
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						pos += skip
 						var flags base.SeekGEFlags
 						if useNext {
@@ -759,7 +759,7 @@ func BenchmarkLevelIterNext(b *testing.B) {
 							l := newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								kv := l.Next()
 								if kv == nil {
 									kv = l.First()
@@ -794,7 +794,7 @@ func BenchmarkLevelIterPrev(b *testing.B) {
 							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								kv := l.Prev()
 								if kv == nil {
 									kv = l.Last()

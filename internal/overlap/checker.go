@@ -84,7 +84,7 @@ func (c *Checker) LSMOverlap(
 ) (WithLSM, error) {
 	var result WithLSM
 	result[0].Result = None
-	for sublevel := 0; sublevel < len(v.L0SublevelFiles); sublevel++ {
+	for sublevel := range len(v.L0SublevelFiles) {
 		res, err := c.LevelOverlap(ctx, region, v.L0SublevelFiles[sublevel])
 		if err != nil {
 			return WithLSM{}, err

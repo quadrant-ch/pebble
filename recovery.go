@@ -684,7 +684,7 @@ func (d *DB) replayIngestedFlushable(
 		return diskFileNum
 	}
 
-	for i := 0; i < int(b.Count()); i++ {
+	for range int(b.Count()) {
 		kind, key, val, ok, err := br.Next()
 		if err != nil {
 			return nil, err

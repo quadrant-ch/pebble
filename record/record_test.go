@@ -1102,7 +1102,7 @@ func BenchmarkRecordWrite(b *testing.B) {
 
 			b.SetBytes(int64(len(buf)))
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				if _, err := w.WriteRecord(buf); err != nil {
 					b.Fatal(err)
 				}

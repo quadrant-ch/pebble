@@ -202,7 +202,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 	// discovered the node in the base level.
 	var found bool
 	var invalidateSplice bool
-	for i := 0; i < int(height); i++ {
+	for i := range int(height) {
 		prev := ins.spl[i].prev
 		next := ins.spl[i].next
 
@@ -291,7 +291,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 		// The splice was valid. We inserted a node between spl[i].prev and
 		// spl[i].next. Optimistically update spl[i].prev for use in a subsequent
 		// call to add.
-		for i := range height {
+		for i := range int(height) {
 			ins.spl[i].prev = nd
 		}
 	}

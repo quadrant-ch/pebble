@@ -60,7 +60,7 @@ func TestLevelIterator(t *testing.T) {
 				}
 				level = NewLevelSliceKeySorted(base.DefaultComparer.Compare, files)
 				level = level.Reslice(func(start, end *LevelIterator) {
-					for i := 0; i < startReslice; i++ {
+					for range startReslice {
 						start.Next()
 					}
 					for i := len(files); i > endReslice; i-- {

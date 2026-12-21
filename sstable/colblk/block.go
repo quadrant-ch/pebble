@@ -398,7 +398,7 @@ func (d *BlockDecoder) FormattedString() string {
 	tp := treeprinter.New()
 	n := tp.Child("block")
 	d.HeaderToBinFormatter(f, n)
-	for i := 0; i < int(d.header.Columns); i++ {
+	for i := range int(d.header.Columns) {
 		d.ColumnToBinFormatter(f, n, i, int(d.header.Rows))
 	}
 	f.HexBytesln(1, "block trailer padding")
@@ -411,7 +411,7 @@ func (d *BlockDecoder) HeaderToBinFormatter(f *binfmt.Formatter, tp treeprinter.
 	f.HexBytesln(1, "version %v", Version(f.PeekUint(1)))
 	f.HexBytesln(2, "%d columns", d.header.Columns)
 	f.HexBytesln(4, "%d rows", d.header.Rows)
-	for i := 0; i < int(d.header.Columns); i++ {
+	for i := range int(d.header.Columns) {
 		f.Byte("col %d: %s", i, d.DataType(i))
 		f.HexBytesln(4, "col %d: page start %d", i, d.pageStart(i))
 	}

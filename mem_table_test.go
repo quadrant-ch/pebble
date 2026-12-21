@@ -477,7 +477,7 @@ func BenchmarkMemTableIterSeekGE(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 	}
 }
@@ -491,7 +491,7 @@ func BenchmarkMemTableIterSeqSeekGEWithBounds(b *testing.B) {
 		UpperBound: keys[3*len(keys)/4],
 	})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 	}
 }
@@ -516,7 +516,7 @@ func BenchmarkMemTableIterSeekGESuccessiveWithBounds(b *testing.B) {
 
 	b.ResetTimer()
 	iter.SeekGE(keys[0], base.SeekGEFlagsNone)
-	for i := 0; i < b.N-1; i++ {
+	for i := range b.N - 1 {
 		iter.SeekGE(seekKeys[i%len(seekKeys)], flags)
 	}
 }
@@ -526,7 +526,7 @@ func BenchmarkMemTableIterNext(b *testing.B) {
 	iter := m.newIter(nil)
 	_ = iter.First()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Next()
 		if kv == nil {
 			kv = iter.First()
@@ -545,7 +545,7 @@ func BenchmarkMemTableIterNextWithBounds(b *testing.B) {
 	iter := m.newIter(opts)
 	_ = iter.SeekGE(opts.LowerBound, base.SeekGEFlagsNone)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Next()
 		if kv == nil {
 			kv = iter.SeekGE(opts.LowerBound, base.SeekGEFlagsNone)
@@ -559,7 +559,7 @@ func BenchmarkMemTableIterPrev(b *testing.B) {
 	iter := m.newIter(nil)
 	_ = iter.Last()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Prev()
 		if kv == nil {
 			kv = iter.Last()
@@ -578,7 +578,7 @@ func BenchmarkMemTableIterPrevWithBounds(b *testing.B) {
 	iter := m.newIter(opts)
 	_ = iter.SeekLT(opts.UpperBound, base.SeekLTFlagsNone)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Prev()
 		if kv == nil {
 			kv = iter.SeekLT(opts.UpperBound, base.SeekLTFlagsNone)

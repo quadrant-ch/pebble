@@ -2020,7 +2020,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 		it, err := d.NewIter(nil)
 		require.NoError(t, err)
 		valid := it.First()
-		for i := 0; i < int(kvs.count); i++ {
+		for i := range int(kvs.count) {
 			var kvIsSet bool
 			if valid {
 				require.Len(t, it.Key(), 2)
@@ -2091,7 +2091,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 		}},
 	}
 	nextRandomOp := randomOps.RandomDeck(randv1.New(randv1.NewSource(rng.Int64())))
-	for o := 0; o < opts.numOps; o++ {
+	for range opts.numOps {
 		nextRandomOp()()
 	}
 	wg.Wait()

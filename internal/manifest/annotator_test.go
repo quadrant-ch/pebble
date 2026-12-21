@@ -151,7 +151,7 @@ func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 
 	rng := rand.New(rand.NewPCG(0, 0))
 	b.Run("annotator", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			b := randomBounds(rng, count*11)
 			// Randomly delete and reinsert a file to verify that range
 			// annotations are still fast despite small mutations.
@@ -167,7 +167,7 @@ func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 	// Also benchmark an equivalent aggregation using version.Overlaps to show
 	// the difference in performance.
 	b.Run("overlaps", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			b := randomBounds(rng, count*11)
 			toDelete := rng.IntN(count)
 			v.Levels[6].tree.Delete(files[toDelete], ignoreObsoleteFiles{})

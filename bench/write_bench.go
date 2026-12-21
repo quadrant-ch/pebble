@@ -194,7 +194,7 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 		Run: func(db DB, wg *sync.WaitGroup) {
 			writersWg = wg
 
-			for i := 0; i < cfg.Concurrency; i++ {
+			for range cfg.Concurrency {
 				writer := newPauseWriter(y, float64(desiredRate))
 				writers = append(writers, writer)
 				writersWg.Add(1)

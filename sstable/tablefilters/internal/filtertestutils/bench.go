@@ -28,7 +28,7 @@ func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {
 					keys[i] = randKey(keyLen)
 				}
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					w := policy.NewWriter()
 					for _, key := range keys {
 						w.AddKey(key)

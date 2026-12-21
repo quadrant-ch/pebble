@@ -266,7 +266,7 @@ func BenchmarkOnDiskFull(b *testing.B) {
 	defer func() { require.NoError(b, f.Close()) }()
 
 	payload := []byte("hello world")
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_, err := f.Write(payload)
 		require.NoError(b, err)
 	}

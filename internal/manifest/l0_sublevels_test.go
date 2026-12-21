@@ -75,7 +75,7 @@ func visualizeSublevels(
 	printLevel := func(files []*TableMetadata, level string, isL0 bool) {
 		lastChar := byte('a')
 		fmt.Fprintf(&buf, "L%s:", level)
-		for i := 0; i < 5-len(level); i++ {
+		for range 5 - len(level) {
 			buf.WriteByte(' ')
 		}
 		for j, f := range files {
@@ -532,7 +532,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 		filesToAdd := make(map[base.FileNum]*TableMetadata)
 		numFiles := 1 + rng.IntN(9)
 		keys := make([][]byte, 0, 2*numFiles)
-		for j := 0; j < 2*numFiles; j++ {
+		for range 2 * numFiles {
 			if rng.Float64() <= keyReusePct && len(inUseKeys) > 0 {
 				keys = append(keys, inUseKeys[rng.IntN(len(inUseKeys))])
 			} else {
@@ -597,7 +597,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 
 func BenchmarkManifestApplyWithL0Sublevels(b *testing.B) {
 	b.ResetTimer()
-	for n := 0; n < b.N; n++ {
+	for range b.N {
 		v, err := readManifest("testdata/MANIFEST_import")
 		require.NotNil(b, v)
 		require.NoError(b, err)
@@ -610,7 +610,7 @@ func BenchmarkL0SublevelsInit(b *testing.B) {
 		b.Fatal(err)
 	}
 	b.ResetTimer()
-	for n := 0; n < b.N; n++ {
+	for range b.N {
 		sl, err := newL0Sublevels(&v.Levels[0],
 			base.DefaultComparer.Compare, base.DefaultFormatter, 5<<20)
 		require.NoError(b, err)
@@ -626,7 +626,7 @@ func BenchmarkL0SublevelsInitAndPick(b *testing.B) {
 		b.Fatal(err)
 	}
 	b.ResetTimer()
-	for n := 0; n < b.N; n++ {
+	for range b.N {
 		sl, err := newL0Sublevels(&v.Levels[0],
 			base.DefaultComparer.Compare, base.DefaultFormatter, 5<<20)
 		require.NoError(b, err)

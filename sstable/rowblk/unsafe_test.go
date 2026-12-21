@@ -54,7 +54,7 @@ func BenchmarkDecodeVarint(b *testing.B) {
 	var ptr unsafe.Pointer
 	for i, n := 0, 0; i < b.N; i += n {
 		n = min(len(vals), b.N-i)
-		for j := 0; j < n; j++ {
+		for j := range n {
 			_, ptr = decodeVarint(vals[j])
 		}
 	}

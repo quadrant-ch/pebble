@@ -217,7 +217,7 @@ func BenchmarkBlobFileSet_Lookup(b *testing.B) {
 	const numBlobFiles = 10000
 	set, _ := makeTestBlobFiles(numBlobFiles)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		_, _ = set.Lookup(base.BlobFileID(i % numBlobFiles))
 	}
 }

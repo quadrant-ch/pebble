@@ -918,7 +918,7 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 			if rcList.size == 0 {
 				sb.WriteString("(none)")
 			}
-			for i := 0; i < rcList.size; i++ {
+			for i := range rcList.size {
 				rc := rcList.at(i)
 				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
 			}

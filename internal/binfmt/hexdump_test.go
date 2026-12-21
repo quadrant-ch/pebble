@@ -25,7 +25,7 @@ func TestHexFmt(t *testing.T) {
 			var size int
 			d.ScanArgs(t, "size", &size)
 			data := make([]byte, size)
-			for i := 0; i < size; i++ {
+			for i := range size {
 				data[i] = byte(i)
 			}
 			return HexDump(data, width, d.HasArg("include-offsets"))

@@ -518,7 +518,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 							return err
 						}
 						blobReferences = make([]BlobReference, n)
-						for i := 0; i < int(n); i++ {
+						for i := range int(n) {
 							fileID, err := d.readUvarint()
 							if err != nil {
 								return err

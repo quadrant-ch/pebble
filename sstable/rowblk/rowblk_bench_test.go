@@ -101,7 +101,7 @@ func BenchmarkBlockIterSeekGE(b *testing.B) {
 							b.Fatal(err)
 						}
 						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							k := keys[rng.IntN(len(keys))]
 							kv := it.SeekGE(k, base.SeekGEFlagsNone)
 							if testing.Verbose() {
@@ -143,7 +143,7 @@ func BenchmarkBlockIterSeekLT(b *testing.B) {
 							b.Fatal(err)
 						}
 						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							j := rng.IntN(len(keys))
 							kv := it.SeekLT(keys[j], base.SeekLTFlagsNone)
 							if testing.Verbose() {
@@ -193,7 +193,7 @@ func BenchmarkBlockIterNext(b *testing.B) {
 						}
 
 						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							if !it.Valid() {
 								it.First()
 							}
@@ -230,7 +230,7 @@ func BenchmarkBlockIterPrev(b *testing.B) {
 						}
 
 						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							if !it.Valid() {
 								it.Last()
 							}

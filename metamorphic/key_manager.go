@@ -349,7 +349,7 @@ func (k *keyManager) ExternalObjectHasOverlappingRangeKeySets(externalObjID objI
 		return k.kf.Comparer.Compare(a.Start, b.Start)
 	})
 	// Check overlap between adjacent ranges.
-	for i := 0; i < len(ranges)-1; i++ {
+	for i := range len(ranges) - 1 {
 		if ranges[i].OverlapsKeyRange(k.kf.Comparer.Compare, ranges[i+1]) {
 			return true
 		}

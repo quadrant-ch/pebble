@@ -122,7 +122,7 @@ func BenchmarkRawBytes(b *testing.B) {
 				slices := generateRandomSlices(sz, 32<<10 /* 32 KiB */)
 				b.ResetTimer()
 				b.SetBytes(32 << 10)
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					data := buildRawBytes(slices)
 					fmt.Fprint(io.Discard, data)
 				}
@@ -137,7 +137,7 @@ func BenchmarkRawBytes(b *testing.B) {
 				rb, _ := DecodeRawBytes(data, 0, uint32(len(slices)))
 				b.ResetTimer()
 				b.SetBytes(32 << 10)
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					for j := range slices {
 						fmt.Fprint(io.Discard, rb.At(j))
 					}

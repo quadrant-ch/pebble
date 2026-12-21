@@ -1493,7 +1493,7 @@ func (d *DB) maybeScheduleFlushAfterPublish() {
 func (d *DB) passedFlushThreshold() bool {
 	n := d.readyFlushablesLocked()
 	var size uint64
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if d.mu.mem.queue[i].flushForced {
 			// A flush was forced. Pretend the memtable size is the configured
 			// size. See minFlushSize below.
@@ -1792,7 +1792,7 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 	// new minimum unflushed log number.
 	minUnflushedLogNum := d.mu.mem.queue[n].logNum
 	if !d.opts.DisableWAL {
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if logNum := d.mu.mem.queue[i].logNum; logNum >= minUnflushedLogNum {
 				panic(errors.AssertionFailedf("logNum invariant violated: flushing %d items; %d:type=%T,logNum=%d; %d:type=%T,logNum=%d",
 					errors.Safe(n),
@@ -1885,7 +1885,7 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 				// calculation even when the WAL is disabled.
 				l0Metrics.TableBytesIn = l0Metrics.TablesFlushed.Bytes + l0Metrics.BlobBytesFlushed
 			} else {
-				for i := 0; i < n; i++ {
+				for i := range n {
 					l0Metrics.TableBytesIn += d.mu.mem.queue[i].logSize
 				}
 			}

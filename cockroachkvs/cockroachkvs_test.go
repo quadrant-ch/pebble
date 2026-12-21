@@ -227,7 +227,7 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 				}),
 			)
 			tbl.Header("Key", "Wall", "Logical", "Untyped")
-			for i := 0; i < row; i++ {
+			for i := range row {
 				require.NoError(t, tbl.Append([]string{
 					asciiOrHex(roachKeys.At(i)),
 					fmt.Sprintf("%d", mvccWallTimes.At(i)),

@@ -78,7 +78,7 @@ func init() {
 // How to: go test -bench=BenchmarkIteratorConstruction -run=^$ ./sstable.
 func BenchmarkIteratorConstruction(b *testing.B) {
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, benchIterOpts)
 		if err != nil {
 			b.Fatal(err)
@@ -91,7 +91,7 @@ func BenchmarkIteratorConstruction(b *testing.B) {
 // How to: go test -bench=BenchmarkIteratorFirst -run=^$ ./sstable.
 func BenchmarkIteratorFirst(b *testing.B) {
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, benchIterOpts)
 		if err != nil {
@@ -109,7 +109,7 @@ func BenchmarkIteratorFirst(b *testing.B) {
 func BenchmarkIteratorSeekGE(b *testing.B) {
 	key := []byte("key00005000") // Middle key.
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, benchIterOpts)
 		if err != nil {
@@ -142,7 +142,7 @@ func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 	prefix := []byte("key00005000")
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, iterOpts)
 		if err != nil {
@@ -174,7 +174,7 @@ func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 	prefix := []byte("notfound")
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, iterOpts)
 		if err != nil {

@@ -215,7 +215,7 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
 		defer fetcher.Close()
-		for i := 0; i < len(handles); i++ {
+		for i := range len(handles) {
 			val, err := fetcher.retrieve(ctx, handles[i])
 			require.NoError(t, err)
 			require.Equal(t, values[i], val)
@@ -288,7 +288,7 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
 		defer fetcher.Close()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			h := handles[i%len(handles)]
 			_, err := fetcher.retrieve(ctx, h)
 			if err != nil {
@@ -301,14 +301,14 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 		rp := makeMockReaderProvider(b, obj, cacheSize, handles)
 		defer rp.Close()
 		indices := make([]int, b.N)
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			indices[i] = testutils.RandIntInRange(rng, 0, len(handles))
 		}
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
 		defer fetcher.Close()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			h := handles[indices[i]]
 			_, err := fetcher.retrieve(ctx, h)
 			if err != nil {

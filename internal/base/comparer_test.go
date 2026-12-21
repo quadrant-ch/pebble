@@ -151,7 +151,7 @@ func BenchmarkAbbreviatedKey(b *testing.B) {
 
 	b.ResetTimer()
 	var sum uint64
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		j := i % len(keys)
 		sum += DefaultComparer.AbbreviatedKey(keys[j])
 	}

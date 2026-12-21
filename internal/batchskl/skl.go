@@ -222,7 +222,7 @@ func (s *Skiplist) Add(keyOffset uint32) error {
 		abbreviatedKey > prevNode.abbreviatedKey ||
 		(abbreviatedKey == prevNode.abbreviatedKey &&
 			s.cmp(key, (*s.storage)[prevNode.keyStart:prevNode.keyEnd]) > 0) {
-		for level := uint32(0); level < s.height; level++ {
+		for level := range uint32(s.height) {
 			spl[level].prev = s.getPrev(s.tail, level)
 			spl[level].next = s.tail
 		}
@@ -421,7 +421,7 @@ func (s *Skiplist) getPrev(nd, h uint32) uint32 {
 
 func (s *Skiplist) debug() string {
 	var buf bytes.Buffer
-	for level := uint32(0); level < s.height; level++ {
+	for level := range uint32(s.height) {
 		var count int
 		for nd := s.head; nd != s.tail; nd = s.getNext(nd, level) {
 			count++

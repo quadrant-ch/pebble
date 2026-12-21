@@ -851,7 +851,7 @@ func TestSkiplistFindSplice(t *testing.T) {
 
 		// At every height, ensure that the splice brackets the key and is
 		// tight.
-		for j := 0; j < int(ins.height); j++ {
+		for j := range int(ins.height) {
 			spl := &ins.spl[j]
 			if prevNext := skl.getNext(spl.prev, j); prevNext != spl.next {
 				t.Errorf("level %d; spl = (%q,%q); prevNext = %q", j,
@@ -881,7 +881,7 @@ func TestSkiplistFindSplice(t *testing.T) {
 // Standard test. Some fraction is read. Some fraction is write. Writes have
 // to go through mutex lock.
 func BenchmarkReadWrite(b *testing.B) {
-	for i := 0; i <= 10; i++ {
+	for i := range 11 {
 		readFrac := float32(i) / 10.0
 		b.Run(fmt.Sprintf("frac_%d", i*10), func(b *testing.B) {
 			l := NewSkiplist(newArena(uint32((b.N+2)*maxNodeSize)), bytes.Compare)
@@ -914,7 +914,7 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	buf := make([]byte, 8)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		binary.BigEndian.PutUint64(buf, uint64(i))
 		if err := ins.Add(l, base.InternalKey{UserKey: buf}, nil); err == ErrArenaFull {
 			b.StopTimer()
@@ -937,7 +937,7 @@ func BenchmarkIterNext(b *testing.B) {
 
 	it := l.NewIter(base.DefaultSplit, nil, nil)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := it.Next()
 		if kv == nil {
 			kv = it.First()
@@ -959,7 +959,7 @@ func BenchmarkIterPrev(b *testing.B) {
 	it := l.NewIter(base.DefaultSplit, nil, nil)
 	_ = it.Last()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := it.Prev()
 		if kv == nil {
 			kv = it.Last()
@@ -992,7 +992,7 @@ func BenchmarkSeekPrefixGE(b *testing.B) {
 				makeKey()
 				it.SeekPrefixGE(k, k, base.SeekGEFlagsNone)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					j += skip
 					var flags base.SeekGEFlags
 					if useNext {

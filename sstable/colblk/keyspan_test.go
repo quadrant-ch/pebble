@@ -173,7 +173,7 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 
 		b.ResetTimer()
 		var sum uint64
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if s, _ := it.SeekGE(keys[rng.IntN(len(keys))]); s != nil {
 				for _, k := range s.Keys {
 					sum += uint64(k.Trailer)
@@ -188,7 +188,7 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 		_, _ = it.First()
 		b.ResetTimer()
 		var sum uint64
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			s, _ := it.Next()
 			if s == nil {
 				s, _ = it.First()

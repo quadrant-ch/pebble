@@ -43,7 +43,7 @@ func BenchmarkLevelIteratorSeekGE(b *testing.B) {
 	lm := manifest.MakeLevelMetadata(cockroachkvs.Compare, 0, files)
 	iter := lm.Iter()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		_ = iter.SeekGE(cockroachkvs.Compare, keys[i%len(keys)])
 	}
 }

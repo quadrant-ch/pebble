@@ -78,7 +78,7 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 	var wg sync.WaitGroup
 	wg.Add(d.ioParallelism)
 	remainingIOs := ios
-	for i := 0; i < d.ioParallelism; i++ {
+	for i := range d.ioParallelism {
 		// We want to distribute the IOs among d.ioParallelism goroutines. At each
 		// step, we look at the number of IOs remaining and take the average (across
 		// the goroutines that are left); this deals with any rounding issues.

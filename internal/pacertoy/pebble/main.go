@@ -203,7 +203,7 @@ func (db *DB) drainCompaction() {
 
 		totalCompactionBytes := int64(tablesToCompact * memtableSize)
 
-		for t := 0; t < tablesToCompact; t++ {
+		for range tablesToCompact {
 			db.compactionPacer.fill(memtableSize)
 			for i, size := int64(0), int64(0); i < memtableSize; i += size {
 				size = 10000 + rng.Int64N(500)

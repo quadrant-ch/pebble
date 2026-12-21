@@ -353,7 +353,7 @@ func (e *fsEnv) deleteUniformBench(
 		bench.description = benchDescription
 
 		pref := "temp_"
-		for i := 0; i < numFiles; i++ {
+		for i := range numFiles {
 			fh := e.createFile(path.Join(dirpath, fmt.Sprintf("%s%d", pref, i)))
 			if fileSize > 0 {
 				e.writeToFile(fh, fileSize)
@@ -541,7 +541,7 @@ func RunFsBench(dir string, common *CommonConfig, cfg *FsBenchConfig) error {
 	}
 
 	fmt.Printf("The benchmark will be run %d time(s).\n", numTimes)
-	for i := 0; i < numTimes; i++ {
+	for i := range numTimes {
 		fmt.Println("Starting benchmark:", i)
 		benchStruct := benchmark.createBench(dir)
 		RunTestWithoutDB(common, TestWithoutDB{

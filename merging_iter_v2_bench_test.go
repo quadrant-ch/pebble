@@ -54,7 +54,7 @@ func BenchmarkMergingIterV2Heap(b *testing.B) {
 				levelKVs := make([]base.InternalKV, numLevels)
 				p := 0
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					heap.Reset()
 					for l := range levels {
 						levelKVs[l].K = base.MakeInternalKey(keys[(p+l)%numKVs], 1, base.InternalKeyKindSet)

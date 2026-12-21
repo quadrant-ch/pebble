@@ -46,7 +46,7 @@ func newQueueTest(common *CommonConfig, cfg *QueueConfig) (Test, *atomic.Int64) 
 	)
 	return Test{
 		Init: func(d DB) {
-			for i := 0; i < cfg.Size; i++ {
+			for i := range cfg.Size {
 				b := d.NewBatch()
 				queue[i] = cockroachkvs.EncodeMVCCKey(nil, encodeUint32Ascending([]byte("queue-"), uint32(i)), uint64(i+1), 0)
 				value = cfg.Values.Bytes(rng, value)

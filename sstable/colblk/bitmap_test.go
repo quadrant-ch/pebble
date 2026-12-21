@@ -132,7 +132,7 @@ func TestNextPrevBitInWord(t *testing.T) {
 }
 
 func dumpBitmap(w io.Writer, b Bitmap) {
-	for i := 0; i < b.bitCount; i++ {
+	for i := range b.bitCount {
 		if i > 0 && i%64 == 0 {
 			w.Write([]byte{'\n'})
 		}
@@ -268,7 +268,7 @@ func BenchmarkBitmapBuilder(b *testing.B) {
 	}
 	data := make([]byte, bitmapRequiredSize(size))
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		var builder BitmapBuilder
 		for i := range size {
 			if v[i] {

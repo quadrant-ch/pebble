@@ -115,7 +115,7 @@ func (l noFatalLogger) Fatalf(format string, args ...any) {
 }
 
 func BenchmarkMakeFilename(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		typ := base.FileTypeTable
 		if i%2 == 0 {
 			typ = base.FileTypeBlob

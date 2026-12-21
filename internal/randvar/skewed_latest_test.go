@@ -43,7 +43,7 @@ func dumpSamples(x []int) {
 			count++
 		}
 		fmt.Printf("[%3d-%3d) ", i, i+step)
-		for j := 0; j < count; j++ {
+		for j := range count {
 			if j%50 == 0 {
 				fmt.Printf("%c", '∎')
 			}

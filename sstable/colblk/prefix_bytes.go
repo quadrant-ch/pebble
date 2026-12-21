@@ -651,7 +651,7 @@ func prefixBytesToBinFormatter(
 	dots := strings.Repeat(".", int(blockPrefixLen))
 	// Iterate through all the slices in the data section, annotating bundle
 	// prefixes and using dots to indicate elided data.
-	for i := 0; i < k-1; i++ {
+	for i := range k - 1 {
 		endOff := pb.rawBytes.offsets.At(i + 1)
 		if i%(1+(1<<pb.bundleShift)) == 0 {
 			// This is a bundle prefix.

@@ -241,7 +241,7 @@ func (b Bitmap) summaryTableBounds() (startOffset, endOffset int) {
 // String returns a string representation of the entire bitmap.
 func (b Bitmap) String() string {
 	var sb strings.Builder
-	for w := 0; w < (b.bitCount+63)/64; w++ {
+	for w := range (b.bitCount + 63) / 64 {
 		fmt.Fprintf(&sb, "%064b", b.data.At(w))
 	}
 	return sb.String()

@@ -1444,7 +1444,7 @@ func (g *generator) writerIngestExternalFiles() {
 	})
 
 	// Trim bounds so that there is no overlap.
-	for i := 0; i < len(objs)-1; i++ {
+	for i := range len(objs) - 1 {
 		if g.cmp(objs[i].bounds.End, objs[i+1].bounds.Start) > 0 {
 			objs[i].bounds.End = objs[i+1].bounds.Start
 		}

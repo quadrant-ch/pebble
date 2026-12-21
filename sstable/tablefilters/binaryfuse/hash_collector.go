@@ -62,7 +62,7 @@ func (hc *hashCollector) NumHashes() uint {
 // Must not be called if NumHashes() is zero.
 func (hc *hashCollector) Blocks() iter.Seq[[]uint64] {
 	return func(yield func([]uint64) bool) {
-		for i := 0; i < len(hc.blocks)-1; i++ {
+		for i := range len(hc.blocks) - 1 {
 			if !yield(hc.blocks[i][:]) {
 				return
 			}

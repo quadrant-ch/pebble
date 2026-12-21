@@ -2351,7 +2351,7 @@ func (i *Iterator) saveRangeKey() {
 	i.rangeKey.buf, i.rangeKey.start = i.rangeKey.buf.Copy(s.Start)
 	i.rangeKey.buf, i.rangeKey.end = i.rangeKey.buf.Copy(s.End)
 	i.rangeKey.keys = i.rangeKey.keys[:0]
-	for j := 0; j < len(s.Keys); j++ {
+	for j := range len(s.Keys) {
 		if invariants.Enabled {
 			if s.Keys[j].Kind() != base.InternalKeyKindRangeKeySet {
 				panic(errors.AssertionFailedf("pebble: user iteration encountered non-RangeKeySet key kind"))

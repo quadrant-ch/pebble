@@ -1202,7 +1202,7 @@ func (rw *readerWorkload) repeatRead(call readCall, iter Iterator) *base.Interna
 	default:
 		rw.t.Fatalf("unknown repeat read call")
 	}
-	for i := 0; i < call.repeatCount; i++ {
+	for range call.repeatCount {
 		kv := repeatCall()
 		if kv == nil {
 			return kv
@@ -1950,7 +1950,7 @@ func BenchmarkTableIterSeekGE(b *testing.B) {
 				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					it.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 				}
 
@@ -1975,7 +1975,7 @@ func BenchmarkTableIterSeekLT(b *testing.B) {
 				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					it.SeekLT(keys[rng.IntN(len(keys))], base.SeekLTFlagsNone)
 				}
 
@@ -2001,7 +2001,7 @@ func BenchmarkTableIterNext(b *testing.B) {
 				b.ResetTimer()
 				var sum int64
 				var kv *base.InternalKV
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					if kv == nil {
 						kv = it.First()
 					}
@@ -2034,7 +2034,7 @@ func BenchmarkTableIterPrev(b *testing.B) {
 				b.ResetTimer()
 				var sum int64
 				var kv *base.InternalKV
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					if kv == nil {
 						kv = it.Last()
 					}
@@ -2059,7 +2059,7 @@ func BenchmarkLayout(b *testing.B) {
 	ch := c.NewHandle()
 	r, _ := buildBenchmarkTable(b, WriterOptions{}, false, 0, ch)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		r.Layout()
 	}
 	b.StopTimer()
@@ -2121,7 +2121,7 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 						b.ResetTimer()
 						pos := 0
 						var seekGEFlags base.SeekGEFlags
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							seekKey := seekKeys[0]
 							var kv *base.InternalKV
 							if prefixSeek {
@@ -2239,7 +2239,7 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 			}
 
 			b.Run("NewIter", func(b *testing.B) {
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 					require.NoError(b, err)
 					require.NoError(b, iter.Close())
@@ -2251,14 +2251,14 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 			defer func() { require.NoError(b, iter.Close()) }()
 
 			b.Run("SeekGE", func(b *testing.B) {
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					key := prefixes[i%numPrefixes]
 					iter.SeekGE(key, base.SeekGEFlagsNone)
 				}
 			})
 
 			b.Run("SeekPrefixGE", func(b *testing.B) {
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					key := prefixes[i%numPrefixes]
 					iter.SeekPrefixGE(key, key, base.SeekGEFlagsNone)
 				}
@@ -2458,7 +2458,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 							var kv *base.InternalKV
 							var valBuf [100]byte
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								if kv == nil {
 									if j != n {
 										b.Fatalf("unexpected %d != %d", j, n)
@@ -2583,7 +2583,7 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 								})
 								require.NoError(b, err)
 								b.ResetTimer()
-								for i := 0; i < b.N; i++ {
+								for range b.N {
 									count := uint64(0)
 									kv := iter.First()
 									for kv != nil {

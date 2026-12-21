@@ -1128,7 +1128,7 @@ func (d *DataBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node, bd
 	}
 	f.HexBytesln(4, "maximum key length: %d", d.maximumKeyLength)
 	bd.HeaderToBinFormatter(f, n)
-	for i := 0; i < int(bd.header.Columns); i++ {
+	for i := range int(bd.header.Columns) {
 		bd.ColumnToBinFormatter(f, n, i, int(bd.header.Rows))
 	}
 	f.HexBytesln(1, "block padding byte")
@@ -1161,7 +1161,7 @@ func (v *DataBlockValidator) Validate(
 	prevKey := base.InternalKey{UserKey: v.prevUserKeyBuf[:0]}
 	v.curKeyIter.Init(int(v.dec.maximumKeyLength), nil)
 
-	for i := 0; i < int(n); i++ {
+	for i := range int(n) {
 		k := base.InternalKey{
 			UserKey: keySeeker.MaterializeUserKey(&v.curKeyIter, i-1, i),
 			Trailer: base.InternalKeyTrailer(v.dec.trailers.At(i)),

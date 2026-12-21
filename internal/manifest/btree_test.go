@@ -120,7 +120,7 @@ func (n *node[M]) isSorted(t *testing.T, cmp func(M, M) int) {
 		require.LessOrEqual(t, cmp(n.items[i-1], n.items[i]), 0)
 	}
 	if !n.isLeaf() {
-		for i := int16(0); i < n.count; i++ {
+		for i := range int16(n.count) {
 			prev := n.child(i)
 			next := n.child(i + 1)
 
@@ -485,7 +485,7 @@ func TestBTreeCloneConcurrentOperations(t *testing.T) {
 
 	t.Log("Removing half of items from first half")
 	toRemove := want[cloneTestSize/2:]
-	for i := 0; i < len(trees)/2; i++ {
+	for i := range len(trees) / 2 {
 		tree := trees[i]
 		wg.Go(func() {
 			for _, item := range toRemove {
@@ -575,7 +575,7 @@ func TestRandomizedBTree(t *testing.T) {
 	}
 
 	var metadataAlloc [maxFileNum]TableMetadata
-	for i := range len(metadataAlloc) {
+	for i := range metadataAlloc {
 		metadataAlloc[i].TableNum = base.FileNum(i)
 		metadataAlloc[i].InitPhysicalBacking()
 	}
@@ -641,7 +641,7 @@ func TestRandomizedBTree(t *testing.T) {
 		weightSum += ops[i].weight
 	}
 
-	for i := 0; i < numOps; i++ {
+	for range numOps {
 		w := rng.IntN(weightSum)
 		for j := range ops {
 			w -= ops[j].weight
@@ -751,7 +751,7 @@ func BenchmarkBTreeDeleteInsert(b *testing.B) {
 			}
 		}
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			item := insertP[i%count]
 			tr.Delete(item, ignoreObsoleteFiles{})
 			if err := tr.Insert(item); err != nil {
@@ -775,7 +775,7 @@ func BenchmarkBTreeDeleteInsertCloneOnce(b *testing.B) {
 		}
 		tr = tr.Clone()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			item := insertP[i%count]
 			tr.Delete(item, ignoreObsoleteFiles{})
 			if err := tr.Insert(item); err != nil {
@@ -801,7 +801,7 @@ func BenchmarkBTreeDeleteInsertCloneEachTime(b *testing.B) {
 					}
 				}
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					item := insertP[i%count]
 					if release {
 						trRelease.Release(ignoreObsoleteFiles{})
@@ -822,7 +822,7 @@ func BenchmarkBTreeDeleteInsertCloneEachTime(b *testing.B) {
 func BenchmarkBTreeIter(b *testing.B) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		it := tableMetadataIter(&tr)
 		it.first()
 	}
@@ -846,7 +846,7 @@ func BenchmarkBTreeIterSeekGE(b *testing.B) {
 		}
 
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			k := keys[rng.IntN(len(keys))]
 			it := LevelIterator{iter: tableMetadataIter(&tr)}
 			f := it.SeekGE(base.DefaultComparer.Compare, k.UserKey)
@@ -880,7 +880,7 @@ func BenchmarkBTreeIterSeekLT(b *testing.B) {
 		}
 
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			j := rng.IntN(len(keys))
 			k := keys[j]
 			it := LevelIterator{iter: tableMetadataIter(&tr)}
@@ -920,7 +920,7 @@ func BenchmarkBTreeIterNext(b *testing.B) {
 
 	it := tableMetadataIter(&tr)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if !it.valid() {
 			it.first()
 		}
@@ -944,7 +944,7 @@ func BenchmarkBTreeIterPrev(b *testing.B) {
 
 	it := tableMetadataIter(&tr)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if !it.valid() {
 			it.first()
 		}

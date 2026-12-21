@@ -224,7 +224,7 @@ func TestFlushDelayStress(t *testing.T) {
 		if buildtags.SlowBuild {
 			runs = 5
 		}
-		for run := 0; run < runs; run++ {
+		for range runs {
 			d, err := Open("", opts)
 			require.NoError(t, err)
 
@@ -665,7 +665,7 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter, _ := d.NewIter(nil)
 		iter.SeekGE(from)
 		if deleted < entries {

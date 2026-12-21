@@ -182,7 +182,7 @@ func TestDirProber(t *testing.T) {
 							return "duplicate inject-errors"
 						}
 						injs = make([]errorfs.Injector, len(cmdArg.Vals))
-						for i := 0; i < len(cmdArg.Vals); i++ {
+						for i := range len(cmdArg.Vals) {
 							inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 							if err != nil {
 								return fmt.Sprintf("%s: %s", cmdArg.Vals[i], err.Error())
@@ -325,7 +325,7 @@ func TestManagerFailover(t *testing.T) {
 							return "duplicate inject-errors"
 						}
 						injs = make([]errorfs.Injector, len(cmdArg.Vals))
-						for i := 0; i < len(cmdArg.Vals); i++ {
+						for i := range len(cmdArg.Vals) {
 							inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 							if err != nil {
 								return fmt.Sprintf("%s: %s", cmdArg.Vals[i], err.Error())

@@ -112,7 +112,7 @@ func rawBytesToBinFormatter(
 		return fmt.Sprintf("%d [%d overall]", offset+base, offset+base+dataOffset)
 	})
 	n = tp.Child("data")
-	for i := 0; i < rb.slices; i++ {
+	for i := range rb.slices {
 		s := rb.At(i)
 		f.HexBytesln(len(s), "data[%d]: %s", i, sliceFormatter(s))
 	}

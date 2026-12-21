@@ -2081,7 +2081,7 @@ func BenchmarkIngestOverlappingMemtable(b *testing.B) {
 
 	for count := 1; count < 6; count++ {
 		b.Run(fmt.Sprintf("memtables=%d", count), func(b *testing.B) {
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				b.StopTimer()
 				mem := vfs.NewMem()
 				d, err := Open("", &Options{
@@ -3909,7 +3909,7 @@ func BenchmarkManySSTables(b *testing.B) {
 
 func runBenchmarkManySSTablesIngest(b *testing.B, d *DB, fs vfs.FS, count int) {
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		n := fmt.Sprintf("%07d", count+i)
 		f, err := fs.Create(n, vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
@@ -3931,7 +3931,7 @@ func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB, count int) {
 
 	smallest := []byte("0")
 	largest := []byte("z")
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_ = v.CalculateInuseKeyRanges(d.mu.versions.latest.l0Organizer, 0, numLevels-1, smallest, largest)
 	}
 }

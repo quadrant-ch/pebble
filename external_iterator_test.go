@@ -151,7 +151,7 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 						wf, err := fs.Create(filename, vfs.WriteCategoryUnspecified)
 						require.NoError(b, err)
 						w := sstable.NewWriter(objstorageprovider.NewFileWritable(wf), writeOpts)
-						for j := 0; j < keyCount/fileCount; j++ {
+						for range keyCount / fileCount {
 							key := testkeys.Key(ks, uint64(len(keys)))
 							keys = append(keys, key)
 							for i := range valBuf {
@@ -165,7 +165,7 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 					}
 
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						func() {
 							files := make([][]objstorage.ReadableFile, fileCount)
 							for i := range fileCount {

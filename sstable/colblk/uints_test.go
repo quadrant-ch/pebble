@@ -59,7 +59,7 @@ func BenchmarkByteWidth(b *testing.B) {
 			}
 			b.ResetTimer()
 			var x int
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				x += int(byteWidth(vals[i&127]))
 			}
 			if x != n*b.N {
@@ -209,7 +209,7 @@ func TestUintsRandomized(t *testing.T) {
 		b.init(cfg.defaultZero)
 		rng := rand.New(rand.NewPCG(0, seed))
 		vals := make([]uint64, max(cfg.rowsSet, cfg.rowsFinish))
-		for i := 0; i < cfg.rowsSet; i++ {
+		for i := range cfg.rowsSet {
 			if rng.Float64() < cfg.probNonZero {
 				vals[i] = rng.Uint64N(cfg.maxValue)
 			}
@@ -224,7 +224,7 @@ func TestUintsRandomized(t *testing.T) {
 
 		uu, endOff := DecodeUnsafeUints(buf, 0, uint32(cfg.rowsFinish))
 		require.Equal(t, endOff, uint64(off))
-		for i := 0; i < cfg.rowsFinish; i++ {
+		for i := range cfg.rowsFinish {
 			if uu.At(i) != vals[i] {
 				t.Fatalf("At(%d) = %d, want %d", i, uu.At(i), vals[i])
 			}

@@ -368,7 +368,7 @@ func BenchmarkTransform(b *testing.B) {
 					})
 
 					var keys []keyspan.Key
-					for k := 0; k < n; k++ {
+					for k := range n {
 						keys = append(keys, keyspan.Key{
 							Trailer: base.MakeTrailer(base.SeqNum(n-k), base.InternalKeyKindRangeKeySet),
 							Suffix:  suffixes[k],
@@ -377,7 +377,7 @@ func BenchmarkTransform(b *testing.B) {
 					dst := keyspan.Span{Keys: make([]keyspan.Key, 0, len(keys))}
 					b.ResetTimer()
 
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						err := ui.Transform(testkeys.Comparer.CompareRangeSuffixes, keyspan.Span{Keys: keys}, &dst)
 						if err != nil {
 							b.Fatal(err)

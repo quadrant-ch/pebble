@@ -277,7 +277,7 @@ func TestRandomPrefixInRange(t *testing.T) {
 				// It is legal to return a.
 				continue
 			}
-			for k := 0; k < len(keys); k++ {
+			for k := range len(keys) {
 				v := Comparer.Compare(key, keys[k])
 				if k <= i && v <= 0 || k >= j && v >= 0 {
 					t.Fatalf("RandomPrefixInRange(%q, %q) = %q; but Compare(%q,%q) = %d\n", a, b, key, key, keys[k], v)

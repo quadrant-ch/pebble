@@ -646,7 +646,7 @@ func Execute(m *Test) error {
 	for t := 0; t < m.testOpts.Threads; t++ {
 		t := t // bind loop var to scope.
 		eg.Go(func() error {
-			for idx := 0; idx < len(m.ops); idx++ {
+			for idx := range len(m.ops) {
 				// Skip any operations whose receiver object hashes to a
 				// different thread. All operations with the same receiver
 				// are performed from the same thread. This goroutine is

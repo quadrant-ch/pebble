@@ -104,7 +104,7 @@ func TestBloomFilter(t *testing.T) {
 loop:
 	for length := 1; length <= 10000; length = nextLength(length) {
 		keys := make([][]byte, 0, length)
-		for i := 0; i < length; i++ {
+		for i := range length {
 			keys = append(keys, le32(i))
 		}
 		f := newTableFilter(10, keys...)

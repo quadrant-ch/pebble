@@ -1672,7 +1672,7 @@ func TestBatchCommitStats(t *testing.T) {
 				}
 			}
 			unstallCommitSemaphore = func() {
-				for i := 0; i < commitSemaphoreReserved; i++ {
+				for range commitSemaphoreReserved {
 					<-commitPipeline.commitQueueSem
 				}
 			}

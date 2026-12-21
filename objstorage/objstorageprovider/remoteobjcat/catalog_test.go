@@ -149,8 +149,8 @@ func TestCatalog(t *testing.T) {
 				}
 			}
 			var b remoteobjcat.Batch
-			for batchIdx := 0; batchIdx < n; batchIdx++ {
-				for i := 0; i < size; i++ {
+			for range n {
+				for range size {
 					b.AddObject(remoteobjcat.RemoteObjectMetadata{
 						FileNum:        base.DiskFileNum(rand.Uint64()),
 						FileType:       supportedFileTypes[rand.IntN(len(supportedFileTypes))],

@@ -1346,7 +1346,7 @@ func BenchmarkNewItersAlloc(b *testing.B) {
 	require.NoError(b, iters.CloseAll())
 	require.NoError(b, err)
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StartTimer()
 		iters, err := d.newIters(context.Background(), m, nil, internalIterOpts{}, iterPointKeys|iterRangeDeletions)
 		b.StopTimer()
@@ -1430,7 +1430,7 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 	m.TableBacking.Ref()
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		v, _ := h.findOrCreateTable(context.Background(), m, initFileOpts{})
 		v.Unref()
 	}

@@ -348,7 +348,7 @@ func BenchmarkReadWrite(b *testing.B) {
 			rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				key := randomKey(rng, buf[:])
 				if rng.Float32() < readFrac {
 					_ = it.SeekGE(key, base.SeekGEFlagsNone)
@@ -370,7 +370,7 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	l := newTestSkiplist(d)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		binary.BigEndian.PutUint64(buf[:], uint64(i))
 		offset := d.addBytes(buf[:])
 		_ = l.Add(offset)
@@ -395,7 +395,7 @@ func BenchmarkIterNext(b *testing.B) {
 	it := l.NewIter(nil, nil)
 	b.ResetTimer()
 	var k *base.InternalKey
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if k == nil {
 			_ = it.First()
 		} else {
@@ -422,7 +422,7 @@ func BenchmarkIterPrev(b *testing.B) {
 	it := l.NewIter(nil, nil)
 	b.ResetTimer()
 	var k *base.InternalKey
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if k == nil {
 			_ = it.Last()
 		}

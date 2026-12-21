@@ -1393,7 +1393,7 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 							}
 							f := &discardFile{}
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								f.wrote = 0
 								w := NewWriter(f, opts)
 

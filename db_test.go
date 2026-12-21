@@ -1550,7 +1550,7 @@ func TestRollManifest(t *testing.T) {
 		if steps <= 0 {
 			steps = 1
 		}
-		for j := 0; j < steps; j++ {
+		for range steps {
 			require.NoError(t, d.Set([]byte("a"), nil, nil))
 			require.NoError(t, d.Flush())
 		}
@@ -2513,13 +2513,13 @@ func BenchmarkDelete(b *testing.B) {
 	}
 
 	b.Run("delete", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			benchmark(b, false)
 		}
 	})
 
 	b.Run("single-delete", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			benchmark(b, true)
 		}
 	})
@@ -2547,7 +2547,7 @@ func BenchmarkNewIterReadAmp(b *testing.B) {
 
 			b.StopTimer()
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				b.StartTimer()
 				iter, _ := d.NewIter(nil)
 				b.StopTimer()
@@ -2581,7 +2581,7 @@ func BenchmarkNewIterClose(b *testing.B) {
 			require.Equal(b, d.Metrics().ReadAmp(), readAmp)
 
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, _ := d.NewIter(nil)
 				iter.SeekGE(seekKey)
 				err := iter.Close()
@@ -2623,7 +2623,7 @@ func BenchmarkRotateMemtables(b *testing.B) {
 	require.NoError(b, d.Flush())
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if err := d.Flush(); err != nil {
 			b.Fatal(err)
 		}
@@ -2994,7 +2994,7 @@ func TestDeterminism(t *testing.T) {
 				}
 				retries := 10
 				td.MaybeScanArgs(t, "count", &retries)
-				for i := 0; i < retries; i++ {
+				for range retries {
 					if diff := rerunSequence(); len(diff) > 0 {
 						return diff
 					}

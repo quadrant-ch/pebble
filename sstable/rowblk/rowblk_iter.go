@@ -1741,7 +1741,7 @@ func (i *Iter) Describe(tp treeprinter.Node, fmtKV DescribeKV) {
 	// Format the restart points.
 	n := tp.Child("restart points")
 	// Format the restart points.
-	for j := 0; j < int(i.numRestarts); j++ {
+	for j := range int(i.numRestarts) {
 		offset := i.getRestart(j)
 		n.Childf("%05d [restart %d]", uint64(i.restarts+4*offsetInBlock(j)), offset)
 	}
@@ -2013,7 +2013,7 @@ func (i *RawIter) Describe(tp treeprinter.Node, fmtKV DescribeKV) {
 	}
 	n := tp.Child("restart points")
 	// Format the restart points.
-	for j := 0; j < int(i.numRestarts); j++ {
+	for j := range int(i.numRestarts) {
 		offset := i.getRestart(j)
 		n.Childf("%05d [restart %d]", uint64(i.restarts+4*offsetInBlock(j)), offset)
 	}

@@ -711,7 +711,7 @@ func (s *l0Sublevels) calculateFlushSplitKeys(flushSplitMaxBytes int64) {
 	// Multiply flushSplitMaxBytes by the number of sublevels. This prevents
 	// excessive flush splitting when the number of sublevels increases.
 	flushSplitMaxBytes *= int64(len(s.levelFiles))
-	for i := 0; i < len(s.orderedIntervals); i++ {
+	for i := range len(s.orderedIntervals) {
 		interval := &s.orderedIntervals[i]
 		if flushSplitMaxBytes > 0 && cumulativeBytes > uint64(flushSplitMaxBytes) &&
 			(len(s.flushSplitUserKeys) == 0 ||
@@ -1520,7 +1520,7 @@ func (s *l0Sublevels) baseCompactionUsingSeed(
 	var lastCandidate *L0CompactionFiles
 	interval := &s.orderedIntervals[intervalIndex]
 
-	for i := 0; i < len(interval.files); i++ {
+	for i := range len(interval.files) {
 		f2 := interval.files[i]
 		f2s := s.state(f2)
 		sl := f2s.subLevel

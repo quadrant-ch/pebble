@@ -856,7 +856,7 @@ func BenchmarkQueueWALBlocks(b *testing.B) {
 			record := make([]byte, writeSize)
 			numRecords := int(dataVolume / writeSize)
 
-			for j := 0; j < b.N; j++ {
+			for range b.N {
 				b.StopTimer()
 				blockWriteCh := make(chan struct{}, 1)
 				f := errorfs.WrapFile(vfstest.DiscardFile, errorfs.InjectorFunc(func(op errorfs.Op) error {
@@ -894,7 +894,7 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 	record := make([]byte, writeSize)
 	numRecords := dataVolume / writeSize
 
-	for j := 0; j < b.N; j++ {
+	for range b.N {
 		b.StopTimer()
 		f := vfstest.DiscardFile
 		w := NewLogWriter(f, 0, LogWriterConfig{

@@ -138,7 +138,7 @@ func BenchmarkPropertiesLoad(b *testing.B) {
 
 	b.ResetTimer()
 	p := &Properties{}
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		*p = Properties{}
 		it, err := rowblk.NewRawIter(bytes.Compare, block)
 		require.NoError(b, err)
