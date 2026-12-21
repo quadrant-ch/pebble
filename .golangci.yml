@@ -55,6 +55,9 @@ linters:
     #   registries that must live at package level.
     - gochecknoglobals
   settings:
+    dupword:
+      # Key-range notation in comments, like [b b b] h h h, repeats letters.
+      ignore: [b, h, v]
     gosec:
       excludes:
         # Block decoding, pools and arenas depend on unsafe by design.
@@ -137,6 +140,13 @@ linters:
       - path: ^(bench|cmd|tool|replay|metamorphic|internal/pacertoy)/
         linters: [forbidigo]
         text: (use an injectable time source|use a controllable timer or deadline)
+      # Indented comment lines are diagrams, tables and code samples, which
+      # repeat tokens such as column names or keys on purpose.
+      - linters: [dupword]
+        source: '^\s*//(\t|  )'
+      # cgo's line mapping makes godot report lines here that have no comment.
+      - path: ^internal/manual/manual_cgo\.go$
+        linters: [godot]
       # Command-line programs write their output to stdout.
       - path: ^(bench|cmd|tool|internal/pacertoy)/
         linters: [forbidigo]
