@@ -918,12 +918,12 @@ func (f *memFile) Fd() uintptr {
 }
 
 // Flush is a no-op and present only to prevent buffering at higher levels
-// (e.g. it prevents sstable.Writer from using a bufio.Writer).
+// (e.g. it prevents sstable.Writer from using a [bufio.Writer]).
 func (f *memFile) Flush() error {
 	return nil
 }
 
-// memFileInfo implements os.FileInfo for a memFile.
+// memFileInfo implements [os.FileInfo] for a memFile.
 type memFileInfo struct {
 	name    string
 	size    int64

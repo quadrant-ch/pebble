@@ -10,7 +10,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
-// NewRemoteWritable creates an objstorage.Writable out of an io.WriteCloser.
+// NewRemoteWritable creates an objstorage.Writable out of an [io.WriteCloser].
 func NewRemoteWritable(obj io.WriteCloser) objstorage.Writable {
 	return &sharedWritable{storageWriter: obj}
 }

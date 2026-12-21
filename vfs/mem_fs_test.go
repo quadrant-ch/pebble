@@ -147,7 +147,7 @@ func TestMemFile(t *testing.T) {
 // against ReuseForWrite, Link, and Lock (all of which take read locks and call
 // other methods that also take read locks). Before the fix in this package,
 // these methods would recursively acquire cloneMu.RLock(), deadlocking when
-// CrashClone was waiting for the write lock (Go's sync.RWMutex is
+// CrashClone was waiting for the write lock (Go's [sync.RWMutex] is
 // writer-preferring, blocking new RLocks behind a pending Lock).
 func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	const workers = 4

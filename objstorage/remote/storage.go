@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package remote defines an interface for blob storage and provides basic
+// implementations of it.
 package remote
 
 import (
@@ -32,6 +34,7 @@ func (l Locator) SafeFormat(w redact.SafePrinter, r rune) {
 	l.RawRedactableString.SafeFormat(w, r)
 }
 
+// String implements [fmt.Stringer].
 func (l Locator) String() string {
 	return string(l.RawRedactableString.Redact())
 }

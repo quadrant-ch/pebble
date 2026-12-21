@@ -1096,7 +1096,7 @@ func (r *latencyAndErrorRecorder) Sync() error {
 	return err
 }
 
-// Write implements io.Writer.
+// Write implements [io.Writer].
 func (r *latencyAndErrorRecorder) Write(p []byte) (n int, err error) {
 	r.writeStart()
 	n, err = r.writerSyncerCloser.Write(p)

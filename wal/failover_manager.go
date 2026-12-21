@@ -1025,13 +1025,13 @@ func (s *stopper) stop() {
 // implementation for reset.
 
 // timeSource is used to interact with the clock and tickers. Abstracts
-// time.Now and time.NewTicker for testing.
+// [time.Now] and [time.NewTicker] for testing.
 type timeSource interface {
 	now() time.Time
 	newTicker(duration time.Duration) tickerI
 }
 
-// tickerI is an interface wrapping time.Ticker.
+// tickerI is an interface wrapping [time.Ticker].
 type tickerI interface {
 	reset(duration time.Duration)
 	stop()
@@ -1051,7 +1051,7 @@ func (defaultTime) newTicker(duration time.Duration) tickerI {
 	return (*defaultTicker)(time.NewTicker(duration))
 }
 
-// defaultTicker uses time.Ticker.
+// defaultTicker uses [time.Ticker].
 type defaultTicker time.Ticker
 
 var _ tickerI = &defaultTicker{}

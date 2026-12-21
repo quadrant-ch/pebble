@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package wal implements write-ahead log management, including failover to a
+// secondary location.
 package wal
 
 import (
@@ -52,13 +54,13 @@ type Dir struct {
 // the contents of the directories.
 type NumWAL base.DiskFileNum
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s NumWAL) String() string { return base.DiskFileNum(s).String() }
 
 // LogNameIndex numbers log files within a WAL.
 type LogNameIndex uint32
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (li LogNameIndex) String() string {
 	return fmt.Sprintf("%03d", li)
 }
@@ -469,7 +471,7 @@ type Offset struct {
 	PreviousFilesBytes int64
 }
 
-// String implements fmt.Stringer, returning a string representation of the
+// String implements [fmt.Stringer], returning a string representation of the
 // offset.
 func (o Offset) String() string {
 	return redact.StringWithoutMarkers(o)

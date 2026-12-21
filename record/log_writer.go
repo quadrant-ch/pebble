@@ -58,7 +58,7 @@ type syncSlot struct {
 // syncQueue is a lock-free fixed-size single-producer, single-consumer
 // queue. The single-producer can push to the head, and the single-consumer can
 // pop multiple values from the tail. Popping calls Done() on each of the
-// available *sync.WaitGroup elements.
+// available [*sync.WaitGroup] elements.
 type syncQueue struct {
 	// headTail packs together a 32-bit head index and a 32-bit tail index. Both
 	// are indexes into slots modulo len(slots)-1.
@@ -404,7 +404,7 @@ func (c *flusherCond) Unlock() {
 type durationFunc func() time.Duration
 
 // syncTimer is an interface for timers, modeled on the closure callback mode
-// of time.Timer. See time.AfterFunc and LogWriter.afterFunc. syncTimer is used
+// of [time.Timer]. See [time.AfterFunc] and LogWriter.afterFunc. syncTimer is used
 // by tests to mock out the timer functionality used to implement
 // min-sync-interval.
 type syncTimer interface {
@@ -412,7 +412,7 @@ type syncTimer interface {
 	Stop() bool
 }
 
-// LogWriter writes records to an underlying io.Writer. In order to support WAL
+// LogWriter writes records to an underlying [io.Writer]. In order to support WAL
 // file reuse, a LogWriter's records are tagged with the WAL's file
 // number. When reading a log file a record from a previous incarnation of the
 // file will return the error ErrInvalidChunk.
@@ -551,7 +551,7 @@ var blockPool = sync.Pool{
 
 // NewLogWriter returns a new LogWriter.
 //
-// The io.Writer may also be used as an io.Closer and syncer. No other methods
+// The [io.Writer] may also be used as an [io.Closer] and syncer. No other methods
 // will be called on the writer.
 func NewLogWriter(
 	w io.Writer, logNum base.DiskFileNum, logWriterConfig LogWriterConfig,

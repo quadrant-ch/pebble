@@ -22,7 +22,7 @@ var lockedFiles struct {
 	}
 }
 
-// lockCloser hides all of an os.File's methods, except for Close.
+// lockCloser hides all of an [os.File]'s methods, except for Close.
 type lockCloser struct {
 	name string
 	f    *os.File

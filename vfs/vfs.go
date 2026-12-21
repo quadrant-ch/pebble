@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package vfs defines a filesystem interface and provides implementations and
+// wrappers of it.
 package vfs
 
 import (
@@ -17,7 +19,7 @@ import (
 
 // File is a readable, writable sequence of bytes.
 //
-// Typically, it will be an *os.File, but test code may choose to substitute
+// Typically, it will be an [*os.File], but test code may choose to substitute
 // memory-backed implementations.
 //
 // Write-oriented operations (Write, Sync) must be called sequentially: At most
@@ -75,7 +77,7 @@ type File interface {
 
 // InvalidFd is a special value returned by File.Fd() when the file is not
 // backed by an OS descriptor.
-// Note: the special value is consistent with what os.File implementation
+// Note: the special value is consistent with what [os.File] implementation
 // returns on a nil receiver.
 const InvalidFd uintptr = ^(uintptr(0))
 

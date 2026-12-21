@@ -32,7 +32,7 @@ func Not(operand Predicate) Predicate {
 }
 
 // PathMatch returns a predicate that returns true if an operation's file path
-// matches the provided pattern according to filepath.Match.
+// matches the provided pattern according to [filepath.Match].
 func PathMatch(pattern string) Predicate {
 	return &pathMatch{pattern: pattern}
 }
@@ -249,7 +249,7 @@ type LabelledError struct {
 	predicate Predicate
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (le LabelledError) String() string {
 	if le.predicate == nil {
 		return le.Label

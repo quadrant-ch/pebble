@@ -77,7 +77,7 @@ func (o OpType) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Print(redact.SafeString(o.String()))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (o OpType) String() string {
 	switch o {
 	case OpTypeWrite:
@@ -302,7 +302,7 @@ func (d *diskHealthCheckingFile) ReadAt(p []byte, off int64) (int, error) {
 	return d.file.ReadAt(p, off)
 }
 
-// Write implements the io.Writer interface.
+// Write implements the [io.Writer] interface.
 func (d *diskHealthCheckingFile) Write(p []byte) (n int, err error) {
 	d.timeDiskOp(OpTypeWrite, int64(len(p)), func() {
 		n, err = d.file.Write(p)
@@ -311,7 +311,7 @@ func (d *diskHealthCheckingFile) Write(p []byte) (n int, err error) {
 	return n, err
 }
 
-// WriteAt implements the io.WriterAt interface.
+// WriteAt implements the [io.WriterAt] interface.
 func (d *diskHealthCheckingFile) WriteAt(p []byte, ofs int64) (n int, err error) {
 	d.timeDiskOp(OpTypeWrite, int64(len(p)), func() {
 		n, err = d.file.WriteAt(p, ofs)
@@ -320,7 +320,7 @@ func (d *diskHealthCheckingFile) WriteAt(p []byte, ofs int64) (n int, err error)
 	return n, err
 }
 
-// Close implements the io.Closer interface.
+// Close implements the [io.Closer] interface.
 func (d *diskHealthCheckingFile) Close() error {
 	d.stopTicker()
 	return d.file.Close()
@@ -397,9 +397,10 @@ func (d *diskHealthCheckingFile) timeDiskOp(
 	op()
 }
 
-// Note the slight lack of symmetry between pack & unpack. pack takes an int64 for writeSizeInBytes, since
-// callers of pack use an int64. This is dictated by the vfs interface. unpack OTOH returns an int. This is
-// safe because the packing scheme implies we only actually need 32 bits.
+// Note the slight lack of symmetry between pack & unpack. pack takes an int64
+// for writeSizeInBytes, since callers of pack use an int64. This is dictated by
+// the vfs interface. unpack OTOH returns an int. This is safe
+// because the packing scheme implies we only actually need 32 bits.
 func pack(delta time.Duration, writeSizeInBytes int64, opType OpType) uint64 {
 	// We have no guarantee of clock monotonicity. If we have a small regression
 	// in the clock, we set deltaMillis to zero, so we can still catch the operation
@@ -465,6 +466,7 @@ type DiskSlowInfo struct {
 	Duration time.Duration
 }
 
+// String implements [fmt.Stringer].
 func (i DiskSlowInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -721,7 +723,7 @@ func (d *diskHealthCheckingFS) startTickerLocked() {
 	}()
 }
 
-// Close implements io.Closer. Close stops the long-running goroutine that
+// Close implements [io.Closer]. Close stops the long-running goroutine that
 // monitors for slow filesystem metadata operations. Close may be called
 // multiple times. If the filesystem is used after Close has been called, a new
 // long-running goroutine will be created.

@@ -5,11 +5,11 @@
 // Package record reads and writes sequences of records. Each record is a stream
 // of bytes that completes before the next record starts.
 //
-// When reading, call Next to obtain an io.Reader for the next record. Next will
-// return io.EOF when there are no more records. It is valid to call Next
+// When reading, call Next to obtain an [io.Reader] for the next record. Next will
+// return [io.EOF] when there are no more records. It is valid to call Next
 // without reading the current record to exhaustion.
 //
-// When writing, call Next to obtain an io.Writer for the next record. Calling
+// When writing, call Next to obtain an [io.Writer] for the next record. Calling
 // Next finishes the current record. Call Close to finish the final record.
 //
 // Optionally, call Flush to finish the current record and flush the underlying
@@ -93,11 +93,10 @@
 // providers  may write blocks out of order, rendering "read aheads" scanning for
 // logNum inaccurate.
 // The WAL sync format is:
+//
 //	+----------+-----------+-----------+----------------+------------------+--- ... ---+
 //	| CRC (4B) | Size (2B) | Type (1B) | Log number (4B)| Sync Offset (8B) | Payload   |
 //	+----------+-----------+-----------+----------------+------------------+--- ... ---+
-//
-
 package record
 
 // The C++ Level-DB code calls this the log, but it has been renamed to record
@@ -202,7 +201,8 @@ var headerFormatMappings = [...]headerFormat{
 }
 
 var (
-	// ErrNotAnIOSeeker is returned if the io.Reader underlying a Reader does not implement io.Seeker.
+	// ErrNotAnIOSeeker is returned if the [io.Reader] underlying a Reader does
+	// not implement [io.Seeker].
 	ErrNotAnIOSeeker = errors.New("pebble/record: reader does not implement io.Seeker")
 
 	// ErrNoLastRecord is returned if LastRecordOffset is called and there is no previous record.
@@ -224,12 +224,12 @@ var (
 	// chunk is caused by corruption (i.e., no future chunk indicates that
 	// offset should be valid and durably synced.)
 	//
-	// This error is defined separately from io.ErrUnexpectedEOF to disambiguate
+	// This error is defined separately from [io.ErrUnexpectedEOF] to disambiguate
 	// this case from the case of an unexpected end of the record's payload
 	// while decoding at a higher-level (eg, version edit decoding). If a
 	// higher-level decoding routine returns record.ErrUnexpectedEOF, it
 	// unambiguously indicates that the log file itself ended unexpectedly. The
-	// record.Reader will never return io.ErrUnexpectedEOF, just record.ErrUnexpectedEOF.
+	// record.Reader will never return [io.ErrUnexpectedEOF], just record.ErrUnexpectedEOF.
 	ErrUnexpectedEOF = errors.New("pebble/record: unexpected EOF")
 )
 
@@ -240,13 +240,13 @@ var (
 var disableBitFlipCheckForTesting bool
 
 // IsInvalidRecord returns true if the error matches one of the error types
-// returned for invalid records. These are treated in a way similar to io.EOF
+// returned for invalid records. These are treated in a way similar to [io.EOF]
 // in recovery code.
 func IsInvalidRecord(err error) bool {
 	return err == ErrZeroedChunk || err == ErrInvalidChunk || err == ErrUnexpectedEOF
 }
 
-// Reader reads records from an underlying io.Reader.
+// Reader reads records from an underlying [io.Reader].
 type Reader struct {
 	// r is the underlying reader.
 	r io.Reader
@@ -430,7 +430,7 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 	}
 }
 
-// Next returns a reader for the next record. It returns io.EOF if there are no
+// Next returns a reader for the next record. It returns [io.EOF] if there are no
 // more records. The reader returned becomes stale after the next Next call,
 // and should no longer be used.
 func (r *Reader) Next() (io.Reader, error) {
@@ -595,19 +595,19 @@ func (r *Reader) Offset() int64 {
 	return int64(r.blockNum)*blockSize + int64(r.end)
 }
 
-// seekRecord seeks in the underlying io.Reader such that calling r.Next
+// seekRecord seeks in the underlying [io.Reader] such that calling r.Next
 // returns the record whose first chunk header starts at the provided offset.
 // Its behavior is undefined if the argument given is not such an offset, as
 // the bytes at that offset may coincidentally appear to be a valid header.
 //
-// It returns ErrNotAnIOSeeker if the underlying io.Reader does not implement
-// io.Seeker.
+// It returns ErrNotAnIOSeeker if the underlying [io.Reader] does not implement
+// [io.Seeker].
 //
 // seekRecord will fail and return an error if the Reader previously
-// encountered an error, including io.EOF.
+// encountered an error, including [io.EOF].
 //
-// The offset is always relative to the start of the underlying io.Reader, so
-// negative values will result in an error as per io.Seeker.
+// The offset is always relative to the start of the underlying [io.Reader], so
+// negative values will result in an error as per [io.Seeker].
 func (r *Reader) seekRecord(offset int64) error {
 	r.seq++
 	if r.err != nil {
@@ -670,7 +670,7 @@ func (x singleReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// Writer writes records to an underlying io.Writer.
+// Writer writes records to an underlying [io.Writer].
 type Writer struct {
 	// w is the underlying writer.
 	w io.Writer
@@ -848,12 +848,12 @@ func (w *Writer) Size() int64 {
 	return w.blockNumber*blockSize + int64(w.j)
 }
 
-// LastRecordOffset returns the offset in the underlying io.Writer of the last
+// LastRecordOffset returns the offset in the underlying [io.Writer] of the last
 // record so far - the one created by the most recent Next call. It is the
 // offset of the first chunk header.
 //
-// If that io.Writer also implements io.Seeker, the return value is an absolute
-// offset, in the sense of io.SeekStart, regardless of whether the io.Writer
+// If that [io.Writer] also implements [io.Seeker], the return value is an absolute
+// offset, in the sense of [io.SeekStart], regardless of whether the [io.Writer]
 // was initially at the zero position when passed to NewWriter. Otherwise, the
 // return value is a relative offset, being the number of bytes written between
 // the NewWriter call and any records written prior to the last record.

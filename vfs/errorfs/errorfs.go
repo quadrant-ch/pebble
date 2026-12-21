@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package errorfs provides a filesystem wrapper that injects errors and
+// latency.
 package errorfs
 
 import (
@@ -91,6 +93,7 @@ const (
 	numOpKinds
 )
 
+// IsRead returns true if the operation is a read operation.
 func (o OpKind) IsRead() bool {
 	if o < 0 || o >= numOpKinds {
 		panic(errors.AssertionFailedf("invalid op kind: %d", o))
@@ -98,6 +101,7 @@ func (o OpKind) IsRead() bool {
 	return ReadOps.Contains(o)
 }
 
+// IsWrite returns true if the operation is a write operation.
 func (o OpKind) IsWrite() bool {
 	if o < 0 || o >= numOpKinds {
 		panic(errors.AssertionFailedf("invalid op kind: %d", o))
@@ -108,6 +112,7 @@ func (o OpKind) IsWrite() bool {
 // OpKinds represents a set of OpKind values.
 type OpKinds uint64
 
+// MakeOpKinds returns the set of the given operation kinds.
 func MakeOpKinds(kinds ...OpKind) OpKinds {
 	var res OpKinds
 	for _, kind := range kinds {
@@ -116,15 +121,20 @@ func MakeOpKinds(kinds ...OpKind) OpKinds {
 	return res
 }
 
+// Minus returns the set without the given operation kinds.
 func (k OpKinds) Minus(kind ...OpKind) OpKinds {
 	return k &^ MakeOpKinds(kind...)
 }
 
+// Contains returns true if the set contains the given operation kind.
 func (k OpKinds) Contains(kind OpKind) bool {
 	return k&(OpKinds(1)<<kind) != 0
 }
 
+// ReadOps is the set of operations that do not modify the filesystem.
 var ReadOps = MakeOpKinds(OpOpen, OpOpenDir, OpList, OpStat, OpGetDiskUsage, OpFileRead, OpFileReadAt, OpFileStat)
+
+// WriteOps is the set of operations that are not in ReadOps.
 var WriteOps = MakeOpKinds(OpCreate, OpLink, OpRemove, OpRemoveAll, OpRename, OpReuseForWrite, OpMkdirAll, OpLock, OpFileClose, OpFileWrite, OpFileWriteAt, OpFileSync, OpFileSyncData, OpFileSyncTo, OpFileFlush, OpFilePreallocate)
 
 func init() {
@@ -162,7 +172,7 @@ func (ii *InjectIndex) MaybeError(op Op) error {
 // MaybeError's signature.
 type InjectorFunc func(Op) error
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (f InjectorFunc) String() string { return "<opaque func>" }
 
 // MaybeError implements the Injector interface.
@@ -219,7 +229,7 @@ type Counter struct {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c *Counter) String() string {
 	return c.Injector.String()
 }
@@ -258,7 +268,7 @@ type Toggle struct {
 	on atomic.Bool
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *Toggle) String() string {
 	return t.Injector.String()
 }

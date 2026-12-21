@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package objstorage defines the interfaces for reading, writing and managing
+// objects on local, shared and external storage.
 package objstorage
 
 import (
@@ -191,6 +193,7 @@ func (meta *ObjectMetadata) IsShared() bool {
 	return meta.Remote.CreatorID.IsSet()
 }
 
+// Placement returns where the object is stored.
 func (meta *ObjectMetadata) Placement() base.Placement {
 	switch {
 	case meta.IsShared():
@@ -238,6 +241,7 @@ type CreatorID uint64
 // IsSet returns true if the CreatorID is not zero.
 func (c CreatorID) IsSet() bool { return c != 0 }
 
+// String implements [fmt.Stringer].
 func (c CreatorID) String() string { return fmt.Sprintf("%d", c) }
 
 // SafeFormat implements redact.SafeFormatter.

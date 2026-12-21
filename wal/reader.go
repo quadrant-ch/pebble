@@ -36,7 +36,7 @@ type segment struct {
 	dir          Dir
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s segment) String() string {
 	return redact.StringWithoutMarkers(s)
 }
@@ -76,7 +76,7 @@ func (ll LogicalLog) OpenForRead() Reader {
 	return newVirtualWALReader(ll)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (ll LogicalLog) String() string {
 	return redact.StringWithoutMarkers(ll)
 }
@@ -244,7 +244,7 @@ type virtualWALReader struct {
 // *virtualWALReader implements wal.Reader.
 var _ Reader = (*virtualWALReader)(nil)
 
-// NextRecord returns a reader for the next record. It returns io.EOF if there
+// NextRecord returns a reader for the next record. It returns [io.EOF] if there
 // are no more records. The reader returned becomes stale after the next
 // NextRecord call, and should no longer be used.
 func (r *virtualWALReader) NextRecord() (io.Reader, Offset, error) {
