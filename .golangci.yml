@@ -175,7 +175,9 @@ linters:
         text: G115
       # Passing large values by pointer moves them to the heap when the callee
       # is reached through a function value; a prototype added an allocation
-      # per iterator construction. Outside per-key loops a copy is cheaper.
+      # per iterator construction. Callees such as newIters also rely on
+      # getting their own copy, which they adjust per table. Outside per-key
+      # loops a copy is cheaper.
       - linters: [gocritic]
         text: "^(hugeParam|rangeValCopy):"
       # Command-line programs write their output to stdout.
