@@ -1625,7 +1625,7 @@ func testingDisableSeekOpt(key []byte, ptr uintptr) bool {
 	}
 	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
 	simpleHash := (11400714819323198485 * uint64(ptr)) >> 63
-	return key != nil && key[0]&byte(1) == 0 && simpleHash == 0
+	return len(key) > 0 && key[0]&byte(1) == 0 && simpleHash == 0
 }
 
 // SeekLT moves the iterator to the last key/value pair whose key is less than

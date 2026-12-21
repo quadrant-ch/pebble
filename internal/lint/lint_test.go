@@ -156,7 +156,7 @@ func TestLint(t *testing.T) {
 				// s here is of the form
 				//   some/package/file.go:123:// gcassert:inline
 				// and we want to extract the package path.
-				filePath := s[:strings.Index(s, ":")] // up to the line number.
+				filePath, _, _ := strings.Cut(s, ":") // up to the line number.
 				pkgPath := "."
 				if dir := filepath.Dir(filePath); dir != "." {
 					pkgPath = "./" + dir

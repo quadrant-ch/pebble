@@ -1288,9 +1288,9 @@ func (m *mergingIter) NextPrefix(succKey []byte) (kv *base.InternalKV) {
 	// The heap root necessarily must be positioned at a key < succKey, because
 	// NextPrefix was invoked.
 	root := m.heap.items[0].mergingIterLevel
-	if invariants.Enabled && m.heap.cmp((*root).iterKV.K.UserKey, succKey) >= 0 {
+	if invariants.Enabled && m.heap.cmp(root.iterKV.K.UserKey, succKey) >= 0 {
 		m.logger.Fatalf("pebble: invariant violation: NextPrefix(%q) called on merging iterator already positioned at %q",
-			succKey, (*root).iterKV)
+			succKey, root.iterKV)
 	}
 	// NB: root is the heap root before we call nextEntry; nextEntry may change
 	// the heap root, so we must not `root` to still be the root of the heap, or

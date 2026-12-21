@@ -101,8 +101,8 @@ const (
 	InternalKeyKindMerge   InternalKeyKind = 2
 	InternalKeyKindLogData InternalKeyKind = 3
 	// InternalKeyKindColumnFamilyDeletion     InternalKeyKind = 4
-	//InternalKeyKindColumnFamilyValue        InternalKeyKind = 5
-	//InternalKeyKindColumnFamilyMerge        InternalKeyKind = 6.
+	// InternalKeyKindColumnFamilyValue        InternalKeyKind = 5
+	// InternalKeyKindColumnFamilyMerge        InternalKeyKind = 6.
 
 	// InternalKeyKindSingleDelete (SINGLEDEL) is a performance optimization
 	// solely for compactions (to reduce write amp and space amp). Readers other
@@ -124,7 +124,7 @@ const (
 	// point keys within a key range.
 	InternalKeyKindRangeDelete InternalKeyKind = 15
 	// InternalKeyKindColumnFamilyBlobIndex    InternalKeyKind = 16
-	//InternalKeyKindBlobIndex                InternalKeyKind = 17.
+	// InternalKeyKindBlobIndex                InternalKeyKind = 17.
 
 	// InternalKeyKindSeparator is a key used for separator / successor keys
 	// written to sstable block indexes.

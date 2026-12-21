@@ -350,8 +350,8 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	seqNum.Store(1)
 	for i := range workers {
 		eg.Go(func() error {
-			start := ([]byte)(fmt.Sprintf("%03d", i))
-			end := ([]byte)(fmt.Sprintf("%03d", i+1))
+			start := []byte(fmt.Sprintf("%03d", i))
+			end := []byte(fmt.Sprintf("%03d", i+1))
 			for j := range 100 {
 				b := newBatch(nil)
 				if err := b.DeleteRange(start, end, nil); err != nil {

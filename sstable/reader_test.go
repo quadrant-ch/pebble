@@ -1235,7 +1235,7 @@ func (rw *readerWorkload) repeatRead(call readCall, iter Iterator) *base.Interna
 	for range call.repeatCount {
 		kv := repeatCall()
 		if kv == nil {
-			return kv
+			return nil
 		}
 	}
 	return repeatCall()

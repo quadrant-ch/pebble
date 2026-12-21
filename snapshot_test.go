@@ -162,7 +162,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 				name := td.CmdArgs[0].Vals[0]
 				snapshot := snapshots[name]
 				if snapshot == nil {
-					return fmt.Sprintf("unable to find snapshot \"%s\"", name)
+					return fmt.Sprintf("unable to find snapshot %q", name)
 				}
 				iter, _ = snapshot.NewIter(nil)
 			} else {

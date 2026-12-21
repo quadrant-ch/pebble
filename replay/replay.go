@@ -523,8 +523,9 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 func (r *Runner) compactionsAppearQuiesced(lastStarted int64) (quiesced bool, started int64) {
 	r.compactionOrFlushMu.Lock()
 	defer r.compactionOrFlushMu.Unlock()
-	s := r.compactionOrFlushMu.started
-	return s == r.compactionOrFlushMu.completed && s == lastStarted, s
+	started = r.compactionOrFlushMu.started
+	quiesced = started == lastStarted && r.compactionOrFlushMu.completed == started
+	return quiesced, started
 }
 
 // nextCompactionOrFlushCompletes may be used to be notified when a new

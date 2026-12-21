@@ -3468,7 +3468,7 @@ func TestCompactionCorruption(t *testing.T) {
 
 	var now crtime.AtomicMono
 	now.Store(1)
-	d.problemSpans.InitForTesting(manifest.NumLevels, d.cmp, func() crtime.Mono { return now.Load() })
+	d.problemSpans.InitForTesting(manifest.NumLevels, d.cmp, now.Load)
 
 	startWorkload := func(minKey, maxKey byte) (stop func()) {
 		var shouldStop atomic.Bool

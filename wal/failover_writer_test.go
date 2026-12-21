@@ -61,14 +61,14 @@ func TestFailoverWriter(t *testing.T) {
 		}
 		setDirsFunc := func(t *testing.T, fs vfs.FS, dirs *[numDirIndices]dirAndFileHandle) {
 			for i := range *dirs {
-				f := (*dirs)[i].File
+				f := dirs[i].File
 				if f != nil {
 					_ = f.Close()
 				}
-				(*dirs)[i].FS = fs
-				f, err := fs.OpenDir((*dirs)[i].Dirname)
+				dirs[i].FS = fs
+				f, err := fs.OpenDir(dirs[i].Dirname)
 				require.NoError(t, err)
-				(*dirs)[i].File = f
+				dirs[i].File = f
 			}
 		}
 		setDirsFunc(t, memFS, &dirs)

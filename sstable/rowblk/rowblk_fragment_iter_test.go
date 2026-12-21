@@ -57,9 +57,7 @@ func TestBlockFragmentIterator(t *testing.T) {
 			fragmenter.Finish()
 			// Range del or range key blocks always use restart interval 1.
 			w := Writer{RestartInterval: 1}
-			emitFn := func(k base.InternalKey, v []byte) error {
-				return w.Add(k, v)
-			}
+			emitFn := w.Add
 			for _, s := range spans {
 				if s.Keys[0].Kind() == base.InternalKeyKindRangeDelete {
 					require.NoError(t, rangedel.Encode(s, emitFn))

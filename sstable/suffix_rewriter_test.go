@@ -193,9 +193,9 @@ func makeTestkeySSTable(
 
 	const sharedPrefix = `sharedprefixamongallkeys`
 	keyBuf := make([]byte, len(sharedPrefix)+alphabet.MaxLen()+testkeys.MaxSuffixLen)
-	copy(keyBuf[:0], []byte(sharedPrefix))
+	copy(keyBuf[:0], sharedPrefix)
 	endKeyBuf := make([]byte, len(sharedPrefix)+alphabet.MaxLen())
-	copy(endKeyBuf[:0], []byte(sharedPrefix))
+	copy(endKeyBuf[:0], sharedPrefix)
 
 	f := &objstorage.MemObj{}
 	w := NewWriter(f, writerOpts)

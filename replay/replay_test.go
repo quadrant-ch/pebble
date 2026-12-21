@@ -691,7 +691,7 @@ func TestFlushEndNotifiesRefreshMetrics(t *testing.T) {
 	// Without the FlushEnd handler incrementing compactionOrFlushMu.completed,
 	// Wait would hang forever because DisableAutomaticCompactions prevents any
 	// CompactionEnd event from ever firing.
-	require.Eventually(t, func() bool { return done.Load() },
+	require.Eventually(t, done.Load,
 		wait, time.Millisecond, "(*replay.Runner).Wait didn't terminate")
 	require.NoError(t, err)
 	// No compactions should have run.

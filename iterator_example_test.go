@@ -106,13 +106,16 @@ func ExampleIterator_SeekGE() {
 	}
 
 	iter, _ := db.NewIter(nil)
-	if iter.SeekGE([]byte("a")); iter.Valid() {
+	iter.SeekGE([]byte("a"))
+	if iter.Valid() {
 		fmt.Printf("%s\n", iter.Key())
 	}
-	if iter.SeekGE([]byte("hello w")); iter.Valid() {
+	iter.SeekGE([]byte("hello w"))
+	if iter.Valid() {
 		fmt.Printf("%s\n", iter.Key())
 	}
-	if iter.SeekGE([]byte("w")); iter.Valid() {
+	iter.SeekGE([]byte("w"))
+	if iter.Valid() {
 		fmt.Printf("%s\n", iter.Key())
 	}
 	if err := iter.Close(); err != nil {

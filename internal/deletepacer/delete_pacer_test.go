@@ -223,7 +223,7 @@ func TestFallingBehind(t *testing.T) {
 	rate.Store(10 * MB) // 10MB/s.
 
 	opts := Options{
-		BaselineRate: func() uint64 { return rate.Load() }, // 10 MB/s.
+		BaselineRate: rate.Load, // 10 MB/s.
 	}
 	opts.EnsureDefaults()
 

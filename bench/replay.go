@@ -190,7 +190,7 @@ func (c *ReplayConfig) initRunDir(r *replay.Runner) error {
 			r.WorkloadFS,
 			vfs.Default,
 			checkpointDir,
-			filepath.Join(r.RunDir),
+			filepath.Clean(r.RunDir),
 			vfs.CloneTryLink)
 		if err != nil {
 			return err
