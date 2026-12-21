@@ -88,6 +88,7 @@ func LockDirectory(dirname string, fs vfs.FS) (*DirLock, error) {
 	l := &DirLock{dirname: dirname, fileLock: fileLock}
 	l.refs.Store(1)
 	invariants.SetFinalizer(l, func(obj any) {
+		//nolint:forcetypeassert // The finalizer is set on a *DirLock.
 		if refs := obj.(*DirLock).refs.Load(); refs > 0 {
 			panic(errors.AssertionFailedf("lock for %q finalized with %d refs", errors.Safe(dirname), errors.Safe(refs)))
 		}

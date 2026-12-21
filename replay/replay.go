@@ -556,6 +556,7 @@ func (r *Runner) nextCompactionOrFlushCompletes(
 func (r *Runner) Wait() (Metrics, error) {
 	err := r.errgroup.Wait()
 	if storedErr := r.err.Load(); storedErr != nil {
+		//nolint:forcetypeassert // r.err only stores errors.
 		err = storedErr.(error)
 	}
 	// Use the metrics snapshot from when quiescence was confirmed. Fall

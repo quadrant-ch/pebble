@@ -326,12 +326,13 @@ func (d *KeyspanDecoder) searchBoundaryKeysWithSyntheticPrefix(
 
 // NewKeyspanIter constructs a new iterator over a keyspan columnar block.
 func NewKeyspanIter(
-	cmp base.Compare, h block.BufferHandle, transforms blockiter.FragmentTransforms,
+	cmp base.Compare, handle block.BufferHandle, transforms blockiter.FragmentTransforms,
 ) *KeyspanIter {
+	//nolint:forcetypeassert // keyspanIterPool only holds *KeyspanIter values.
 	i := keyspanIterPool.Get().(*KeyspanIter)
 	i.closeCheck = invariants.CloseChecker{}
-	i.handle = h
-	d := (*KeyspanDecoder)(unsafe.Pointer(h.BlockMetadata()))
+	i.handle = handle
+	d := (*KeyspanDecoder)(unsafe.Pointer(handle.BlockMetadata()))
 	i.init(cmp, d, transforms)
 	return i
 }
@@ -341,6 +342,7 @@ var keyspanIterPool = sync.Pool{
 		i := &KeyspanIter{}
 		if invariants.UseFinalizers {
 			invariants.SetFinalizer(i, func(obj any) {
+				//nolint:forcetypeassert // The finalizer is set on a *KeyspanIter.
 				if i := obj.(*KeyspanIter); i.handle.Valid() {
 					fmt.Fprintf(os.Stderr, "KeyspanIter.handle is not nil: %#v\n", i.handle)
 					os.Exit(1)

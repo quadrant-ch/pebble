@@ -1038,6 +1038,7 @@ func assertZeroed(v reflect.Value) error {
 }
 
 func newIterAlloc() *iterAlloc {
+	//nolint:forcetypeassert // iterAllocPool only holds *iterAlloc values.
 	buf := iterAllocPool.Get().(*iterAlloc)
 	if invariants.Enabled {
 		buf.assertZeroed()
@@ -1071,6 +1072,7 @@ func (i *iterV2Alloc) assertZeroed() {
 }
 
 func newIterV2Alloc() *iterV2Alloc {
+	//nolint:forcetypeassert // iterV2AllocPool only holds *iterV2Alloc values.
 	buf := iterV2AllocPool.Get().(*iterV2Alloc)
 	if invariants.Enabled {
 		buf.assertZeroed()
@@ -1318,6 +1320,7 @@ func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
 				initialized: true,
 			}
 			if dbi.rangeKey == nil {
+				//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 				dbi.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 				dbi.constructRangeKeyIter()
 			} else {
@@ -1523,6 +1526,7 @@ func (i *Iterator) constructPointIter(
 		buf.merging.batchSnapshot = i.batch.batchSeqNum
 	}
 	buf.merging.combinedIterState = &i.lazyCombinedIter.combinedIterState
+	//nolint:forcetypeassert // The merging iterator and its invariants wrapper are both a topLevelIterator.
 	i.pointIter = invalidating.MaybeWrapIfInvariants(&buf.merging).(topLevelIterator)
 	i.merging = &buf.merging
 }

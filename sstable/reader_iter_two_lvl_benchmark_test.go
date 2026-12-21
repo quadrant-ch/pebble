@@ -443,6 +443,7 @@ func BenchmarkTwoLevelLazyLoadingIteratorReuse(b *testing.B) {
 
 	for range b.N {
 		// Get iterator from pool (simulating reuse).
+		//nolint:forcetypeassert // The pool only holds *twoLevelIteratorRowBlocks values.
 		iter := pool.Get().(*twoLevelIteratorRowBlocks)
 		iter.secondLevel.init(context.Background(), reader, opts)
 		iter.useFilterBlock = iter.secondLevel.useFilterBlock

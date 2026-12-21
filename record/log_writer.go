@@ -215,6 +215,7 @@ type pendingSyncsWithSyncQueue struct {
 var _ pendingSyncs = &pendingSyncsWithSyncQueue{}
 
 func (q *pendingSyncsWithSyncQueue) push(ps PendingSync) {
+	//nolint:forcetypeassert // This queue is only used with pending syncs of its own type.
 	ps2 := ps.(*pendingSyncForSyncQueue)
 	q.syncQueue.push(ps2.wg, ps2.err)
 }
@@ -230,6 +231,7 @@ func (q *pendingSyncsWithSyncQueue) snapshotForPop() pendingSyncsSnapshot {
 }
 
 func (q *pendingSyncsWithSyncQueue) pop(snap pendingSyncsSnapshot, err error) error {
+	//nolint:forcetypeassert // The snapshot was returned by this queue.
 	s := snap.(*syncQueueSnapshot)
 	return q.syncQueue.pop(s.head, s.tail, err, q.queueSemChan)
 }
@@ -277,6 +279,7 @@ func (si *pendingSyncsWithHighestSyncIndex) init(
 }
 
 func (si *pendingSyncsWithHighestSyncIndex) push(ps PendingSync) {
+	//nolint:forcetypeassert // This queue is only used with pending syncs of its own type.
 	ps2 := ps.(*PendingSyncIndex)
 	si.index.Store(ps2.Index)
 }
@@ -307,6 +310,7 @@ func (si *pendingSyncsWithHighestSyncIndex) load() int64 {
 }
 
 func (si *pendingSyncsWithHighestSyncIndex) pop(snap pendingSyncsSnapshot, err error) error {
+	//nolint:forcetypeassert // The snapshot was returned by this queue.
 	index := snap.(*PendingSyncIndex)
 	if index.Index == NoSyncIndex {
 		return nil
@@ -591,6 +595,7 @@ func NewLogWriter(
 	}
 
 	r.free.blocks = make([]*block, 0, initialAllocatedBlocksCap)
+	//nolint:forcetypeassert // blockPool only holds *block values.
 	r.block = blockPool.Get().(*block)
 	r.flusher.ready.init(&r.flusher.Mutex, r.flusher.pendingSyncs)
 	r.flusher.flushedCond.L = &r.flusher.Mutex
@@ -867,6 +872,7 @@ func (w *LogWriter) queueBlock() {
 	// because w.block is protected by w.flusher.Mutex.
 	w.free.Lock()
 	if len(w.free.blocks) == 0 {
+		//nolint:forcetypeassert // blockPool only holds *block values.
 		w.free.blocks = append(w.free.blocks, blockPool.Get().(*block))
 	}
 	nextBlock := w.free.blocks[len(w.free.blocks)-1]

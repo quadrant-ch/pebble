@@ -489,6 +489,7 @@ func (y *MemFS) ReuseForWrite(oldname, newname string, category DiskWriteCategor
 	y.mu.Lock()
 	defer y.mu.Unlock()
 
+	//nolint:forcetypeassert // MemFS only returns files of this type.
 	mf := f.(*memFile)
 	mf.read = false
 	mf.write = true
@@ -649,6 +650,7 @@ func (y *MemFS) UnsafeGetFileDataBuffer(fullname string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
+	//nolint:forcetypeassert // MemFS only returns files of this type.
 	return f.(*memFile).n.mu.data, nil
 }
 

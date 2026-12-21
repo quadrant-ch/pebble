@@ -56,6 +56,7 @@ type AdaptiveCompressorParams struct {
 // NewAdaptiveCompressor returns an AdaptiveCompressor with the given
 // parameters. It must be closed after use.
 func NewAdaptiveCompressor(p AdaptiveCompressorParams) *AdaptiveCompressor {
+	//nolint:forcetypeassert // adaptiveCompressorPool only holds *AdaptiveCompressor values.
 	ac := adaptiveCompressorPool.Get().(*AdaptiveCompressor)
 	ac.fast = GetCompressor(p.Fast)
 	ac.slow = GetCompressor(p.Slow)

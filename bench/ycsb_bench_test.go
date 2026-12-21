@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/quadrant-ch/pebble/v2"
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/randvar"
@@ -163,7 +165,7 @@ func runYCSBWorkload(b *testing.B, fixtureDir, workload string, valueSize, initi
 	// between runs.
 	srcCfg := *common
 	srcCfg.DisableAutoCompactions = true
-	srcDB := NewPebbleDB(fixtureDir, &srcCfg).(pebbleDB)
+	srcDB := testutils.CheckedCast[pebbleDB](b, NewPebbleDB(fixtureDir, &srcCfg))
 	ckptDir := filepath.Join(b.TempDir(), "ckpt")
 	ckptErr := srcDB.d.Checkpoint(ckptDir)
 	if closeErr := srcDB.Close(); ckptErr == nil {

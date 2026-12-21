@@ -181,6 +181,7 @@ func (d *DB) newInternalIter(
 
 	// Bundle various structures under a single umbrella in order to allocate
 	// them together.
+	//nolint:forcetypeassert // scanInternalIteratorIterAllocPool only holds *scanInternalIterAlloc values.
 	buf := scanInternalIteratorIterAllocPool.Get().(*scanInternalIterAlloc)
 	dbi := &buf.scanIter
 	*dbi = scanInternalIterator{
@@ -258,6 +259,7 @@ func finishInitializingInternalIter(
 
 	// For internal iterators, we skip the lazy combined iteration optimization
 	// entirely, and create the range key iterator stack directly.
+	//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 	i.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 	if err := i.constructRangeKeyIter(); err != nil {
 		return nil, err
@@ -1287,6 +1289,7 @@ func (i *scanInternalIterator) unsafeRangeDel() *keyspan.Span {
 	type spanInternalIterator interface {
 		Span() *keyspan.Span
 	}
+	//nolint:forcetypeassert // Both iterators that pointKeyIter can hold have a Span method.
 	return i.pointKeyIter.(spanInternalIterator).Span()
 }
 

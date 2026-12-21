@@ -547,7 +547,7 @@ func TestPickCompaction(t *testing.T) {
 		vs.picker = &tc.picker
 		pc, got := vs.picker.pickAutoScore(compactionEnv{diskAvailBytes: math.MaxUint64}), ""
 		if pc != nil {
-			tableCompaction := pc.(*pickedTableCompaction)
+			tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
 			c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
 
 			gotStart := fileNums(c.startLevel.files)
@@ -1153,7 +1153,7 @@ func runCompactionTest(
 				d.mu.versions.logLock()
 				env := d.makeCompactionEnvLocked()
 				require.NotNil(t, env)
-				picker := d.mu.versions.picker.(*compactionPickerByScore)
+				picker := testutils.CheckedCast[*compactionPickerByScore](t, d.mu.versions.picker)
 				pc := picker.pickBlobFileRewriteCompactionLowPriority(*env)
 				if pc == nil {
 					d.mu.versions.logUnlock()
@@ -1178,7 +1178,7 @@ func runCompactionTest(
 				d.mu.versions.logLock()
 				env := d.makeCompactionEnvLocked()
 				require.NotNil(t, env)
-				picker := d.mu.versions.picker.(*compactionPickerByScore)
+				picker := testutils.CheckedCast[*compactionPickerByScore](t, d.mu.versions.picker)
 				pc := picker.pickVirtualRewriteCompaction(*env)
 				if pc == nil {
 					d.mu.versions.logUnlock()
@@ -1262,7 +1262,7 @@ func runCompactionTest(
 						// the lock and explicitly trigger the scheduler's granting
 						// mechanism to run the cached compaction.
 						d.mu.Unlock()
-						d.compactionScheduler.(*ConcurrencyLimitScheduler).TriggerGrantingForTest()
+						testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).TriggerGrantingForTest()
 						d.mu.Lock()
 						continue
 					}
@@ -1331,7 +1331,7 @@ func runCompactionTest(
 			deleteOngoingCompaction(ongoingCompaction)
 			ongoingCompaction = nil
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(-1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(-1)
 			// If the ongoing compaction conflicted with the manual compaction,
 			// the CompactionScheduler may believe there is no waiting compaction.
 			// So explicitly call maybeScheduleCompaction.
@@ -1412,7 +1412,7 @@ func runCompactionTest(
 			ongoingCompaction = nil
 			numQueuedManualCompactions := len(d.mu.compact.manual)
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(-1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(-1)
 			return fmt.Sprintf(
 				"manual compaction cancelled: %s, current queued compactions: %d\n%s",
 				compErr.Error(), numQueuedManualCompactions, s)
@@ -1443,7 +1443,7 @@ func runCompactionTest(
 			d.mu.Lock()
 			ongoingCompaction = createOngoingCompaction([]byte(start), []byte(end), levels)
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(+1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(+1)
 			return ""
 
 		case "remove-ongoing-compaction":
@@ -1451,7 +1451,7 @@ func runCompactionTest(
 			deleteOngoingCompaction(ongoingCompaction)
 			ongoingCompaction = nil
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(-1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(-1)
 
 			return ""
 
@@ -3689,7 +3689,7 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 	require.NotNil(t, pc, "expected a compaction to be picked")
 
 	// Create the compaction.
-	tableCompaction := pc.(*pickedTableCompaction)
+	tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
 	c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
 
 	// The compaction should be converted to a move.
@@ -3806,7 +3806,7 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 	require.NotNil(t, pc, "expected a compaction to be picked")
 
 	// Create the compaction.
-	tableCompaction := pc.(*pickedTableCompaction)
+	tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
 	c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
 
 	// The compaction should NOT be converted to a move.

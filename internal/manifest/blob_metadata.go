@@ -1085,6 +1085,7 @@ func (s *currentBlobFileHeap[O]) Swap(i, j int) {
 
 func (s *currentBlobFileHeap[O]) Push(x any) {
 	n := len(s.items)
+	//nolint:forcetypeassert // heap.Push is only called with a *currentBlobFile.
 	item := x.(*currentBlobFile)
 	item.heapState.index = n
 	item.heapState.heap = s

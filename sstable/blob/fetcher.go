@@ -154,6 +154,7 @@ func (r *ValueFetcher) Fetch(
 
 func (r *ValueFetcher) retrieve(ctx context.Context, vh Handle) (val []byte, err error) {
 	if r.cached == nil {
+		//nolint:forcetypeassert // cachedReaderPool only holds *cachedReaderSet values.
 		r.cached = cachedReaderPool.Get().(*cachedReaderSet)
 		allocSize := max(minAllocedReaders, r.maxCachedReaders)
 		r.cached.readers = slices.Grow(r.cached.readers[:0], allocSize)[:r.maxCachedReaders]

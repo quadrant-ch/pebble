@@ -20,6 +20,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
@@ -317,7 +319,7 @@ func TestBlockIntervalFilter(t *testing.T) {
 			// The mapper here won't actually be used.
 			bic := NewBlockIntervalCollector(name, &testIntervalMapper{}, nil)
 			bif := NewBlockIntervalFilter(name, tc.filter.Lower, tc.filter.Upper, nil)
-			bic.(*BlockIntervalCollector).blockInterval = tc.prop
+			testutils.CheckedCast[*BlockIntervalCollector](t, bic).blockInterval = tc.prop
 			prop, _ := bic.FinishDataBlock(nil)
 			intersects, err := bif.Intersects(prop)
 			require.NoError(t, err)

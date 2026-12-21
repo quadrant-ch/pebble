@@ -67,6 +67,7 @@ func Alloc(n int) *Value {
 		// Note: this is a no-op if invariants and tracing are disabled or race is
 		// enabled.
 		invariants.SetFinalizer(v, func(obj any) {
+			//nolint:forcetypeassert // The finalizer is set on a *Value.
 			v := obj.(*Value)
 			if v.buf != nil {
 				fmt.Fprintf(os.Stderr, "%p: cache value was not freed: refs=%d\n%s",

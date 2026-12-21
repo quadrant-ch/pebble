@@ -680,6 +680,7 @@ func newBlockPropertiesFilterer(
 	limited BoundLimitedBlockPropertyFilter,
 	syntheticSuffix SyntheticSuffix,
 ) *BlockPropertiesFilterer {
+	//nolint:forcetypeassert // blockPropertiesFiltererPool only holds *BlockPropertiesFilterer values.
 	filterer := blockPropertiesFiltererPool.Get().(*BlockPropertiesFilterer)
 	*filterer = BlockPropertiesFilterer{
 		filters:               filters,

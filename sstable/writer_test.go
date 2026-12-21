@@ -17,6 +17,8 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
@@ -227,7 +229,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 				return err.Error()
 			}
 			defer func() { _ = iter.Close() }()
-			iterWithMeta := iter.(base.InternalIteratorWithKVMeta)
+			iterWithMeta := testutils.CheckedCast[base.InternalIteratorWithKVMeta](t, iter)
 
 			var buf bytes.Buffer
 			for kv, kvMeta := iterWithMeta.FirstWithMeta(); kv != nil; kv, kvMeta = iterWithMeta.NextWithMeta() {
@@ -324,7 +326,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 		case "rewrite":
 			var meta *WriterMetadata
 			var err error
-			sst := r.blockReader.Readable().(*memReader).b
+			sst := testutils.CheckedCast[*memReader](t, r.blockReader.Readable()).b
 			meta, r, err = runRewriteCmd(td, r, sst, WriterOptions{
 				TableFormat: tableFormat,
 			})
@@ -757,6 +759,7 @@ func ikey(s string) base.InternalKey {
 // TestClearWriteTask tests clearing a write task.
 func TestClearWriteTask(t *testing.T) {
 	defer leaktest.AfterTest(t)()
+	//nolint:forcetypeassert // writeTaskPool only holds *writeTask values.
 	w := writeTaskPool.Get().(*writeTask)
 	ch := make(chan bool, 1)
 	w.compressionDone = ch
@@ -822,7 +825,7 @@ func TestParallelWriterErrorProp(t *testing.T) {
 	w := NewWriter(objstorageprovider.NewFileWritable(f), opts)
 	// Directly testing this, because it's difficult to get the Writer to
 	// encounter an error, precisely when the writeQueue is doing block writes.
-	w.rw.(*RawRowWriter).coordination.writeQueue.err = errors.New("write queue write error")
+	testutils.CheckedCast[*RawRowWriter](t, w.rw).coordination.writeQueue.err = errors.New("write queue write error")
 	_ = w.Set(ikey("a").UserKey, nil)
 	_ = w.Set(ikey("b").UserKey, nil)
 	err = w.Close()

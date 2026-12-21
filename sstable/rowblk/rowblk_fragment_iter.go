@@ -82,6 +82,7 @@ func NewFragmentIter(
 	blockHandle block.BufferHandle,
 	transforms blockiter.FragmentTransforms,
 ) (keyspan.FragmentIterator, error) {
+	//nolint:forcetypeassert // fragmentBlockIterPool only holds *fragmentIter values.
 	i := fragmentBlockIterPool.Get().(*fragmentIter)
 
 	i.suffixCmp = comparer.CompareRangeSuffixes
@@ -421,6 +422,7 @@ func (i *fragmentIter) TreeStepsNode() treesteps.NodeInfo {
 }
 
 func checkFragmentBlockIterator(obj any) {
+	//nolint:forcetypeassert // The finalizer is set on a *fragmentIter.
 	i := obj.(*fragmentIter)
 	if h := i.blockIter.Handle(); h.Valid() {
 		fmt.Fprintf(os.Stderr, "fragmentBlockIter.blockIter.handle is not nil: %#v\n", h)

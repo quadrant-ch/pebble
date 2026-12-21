@@ -151,6 +151,7 @@ func (d *Layout[T]) Render(start ascii.Cursor, opts RenderOptions, tuples ...T) 
 			cur = cur.Right(1)
 			continue
 		}
+		//nolint:forcetypeassert // Every element other than a divider is a Field[T].
 		f := c.(Field[T])
 		for rowIdx, tupleIdx := range rows {
 			vals[rowIdx] = f.renderValue(tupleIdx, tuples[tupleIdx])

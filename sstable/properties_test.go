@@ -15,6 +15,8 @@ import (
 	"testing/quick"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
@@ -123,7 +125,7 @@ func TestPropertiesSave(t *testing.T) {
 	rng := randv1.New(randv1.NewSource(time.Now().UnixNano()))
 	for range 1000 {
 		v, _ := quick.Value(reflect.TypeFor[Properties](), rng)
-		props := v.Interface().(Properties)
+		props := testutils.CheckedCast[Properties](t, v.Interface())
 		if props.IndexPartitions == 0 {
 			props.TopLevelIndexSize = 0
 		}

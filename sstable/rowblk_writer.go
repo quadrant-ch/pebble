@@ -312,6 +312,7 @@ var indexBlockBufPool = sync.Pool{
 const indexBlockRestartInterval = 1
 
 func newIndexBlockBuf() *indexBlockBuf {
+	//nolint:forcetypeassert // indexBlockBufPool only holds *indexBlockBuf values.
 	i := indexBlockBufPool.Get().(*indexBlockBuf)
 	i.restartInterval = indexBlockRestartInterval
 	i.block.RestartInterval = indexBlockRestartInterval
@@ -474,6 +475,7 @@ var dataBlockBufPool = sync.Pool{
 }
 
 func newDataBlockBuf(restartInterval int) *dataBlockBuf {
+	//nolint:forcetypeassert // dataBlockBufPool only holds *dataBlockBuf values.
 	d := dataBlockBufPool.Get().(*dataBlockBuf)
 	d.dataBlock.RestartInterval = restartInterval
 	return d
@@ -1045,6 +1047,7 @@ func (w *RawRowWriter) flush(key InternalKey) error {
 	w.addPrevDataBlockToIndexBlockProps()
 
 	// Schedule a write.
+	//nolint:forcetypeassert // writeTaskPool only holds *writeTask values.
 	writeTask := writeTaskPool.Get().(*writeTask)
 	// We're setting compressionDone to indicate that compression of this block
 	// has already been completed.

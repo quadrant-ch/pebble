@@ -289,6 +289,19 @@ func ParseTestSST(w RawWriter, input string, bv *blobtest.Values) error {
 	return nil
 }
 
+// optionString returns the text of an option given as a string or a
+// fmt.Stringer.
+func optionString(arg any) (string, error) {
+	switch arg := arg.(type) {
+	case string:
+		return arg, nil
+	case fmt.Stringer:
+		return arg.String(), nil
+	default:
+		return "", errors.Errorf("unsupported option type %T", arg)
+	}
+}
+
 // ParseWriterOptions modifies WriterOptions based on the given arguments. Each
 // argument is a string or a [fmt.Stringer] (like datadriven.TestData.CmdArg) with
 // format either "<key>" or "<key>=<value>".
@@ -297,12 +310,11 @@ func ParseTestSST(w RawWriter, input string, bv *blobtest.Values) error {
 // specified in WriterOptions, the test format must not be newer than that.
 func ParseWriterOptions[StringOrStringer any](o *WriterOptions, args ...StringOrStringer) error {
 	for _, arg := range args {
-		str, ok := any(arg).(string)
-		if !ok {
-			str = any(arg).(fmt.Stringer).String()
+		str, err := optionString(arg)
+		if err != nil {
+			return err
 		}
 		key, value, _ := strings.Cut(str, "=")
-		var err error
 		switch key {
 		case "table-format":
 			var tableFormat TableFormat

@@ -1026,12 +1026,14 @@ type fileCacheValue struct {
 // mustSSTable retrieves the value's *sstable.Reader. It panics if the cached
 // file is not a sstable (i.e., it is a blob file).
 func (v *fileCacheValue) mustSSTableReader() *sstable.Reader {
+	//nolint:forcetypeassert // The method is documented to panic for other files.
 	return v.reader.(*sstable.Reader)
 }
 
 // mustBlob retrieves the value's *blob.FileReader. It panics if the cached file
 // is not a blob file.
 func (v *fileCacheValue) mustBlob() *blob.FileReader {
+	//nolint:forcetypeassert // The method is documented to panic for other files.
 	return v.reader.(*blob.FileReader)
 }
 

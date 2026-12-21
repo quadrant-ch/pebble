@@ -67,6 +67,7 @@ func NewExternalIterWithContext(
 		}
 	}
 
+	//nolint:forcetypeassert // iterAllocPool only holds *iterAlloc values.
 	buf := iterAllocPool.Get().(*iterAlloc)
 	dbi := &buf.dbi
 	*dbi = Iterator{
@@ -272,6 +273,7 @@ func finishInitializingExternal(ctx context.Context, it *Iterator) error {
 				}
 			}
 			if len(rangeKeyIters) > 0 {
+				//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 				it.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 				it.rangeKey.rangeKeyIter = it.rangeKey.iterConfig.Init(
 					it.comparer,

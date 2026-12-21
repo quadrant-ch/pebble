@@ -65,6 +65,7 @@ func withBuilder(numHashes uint, fn func(bld *builder)) {
 
 	switch {
 	case numHashes <= maxSizeForPool:
+		//nolint:forcetypeassert // builderPool only holds *builder values.
 		bld = builderPool.Get().(*builder)
 		defer builderPool.Put(bld)
 

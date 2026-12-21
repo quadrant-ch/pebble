@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/stretchr/testify/require"
@@ -112,7 +114,7 @@ func TestProvider(t *testing.T) {
 				// Checking refs on open affects the test output. We don't want tests to
 				// only pass when the `invariants` tag is used, so unconditionally
 				// enable ref checking on open.
-				p.(*provider).remote.shared.checkRefsOnOpen = true
+				testutils.CheckedCast[*provider](t, p).remote.shared.checkRefsOnOpen = true
 				providers[fsDir] = p
 				curProvider = p
 
@@ -132,7 +134,7 @@ func TestProvider(t *testing.T) {
 			case "close":
 				require.NoError(t, curProvider.Sync())
 				require.NoError(t, curProvider.Close())
-				delete(providers, curProvider.(*provider).st.Local.FSDirName)
+				delete(providers, testutils.CheckedCast[*provider](t, curProvider).st.Local.FSDirName)
 				curProvider = nil
 
 				return log.String()

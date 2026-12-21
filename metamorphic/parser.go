@@ -33,6 +33,7 @@ func makeMethod(i any, tags ...objTag) *methodInfo {
 	t := reflect.TypeOf(i)
 	return &methodInfo{
 		constructor: func() op {
+			//nolint:forcetypeassert // Only op types are registered.
 			return reflect.New(t).Interface().(op)
 		},
 		validTags: validTags,

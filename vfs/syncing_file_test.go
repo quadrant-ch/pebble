@@ -10,6 +10,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,7 +32,7 @@ func TestSyncingFile(t *testing.T) {
 
 	tf := &mockSyncToFile{File: f, canSyncTo: true}
 	sf := NewSyncingFile(tf, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */})
-	sf.(*syncingFile).fd = 1
+	testutils.CheckedCast[*syncingFile](t, sf).fd = 1
 	testCases := []struct {
 		n              int64
 		expectedSyncTo int64
@@ -46,7 +48,7 @@ func TestSyncingFile(t *testing.T) {
 		_, err := sf.Write(make([]byte, c.n))
 		require.NoError(t, err)
 
-		syncTo := sf.(*syncingFile).syncOffset.Load()
+		syncTo := testutils.CheckedCast[*syncingFile](t, sf).syncOffset.Load()
 		if c.expectedSyncTo != syncTo {
 			t.Fatalf("%d: expected sync to %d, but found %d", i, c.expectedSyncTo, syncTo)
 		}
@@ -90,7 +92,7 @@ close: test [<nil>]
 			var buf bytes.Buffer
 			tf := &mockSyncToFile{File: f, canSyncTo: c.canSyncTo}
 			lf := &vfsTestFSFile{tf, "test", &buf}
-			s := NewSyncingFile(lf, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */}).(*syncingFile)
+			s := testutils.CheckedCast[*syncingFile](t, NewSyncingFile(lf, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */}))
 
 			write := func(n int64) {
 				t.Helper()
@@ -159,7 +161,8 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 			require.NoError(t, err)
 
 			tf := &mockSyncToFile{f, c.useSyncTo}
-			s := NewSyncingFile(tf, SyncingFileOptions{NoSyncOnClose: true, BytesPerSync: 8 << 10}).(*syncingFile)
+			s := testutils.CheckedCast[*syncingFile](t,
+				NewSyncingFile(tf, SyncingFileOptions{NoSyncOnClose: true, BytesPerSync: 8 << 10}))
 
 			write := func(n int64) {
 				t.Helper()

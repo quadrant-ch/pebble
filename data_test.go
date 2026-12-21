@@ -907,6 +907,7 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 	// function expects it to be unset.
 	defer func() {
 		for l, maxBytes := range levelMaxBytes {
+			//nolint:forcetypeassert // The DB always uses a *compactionPickerByScore.
 			d.mu.versions.picker.(*compactionPickerByScore).levelMaxBytes[l] = maxBytes
 		}
 	}()

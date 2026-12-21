@@ -398,6 +398,7 @@ func (h blockHeap) Swap(i, j int) {
 
 // Push implements [heap.Interface].
 func (h *blockHeap) Push(x any) {
+	//nolint:forcetypeassert // heap.Push is only called with a liveness encoding.
 	blobEnc := x.(*sstable.BlobRefLivenessEncoding)
 	*h = append(*h, blobEnc)
 }
@@ -504,6 +505,7 @@ func (rw *blobFileRewriter) Rewrite(ctx context.Context) (blob.FileWriterStats, 
 
 	// Begin constructing our output blob file. We maintain a map of blockID
 	// to accumulated liveness data across all referencing sstables.
+	//nolint:forcetypeassert // The heap only holds liveness encodings.
 	firstBlock := heap.Pop(&rw.blkHeap).(*sstable.BlobRefLivenessEncoding)
 	pending := blockValues{
 		blockID:      firstBlock.BlockID,
@@ -511,6 +513,7 @@ func (rw *blobFileRewriter) Rewrite(ctx context.Context) (blob.FileWriterStats, 
 		liveValueIDs: slices.Collect(sstable.IterSetBitsInRunLengthBitmap(firstBlock.Bitmap)),
 	}
 	for rw.blkHeap.Len() > 0 {
+		//nolint:forcetypeassert // The heap only holds liveness encodings.
 		nextBlock := heap.Pop(&rw.blkHeap).(*sstable.BlobRefLivenessEncoding)
 
 		// If we are encountering a new block, write the last accumulated block

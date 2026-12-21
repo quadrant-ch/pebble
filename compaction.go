@@ -1613,6 +1613,7 @@ func (d *DB) runIngestFlush(c *tableCompaction) (*manifest.VersionEdit, error) {
 	baseLevel := d.mu.versions.picker.getBaseLevel()
 	ve := &manifest.VersionEdit{}
 	var ingestSplitFiles []ingestSplitFile
+	//nolint:forcetypeassert // A flush of this kind holds exactly one ingestedFlushable.
 	ingestFlushable := c.flush.flushables[0].flushable.(*ingestedFlushable)
 
 	suggestSplit := d.opts.IngestSplit != nil && d.opts.IngestSplit() &&
@@ -1892,6 +1893,7 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 		} else {
 			// c.kind == compactionKindIngestedFlushable && we could have deleted files due
 			// to ingest-time splits or excises.
+			//nolint:forcetypeassert // A flush of this kind holds exactly one ingestedFlushable.
 			ingestFlushable := c.flush.flushables[0].flushable.(*ingestedFlushable)
 			exciseBounds := ingestFlushable.exciseSpan.UserKeyBounds()
 			for c2 := range d.mu.compact.inProgress {

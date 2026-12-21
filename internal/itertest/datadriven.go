@@ -220,7 +220,10 @@ func RunInternalIterCmdWriter(
 			if len(parts) != 2 {
 				t.Fatalf("is-lower-bound <key>")
 			}
-			i := iter.(interface{ IsLowerBound(key []byte) bool })
+			i, ok := iter.(interface{ IsLowerBound(key []byte) bool })
+			if !ok {
+				t.Fatalf("%T does not support is-lower-bound", iter)
+			}
 			_, _ = fmt.Fprintf(w, "%v\n", i.IsLowerBound([]byte(parts[1])))
 			continue
 		case "print":

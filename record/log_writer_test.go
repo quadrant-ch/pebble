@@ -20,6 +20,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/errors"
 	"github.com/prometheus/client_golang/prometheus"
 	prometheusgo "github.com/prometheus/client_model/go"
@@ -316,7 +318,7 @@ func TestMinSyncInterval(t *testing.T) {
 		}
 		// NB: we can't use syncQueue.load() here as that will return 0,0 while the
 		// syncQueue is blocked.
-		syncQ := w.flusher.pendingSyncs.(*pendingSyncsWithSyncQueue)
+		syncQ := testutils.CheckedCast[*pendingSyncsWithSyncQueue](t, w.flusher.pendingSyncs)
 		head, tail := syncQ.unpack(syncQ.headTail.Load())
 		waiters := head - tail
 		if waiters != uint32(i+1) {
@@ -626,11 +628,11 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	q.push(&psi)
 	require.False(t, q.empty())
 	require.Equal(t, int64(0), q.load())
-	require.Equal(t, int64(0), q.snapshotForPop().(*PendingSyncIndex).Index)
+	require.Equal(t, int64(0), testutils.CheckedCast[*PendingSyncIndex](t, q.snapshotForPop()).Index)
 	q.setBlocked()
 	require.True(t, q.empty())
 	require.Equal(t, int64(NoSyncIndex), q.load())
-	require.Equal(t, int64(NoSyncIndex), q.snapshotForPop().(*PendingSyncIndex).Index)
+	require.Equal(t, int64(NoSyncIndex), testutils.CheckedCast[*PendingSyncIndex](t, q.snapshotForPop()).Index)
 	q.clearBlocked()
 	require.False(t, q.empty())
 	require.Equal(t, int64(0), q.load())
@@ -645,7 +647,7 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 			if !q.empty() {
 				snap := q.snapshotForPop()
 				require.False(t, snap.empty())
-				poppedIndex = snap.(*PendingSyncIndex).Index
+				poppedIndex = testutils.CheckedCast[*PendingSyncIndex](t, snap).Index
 				require.NotEqual(t, int64(NoSyncIndex), poppedIndex)
 				var err error
 				// Inject error for all even index pops.

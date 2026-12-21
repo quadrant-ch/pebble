@@ -140,6 +140,7 @@ func isSyncRangeSupported(fd uintptr) bool {
 }
 
 func deviceIDFromFileInfo(finfo fs.FileInfo) DeviceID {
+	//nolint:forcetypeassert // On Linux, the Sys value of an os file is a *syscall.Stat_t.
 	statInfo := finfo.Sys().(*syscall.Stat_t)
 	return DeviceID{
 		//nolint:unconvert // Stat_t.Dev is a uint32 on some architectures.

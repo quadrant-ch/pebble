@@ -87,6 +87,7 @@ func CopySpan(
 	defer func() { _ = rh.Close() }()
 	rh.SetupForCompaction()
 
+	//nolint:forcetypeassert // metaBufferPools only holds *block.BufferPool values.
 	bufferPool := metaBufferPools.Get().(*block.BufferPool)
 	defer metaBufferPools.Put(bufferPool)
 	defer bufferPool.Release()

@@ -199,6 +199,7 @@ func main() {
 					continue
 				}
 				for _, spec := range gd.Specs {
+					//nolint:forcetypeassert // A type declaration only holds type specs.
 					ts := spec.(*ast.TypeSpec)
 					st, ok := ts.Type.(*ast.StructType)
 					if !ok {

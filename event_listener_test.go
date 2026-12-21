@@ -558,6 +558,7 @@ type mockDiskUsageFS struct {
 }
 
 func (fs *mockDiskUsageFS) GetDiskUsage(path string) (vfs.DiskUsage, error) {
+	//nolint:forcetypeassert // usage only stores vfs.DiskUsage values.
 	return fs.usage.Load().(vfs.DiskUsage), nil
 }
 

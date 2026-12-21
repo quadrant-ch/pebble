@@ -403,8 +403,10 @@ func (v *virtualBackingRewriteCandidatesHeap) Swap(i, j int) {
 }
 
 func (v *virtualBackingRewriteCandidatesHeap) Push(x any) {
-	x.(*backingWithMetadata).heapIndex = len(v.items)
-	v.items = append(v.items, x.(*backingWithMetadata))
+	//nolint:forcetypeassert // heap.Push is only called with a *backingWithMetadata.
+	item := x.(*backingWithMetadata)
+	item.heapIndex = len(v.items)
+	v.items = append(v.items, item)
 }
 
 func (v *virtualBackingRewriteCandidatesHeap) Pop() any {

@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/datadriven"
 )
@@ -126,7 +128,7 @@ func TestBlockWriter(t *testing.T) {
 			for c, dataType := range colDataTypes {
 				switch dataType {
 				case DataTypeBool:
-					bb := colWriters[c].(*BitmapBuilder)
+					bb := testutils.CheckedCast[*BitmapBuilder](t, colWriters[c])
 					for r := range lineFields {
 						v, err := strconv.ParseBool(lineFields[r][c])
 						panicIfErr(dataType, lineFields[r][c], err)
@@ -135,14 +137,14 @@ func TestBlockWriter(t *testing.T) {
 						}
 					}
 				case DataTypeUint:
-					b := colWriters[c].(*UintBuilder)
+					b := testutils.CheckedCast[*UintBuilder](t, colWriters[c])
 					for r := range lineFields {
 						v, err := strconv.ParseUint(lineFields[r][c], 10, 64)
 						panicIfErr(dataType, lineFields[r][c], err)
 						b.Set(r, v)
 					}
 				case DataTypeBytes:
-					b := colWriters[c].(*RawBytesBuilder)
+					b := testutils.CheckedCast[*RawBytesBuilder](t, colWriters[c])
 					for r := range lineFields {
 						b.Put([]byte(lineFields[r][c]))
 					}
@@ -225,6 +227,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []any) []byte {
 		case DataTypeBool:
 			var bb BitmapBuilder
 			bb.Reset()
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			for row, v := range data[col].([]bool) {
 				if v {
 					bb.Set(row)
@@ -234,6 +237,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []any) []byte {
 		case DataTypeUint:
 			var b UintBuilder
 			b.Init()
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			for row, v := range data[col].([]uint64) {
 				b.Set(row, v)
 			}
@@ -241,6 +245,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []any) []byte {
 		case DataTypeBytes:
 			var b RawBytesBuilder
 			b.Reset()
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			for _, v := range data[col].([][]byte) {
 				b.Put(v)
 			}
@@ -248,6 +253,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []any) []byte {
 		case DataTypePrefixBytes:
 			var pbb PrefixBytesBuilder
 			pbb.Init(schema[col].BundleSize)
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			colData := data[col].([][]byte)
 			for r, v := range colData {
 				sharedPrefix := 0

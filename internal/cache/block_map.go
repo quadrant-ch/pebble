@@ -56,6 +56,7 @@ func newBlockMap(initialCapacity int) *blockMap {
 
 	// Note: this is a no-op if invariants are disabled or race is enabled.
 	invariants.SetFinalizer(m, func(obj any) {
+		//nolint:forcetypeassert // The finalizer is set on a *blockMap.
 		m := obj.(*blockMap)
 		if !m.closed {
 			fmt.Fprintf(os.Stderr, "%p: block-map not closed\n", m)

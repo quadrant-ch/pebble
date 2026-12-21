@@ -3150,7 +3150,7 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	require.NoError(t, d.Flush())
 	for _, f := range files {
 		func() {
-			defer func() { err = recover().(error) }()
+			defer func() { err = testutils.CheckedCast[error](t, recover()) }()
 			err = d.Ingest(t.Context(), []string{fs.PathJoin(dir, f)})
 		}()
 		if err == nil || !errors.Is(err, errorfs.ErrInjected) {
@@ -3487,6 +3487,7 @@ func (l *fatalCapturingLogger) Errorf(fmt string, args ...any) {
 
 // Fatalf implements the Logger interface.
 func (l *fatalCapturingLogger) Fatalf(_ string, args ...any) {
+	//nolint:forcetypeassert // The code under test passes the error as the first argument.
 	l.err = args[0].(error)
 }
 

@@ -254,6 +254,7 @@ func (c *CategoryStatsCollector) Accumulator(p uint64, category Category) *Categ
 		})
 		c.mu.Unlock()
 	}
+	//nolint:forcetypeassert // The map only holds values of this type.
 	s := v.(*shardedCategoryStats)
 	// This equation is taken from:
 	// https://en.wikipedia.org/wiki/Linear_congruential_generator#Parameters_in_common_use
@@ -265,6 +266,7 @@ func (c *CategoryStatsCollector) Accumulator(p uint64, category Category) *Categ
 func (c *CategoryStatsCollector) GetStats() []CategoryStatsAggregate {
 	var stats []CategoryStatsAggregate
 	c.statsMap.Range(func(_, v any) bool {
+		//nolint:forcetypeassert // The map only holds values of this type.
 		s := v.(*shardedCategoryStats).getStats()
 		stats = append(stats, s)
 		return true

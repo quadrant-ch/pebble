@@ -50,6 +50,7 @@ func NewWriter(
 	// compressedSize should exclude the block trailer.
 	blockFinishedFunc func(compressedSize int),
 ) *Writer {
+	//nolint:forcetypeassert // valueBlockWriterPool only holds *Writer values.
 	w := valueBlockWriterPool.Get().(*Writer)
 	*w = Writer{
 		flush:             flushGovernor,

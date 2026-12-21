@@ -242,7 +242,7 @@ func TestSnapshotClosed(t *testing.T) {
 	catch := func(f func()) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
-				err = r.(error)
+				err = testutils.CheckedCast[error](t, r)
 			}
 		}()
 		f()

@@ -651,6 +651,7 @@ func (r *Reader) readPropertiesBlockInternal(
 	if env.BufferPool == nil {
 		// We always use a buffer pool when reading the properties block as
 		// we don't want it in the block cache.
+		//nolint:forcetypeassert // propertiesBlockBufPools only holds *block.BufferPool values.
 		env.BufferPool = propertiesBlockBufPools.Get().(*block.BufferPool)
 		defer propertiesBlockBufPools.Put(env.BufferPool)
 		defer env.BufferPool.Release()
@@ -682,6 +683,7 @@ func (r *Reader) Layout() (*Layout, error) {
 		TieringHistogram:   r.tieringHistogramBH,
 	}
 
+	//nolint:forcetypeassert // metaBufferPools only holds *block.BufferPool values.
 	bufferPool := metaBufferPools.Get().(*block.BufferPool)
 	defer metaBufferPools.Put(bufferPool)
 	defer bufferPool.Release()
@@ -1194,6 +1196,7 @@ func NewReader(ctx context.Context, f objstorage.Readable, o ReaderOptions) (*Re
 	// Additionally, these blocks are exceedingly unlikely to be read again
 	// while they're still in the block cache except in misconfigurations with
 	// excessive sstables counts or a file cache that's far too small.
+	//nolint:forcetypeassert // metaBufferPools only holds *block.BufferPool values.
 	bufferPool := metaBufferPools.Get().(*block.BufferPool)
 	defer metaBufferPools.Put(bufferPool)
 	// When we're finished, release the buffers we've allocated back to memory

@@ -15,6 +15,7 @@ var pool = sync.Pool{
 
 // Bytes returns b converted to a string, interned.
 func Bytes(b []byte) string {
+	//nolint:forcetypeassert // The pool only holds map[string]string values.
 	m := pool.Get().(map[string]string)
 	c, ok := m[string(b)]
 	if ok {

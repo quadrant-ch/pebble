@@ -164,6 +164,7 @@ var readEntryPool = sync.Pool{
 }
 
 func newReadEntry(rs *readShard, k key) *readEntry {
+	//nolint:forcetypeassert // readEntryPool only holds *readEntry values.
 	e := readEntryPool.Get().(*readEntry)
 	*e = readEntry{
 		readShard: rs,

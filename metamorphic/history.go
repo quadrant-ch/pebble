@@ -78,6 +78,7 @@ func (h *history) Recordf(op int, format string, args ...any) {
 // failure regexp match or a call to Fatalf.
 func (h *history) Error() error {
 	if v := h.err.Load(); v != nil {
+		//nolint:forcetypeassert // h.err only stores errors.
 		return v.(error)
 	}
 	return nil

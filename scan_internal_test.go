@@ -130,7 +130,7 @@ func TestScanStatistics(t *testing.T) {
 				func() {
 					defer func() {
 						if r := recover(); r != nil {
-							err = errors.New(r.(string))
+							err = errors.New(testutils.CheckedCast[string](t, r))
 						}
 					}()
 					err = b.Commit(nil)
@@ -467,7 +467,7 @@ func TestScanInternal(t *testing.T) {
 				func() {
 					defer func() {
 						if r := recover(); r != nil {
-							err = errors.New(r.(string))
+							err = errors.New(testutils.CheckedCast[string](t, r))
 						}
 					}()
 					err = b.Commit(nil)

@@ -341,7 +341,7 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 		if pc == nil {
 			return nil, allowedCompactions
 		}
-		return pc.(*pickedTableCompaction), allowedCompactions
+		return testutils.CheckedCast[*pickedTableCompaction](t, pc), allowedCompactions
 	}
 
 	datadriven.RunTest(t, "testdata/compaction_picker_target_level",
@@ -688,7 +688,7 @@ func TestCompactionPickerL0(t *testing.T) {
 				pc = picker.pickAutoNonScore(env)
 			}
 			if pc != nil {
-				ptc = pc.(*pickedTableCompaction)
+				ptc = testutils.CheckedCast[*pickedTableCompaction](t, pc)
 			}
 			var result strings.Builder
 			if ptc != nil {
@@ -825,7 +825,7 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 				if pc != nil {
 					// TODO(jackson): Expand the interface and adapt the test so
 					// we don't need to cast.
-					ptc = pc.(*pickedTableCompaction)
+					ptc = testutils.CheckedCast[*pickedTableCompaction](t, pc)
 				}
 			}
 			var result strings.Builder
@@ -953,7 +953,7 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 				fmt.Fprintf(&result, "picked non-score-based compaction:\n")
 			}
 			if pc != nil {
-				ptc = pc.(*pickedTableCompaction)
+				ptc = testutils.CheckedCast[*pickedTableCompaction](t, pc)
 			}
 			if ptc != nil {
 				fmt.Fprintf(&result, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
@@ -1306,7 +1306,7 @@ func TestCompactionOutputFileSize(t *testing.T) {
 			})
 			var buf bytes.Buffer
 			if pc != nil {
-				ptc := pc.(*pickedTableCompaction)
+				ptc := testutils.CheckedCast[*pickedTableCompaction](t, pc)
 				fmt.Fprintf(&buf, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&buf, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
 				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
@@ -1467,7 +1467,7 @@ func TestCompactionPickerPickFile(t *testing.T) {
 				if env == nil {
 					return
 				}
-				p := d.mu.versions.picker.(*compactionPickerByScore)
+				p := testutils.CheckedCast[*compactionPickerByScore](t, d.mu.versions.picker)
 				lf, ok = pickCompactionSeedFile(p.vers, &p.latestVersionState.virtualBackings,
 					d.opts, level, level+1, env.earliestSnapshotSeqNum, problemSpans)
 			}()

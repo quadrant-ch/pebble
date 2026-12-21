@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
@@ -573,7 +575,7 @@ func TestDiskHealthChecking_Filesystem(t *testing.T) {
 		})
 
 	defer func() { _ = closer.Close() }()
-	fs.(*diskHealthCheckingFS).tickInterval = 5 * time.Millisecond
+	testutils.CheckedCast[*diskHealthCheckingFS](t, fs).tickInterval = 5 * time.Millisecond
 	ops := stallFilesystemOperations(fs)
 	for _, o := range ops {
 		t.Run(o.name, func(t *testing.T) {
@@ -615,7 +617,7 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 				stalled <- info.Path
 			}
 		})
-	fs.(*diskHealthCheckingFS).tickInterval = 5 * time.Millisecond
+	testutils.CheckedCast[*diskHealthCheckingFS](t, fs).tickInterval = 5 * time.Millisecond
 
 	var wg sync.WaitGroup
 	for _, filename := range files {

@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
@@ -1033,12 +1035,12 @@ func TestWALSync(t *testing.T) {
 				reader, err := r.Next()
 				if err != nil {
 					r.loggerForTesting.logf("error reading next: %v\nfinal blockNum: %d\nbytes read: %d\n", err, r.blockNum, len(result))
-					return r.loggerForTesting.(*readerLogger).getLog()
+					return testutils.CheckedCast[*readerLogger](t, r.loggerForTesting).getLog()
 				}
 				data, err := io.ReadAll(reader)
 				if err != nil {
 					r.loggerForTesting.logf("error reading all: %v\nfinal blockNum: %d\nbytes read: %d\n", err, r.blockNum, len(result))
-					return r.loggerForTesting.(*readerLogger).getLog()
+					return testutils.CheckedCast[*readerLogger](t, r.loggerForTesting).getLog()
 				}
 				result = append(result, data...)
 			}

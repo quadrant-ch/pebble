@@ -309,6 +309,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 // The user is expected to perform that check. Note that it is safe for an
 // iterator to be copied by value.
 func (s *Skiplist) NewIter(split base.Split, lower, upper []byte) *Iterator {
+	//nolint:forcetypeassert // iterPool only holds *Iterator values.
 	it := iterPool.Get().(*Iterator)
 	*it = Iterator{list: s, nd: s.head, lower: lower, upper: upper, split: split}
 	return it

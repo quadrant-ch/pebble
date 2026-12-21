@@ -59,6 +59,7 @@ func RunTombstone(dir string, common *CommonConfig, cfg *TombstoneConfig) error 
 	var pdb pebbleDB
 	RunTest(dir, common, Test{
 		Init: func(d DB) {
+			//nolint:forcetypeassert // RunTest always opens a pebbleDB.
 			pdb = d.(pebbleDB)
 			y.init(d)
 			q.Init(d)

@@ -22,6 +22,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
@@ -1028,7 +1030,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 			MakeTrivialReaderProvider(r), AssertNoBlobHandles)
 		require.NoError(t, err)
 		defer func() { _ = citer.Close() }()
-		i := citer.(*singleLevelIteratorRowBlocks)
+		i := testutils.CheckedCast[*singleLevelIteratorRowBlocks](t, citer)
 		require.True(t, objstorageprovider.TestingCheckMaxReadahead(i.dataRH))
 		require.True(t, objstorageprovider.TestingCheckMaxReadahead(i.vbRH))
 	}
@@ -1036,7 +1038,7 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 		iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 		require.NoError(t, err)
 		defer func() { _ = iter.Close() }()
-		i := iter.(*singleLevelIteratorRowBlocks)
+		i := testutils.CheckedCast[*singleLevelIteratorRowBlocks](t, iter)
 		require.False(t, objstorageprovider.TestingCheckMaxReadahead(i.dataRH))
 		require.False(t, objstorageprovider.TestingCheckMaxReadahead(i.vbRH))
 	}

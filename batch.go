@@ -499,6 +499,7 @@ var indexedBatchPool = sync.Pool{
 }
 
 func newBatch(db *DB, opts ...BatchOption) *Batch {
+	//nolint:forcetypeassert // batchPool only holds *Batch values.
 	b := batchPool.Get().(*Batch)
 	b.db = db
 	b.opts.ensureDefaults()
@@ -517,6 +518,7 @@ func newBatchWithSize(db *DB, size int, opts ...BatchOption) *Batch {
 }
 
 func newIndexedBatch(db *DB, comparer *Comparer) *Batch {
+	//nolint:forcetypeassert // indexedBatchPool only holds *indexedBatch values.
 	i := indexedBatchPool.Get().(*indexedBatch)
 	i.batch.comparer = comparer
 	i.batch.db = db
@@ -2602,6 +2604,7 @@ func batchSort(
 	rangeDels keyspan.FragmentIterator,
 	rangeKeys keyspan.FragmentIterator,
 ) {
+	//nolint:forcetypeassert // private.BatchSort is only called with a *Batch.
 	b := i.(*Batch)
 	if b.Indexed() {
 		pointIter := b.newInternalIter(nil)

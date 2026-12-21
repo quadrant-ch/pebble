@@ -637,6 +637,7 @@ func (d *DB) compactMarkedFilesLocked() error {
 		// manifest write to complete. In that dropped interim, the database may
 		// have been closed.
 		if err := d.closed.Load(); err != nil {
+			//nolint:forcetypeassert // d.closed only stores errors.
 			return err.(error)
 		}
 

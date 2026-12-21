@@ -43,6 +43,7 @@ func (hc *hashCollector) Add(h uint32) {
 	ofs := hc.numHashes % hashBlockLen
 	if ofs == 0 {
 		// Time for a new block.
+		//nolint:forcetypeassert // hashBlockPool only holds *hashBlock values.
 		hc.curBlock = hashBlockPool.Get().(*hashBlock)
 		hc.blocks = append(hc.blocks, hc.curBlock)
 	}

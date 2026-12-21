@@ -180,6 +180,7 @@ func newColumnBlockTwoLevelIterator(
 	if !r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %d should not use columnar block format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // twoLevelIterColumnBlockPool only holds *twoLevelIteratorColumnBlocks values.
 	i := twoLevelIterColumnBlockPool.Get().(*twoLevelIteratorColumnBlocks)
 	i.secondLevel.init(ctx, r, opts)
 	i.secondLevel.indexLoaded = true
@@ -224,6 +225,7 @@ func newRowBlockTwoLevelIterator(
 	if r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %s uses block columnar format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // twoLevelIterRowBlockPool only holds *twoLevelIteratorRowBlocks values.
 	i := twoLevelIterRowBlockPool.Get().(*twoLevelIteratorRowBlocks)
 	i.secondLevel.init(ctx, r, opts)
 	i.secondLevel.indexLoaded = true

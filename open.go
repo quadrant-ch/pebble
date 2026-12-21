@@ -553,6 +553,7 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	// tied to the lifetime of DB: the DB.closed atomic.Value.
 	dPtr := fmt.Sprintf("%p", d)
 	invariants.SetFinalizer(d.closed, func(obj any) {
+		//nolint:forcetypeassert // The finalizer is set on a *atomic.Value.
 		v := obj.(*atomic.Value)
 		if err := v.Load(); err == nil {
 			fmt.Fprintf(os.Stderr, "%s: unreferenced DB not closed\n", dPtr)

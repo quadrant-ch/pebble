@@ -7,6 +7,8 @@ package metamorphic
 import (
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/datadriven"
 	"github.com/stretchr/testify/require"
 
@@ -75,7 +77,7 @@ func TestParserNilBounds(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Len(t, parsedOps, 1)
-	v := parsedOps[0].(*newIterOp)
+	v := testutils.CheckedCast[*newIterOp](t, parsedOps[0])
 	require.Nil(t, v.lower)
 	require.Nil(t, v.upper)
 }

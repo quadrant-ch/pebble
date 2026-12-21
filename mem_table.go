@@ -119,6 +119,7 @@ type memTableOptions struct {
 }
 
 func checkMemTable(obj any) {
+	//nolint:forcetypeassert // The finalizer is set on a *memTable.
 	m := obj.(*memTable)
 	if m.arenaBuf.Data() != nil {
 		fmt.Fprintf(os.Stderr, "%v: memTable buffer was not freed\n", m.arenaBuf)

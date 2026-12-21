@@ -170,6 +170,7 @@ type compressedBlock struct {
 // NewFileWriter creates a new FileWriter.
 func NewFileWriter(fn base.DiskFileNum, w objstorage.Writable, opts FileWriterOptions) *FileWriter {
 	opts.ensureDefaults()
+	//nolint:forcetypeassert // writerPool only holds *FileWriter values.
 	fw := writerPool.Get().(*FileWriter)
 	fw.fileNum = fn
 	fw.w = w

@@ -247,6 +247,7 @@ func newColumnBlockSingleLevelIterator(
 	if !r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %d should not use columnar block format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // singleLevelIterColumnBlockPool only holds *singleLevelIteratorColumnBlocks values.
 	i := singleLevelIterColumnBlockPool.Get().(*singleLevelIteratorColumnBlocks)
 	i.init(ctx, r, opts)
 	if r.Attributes.Has(AttributeValueBlocks) {
@@ -274,6 +275,7 @@ func newRowBlockSingleLevelIterator(
 	if r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %s uses block columnar format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // singleLevelIterRowBlockPool only holds *singleLevelIteratorRowBlocks values.
 	i := singleLevelIterRowBlockPool.Get().(*singleLevelIteratorRowBlocks)
 	i.init(ctx, r, opts)
 	if r.tableFormat >= TableFormatPebblev3 {

@@ -107,6 +107,7 @@ func (r *remoteReadable) Size() int64 {
 func (r *remoteReadable) NewReadHandle(
 	readBeforeSize objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
+	//nolint:forcetypeassert // remoteReadHandlePool only holds *remoteReadHandle values.
 	rh := remoteReadHandlePool.Get().(*remoteReadHandle)
 	*rh = remoteReadHandle{readable: r, readBeforeSize: readBeforeSize, buffered: rh.buffered}
 	rh.readAheadState = makeReadaheadState(remoteMaxReadaheadSize)

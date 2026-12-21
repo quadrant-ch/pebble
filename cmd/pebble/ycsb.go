@@ -59,6 +59,7 @@ func init() {
 
 func initYCSB(cmd *cobra.Command, cfg *bench.YCSBConfig) {
 	cmd.Flags().Var(
+		//nolint:forcetypeassert // The default config always holds a *randvar.Flag.
 		cfg.Batch.(*randvar.Flag), "batch",
 		"batch size distribution [{zipf,uniform}:]min[-max]")
 	cmd.Flags().StringVar(
@@ -73,12 +74,14 @@ func initYCSB(cmd *cobra.Command, cfg *bench.YCSBConfig) {
 		&cfg.NumOps, "num-ops", "n", 0,
 		"maximum number of operations (0 means unlimited)")
 	cmd.Flags().Var(
+		//nolint:forcetypeassert // The default config always holds a *randvar.Flag.
 		cfg.Scans.(*randvar.Flag), "scans",
 		"scan length distribution [{zipf,uniform}:]min[-max]")
 	cmd.Flags().StringVar(
 		&cfg.Workload, "workload", cfg.Workload,
 		"workload type (A-F) or spec (read=X,update=Y,...)")
 	cmd.Flags().Var(
+		//nolint:forcetypeassert // The default config always holds a *randvar.BytesFlag.
 		cfg.Values.(*randvar.BytesFlag), "values",
 		"value size distribution [{zipf,uniform}:]min[-max][/<target-compression>]")
 }

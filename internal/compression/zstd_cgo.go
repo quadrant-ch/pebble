@@ -71,6 +71,7 @@ func (z *zstdCompressor) Close() {
 }
 
 func getZstdCompressor(level int) *zstdCompressor {
+	//nolint:forcetypeassert // zstdCompressorPool only holds *zstdCompressor values.
 	z := zstdCompressorPool.Get().(*zstdCompressor)
 	z.level = level
 	return z
@@ -126,5 +127,6 @@ var zstdDecompressorPool = sync.Pool{
 }
 
 func getZstdDecompressor() *zstdDecompressor {
+	//nolint:forcetypeassert // zstdDecompressorPool only holds *zstdDecompressor values.
 	return zstdDecompressorPool.Get().(*zstdDecompressor)
 }

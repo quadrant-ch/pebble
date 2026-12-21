@@ -16,6 +16,8 @@ import (
 	"testing/quick"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/stretchr/testify/require"
 
@@ -59,7 +61,7 @@ func TestIteratorErrors(t *testing.T) {
 	testOpts.Opts.DebugCheck = nil
 	// The FS should be in-memory, so we don't need to worry about paths down
 	// below.
-	_ = vfs.Root(testOpts.Opts.FS).(*vfs.MemFS)
+	testutils.CheckedCast[*vfs.MemFS](t, vfs.Root(testOpts.Opts.FS))
 
 	{
 		test, err := metamorphic.New(metamorphic.GenerateOps(
@@ -287,7 +289,7 @@ func TestDoubleRestart(t *testing.T) {
 		AlwaysStrictFS:  true,
 		NoRemoteStorage: true,
 	})
-	metaFS := testOpts.Opts.FS.(*vfs.MemFS)
+	metaFS := testutils.CheckedCast[*vfs.MemFS](t, testOpts.Opts.FS)
 
 	var metaTestOutput bytes.Buffer
 	{
@@ -450,7 +452,7 @@ func TestReadOnlyRecovery(t *testing.T) {
 			rng, 3000, kf, metamorphic.WriteOpConfig()),
 			testOpts, "" /* dir */, io.Discard)
 		require.NoError(t, err)
-		memFS := vfs.Root(testOpts.Opts.FS).(*vfs.MemFS)
+		memFS := testutils.CheckedCast[*vfs.MemFS](t, vfs.Root(testOpts.Opts.FS))
 		cloneFS = memFS
 
 		for more := true; more; {

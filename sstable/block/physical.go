@@ -188,6 +188,7 @@ type TempBuffer struct {
 // NewTempBuffer returns a TempBuffer from the pool. The buffer will have zero
 // size and length and arbitrary capacity.
 func NewTempBuffer() *TempBuffer {
+	//nolint:forcetypeassert // tempBufferPool only holds *TempBuffer values.
 	tb := tempBufferPool.Get().(*TempBuffer)
 	if invariants.Enabled && len(tb.b) > 0 {
 		panic(errors.AssertionFailedf("NewTempBuffer length not 0"))

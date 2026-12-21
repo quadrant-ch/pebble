@@ -55,6 +55,7 @@ func newFileReadable(
 	if invariants.UseFinalizers {
 		stack := debug.Stack()
 		invariants.SetFinalizer(r, func(obj any) {
+			//nolint:forcetypeassert // The finalizer is set on a *fileReadable.
 			if obj.(*fileReadable).file != nil {
 				fmt.Fprintf(os.Stderr, "Readable %s was not closed\n%s", filename, stack)
 				os.Exit(1)
@@ -88,6 +89,7 @@ func (r *fileReadable) Size() int64 {
 func (r *fileReadable) NewReadHandle(
 	readBeforeSize objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
+	//nolint:forcetypeassert // readHandlePool only holds *vfsReadHandle values.
 	rh := readHandlePool.Get().(*vfsReadHandle)
 	rh.init(r)
 	return rh
@@ -112,6 +114,7 @@ var readHandlePool = sync.Pool{
 		i := &vfsReadHandle{}
 		if invariants.UseFinalizers {
 			invariants.SetFinalizer(i, func(obj any) {
+				//nolint:forcetypeassert // The finalizer is set on a *vfsReadHandle.
 				if obj.(*vfsReadHandle).r != nil {
 					fmt.Fprintf(os.Stderr, "ReadHandle was not closed")
 					os.Exit(1)

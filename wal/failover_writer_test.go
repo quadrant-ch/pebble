@@ -463,13 +463,13 @@ func TestFailoverWriter(t *testing.T) {
 					if td.HasArg("open-dir") {
 						conf |= blockingOpenDir
 					}
-					testDirs[0].FS.(*blockingFS).setConf(filename, conf)
+					testutils.CheckedCast[*blockingFS](t, testDirs[0].FS).setConf(filename, conf)
 					return fmt.Sprintf("%s: 0b%b", filename, uint8(conf))
 
 				case "wait-for-and-unblock":
 					var filename string
 					td.ScanArgs(t, "filename", &filename)
-					sendWithDeadline(t, td, "", testDirs[0].FS.(*blockingFS).waitForBlockAndUnblock(filename))
+					sendWithDeadline(t, td, "", testutils.CheckedCast[*blockingFS](t, testDirs[0].FS).waitForBlockAndUnblock(filename))
 					return ""
 
 				case "sleep":

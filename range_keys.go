@@ -566,6 +566,7 @@ func (i *lazyCombinedIter) initCombinedIteration(
 	// so we must switch to combined interleaving iteration. First, construct
 	// the range key iterator stack. It must not exist, otherwise we'd already
 	// be performing combined iteration.
+	//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 	i.parent.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 	i.parent.constructRangeKeyIter()
 

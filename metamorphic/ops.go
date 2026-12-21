@@ -127,6 +127,7 @@ func (o *applyOp) run(t *Test, h historyRecorder) {
 	w := t.getWriter(o.writerID)
 	var err error
 	if o.writerID.tag() == dbTag && t.testOpts.asyncApplyToDB && t.writeOpts.Sync {
+		//nolint:forcetypeassert // The writer tagged dbTag is always a *pebble.DB.
 		err = w.(*pebble.DB).ApplyNoSyncWait(b, t.writeOpts)
 		if err == nil {
 			err = b.SyncWait()

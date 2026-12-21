@@ -83,6 +83,7 @@ func Interleave(
 		return iter, nil
 	}
 
+	//nolint:forcetypeassert // interleavingIterPool only holds *interleavingIter values.
 	ii := interleavingIterPool.Get().(*interleavingIter)
 	ii.Init(comparer, iter, rangeDelIter, keyspan.InterleavingIterOpts{
 		InterleaveEndKeys: true,

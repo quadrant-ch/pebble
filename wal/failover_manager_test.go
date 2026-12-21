@@ -108,6 +108,7 @@ func (m *manualTime) advance(duration time.Duration) {
 	m.mu.now = now
 	// Fire off any tickers.
 	for e := m.mu.tickers.Front(); e != nil; e = e.Next() {
+		//nolint:forcetypeassert // The list only holds *manualTicker values.
 		t := e.Value.(*manualTicker)
 		for !t.nextTick.After(now) {
 			select {
@@ -398,7 +399,7 @@ func TestManagerFailover(t *testing.T) {
 				if err != nil {
 					return err.Error()
 				}
-				fw = w.(*failoverWriter)
+				fw = testutils.CheckedCast[*failoverWriter](t, w)
 				return "ok"
 
 			case "close-writer":

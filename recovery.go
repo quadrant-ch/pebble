@@ -611,6 +611,7 @@ func (d *DB) replayWAL(
 				if err != nil {
 					return nil, 0, err
 				}
+				//nolint:forcetypeassert // replayIngestedFlushable always returns an ingestedFlushable.
 				fi := entry.flushable.(*ingestedFlushable)
 				flushableIngests = append(flushableIngests, fi)
 				d.mu.mem.queue = append(d.mu.mem.queue, entry)

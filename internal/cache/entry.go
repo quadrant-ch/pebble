@@ -183,6 +183,7 @@ func entryAllocNew() *entry {
 		// properly cleaned up.
 		e := &entry{}
 		invariants.SetFinalizer(e, func(obj any) {
+			//nolint:forcetypeassert // The finalizer is set on a *entry.
 			e := obj.(*entry)
 			if *e != (entry{}) {
 				fmt.Fprintf(os.Stderr, "%p: entry was not freed", e)
@@ -191,6 +192,7 @@ func entryAllocNew() *entry {
 		})
 		return e
 	}
+	//nolint:forcetypeassert // entryAllocPool only holds *entryAllocCache values.
 	a := entryAllocPool.Get().(*entryAllocCache)
 	e := a.alloc()
 	entryAllocPool.Put(a)
@@ -202,6 +204,7 @@ func entryAllocFree(e *entry) {
 		*e = entry{}
 		return
 	}
+	//nolint:forcetypeassert // entryAllocPool only holds *entryAllocCache values.
 	a := entryAllocPool.Get().(*entryAllocCache)
 	*e = entry{}
 	a.free(e)
@@ -237,6 +240,7 @@ func newEntryAllocCache() *entryAllocCache {
 }
 
 func freeEntryAllocCache(obj any) {
+	//nolint:forcetypeassert // The finalizer is set on a *entryAllocCache.
 	c := obj.(*entryAllocCache)
 	for i, e := range c.entries {
 		c.dealloc(e)
