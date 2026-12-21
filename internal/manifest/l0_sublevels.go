@@ -854,11 +854,11 @@ func (s *l0Sublevels) describe(verbose bool) string {
 	}
 	fmt.Fprintln(&buf, "]")
 	numCompactingFiles := 0
-	for i := len(s.levelFiles) - 1; i >= 0; i-- {
+	for i, files := range slices.Backward(s.levelFiles) {
 		maxIntervals := 0
 		sumIntervals := 0
 		var totalBytes uint64
-		for _, f := range s.levelFiles[i] {
+		for _, f := range files {
 			fs := s.state(f)
 			intervals := fs.maxIntervalIndex - fs.minIntervalIndex + 1
 			if intervals > maxIntervals {
@@ -871,10 +871,10 @@ func (s *l0Sublevels) describe(verbose bool) string {
 			}
 		}
 		fmt.Fprintf(&buf, "0.%d: file count: %d, bytes: %d, width (mean, max): %0.1f, %d, interval range: [%d, %d]\n",
-			i, len(s.levelFiles[i]), totalBytes, float64(sumIntervals)/float64(len(s.levelFiles[i])),
-			maxIntervals, s.state(s.levelFiles[i][0]).minIntervalIndex,
-			s.state(s.levelFiles[i][len(s.levelFiles[i])-1]).maxIntervalIndex)
-		for _, f := range s.levelFiles[i] {
+			i, len(files), totalBytes, float64(sumIntervals)/float64(len(files)),
+			maxIntervals, s.state(files[0]).minIntervalIndex,
+			s.state(files[len(files)-1]).maxIntervalIndex)
+		for _, f := range files {
 			fs := s.state(f)
 			intervals := fs.maxIntervalIndex - fs.minIntervalIndex + 1
 			if verbose {
@@ -1663,8 +1663,7 @@ func (s *l0Sublevels) PickIntraL0Compaction(
 		// sub-level.
 		seedFile := func() *TableMetadata {
 			stackDepthReduction := scoredInterval.score
-			for i := len(interval.files) - 1; i >= 0; i-- {
-				f := interval.files[i]
+			for _, f := range slices.Backward(interval.files) {
 				if f.IsCompacting() {
 					// This file could be in a concurrent intra-L0 or base compaction; we
 					// can't use this interval.

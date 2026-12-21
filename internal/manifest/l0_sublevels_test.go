@@ -140,8 +140,8 @@ func visualizeSublevels(
 		}
 		fmt.Fprintf(&buf, "\n")
 	}
-	for i := len(s.levelFiles) - 1; i >= 0; i-- {
-		printLevel(s.levelFiles[i], fmt.Sprintf("0.%d", i), true)
+	for i, files := range slices.Backward(s.levelFiles) {
+		printLevel(files, fmt.Sprintf("0.%d", i), true)
 	}
 	for i := range otherLevels {
 		if len(otherLevels[i]) == 0 {

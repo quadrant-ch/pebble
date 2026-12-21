@@ -279,9 +279,9 @@ func (v *Version) DebugStringFormatKey(fmtKey base.FormatKey) string {
 
 func describeSublevels(format base.FormatKey, verbose bool, sublevels []LevelSlice) string {
 	var buf bytes.Buffer
-	for sublevel := len(sublevels) - 1; sublevel >= 0; sublevel-- {
+	for sublevel, files := range slices.Backward(sublevels) {
 		fmt.Fprintf(&buf, "L0.%d:\n", sublevel)
-		for f := range sublevels[sublevel].All() {
+		for f := range files.All() {
 			fmt.Fprintf(&buf, "  %s\n", f.DebugString(format, verbose))
 		}
 	}
@@ -703,8 +703,8 @@ func (v *Version) HasOverlap(level int, bounds base.UserKeyBounds) bool {
 // pair for each L0 sublevel (from top to bottom) and each level below L0.
 func (v *Version) AllLevelsAndSublevels() iter.Seq2[Layer, LevelSlice] {
 	return func(yield func(Layer, LevelSlice) bool) {
-		for sublevel := len(v.L0SublevelFiles) - 1; sublevel >= 0; sublevel-- {
-			if !yield(L0Sublevel(sublevel), v.L0SublevelFiles[sublevel]) {
+		for sublevel, files := range slices.Backward(v.L0SublevelFiles) {
+			if !yield(L0Sublevel(sublevel), files) {
 				return
 			}
 		}
