@@ -33,10 +33,10 @@ const (
 
 	// NumAlgorithms is the number of known algorithms.
 	NumAlgorithms
-
-	// Unknown indicates that the algorithm is not known.
-	Unknown Algorithm = 100
 )
+
+// Unknown is not a valid algorithm; it lies outside the enumerated range.
+const Unknown Algorithm = 100
 
 // String implements [fmt.Stringer], returning a human-readable name for the
 // compression algorithm.

@@ -46,6 +46,7 @@ func (v FormatMajorVersion) String() string {
 	return fmt.Sprintf("%03d", v)
 }
 
+//nolint:iotamixing // FormatNewest derives its value from the last version in the block.
 const (
 	// FormatDefault leaves the format version unspecified. When used to create a
 	// new store, Pebble will choose the earliest format version it supports.

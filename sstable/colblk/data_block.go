@@ -521,6 +521,9 @@ const (
 	dataBlockColumnTieringSpanID
 	dataBlockColumnTieringAttribute
 	dataBlockColumnSecondaryBlobHandle
+)
+
+const (
 	dataBlockColumnMaxV1 = dataBlockColumnTieringSpanID
 	dataBlockColumnMaxV2 = dataBlockColumnSecondaryBlobHandle + 1
 )

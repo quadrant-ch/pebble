@@ -51,7 +51,7 @@ const (
 	// statistics; the metaindex handle is not used.
 	FileFormatV2 FileFormat = 2
 
-	latestFileFormat FileFormat = iota
+	latestFileFormat = FileFormatV2
 )
 
 const (

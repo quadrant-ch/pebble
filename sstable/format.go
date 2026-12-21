@@ -62,7 +62,10 @@ const (
 	TableFormatPebblev8
 
 	NumTableFormats
+)
 
+const (
+	// TableFormatMax is the newest table format.
 	TableFormatMax = NumTableFormats - 1
 
 	// TableFormatMinSupported is the minimum format supported by Pebble.  This
