@@ -350,13 +350,13 @@ func (y *MemFS) open(fullname string, openForWrite bool) (File, error) {
 }
 
 // Open implements FS.Open.
-func (y *MemFS) Open(fullname string, opts ...OpenOption) (File, error) {
+func (y *MemFS) Open(fullname string, _ ...OpenOption) (File, error) {
 	return y.open(fullname, false /* openForWrite */)
 }
 
 // OpenReadWrite implements FS.OpenReadWrite.
 func (y *MemFS) OpenReadWrite(
-	fullname string, category DiskWriteCategory, opts ...OpenOption,
+	fullname string, category DiskWriteCategory, _ ...OpenOption,
 ) (File, error) {
 	f, err := y.open(fullname, true /* openForWrite */)
 	if err != nil {
@@ -478,7 +478,7 @@ func (y *MemFS) rename(oldname, newname string) error {
 }
 
 // ReuseForWrite implements FS.ReuseForWrite.
-func (y *MemFS) ReuseForWrite(oldname, newname string, category DiskWriteCategory) (File, error) {
+func (y *MemFS) ReuseForWrite(oldname, newname string, _ DiskWriteCategory) (File, error) {
 	if y.crashable {
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()
@@ -501,7 +501,7 @@ func (y *MemFS) ReuseForWrite(oldname, newname string, category DiskWriteCategor
 }
 
 // MkdirAll implements FS.MkdirAll.
-func (y *MemFS) MkdirAll(dirname string, perm os.FileMode) error {
+func (y *MemFS) MkdirAll(dirname string, _ os.FileMode) error {
 	if y.crashable {
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()
@@ -878,8 +878,8 @@ func (f *memFile) WriteAt(p []byte, ofs int64) (int, error) {
 	return len(p), nil
 }
 
-func (f *memFile) Prefetch(offset int64, length int64) error { return nil }
-func (f *memFile) Preallocate(offset, length int64) error    { return nil }
+func (f *memFile) Prefetch(_ int64, _ int64) error { return nil }
+func (f *memFile) Preallocate(_, _ int64) error    { return nil }
 
 func (f *memFile) Stat() (FileInfo, error) {
 	f.n.mu.Lock()
@@ -914,7 +914,7 @@ func (f *memFile) SyncData() error {
 	return f.Sync()
 }
 
-func (f *memFile) SyncTo(length int64) (fullSync bool, err error) {
+func (f *memFile) SyncTo(_ int64) (fullSync bool, err error) {
 	// NB: This SyncTo implementation lies, with its return values claiming it
 	// synced the data up to `length`. When fullSync=false, SyncTo provides no
 	// durability guarantees, so this can help surface bugs where we improperly

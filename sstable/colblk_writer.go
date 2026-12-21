@@ -150,7 +150,7 @@ func newColumnarWriter(
 		flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
 		// We use the value block writer in the same goroutine so it's safe to share
 		// the physBlockMaker.
-		w.valueBlock = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(compressedSize int) {})
+		w.valueBlock = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(_ int) {})
 	}
 	if o.FilterPolicy != base.NoFilterPolicy {
 		w.filterWriter = o.FilterPolicy.NewWriter()
@@ -1399,7 +1399,7 @@ func (w *RawColumnWriter) copyDataBlocks(
 // addDataBlock adds a raw uncompressed data block to the table as-is. It's specifically used
 // by the sstable copier that can copy parts of an sstable to a new sstable,
 // using CopySpan().
-func (w *RawColumnWriter) addDataBlock(b, sep []byte, bhp block.HandleWithProperties) error {
+func (w *RawColumnWriter) addDataBlock(b, sep []byte, _ block.HandleWithProperties) error {
 	// Compress and checksum the data block and send it to the write queue.
 	pb := w.layout.physBlockMaker.Make(b, blockkind.SSTableData, block.NoFlags)
 	if err := w.enqueuePhysicalBlock(pb.Take(), sep); err != nil {

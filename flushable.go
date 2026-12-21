@@ -385,7 +385,7 @@ func (s *ingestedFlushable) newRangeDelIter(_ *IterOptions) keyspan.FragmentIter
 }
 
 // newRangeKeyIter is part of the flushable interface.
-func (s *ingestedFlushable) newRangeKeyIter(o *IterOptions) keyspan.FragmentIterator {
+func (s *ingestedFlushable) newRangeKeyIter(_ *IterOptions) keyspan.FragmentIterator {
 	var rkeydelIter keyspan.FragmentIterator
 	if s.exciseSpan.Valid() {
 		// We have an excise span to weave into the rangekey iterators.

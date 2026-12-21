@@ -440,7 +440,7 @@ type prettySpan struct {
 	formatKey base.FormatKey
 }
 
-func (s prettySpan) Format(fs fmt.State, c rune) {
+func (s prettySpan) Format(fs fmt.State, _ rune) {
 	if s.Start == nil && s.End == nil {
 		_, _ = fmt.Fprintf(fs, "<invalid>")
 		return

@@ -115,13 +115,13 @@ func NewCompactionTracker(options *pebble.Options) *CompactionTracker {
 	}
 	ct.attached = true
 	el := pebble.EventListener{
-		CompactionEnd: func(info pebble.CompactionInfo) {
+		CompactionEnd: func(_ pebble.CompactionInfo) {
 			ct.L.Lock()
 			ct.count--
 			ct.Broadcast()
 			ct.L.Unlock()
 		},
-		CompactionBegin: func(info pebble.CompactionInfo) {
+		CompactionBegin: func(_ pebble.CompactionInfo) {
 			ct.L.Lock()
 			ct.count++
 			ct.Broadcast()

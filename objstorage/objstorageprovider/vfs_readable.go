@@ -87,7 +87,7 @@ func (r *fileReadable) Size() int64 {
 
 // NewReadHandle is part of the objstorage.Readable interface.
 func (r *fileReadable) NewReadHandle(
-	readBeforeSize objstorage.ReadBeforeSize,
+	_ objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
 	//nolint:forcetypeassert // readHandlePool only holds *vfsReadHandle values.
 	rh := readHandlePool.Get().(*vfsReadHandle)

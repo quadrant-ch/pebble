@@ -248,7 +248,7 @@ func (r *remoteStorage) List() ([]string, error) {
 	return r.storage.List("", "")
 }
 
-func (r *remoteStorage) Size(name string) int64 {
+func (r *remoteStorage) Size(_ string) int64 {
 	// Retrieving the size for each file from cloud storage would take too long,
 	// just make up a fixed value.
 	return 1024 * 1024

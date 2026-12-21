@@ -1102,16 +1102,16 @@ func (l *EventListener) EnsureDefaults(logger Logger) {
 		}
 	}
 	if l.BlobFileCreated == nil {
-		l.BlobFileCreated = func(info BlobFileCreateInfo) {}
+		l.BlobFileCreated = func(_ BlobFileCreateInfo) {}
 	}
 	if l.BlobFileDeleted == nil {
-		l.BlobFileDeleted = func(info BlobFileDeleteInfo) {}
+		l.BlobFileDeleted = func(_ BlobFileDeleteInfo) {}
 	}
 	if l.BlobFileRewriteBegin == nil {
-		l.BlobFileRewriteBegin = func(info BlobFileRewriteInfo) {}
+		l.BlobFileRewriteBegin = func(_ BlobFileRewriteInfo) {}
 	}
 	if l.BlobFileRewriteEnd == nil {
-		l.BlobFileRewriteEnd = func(info BlobFileRewriteInfo) {}
+		l.BlobFileRewriteEnd = func(_ BlobFileRewriteInfo) {}
 	}
 	if l.DataCorruption == nil {
 		if logger != nil {
@@ -1119,71 +1119,71 @@ func (l *EventListener) EnsureDefaults(logger Logger) {
 				logger.Fatalf("%s", info)
 			}
 		} else {
-			l.DataCorruption = func(info DataCorruptionInfo) {}
+			l.DataCorruption = func(_ DataCorruptionInfo) {}
 		}
 	}
 	if l.CompactionBegin == nil {
-		l.CompactionBegin = func(info CompactionInfo) {}
+		l.CompactionBegin = func(_ CompactionInfo) {}
 	}
 	if l.CompactionEnd == nil {
-		l.CompactionEnd = func(info CompactionInfo) {}
+		l.CompactionEnd = func(_ CompactionInfo) {}
 	}
 	if l.DiskSlow == nil {
-		l.DiskSlow = func(info DiskSlowInfo) {}
+		l.DiskSlow = func(_ DiskSlowInfo) {}
 	}
 	if l.FlushBegin == nil {
-		l.FlushBegin = func(info FlushInfo) {}
+		l.FlushBegin = func(_ FlushInfo) {}
 	}
 	if l.FlushEnd == nil {
-		l.FlushEnd = func(info FlushInfo) {}
+		l.FlushEnd = func(_ FlushInfo) {}
 	}
 	if l.DownloadBegin == nil {
-		l.DownloadBegin = func(info DownloadInfo) {}
+		l.DownloadBegin = func(_ DownloadInfo) {}
 	}
 	if l.DownloadEnd == nil {
-		l.DownloadEnd = func(info DownloadInfo) {}
+		l.DownloadEnd = func(_ DownloadInfo) {}
 	}
 	if l.FormatUpgrade == nil {
-		l.FormatUpgrade = func(v FormatMajorVersion) {}
+		l.FormatUpgrade = func(_ FormatMajorVersion) {}
 	}
 	if l.ManifestCreated == nil {
-		l.ManifestCreated = func(info ManifestCreateInfo) {}
+		l.ManifestCreated = func(_ ManifestCreateInfo) {}
 	}
 	if l.ManifestDeleted == nil {
-		l.ManifestDeleted = func(info ManifestDeleteInfo) {}
+		l.ManifestDeleted = func(_ ManifestDeleteInfo) {}
 	}
 	if l.TableCreated == nil {
-		l.TableCreated = func(info TableCreateInfo) {}
+		l.TableCreated = func(_ TableCreateInfo) {}
 	}
 	if l.TableDeleted == nil {
-		l.TableDeleted = func(info TableDeleteInfo) {}
+		l.TableDeleted = func(_ TableDeleteInfo) {}
 	}
 	if l.TableIngested == nil {
-		l.TableIngested = func(info TableIngestInfo) {}
+		l.TableIngested = func(_ TableIngestInfo) {}
 	}
 	if l.TableStatsLoaded == nil {
-		l.TableStatsLoaded = func(info TableStatsInfo) {}
+		l.TableStatsLoaded = func(_ TableStatsInfo) {}
 	}
 	if l.TableValidated == nil {
-		l.TableValidated = func(validated TableValidatedInfo) {}
+		l.TableValidated = func(_ TableValidatedInfo) {}
 	}
 	if l.WALCreated == nil {
-		l.WALCreated = func(info WALCreateInfo) {}
+		l.WALCreated = func(_ WALCreateInfo) {}
 	}
 	if l.WALDeleted == nil {
-		l.WALDeleted = func(info WALDeleteInfo) {}
+		l.WALDeleted = func(_ WALDeleteInfo) {}
 	}
 	if l.WriteStallBegin == nil {
-		l.WriteStallBegin = func(info WriteStallBeginInfo) {}
+		l.WriteStallBegin = func(_ WriteStallBeginInfo) {}
 	}
 	if l.WriteStallEnd == nil {
 		l.WriteStallEnd = func() {}
 	}
 	if l.LowDiskSpace == nil {
-		l.LowDiskSpace = func(info LowDiskSpaceInfo) {}
+		l.LowDiskSpace = func(_ LowDiskSpaceInfo) {}
 	}
 	if l.PossibleAPIMisuse == nil {
-		l.PossibleAPIMisuse = func(info PossibleAPIMisuseInfo) {}
+		l.PossibleAPIMisuse = func(_ PossibleAPIMisuseInfo) {}
 	}
 }
 

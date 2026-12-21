@@ -41,11 +41,11 @@ type linuxDir struct {
 	*os.File
 }
 
-func (d *linuxDir) Prefetch(offset int64, length int64) error      { return nil }
-func (d *linuxDir) Preallocate(offset, length int64) error         { return nil }
-func (d *linuxDir) Stat() (FileInfo, error)                        { return maybeWrapFileInfo(d.File.Stat()) }
-func (d *linuxDir) SyncData() error                                { return d.Sync() }
-func (d *linuxDir) SyncTo(offset int64) (fullSync bool, err error) { return false, nil }
+func (d *linuxDir) Prefetch(_ int64, _ int64) error           { return nil }
+func (d *linuxDir) Preallocate(_, _ int64) error              { return nil }
+func (d *linuxDir) Stat() (FileInfo, error)                   { return maybeWrapFileInfo(d.File.Stat()) }
+func (d *linuxDir) SyncData() error                           { return d.Sync() }
+func (d *linuxDir) SyncTo(_ int64) (fullSync bool, err error) { return false, nil }
 
 type linuxFile struct {
 	*os.File

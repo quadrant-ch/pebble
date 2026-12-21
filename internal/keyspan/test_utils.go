@@ -92,7 +92,7 @@ var probeParser = func() *dsl.Parser[probe] {
 	valuerParser := dsl.NewParser[valuer]()
 	valuerParser.DefineConstant("StartKey", func() valuer { return startKey{} })
 	valuerParser.DefineFunc("Bytes",
-		func(p *dsl.Parser[valuer], s *dsl.Scanner) valuer {
+		func(_ *dsl.Parser[valuer], s *dsl.Scanner) valuer {
 			v := bytesConstant{bytes: []byte(s.ConsumeString())}
 			s.Consume(token.RPAREN)
 			return v
@@ -100,7 +100,7 @@ var probeParser = func() *dsl.Parser[probe] {
 
 	predicateParser := dsl.NewPredicateParser[*probeContext]()
 	predicateParser.DefineFunc("Equal",
-		func(p *dsl.Parser[dsl.Predicate[*probeContext]], s *dsl.Scanner) dsl.Predicate[*probeContext] {
+		func(_ *dsl.Parser[dsl.Predicate[*probeContext]], s *dsl.Scanner) dsl.Predicate[*probeContext] {
 			eq := equal{
 				valuerParser.ParseFromPos(s, s.Scan()),
 				valuerParser.ParseFromPos(s, s.Scan()),
@@ -119,7 +119,7 @@ var probeParser = func() *dsl.Parser[probe] {
 	probeParser.DefineConstant("ErrInjected", func() probe { return ErrInjected })
 	probeParser.DefineConstant("noop", func() probe { return noop{} })
 	probeParser.DefineFunc("If",
-		func(p *dsl.Parser[probe], s *dsl.Scanner) probe {
+		func(_ *dsl.Parser[probe], s *dsl.Scanner) probe {
 			probe := ifProbe{
 				predicateParser.ParseFromPos(s, s.Scan()),
 				probeParser.ParseFromPos(s, s.Scan()),
@@ -129,7 +129,7 @@ var probeParser = func() *dsl.Parser[probe] {
 			return probe
 		})
 	probeParser.DefineFunc("Return",
-		func(p *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
+		func(_ *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
 			switch tok := s.Scan(); tok.Kind {
 			case token.STRING:
 				str, err := strconv.Unquote(tok.Lit)
@@ -150,7 +150,7 @@ var probeParser = func() *dsl.Parser[probe] {
 			return ret
 		})
 	probeParser.DefineFunc("Log",
-		func(p *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
+		func(_ *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
 			ret = loggingProbe{prefix: s.ConsumeString()}
 			s.Consume(token.RPAREN)
 			return ret
@@ -208,8 +208,8 @@ func (p returnSpan) probe(pctx *probeContext) {
 
 type noop struct{}
 
-func (noop) String() string           { return "Noop" }
-func (noop) probe(pctx *probeContext) {}
+func (noop) String() string        { return "Noop" }
+func (noop) probe(_ *probeContext) {}
 
 type loggingProbe struct {
 	prefix string
@@ -287,8 +287,8 @@ type bytesConstant struct {
 	bytes []byte
 }
 
-func (b bytesConstant) String() string               { return fmt.Sprintf("%q", string(b.bytes)) }
-func (b bytesConstant) value(pctx *probeContext) any { return b.bytes }
+func (b bytesConstant) String() string            { return fmt.Sprintf("%q", string(b.bytes)) }
+func (b bytesConstant) value(_ *probeContext) any { return b.bytes }
 
 type startKey struct{}
 

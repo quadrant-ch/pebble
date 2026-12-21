@@ -119,7 +119,7 @@ func (c *callStackIncludes[E]) String() string {
 	return fmt.Sprintf("(CallStackIncludes %q)", c.funcName)
 }
 
-func (c *callStackIncludes[E]) Evaluate(e E) bool {
+func (c *callStackIncludes[E]) Evaluate(_ E) bool {
 	var pcs [32]uintptr
 	n := runtime.Callers(2, pcs[:])
 	frames := runtime.CallersFrames(pcs[:n])

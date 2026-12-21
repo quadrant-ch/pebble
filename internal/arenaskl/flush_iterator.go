@@ -37,15 +37,15 @@ func (it *flushIterator) String() string {
 	return "memtable"
 }
 
-func (it *flushIterator) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (it *flushIterator) SeekGE(_ []byte, _ base.SeekGEFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekGE unimplemented"))
 }
 
-func (it *flushIterator) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (it *flushIterator) SeekPrefixGE(_, _ []byte, _ base.SeekGEFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekPrefixGE unimplemented"))
 }
 
-func (it *flushIterator) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (it *flushIterator) SeekLT(_ []byte, _ base.SeekLTFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekLT unimplemented"))
 }
 
@@ -71,7 +71,7 @@ func (it *flushIterator) Next() *base.InternalKV {
 	return &it.kv
 }
 
-func (it *flushIterator) NextPrefix(succKey []byte) *base.InternalKV {
+func (it *flushIterator) NextPrefix(_ []byte) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: NextPrefix unimplemented"))
 }
 

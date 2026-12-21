@@ -90,7 +90,7 @@ type NeverSeparateValues struct{}
 var _ ValueSeparation = NeverSeparateValues{}
 
 // SetNextOutputConfig implements the ValueSeparation interface.
-func (NeverSeparateValues) SetNextOutputConfig(config ValueSeparationOutputConfig) {}
+func (NeverSeparateValues) SetNextOutputConfig(_ ValueSeparationOutputConfig) {}
 
 // OutputConfig implements the ValueSeparation interface.
 func (NeverSeparateValues) OutputConfig() ValueSeparationOutputConfig {

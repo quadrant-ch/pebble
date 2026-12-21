@@ -112,7 +112,7 @@ type DiskFileNum uint64
 func (dfn DiskFileNum) String() string { return fmt.Sprintf("%06d", uint64(dfn)) }
 
 // SafeFormat implements redact.SafeFormatter.
-func (dfn DiskFileNum) SafeFormat(w redact.SafePrinter, verb rune) {
+func (dfn DiskFileNum) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Printf("%06d", redact.SafeUint(dfn))
 }
 

@@ -2044,7 +2044,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 		for i := len(d.mu.mem.queue) - 1; i >= 0; i-- {
 			mem := d.mu.mem.queue[i]
 			var anyOverlaps bool
-			mem.computePossibleOverlaps(func(b bounded) shouldContinue {
+			mem.computePossibleOverlaps(func(_ bounded) shouldContinue {
 				anyOverlaps = true
 				return stopIteration
 			}, KeyRange{Start: start, End: end})
@@ -3160,7 +3160,7 @@ func (d *DB) ScanStatistics(
 			stats.BytesRead += uint64(key.Size() + value.Len())
 			return nil
 		},
-		VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+		VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 			stats.Accumulated.KindsCount[InternalKeyKindRangeDelete]++
 			stats.BytesRead += uint64(len(start) + len(end))
 			return nil

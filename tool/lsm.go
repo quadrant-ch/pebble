@@ -139,7 +139,7 @@ func (l *lsmT) validateFlags() error {
 	return nil
 }
 
-func (l *lsmT) runLSM(cmd *cobra.Command, args []string) error {
+func (l *lsmT) runLSM(_ *cobra.Command, args []string) error {
 	err := l.validateFlags()
 	if err != nil {
 		return err

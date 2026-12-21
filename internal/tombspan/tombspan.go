@@ -530,7 +530,7 @@ func (ts *Set) PickCompaction(
 	// iterating.
 	for _, bounds := range clearSpans {
 		ts.tombstonedSpans.Update(bounds.Start, bounds.End.Key,
-			func(curr tombstoneSeqNums) tombstoneSeqNums { return tombstoneSeqNums{} })
+			func(_ tombstoneSeqNums) tombstoneSeqNums { return tombstoneSeqNums{} })
 	}
 	clear(clearSpans)
 	ts.scratch = clearSpans[:0]

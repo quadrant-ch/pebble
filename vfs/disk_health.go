@@ -827,7 +827,7 @@ func (d *diskHealthCheckingFS) OpenReadWrite(
 	if err != nil {
 		return nil, err
 	}
-	return newDiskHealthCheckingFile(f, 0, category, d.statsCollector, func(opType OpType, writeSizeInBytes int, duration time.Duration) {}), nil
+	return newDiskHealthCheckingFile(f, 0, category, d.statsCollector, func(_ OpType, _ int, _ time.Duration) {}), nil
 }
 
 // OpenDir implements the FS interface.

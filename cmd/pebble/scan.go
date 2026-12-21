@@ -31,7 +31,7 @@ func init() {
 		"value size distribution [{zipf,uniform}:]min[-max][/<target-compression>]")
 }
 
-func runScan(cmd *cobra.Command, args []string) {
+func runScan(_ *cobra.Command, args []string) {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	bench.RunScan(args[0], &commonCfg, &scanConfig)
 }

@@ -32,7 +32,7 @@ func init() {
 		"value size distribution [{zipf,uniform}:]min[-max][/<target-compression>]")
 }
 
-func runSync(cmd *cobra.Command, args []string) {
+func runSync(_ *cobra.Command, args []string) {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	bench.RunSync(args[0], &commonCfg, &syncConfig)
 }

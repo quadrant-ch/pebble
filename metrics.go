@@ -656,7 +656,7 @@ var (
 	levelMetricsTableTopHeader = `LSM                             |    vtables   |   value sep   |        |   ingested   |    amp`
 	levelMetricsTable          = func() table.Layout[*LevelMetrics] {
 		def := table.Define[*LevelMetrics](
-			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, m *LevelMetrics) string {
+			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, _ *LevelMetrics) string {
 				if tupleIndex == manifest.NumLevels {
 					//nolint:goconst // The other uses of this string are unrelated.
 					return "total"
@@ -682,7 +682,7 @@ var (
 			table.Int("r", 3, table.AlignRight, func(m *LevelMetrics) int { return int(m.Sublevels) }),
 			table.Float("w", 5, table.AlignRight, func(m *LevelMetrics) float64 { return m.WriteAmp() }),
 		)
-		def.FilterFn = func(tupleIndex int, m *LevelMetrics) (passed bool) {
+		def.FilterFn = func(_ int, m *LevelMetrics) (passed bool) {
 			return m.Tables.Count != 0 || m.VirtualTables.Count != 0 || m.TableBytesIn != 0 || m.TablesIngested.Count != 0
 		}
 		return def
@@ -690,7 +690,7 @@ var (
 	levelCompactionMetricsTableTopHeader = `COMPACTIONS               |     moved    |     multilevel    |     read     |       written`
 	compactionLevelMetricsTable          = func() table.Layout[*LevelMetrics] {
 		def := table.Define[*LevelMetrics](
-			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, m *LevelMetrics) string {
+			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, _ *LevelMetrics) string {
 				if tupleIndex == manifest.NumLevels {
 					return "total"
 				}
@@ -715,7 +715,7 @@ var (
 			table.Bytes("sstsz", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.TablesFlushed.Bytes + m.TablesCompacted.Bytes }),
 			table.Bytes("blobsz", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.BlobBytesFlushed + m.BlobBytesCompacted }),
 		)
-		def.FilterFn = func(tupleIndex int, m *LevelMetrics) (passed bool) {
+		def.FilterFn = func(_ int, m *LevelMetrics) (passed bool) {
 			return !math.IsNaN(m.Score) || m.FillFactor != 0 || m.TablesMoved.Count != 0 || m.MultiLevel.TableBytesInTop != 0 ||
 				m.MultiLevel.TableBytesIn != 0 || m.MultiLevel.TableBytesRead != 0 || m.BlobBytesRead != 0 ||
 				m.TablesFlushed.Count != 0 || m.TablesCompacted.Count != 0 || m.BlobBytesFlushed != 0 || m.BlobBytesCompacted != 0
@@ -723,7 +723,7 @@ var (
 		return def
 	}()
 	compactionKindTable = table.Define[*Metrics](
-		table.String("kind", 5, table.AlignRight, func(m *Metrics) string { return "count" }),
+		table.String("kind", 5, table.AlignRight, func(_ *Metrics) string { return "count" }),
 		table.Div(),
 		table.Int64("default", 7, table.AlignRight, func(m *Metrics) int64 { return m.Compact.DefaultCount }),
 		table.Int64("delete", 7, table.AlignRight, func(m *Metrics) int64 { return m.Compact.DeleteOnlyCount }),

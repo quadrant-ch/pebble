@@ -53,7 +53,7 @@ func (c Category) QoSLevel() QoSLevel {
 }
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (c Category) SafeFormat(p redact.SafePrinter, verb rune) {
+func (c Category) SafeFormat(p redact.SafePrinter, _ rune) {
 	p.SafeString(redact.SafeString(c.String()))
 }
 
@@ -127,7 +127,7 @@ const (
 )
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (q QoSLevel) SafeFormat(p redact.SafePrinter, verb rune) {
+func (q QoSLevel) SafeFormat(p redact.SafePrinter, _ rune) {
 	switch q {
 	case LatencySensitiveQoSLevel:
 		p.Printf("latency")

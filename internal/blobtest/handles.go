@@ -37,7 +37,7 @@ type Values struct {
 
 // FetchHandle returns the value corresponding to the given handle.
 func (bv *Values) FetchHandle(
-	ctx context.Context, handleSuffix []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
+	_ context.Context, handleSuffix []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
 ) (val []byte, callerOwned bool, err error) {
 	if bv.trackedHandles == nil {
 		return nil, false, errors.New("no tracked handles")

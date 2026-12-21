@@ -44,7 +44,7 @@ func (s *localFSStore) Close() error {
 
 // ReadObject is part of the remote.Storage interface.
 func (s *localFSStore) ReadObject(
-	ctx context.Context, objName string,
+	_ context.Context, objName string,
 ) (_ ObjectReader, objSize int64, _ error) {
 	f, err := s.vfs.Open(path.Join(s.dirname, objName))
 	if err != nil {

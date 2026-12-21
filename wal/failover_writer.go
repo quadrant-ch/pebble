@@ -494,7 +494,7 @@ type failoverWriterOpts struct {
 }
 
 func simpleLogCreator(
-	dir Dir, wn NumWAL, li LogNameIndex, r *latencyAndErrorRecorder, jobID int,
+	dir Dir, wn NumWAL, li LogNameIndex, r *latencyAndErrorRecorder, _ int,
 ) (f vfs.File, initialFileSize uint64, err error) {
 	filename := dir.FS.PathJoin(dir.Dirname, makeLogFilename(wn, li))
 	// Create file.

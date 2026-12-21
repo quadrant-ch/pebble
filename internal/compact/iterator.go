@@ -319,13 +319,13 @@ type IterConfig struct {
 
 func (c *IterConfig) ensureDefaults() {
 	if c.IneffectualSingleDeleteCallback == nil {
-		c.IneffectualSingleDeleteCallback = func(userKey []byte) {}
+		c.IneffectualSingleDeleteCallback = func(_ []byte) {}
 	}
 	if c.NondeterministicSingleDeleteCallback == nil {
-		c.NondeterministicSingleDeleteCallback = func(userKey []byte) {}
+		c.NondeterministicSingleDeleteCallback = func(_ []byte) {}
 	}
 	if c.MissizedDeleteCallback == nil {
-		c.MissizedDeleteCallback = func(userKey []byte, _, _ uint64) {}
+		c.MissizedDeleteCallback = func(_ []byte, _, _ uint64) {}
 	}
 }
 
@@ -1502,7 +1502,7 @@ func (i *Iter) setLastRangeDelSpan(span *keyspan.Span) {
 	i.lastRangeDelSpanFrontier.Update(i.lastRangeDelSpan.End)
 }
 
-func (i *Iter) lastRangeDelSpanFrontierReached(key []byte) []byte {
+func (i *Iter) lastRangeDelSpanFrontierReached(_ []byte) []byte {
 	i.lastRangeDelSpan.Reset()
 	return nil
 }

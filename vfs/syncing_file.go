@@ -217,7 +217,7 @@ func (fs *syncingFS) Create(name string, category DiskWriteCategory) (File, erro
 }
 
 func (fs *syncingFS) ReuseForWrite(
-	oldname, newname string, category DiskWriteCategory,
+	_, _ string, _ DiskWriteCategory,
 ) (File, error) {
 	// TODO(radu): implement this if needed.
 	panic(errors.AssertionFailedf("unimplemented"))

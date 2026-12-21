@@ -303,7 +303,7 @@ func (b *BlockIntervalCollector) AddRangeKeys(span Span) error {
 
 // AddCollectedWithSuffixReplacement is part of the BlockPropertyCollector interface.
 func (b *BlockIntervalCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	oldProp []byte, _, newSuffix []byte,
 ) error {
 	i, err := DecodeBlockInterval(oldProp)
 	if err != nil {

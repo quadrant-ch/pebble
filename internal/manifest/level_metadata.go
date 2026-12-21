@@ -167,7 +167,7 @@ func (lm *LevelMetadata) Slice() LevelSlice {
 // Find finds the provided table in the level. If it exists, returns a
 // LevelSlice that contains just that table; otherwise, returns an empty
 // LevelSlice.
-func (lm *LevelMetadata) Find(cmp base.Compare, m *TableMetadata) LevelSlice {
+func (lm *LevelMetadata) Find(_ base.Compare, m *TableMetadata) LevelSlice {
 	iter := lm.Iter()
 	if iter.find(m) {
 		return iter.Take().slice

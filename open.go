@@ -729,7 +729,7 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 				return "", err
 			}
 			err = parseOptions(string(data), parseOptionsFuncs{
-				visitKeyValue: func(i, j int, section, key, value string) error {
+				visitKeyValue: func(_, _ int, section, key, value string) error {
 					switch section {
 					case "Version":
 						switch key {

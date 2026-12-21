@@ -355,7 +355,7 @@ func uintColumnSize(rows, offset uint32, e UintEncoding) uint32 {
 
 // Finish implements ColumnWriter, serializing the column into offset [offset] of
 // [buf].
-func (b *UintBuilder) Finish(col, rows int, offset uint32, buf []byte) uint32 {
+func (b *UintBuilder) Finish(_, rows int, offset uint32, buf []byte) uint32 {
 	if rows == 0 {
 		return offset
 	}

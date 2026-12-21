@@ -540,7 +540,7 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 			buf.Write(b[startOff:endOff])
 			return nil
 		},
-		visitCommentOrWhitespace: func(startOff, endOff int, line string) error {
+		visitCommentOrWhitespace: func(startOff, endOff int, _ string) error {
 			buf.Write(b[startOff:endOff])
 			return nil
 		},

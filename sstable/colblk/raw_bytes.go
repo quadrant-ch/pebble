@@ -219,7 +219,7 @@ func (b *RawBytesBuilder) UnsafeGet(i int) []byte {
 // Finish writes the serialized byte slices to buf starting at offset. The buf
 // slice must be sufficiently large to store the serialized output. The caller
 // should use [Size] to size buf appropriately before calling Finish.
-func (b *RawBytesBuilder) Finish(col, rows int, offset uint32, buf []byte) uint32 {
+func (b *RawBytesBuilder) Finish(_, rows int, offset uint32, buf []byte) uint32 {
 	if rows == 0 {
 		return offset
 	}

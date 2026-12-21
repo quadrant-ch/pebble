@@ -226,7 +226,7 @@ func (i *Iter) Prev() (*Span, error) {
 }
 
 // SetContext is part of the FragmentIterator interface.
-func (i *Iter) SetContext(ctx context.Context) {}
+func (i *Iter) SetContext(_ context.Context) {}
 
 // Close implements FragmentIterator.Close.
 func (i *Iter) Close() {}
@@ -237,7 +237,7 @@ func (i *Iter) String() string {
 }
 
 // WrapChildren implements FragmentIterator.
-func (i *Iter) WrapChildren(wrap WrapFn) {}
+func (i *Iter) WrapChildren(_ WrapFn) {}
 
 // TreeStepsNode is part of the FragmentIterator interface.
 func (i *Iter) TreeStepsNode() treesteps.NodeInfo {

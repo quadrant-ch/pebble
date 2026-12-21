@@ -340,7 +340,7 @@ func (l *Layout) Describe(
 					}
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
-					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+					iter.Describe(tpNode, func(w io.Writer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
 						var bh block.Handle
 						var n int
 						var vbih valblk.IndexHandle
@@ -459,7 +459,7 @@ var (
 	}
 )
 
-func formatColblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, data []byte) error {
+func formatColblkIndexBlock(tp treeprinter.Node, r *Reader, _ NamedBlockHandle, data []byte) error {
 	var iter colblk.IndexIter
 	if err := iter.Init(r.Comparer, data, NoTransforms); err != nil {
 		return err
@@ -480,7 +480,7 @@ func formatColblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, 
 func formatColblkDataBlock(
 	tp treeprinter.Node,
 	r *Reader,
-	b NamedBlockHandle,
+	_ NamedBlockHandle,
 	data []byte,
 	fmtKV func(key *base.InternalKey, value []byte) string,
 ) error {
@@ -537,8 +537,8 @@ func (describingLazyValueHandler) GetInternalValueForPrefixAndValueHandle(
 
 func formatColblkKeyspanBlock(
 	tp treeprinter.Node,
-	r *Reader,
-	b NamedBlockHandle,
+	_ *Reader,
+	_ NamedBlockHandle,
 	data []byte,
 	_ func(*base.InternalKey, []byte) string,
 ) error {
@@ -549,12 +549,12 @@ func formatColblkKeyspanBlock(
 	return nil
 }
 
-func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, data []byte) error {
+func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, _ NamedBlockHandle, data []byte) error {
 	iter, err := rowblk.NewIter(r.Comparer.Compare, r.Comparer.ComparePointSuffixes, r.Comparer.Split, data, NoTransforms)
 	if err != nil {
 		return err
 	}
-	iter.Describe(tp, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+	iter.Describe(tp, func(w io.Writer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
 		bh, err := block.DecodeHandleWithProperties(value)
 		if err != nil {
 			_, _ = fmt.Fprintf(w, "%05d    [err: %s]\n", enc.Offset, err)
@@ -571,7 +571,7 @@ func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, 
 func formatRowblkDataBlock(
 	tp treeprinter.Node,
 	r *Reader,
-	b NamedBlockHandle,
+	_ NamedBlockHandle,
 	data []byte,
 	fmtRecord func(key *base.InternalKey, value []byte) string,
 ) error {

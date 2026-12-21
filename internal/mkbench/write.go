@@ -109,7 +109,7 @@ resulting top-level and per-run summary files are written to "write-throughput".
 Both locations can be overridden with the --data-dir and --summary-dir flags,
 respectively.
 `,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			dataDir, err := cmd.Flags().GetString("data-dir")
 			if err != nil {
 				return err
@@ -376,7 +376,7 @@ func (l *writeLoader) loadCooked() error {
 
 // loadRaw loads the raw data from the root data directory.
 func (l *writeLoader) loadRaw() error {
-	walkFn := func(path, pathRel string, info os.FileInfo) error {
+	walkFn := func(path, pathRel string, _ os.FileInfo) error {
 		// The relative directory structure is of the form:
 		//   $day/pebble/write/$name/$run/$file
 		parts := strings.Split(pathRel, string(os.PathSeparator))

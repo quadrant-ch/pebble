@@ -31,4 +31,4 @@ func (*NoopReadHandle) Close() error { return nil }
 func (*NoopReadHandle) SetupForCompaction() {}
 
 // RecordCacheHit is part of the ReadHandle interface.
-func (*NoopReadHandle) RecordCacheHit(_ context.Context, offset, size int64) {}
+func (*NoopReadHandle) RecordCacheHit(_ context.Context, _, _ int64) {}

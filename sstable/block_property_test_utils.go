@@ -106,7 +106,7 @@ var _ IntervalMapper = &testKeysSuffixIntervalMapper{}
 
 // MapPointKey is part of the IntervalMapper interface.
 func (c *testKeysSuffixIntervalMapper) MapPointKey(
-	key InternalKey, value []byte,
+	key InternalKey, _ []byte,
 ) (BlockInterval, error) {
 	if c.ignorePoints {
 		return BlockInterval{}, nil

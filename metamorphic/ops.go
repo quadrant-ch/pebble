@@ -98,7 +98,7 @@ func (o *initOp) run(t *Test, h historyRecorder) {
 	h.Recordf("%s", o.formattedString(t.testOpts.KeyFormat))
 }
 
-func (o *initOp) formattedString(kf KeyFormat) string {
+func (o *initOp) formattedString(_ KeyFormat) string {
 	return fmt.Sprintf("Init(%d /* dbs */, %d /* batches */, %d /* iters */, %d /* snapshots */, %d /* externalObjs */)",
 		o.dbSlots, o.batchSlots, o.iterSlots, o.snapshotSlots, o.externalObjSlots)
 }
@@ -651,8 +651,8 @@ func (o *newBatchOp) syncObjs() objIDSlice {
 	return []objID{o.batchID}
 }
 
-func (o *newBatchOp) rewriteKeys(fn func(UserKey) UserKey) {}
-func (o *newBatchOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
+func (o *newBatchOp) rewriteKeys(_ func(UserKey) UserKey) {}
+func (o *newBatchOp) diagramKeyRanges() []pebble.KeyRange { return nil }
 
 // newIndexedBatchOp models a Write.NewIndexedBatch operation.
 type newIndexedBatchOp struct {
@@ -1319,8 +1319,8 @@ func (o *newIterUsingCloneOp) syncObjs() objIDSlice {
 	return objIDs
 }
 
-func (o *newIterUsingCloneOp) rewriteKeys(fn func(UserKey) UserKey) {}
-func (o *newIterUsingCloneOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
+func (o *newIterUsingCloneOp) rewriteKeys(_ func(UserKey) UserKey) {}
+func (o *newIterUsingCloneOp) diagramKeyRanges() []pebble.KeyRange { return nil }
 
 // iterSetBoundsOp models an Iterator.SetBounds operation.
 type iterSetBoundsOp struct {
@@ -1475,8 +1475,8 @@ func (o *iterSetOptionsOp) syncObjs() objIDSlice {
 	return nil
 }
 
-func (o *iterSetOptionsOp) rewriteKeys(fn func(UserKey) UserKey) {}
-func (o *iterSetOptionsOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
+func (o *iterSetOptionsOp) rewriteKeys(_ func(UserKey) UserKey) {}
+func (o *iterSetOptionsOp) diagramKeyRanges() []pebble.KeyRange { return nil }
 
 // iterSeekGEOp models an Iterator.SeekGE[WithLimit] operation.
 type iterSeekGEOp struct {
@@ -2053,7 +2053,7 @@ func (r *replicateOp) runSharedReplicate(
 			}
 			return w.Raw().Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false, base.KVMeta{})
 		},
-		VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+		VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 			return w.DeleteRange(start, end)
 		},
 		VisitRangeKey: func(start, end []byte, keys []keyspan.Key) error {
@@ -2118,7 +2118,7 @@ func (r *replicateOp) runExternalReplicate(
 			t.opts.Comparer.ValidateKey.MustValidate(key.UserKey)
 			return w.Raw().Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false, base.KVMeta{})
 		},
-		VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+		VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 			t.opts.Comparer.ValidateKey.MustValidate(start)
 			t.opts.Comparer.ValidateKey.MustValidate(end)
 			return w.DeleteRange(start, end)

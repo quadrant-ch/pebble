@@ -84,7 +84,7 @@ func (r *coldReadableWithHotMeta) Size() int64 {
 
 // NewReadHandle is part of the objstorage.Readable interface.
 func (r *coldReadableWithHotMeta) NewReadHandle(
-	readBeforeSize objstorage.ReadBeforeSize,
+	_ objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
 	// The readBeforeSize is used to optimize reading the metadata suffix of a
 	// file, for cases where small reads are expensive. In our case, the metadata

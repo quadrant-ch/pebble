@@ -1978,7 +1978,7 @@ func OptionNoMultiLevel() MultiLevelHeuristic {
 }
 
 func (nml NoMultiLevel) pick(
-	pc *pickedTableCompaction, opts *Options, env compactionEnv,
+	pc *pickedTableCompaction, _ *Options, _ compactionEnv,
 ) *pickedTableCompaction {
 	return pc
 }

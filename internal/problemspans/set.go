@@ -91,7 +91,7 @@ func (s *Set) Overlaps(bounds base.UserKeyBounds) bool {
 func (s *Set) Excise(bounds base.UserKeyBounds) {
 	s.now = s.nowFn()
 	start, end := boundsToEndpoints(bounds)
-	s.rt.Update(start, end, func(p expirationTime) expirationTime {
+	s.rt.Update(start, end, func(_ expirationTime) expirationTime {
 		return 0
 	})
 }

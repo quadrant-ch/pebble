@@ -1021,7 +1021,7 @@ func (d *dbT) promptForConfirmation(prompt string, stdin io.Reader, stdout, stde
 
 type nonReadOnly struct{}
 
-func (n nonReadOnly) Apply(dirname string, opts *pebble.Options) {
+func (n nonReadOnly) Apply(_ string, opts *pebble.Options) {
 	opts.ReadOnly = false
 	// Increase the L0 compaction threshold to reduce the likelihood of an
 	// unintended compaction changing test output.

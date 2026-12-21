@@ -538,7 +538,7 @@ func (s *InternalIteratorStats) TotalBlockReads() BlockReadStats {
 }
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (s *InternalIteratorStats) SafeFormat(p redact.SafePrinter, verb rune) {
+func (s *InternalIteratorStats) SafeFormat(p redact.SafePrinter, _ rune) {
 	total := s.TotalBlockReads()
 	p.Printf("blocks: %s cached",
 		humanize.Bytes.Uint64(total.BlockBytesInCache),

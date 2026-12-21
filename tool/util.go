@@ -182,7 +182,7 @@ func (f *valueFormatter) Set(spec string) error {
 		if strings.Count(spec, "%") != 1 {
 			return errors.Errorf("unknown formatter: %q", errors.Safe(spec))
 		}
-		f.fn = func(k, v []byte) fmt.Formatter {
+		f.fn = func(_, v []byte) fmt.Formatter {
 			return fmtFormatter{f.spec, v}
 		}
 	}
@@ -236,14 +236,14 @@ func (f fmtFormatter) Format(s fmt.State, c rune) {
 
 type nullFormatter struct{}
 
-func (nullFormatter) Format(s fmt.State, c rune) {
+func (nullFormatter) Format(_ fmt.State, _ rune) {
 }
 
-func formatKeyNull(v []byte) fmt.Formatter {
+func formatKeyNull(_ []byte) fmt.Formatter {
 	return nullFormatter{}
 }
 
-func formatValueNull(k, v []byte) fmt.Formatter {
+func formatValueNull(_, _ []byte) fmt.Formatter {
 	return nullFormatter{}
 }
 
@@ -251,7 +251,7 @@ func formatKeyQuoted(v []byte) fmt.Formatter {
 	return base.FormatBytes(v)
 }
 
-func formatValueQuoted(k, v []byte) fmt.Formatter {
+func formatValueQuoted(_, v []byte) fmt.Formatter {
 	return base.FormatBytes(v)
 }
 
@@ -265,7 +265,7 @@ func formatKeySize(v []byte) fmt.Formatter {
 	return sizeFormatter(v)
 }
 
-func formatValueSize(k, v []byte) fmt.Formatter {
+func formatValueSize(_, v []byte) fmt.Formatter {
 	return sizeFormatter(v)
 }
 

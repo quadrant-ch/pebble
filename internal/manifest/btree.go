@@ -182,10 +182,10 @@ type ignoreObsoleteFiles struct{}
 var _ ObsoleteFilesSet = ignoreObsoleteFiles{}
 
 // AddBacking appends the provided TableBacking to the list of obsolete files.
-func (ignoreObsoleteFiles) AddBacking(fb *TableBacking) {}
+func (ignoreObsoleteFiles) AddBacking(_ *TableBacking) {}
 
 // AddBlob appends the provided BlobFileMetadata to the list of obsolete files.
-func (ignoreObsoleteFiles) AddBlob(bm *PhysicalBlobFile) {}
+func (ignoreObsoleteFiles) AddBlob(_ *PhysicalBlobFile) {}
 
 func (n *node[M]) isLeaf() bool {
 	return n.innerNodeMeta == nil

@@ -100,7 +100,7 @@ func (c *Compressor) Compress(dst, src []byte, kind Kind) (CompressionIndicator,
 // UncompressedBlock informs the compressor that a block of the given size and
 // kind was written uncompressed. This is used so that the final statistics are
 // complete.
-func (c *Compressor) UncompressedBlock(size int, kind Kind) {
+func (c *Compressor) UncompressedBlock(size int, _ Kind) {
 	c.stats.addOne(compression.NoCompression, CompressionStatsForSetting{
 		UncompressedBytes: uint64(size),
 		CompressedBytes:   uint64(size),

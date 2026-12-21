@@ -463,7 +463,7 @@ func (t *TestIter) seekLTInternal(key []byte) *base.InternalKV {
 }
 
 // SeekLT implements InternalIterator.
-func (t *TestIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (t *TestIter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	t.filter = nil
 	t.dir = -1
 	t.lastSeekIsPrefix = false

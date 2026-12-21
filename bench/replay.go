@@ -327,7 +327,7 @@ func makeMerger(name string) (*pebble.Merger, error) {
 		return base.DefaultMerger, nil
 	case cockroachMergerName:
 		merger := new(pebble.Merger)
-		merger.Merge = func(key, value []byte) (pebble.ValueMerger, error) {
+		merger.Merge = func(_, value []byte) (pebble.ValueMerger, error) {
 			return &overwriteValueMerger{value: append([]byte{}, value...)}, nil
 		}
 		merger.Name = name
@@ -381,10 +381,10 @@ func (o *overwriteValueMerger) MergeNewer(value []byte) error {
 	return nil
 }
 
-func (o *overwriteValueMerger) MergeOlder(value []byte) error {
+func (o *overwriteValueMerger) MergeOlder(_ []byte) error {
 	return nil
 }
 
-func (o *overwriteValueMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (o *overwriteValueMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	return o.value, nil, nil
 }

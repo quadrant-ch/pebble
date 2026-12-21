@@ -170,7 +170,7 @@ func (s *RangeKeyIteratorStats) String() string {
 }
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (s *RangeKeyIteratorStats) SafeFormat(p redact.SafePrinter, verb rune) {
+func (s *RangeKeyIteratorStats) SafeFormat(p redact.SafePrinter, _ rune) {
 	p.Printf("range keys: %s, contained points: %s (%s skipped)",
 		humanize.Count.Uint64(uint64(s.Count)),
 		humanize.Count.Uint64(uint64(s.ContainedPoints)),

@@ -28,7 +28,7 @@ func NewParser() *dsl.Parser[Probe] {
 		})
 	}
 	predicateParser.DefineFunc("UserKey",
-		func(p *dsl.Parser[Predicate], s *dsl.Scanner) dsl.Predicate[*ProbeContext] {
+		func(_ *dsl.Parser[Predicate], s *dsl.Scanner) dsl.Predicate[*ProbeContext] {
 			userKey := s.ConsumeString()
 			s.Consume(token.RPAREN)
 			return UserKey(userKey)
@@ -39,7 +39,7 @@ func NewParser() *dsl.Parser[Probe] {
 	probeParser.DefineConstant("noop", Noop)
 	probeParser.DefineConstant("Nil", Nil)
 	probeParser.DefineFunc("If",
-		func(p *dsl.Parser[Probe], s *dsl.Scanner) Probe {
+		func(_ *dsl.Parser[Probe], s *dsl.Scanner) Probe {
 			pred := If(
 				predicateParser.ParseFromPos(s, s.Scan()),
 				probeParser.ParseFromPos(s, s.Scan()),
@@ -49,13 +49,13 @@ func NewParser() *dsl.Parser[Probe] {
 			return pred
 		})
 	probeParser.DefineFunc("ReturnKV",
-		func(p *dsl.Parser[Probe], s *dsl.Scanner) Probe {
+		func(_ *dsl.Parser[Probe], s *dsl.Scanner) Probe {
 			kv := base.MakeInternalKV(base.ParseInternalKey(s.ConsumeString()), []byte(s.ConsumeString()))
 			s.Consume(token.RPAREN)
 			return ReturnKV(&kv)
 		})
 	probeParser.DefineFunc("Log",
-		func(p *dsl.Parser[Probe], s *dsl.Scanner) (ret Probe) {
+		func(_ *dsl.Parser[Probe], s *dsl.Scanner) (ret Probe) {
 			ret = loggingProbe{prefix: s.ConsumeString()}
 			s.Consume(token.RPAREN)
 			return ret
@@ -180,8 +180,8 @@ func Noop() Probe { return noop{} }
 
 type noop struct{}
 
-func (noop) String() string           { return "noop" }
-func (noop) Probe(pctx *ProbeContext) {}
+func (noop) String() string        { return "noop" }
+func (noop) Probe(_ *ProbeContext) {}
 
 // Nil returns a Probe that always returns nil.
 func Nil() Probe { return returnNil{} }

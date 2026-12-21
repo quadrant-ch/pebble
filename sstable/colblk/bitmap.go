@@ -369,7 +369,7 @@ func (b *BitmapBuilder) Invert(nRows int) {
 
 // Finish finalizes the bitmap, computing the per-word summary bitmap and
 // writing the resulting data to buf at offset.
-func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32 {
+func (b *BitmapBuilder) Finish(_, nRows int, offset uint32, buf []byte) uint32 {
 	if b.isZero(nRows) {
 		buf[offset] = byte(zeroBitmapEncoding)
 		return offset + 1
@@ -424,7 +424,7 @@ func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32
 }
 
 // WriteDebug implements the ColumnWriter interface.
-func (b *BitmapBuilder) WriteDebug(w io.Writer, rows int) {
+func (b *BitmapBuilder) WriteDebug(w io.Writer, _ int) {
 	// TODO(jackson): Add more detailed debugging information.
 	_, _ = fmt.Fprint(w, "bitmap")
 }

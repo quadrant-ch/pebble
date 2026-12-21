@@ -167,7 +167,7 @@ func NewOutputSplitter(
 
 // boundaryReached is the callback registered with Frontiers; it runs whenever
 // the frontier advances past the current boundary.
-func (s *OutputSplitter) boundaryReached(key []byte) (nextBoundary []byte) {
+func (s *OutputSplitter) boundaryReached(_ []byte) (nextBoundary []byte) {
 	// The passed key can be past the next boundary.
 	s.reachedBoundary = s.nextBoundary
 	if !s.nextBoundary.isGrandparent {

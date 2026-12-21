@@ -113,7 +113,7 @@ func NewSSTBlobWriter(sstHandle objstorage.Writable, opts SSTBlobWriterOptions) 
 			WriteNewBlobFilesOptions{
 				DisableValueSeparationBySuffix: opts.SpanPolicy.ValueStoragePolicy.DisableSeparationBySuffix,
 				ShortAttrExtractor:             opts.SSTWriterOpts.ShortAttributeExtractor,
-				InvalidValueCallback: func(userKey []byte, value []byte, err error) {
+				InvalidValueCallback: func(_ []byte, _ []byte, err error) {
 					writer.err = errors.CombineErrors(writer.err, err)
 				},
 			},

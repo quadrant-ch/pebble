@@ -165,7 +165,7 @@ func (it *Iterator) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *ba
 // key. Returns the KV pair if the iterator is pointing at a valid entry, and
 // nil otherwise. Note that SeekLT only checks the lower bound. It is up to the
 // caller to ensure that key is less than the upper bound.
-func (it *Iterator) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (it *Iterator) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	it.prefix = nil
 	// NB: the top-level Iterator has already adjusted key based on
 	// the upper-bound.

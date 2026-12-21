@@ -56,7 +56,7 @@ func (csp CountAndSizeByPlacement) String() string {
 }
 
 // SafeFormat implements redact.SafeFormatter.
-func (csp CountAndSizeByPlacement) SafeFormat(w redact.SafePrinter, verb rune) {
+func (csp CountAndSizeByPlacement) SafeFormat(w redact.SafePrinter, _ rune) {
 	if csp.Shared.IsZero() && csp.External.IsZero() {
 		w.Printf("%s", csp.Local)
 		return
@@ -191,7 +191,7 @@ func (cs FileCountsAndSizes) String() string {
 }
 
 // SafeFormat implements redact.SafeFormatter.
-func (cs FileCountsAndSizes) SafeFormat(w redact.SafePrinter, verb rune) {
+func (cs FileCountsAndSizes) SafeFormat(w redact.SafePrinter, _ rune) {
 	if cs == (FileCountsAndSizes{}) {
 		w.Printf("no files")
 		return

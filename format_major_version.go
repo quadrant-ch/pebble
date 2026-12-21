@@ -362,7 +362,7 @@ func (v FormatMajorVersion) MaxBlobFileFormat() blob.FileFormat {
 // panic if a migration returns a nil error but fails to finalize the
 // new format major version.
 var formatMajorVersionMigrations = map[FormatMajorVersion]func(*DB) error{
-	FormatFlushableIngest: func(d *DB) error { return nil },
+	FormatFlushableIngest: func(_ *DB) error { return nil },
 	FormatPrePebblev1MarkedCompacted: func(d *DB) error {
 		// Before finalizing the format major version, rewrite any sstables
 		// still marked for compaction. Note all format major versions

@@ -283,7 +283,7 @@ func (i *fragmentIter) gatherBackward(kv *base.InternalKV) (*keyspan.Span, error
 }
 
 // SetContext is part of the FragmentIterator interface.
-func (i *fragmentIter) SetContext(ctx context.Context) {}
+func (i *fragmentIter) SetContext(_ context.Context) {}
 
 // Close implements (keyspan.FragmentIterator).Close.
 func (i *fragmentIter) Close() {
@@ -414,7 +414,7 @@ func (i *fragmentIter) String() string {
 }
 
 // WrapChildren implements FragmentIterator.
-func (i *fragmentIter) WrapChildren(wrap keyspan.WrapFn) {}
+func (i *fragmentIter) WrapChildren(_ keyspan.WrapFn) {}
 
 // TreeStepsNode is part of the FragmentIterator interface.
 func (i *fragmentIter) TreeStepsNode() treesteps.NodeInfo {

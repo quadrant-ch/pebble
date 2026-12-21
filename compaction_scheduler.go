@@ -164,10 +164,10 @@ type noopGrantHandle struct{}
 
 var _ CompactionGrantHandle = noopGrantHandle{}
 
-func (h noopGrantHandle) Started()                                              {}
-func (h noopGrantHandle) MeasureCPU(CompactionGoroutineKind)                    {}
-func (h noopGrantHandle) CumulativeStats(stats base.CompactionGrantHandleStats) {}
-func (h noopGrantHandle) Done()                                                 {}
+func (h noopGrantHandle) Started()                                          {}
+func (h noopGrantHandle) MeasureCPU(CompactionGoroutineKind)                {}
+func (h noopGrantHandle) CumulativeStats(_ base.CompactionGrantHandleStats) {}
+func (h noopGrantHandle) Done()                                             {}
 
 // pickedCompactionCache is used to avoid the work of repeatedly picking a
 // compaction that then fails to run immediately because TrySchedule returns

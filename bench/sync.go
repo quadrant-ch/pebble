@@ -47,7 +47,7 @@ func RunSync(dir string, common *CommonConfig, cfg *SyncConfig) {
 	batchDist := cfg.Batch
 
 	RunTest(dir, common, Test{
-		Init: func(d DB) {},
+		Init: func(_ DB) {},
 
 		Run: func(d DB, wg *sync.WaitGroup) {
 			limiter := common.RateLimiter

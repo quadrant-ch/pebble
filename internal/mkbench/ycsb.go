@@ -31,7 +31,7 @@ func getYCSBCommand() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "ycsb",
 		Short: "parse YCSB benchmark data",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			dataDir, err := cmd.Flags().GetString("dir")
 			if err != nil {
 				return err
@@ -146,7 +146,7 @@ func (l *ycsbLoader) loadCooked(path string) {
 }
 
 func (l *ycsbLoader) loadRaw(dir string) {
-	walkFn := func(path, pathRel string, info os.FileInfo) error {
+	walkFn := func(path, pathRel string, _ os.FileInfo) error {
 		// The directory structure is of the form:
 		//   $date/pebble/ycsb/$name/$run/$file
 		parts := strings.Split(pathRel, string(os.PathSeparator))

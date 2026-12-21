@@ -478,7 +478,7 @@ type combinedIterState struct {
 // Trigger implements iterv2.BoundaryTrigger. It is invoked by an iterv2
 // TriggerIter at most once per iterator operation, so no key-merging logic
 // (cf. v1's levelIter.maybeTriggerCombinedIteration) is required here.
-func (c *combinedIterState) Trigger(key []byte, dir int8) {
+func (c *combinedIterState) Trigger(key []byte, _ int8) {
 	c.triggered = true
 	c.key = key
 }

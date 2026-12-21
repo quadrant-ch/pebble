@@ -282,7 +282,7 @@ func (m *memTable) newIter(o *IterOptions) internalIterator {
 }
 
 // newFlushIter is part of the flushable interface.
-func (m *memTable) newFlushIter(o *IterOptions) internalIterator {
+func (m *memTable) newFlushIter(_ *IterOptions) internalIterator {
 	return m.skl.NewFlushIter()
 }
 

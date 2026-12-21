@@ -1822,7 +1822,7 @@ func (i *batchIter) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *ba
 	return kv
 }
 
-func (i *batchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (i *batchIter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.SeekLT(key)
@@ -2197,7 +2197,7 @@ func (b *flushableBatch) newIter(o *IterOptions) internalIterator {
 }
 
 // newFlushIter is part of the flushable interface.
-func (b *flushableBatch) newFlushIter(o *IterOptions) internalIterator {
+func (b *flushableBatch) newFlushIter(_ *IterOptions) internalIterator {
 	return &flushFlushableBatchIter{
 		flushableBatchIter: flushableBatchIter{
 			batch:   b,
@@ -2210,7 +2210,7 @@ func (b *flushableBatch) newFlushIter(o *IterOptions) internalIterator {
 }
 
 // newRangeDelIter is part of the flushable interface.
-func (b *flushableBatch) newRangeDelIter(o *IterOptions) keyspan.FragmentIterator {
+func (b *flushableBatch) newRangeDelIter(_ *IterOptions) keyspan.FragmentIterator {
 	if len(b.tombstones) == 0 {
 		return nil
 	}
@@ -2218,7 +2218,7 @@ func (b *flushableBatch) newRangeDelIter(o *IterOptions) keyspan.FragmentIterato
 }
 
 // newRangeKeyIter is part of the flushable interface.
-func (b *flushableBatch) newRangeKeyIter(o *IterOptions) keyspan.FragmentIterator {
+func (b *flushableBatch) newRangeKeyIter(_ *IterOptions) keyspan.FragmentIterator {
 	if len(b.rangeKeys) == 0 {
 		return nil
 	}
@@ -2295,7 +2295,7 @@ func (i *flushableBatchIter) String() string {
 // SeekGE implements internalIterator.SeekGE, as documented in the pebble
 // package. Ignore flags.TrySeekUsingNext() since we don't expect this
 // optimization to provide much benefit here at the moment.
-func (i *flushableBatchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (i *flushableBatchIter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := base.MakeSearchKey(key)
@@ -2332,7 +2332,7 @@ func (i *flushableBatchIter) SeekPrefixGE(
 
 // SeekLT implements internalIterator.SeekLT, as documented in the pebble
 // package.
-func (i *flushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (i *flushableBatchIter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := base.MakeSearchKey(key)
@@ -2515,17 +2515,17 @@ func (i *flushFlushableBatchIter) String() string {
 	return "flushable-batch"
 }
 
-func (i *flushFlushableBatchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (i *flushFlushableBatchIter) SeekGE(_ []byte, _ base.SeekGEFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekGE unimplemented"))
 }
 
 func (i *flushFlushableBatchIter) SeekPrefixGE(
-	prefix, key []byte, flags base.SeekGEFlags,
+	_, _ []byte, _ base.SeekGEFlags,
 ) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekPrefixGE unimplemented"))
 }
 
-func (i *flushFlushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (i *flushFlushableBatchIter) SeekLT(_ []byte, _ base.SeekLTFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekLT unimplemented"))
 }
 
@@ -2534,7 +2534,7 @@ func (i *flushFlushableBatchIter) First() *base.InternalKV {
 	return i.flushableBatchIter.First()
 }
 
-func (i *flushFlushableBatchIter) NextPrefix(succKey []byte) *base.InternalKV {
+func (i *flushFlushableBatchIter) NextPrefix(_ []byte) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: Prev unimplemented"))
 }
 

@@ -245,7 +245,7 @@ func NewIter(
 // Init initializes the block iterator from the provided block.
 func (i *Iter) Init(
 	cmp base.Compare,
-	suffixCmp base.ComparePointSuffixes,
+	_ base.ComparePointSuffixes,
 	split base.Split,
 	blk []byte,
 	transforms blockiter.Transforms,
@@ -616,7 +616,7 @@ func (i *Iter) SeekGEWithMeta(key []byte, flags base.SeekGEFlags) (*base.Interna
 
 // SeekGE implements internalIterator.SeekGE, as documented in the pebble
 // package.
-func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (i *Iter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 	i.prefixCopy = i.prefixCopy[:0]
 	if invariants.Enabled && i.IsDataInvalidated() {
 		panic(errors.AssertionFailedf("invalidated blockIter used"))
@@ -792,7 +792,7 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 }
 
 // SeekLT implements blockiter.Data.
-func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (i *Iter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	i.prefixCopy = i.prefixCopy[:0]
 	if invariants.Enabled && i.IsDataInvalidated() {
 		panic(errors.AssertionFailedf("invalidated blockIter used"))

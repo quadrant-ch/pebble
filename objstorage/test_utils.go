@@ -53,7 +53,7 @@ func (f *MemObj) Data() []byte {
 }
 
 // ReadAt is part of the Readable interface.
-func (f *MemObj) ReadAt(ctx context.Context, p []byte, off int64) error {
+func (f *MemObj) ReadAt(_ context.Context, p []byte, off int64) error {
 	if f.Size() < off+int64(len(p)) {
 		return errors.Errorf("read past the end of object")
 	}
@@ -70,7 +70,7 @@ func (f *MemObj) Size() int64 {
 }
 
 // NewReadHandle is part of the Readable interface.
-func (f *MemObj) NewReadHandle(readBeforeSize ReadBeforeSize) ReadHandle {
+func (f *MemObj) NewReadHandle(_ ReadBeforeSize) ReadHandle {
 	return (*memObjReadHandle)(f)
 }
 
@@ -87,4 +87,4 @@ func (h *memObjReadHandle) Close() error { return nil }
 
 func (h *memObjReadHandle) SetupForCompaction() {}
 
-func (h *memObjReadHandle) RecordCacheHit(ctx context.Context, offset, size int64) {}
+func (h *memObjReadHandle) RecordCacheHit(_ context.Context, _, _ int64) {}

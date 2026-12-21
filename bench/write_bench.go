@@ -192,7 +192,7 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 		Init: func(db DB) {
 			y.db = db
 		},
-		Run: func(db DB, wg *sync.WaitGroup) {
+		Run: func(_ DB, wg *sync.WaitGroup) {
 			writersWg = wg
 
 			for range cfg.Concurrency {

@@ -250,7 +250,7 @@ func wrapOSFile(f *os.File) File {
 	return wrapOSFileImpl(f)
 }
 
-func (defaultFS) Create(name string, category DiskWriteCategory) (File, error) {
+func (defaultFS) Create(name string, _ DiskWriteCategory) (File, error) {
 	const openFlags = os.O_RDWR | os.O_CREATE | os.O_EXCL | syscall.O_CLOEXEC
 
 	osFile, err := os.OpenFile(name, openFlags, 0666)
@@ -288,7 +288,7 @@ func (defaultFS) Open(name string, opts ...OpenOption) (File, error) {
 }
 
 func (defaultFS) OpenReadWrite(
-	name string, category DiskWriteCategory, opts ...OpenOption,
+	name string, _ DiskWriteCategory, opts ...OpenOption,
 ) (File, error) {
 	osFile, err := os.OpenFile(name, os.O_RDWR|syscall.O_CLOEXEC|os.O_CREATE, 0666)
 	if err != nil {
@@ -314,7 +314,7 @@ func (defaultFS) Rename(oldname, newname string) error {
 }
 
 func (fs defaultFS) ReuseForWrite(
-	oldname, newname string, category DiskWriteCategory,
+	oldname, newname string, _ DiskWriteCategory,
 ) (File, error) {
 	if err := fs.Rename(oldname, newname); err != nil {
 		return nil, errors.WithStack(err)

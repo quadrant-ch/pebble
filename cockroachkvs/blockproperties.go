@@ -77,7 +77,7 @@ type MVCCBlockIntervalSuffixReplacer struct{}
 // ApplySuffixReplacement implements the sstable.BlockIntervalSuffixReplacer
 // interface.
 func (MVCCBlockIntervalSuffixReplacer) ApplySuffixReplacement(
-	interval sstable.BlockInterval, newSuffix []byte,
+	_ sstable.BlockInterval, newSuffix []byte,
 ) (sstable.BlockInterval, error) {
 	synthDecodedWalltime, _, err := DecodeMVCCTimestampSuffix(newSuffix)
 	if err != nil {
@@ -94,7 +94,7 @@ var _ sstable.IntervalMapper = pebbleIntervalMapper{}
 
 // MapPointKey is part of the sstable.IntervalMapper interface.
 func (pebbleIntervalMapper) MapPointKey(
-	key sstable.InternalKey, value []byte,
+	key sstable.InternalKey, _ []byte,
 ) (sstable.BlockInterval, error) {
 	return mapSuffixToInterval(key.UserKey)
 }

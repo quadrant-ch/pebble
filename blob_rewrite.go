@@ -151,7 +151,7 @@ func (c *blobFileRewriteCompaction) IsFlush() bool                      { return
 func (c *blobFileRewriteCompaction) GrantHandle() CompactionGrantHandle { return c.grantHandle }
 func (c *blobFileRewriteCompaction) Tables() iter.Seq2[int, *manifest.TableMetadata] {
 	// No tables; return an empty iterator.
-	return func(yield func(int, *manifest.TableMetadata) bool) {}
+	return func(_ func(int, *manifest.TableMetadata) bool) {}
 }
 
 func (c *blobFileRewriteCompaction) ObjioTracingContext(ctx context.Context) context.Context {

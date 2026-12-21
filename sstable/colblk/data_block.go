@@ -292,7 +292,7 @@ func (w *defaultKeyWriter) ComparePrev(key []byte) KeyComparison {
 }
 
 func (w *defaultKeyWriter) WriteKey(
-	row int, key []byte, keyPrefixLen, keyPrefixLenSharedWithPrev int32,
+	_ int, key []byte, keyPrefixLen, keyPrefixLenSharedWithPrev int32,
 ) {
 	w.prefixes.Put(key[:keyPrefixLen], int(keyPrefixLenSharedWithPrev))
 	w.suffixes.Put(key[keyPrefixLen:])
@@ -381,7 +381,7 @@ func (ks *defaultKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) bool 
 
 // SeekGE is part of the KeySeeker interface.
 func (ks *defaultKeySeeker) SeekGE(
-	key []byte, boundRow int, searchDir int8,
+	key []byte, _ int, _ int8,
 ) (row int, equalPrefix bool) {
 	si := ks.comparer.Split(key)
 	row, eq := ks.prefixes.Search(key[:si])
@@ -892,7 +892,7 @@ type assertNoExternalValues struct{}
 var _ block.GetInternalValueForPrefixAndValueHandler = assertNoExternalValues{}
 
 func (assertNoExternalValues) GetInternalValueForPrefixAndValueHandle(
-	value []byte,
+	_ []byte,
 ) base.InternalValue {
 	panic(errors.AssertionFailedf("pebble: sstable contains values in value blocks"))
 }

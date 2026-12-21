@@ -528,6 +528,6 @@ func (s *SimpleReadable) Size() int64 {
 }
 
 // NewReadHandle is part of the objstorage.Readable interface.
-func (s *SimpleReadable) NewReadHandle(readBeforeSize ReadBeforeSize) ReadHandle {
+func (s *SimpleReadable) NewReadHandle(_ ReadBeforeSize) ReadHandle {
 	return &s.rh
 }

@@ -48,7 +48,7 @@ inflating its size relative to its overlap with the next level.
 	RunE: runTombstoneCmd,
 }
 
-func runTombstoneCmd(cmd *cobra.Command, args []string) error {
+func runTombstoneCmd(_ *cobra.Command, args []string) error {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	return bench.RunTombstone(args[0], &commonCfg, &tombstoneConfig)
 }

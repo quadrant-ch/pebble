@@ -115,7 +115,7 @@ func (r *ValueFetcher) Init(
 // FetchHandle returns the value, given the handle. FetchHandle must not be
 // called after Close.
 func (r *ValueFetcher) FetchHandle(
-	ctx context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, buf []byte,
+	ctx context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
 ) (val []byte, callerOwned bool, err error) {
 	handleSuffix := DecodeHandleSuffix(handle)
 	vh := Handle{

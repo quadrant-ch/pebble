@@ -354,7 +354,7 @@ func (p *pointCollapsingIterator) SeekGE(key []byte, flags base.SeekGEFlags) *ba
 }
 
 // SeekLT implements the InternalIterator interface.
-func (p *pointCollapsingIterator) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (p *pointCollapsingIterator) SeekLT(_ []byte, _ base.SeekLTFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("unimplemented"))
 }
 
@@ -509,7 +509,7 @@ func (p *pointCollapsingIterator) Next() *base.InternalKV {
 }
 
 // NextPrefix implements the InternalIterator interface.
-func (p *pointCollapsingIterator) NextPrefix(succKey []byte) *base.InternalKV {
+func (p *pointCollapsingIterator) NextPrefix(_ []byte) *base.InternalKV {
 	panic(errors.AssertionFailedf("unimplemented"))
 }
 

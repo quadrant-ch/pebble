@@ -87,7 +87,7 @@ func initYCSB(cmd *cobra.Command, cfg *bench.YCSBConfig) {
 		"value size distribution [{zipf,uniform}:]min[-max][/<target-compression>]")
 }
 
-func runYcsb(cmd *cobra.Command, args []string) error {
+func runYcsb(_ *cobra.Command, args []string) error {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	return bench.RunYCSB(args[0], &commonCfg, &ycsbConfig)
 }

@@ -114,7 +114,7 @@ type LoggerWithNoopTracer struct {
 var _ LoggerAndTracer = &LoggerWithNoopTracer{}
 
 // Eventf implements LoggerAndTracer.
-func (*LoggerWithNoopTracer) Eventf(ctx context.Context, format string, args ...any) {
+func (*LoggerWithNoopTracer) Eventf(ctx context.Context, _ string, _ ...any) {
 	if invariants.Enabled && ctx == nil {
 		panic(errors.AssertionFailedf("Eventf context is nil"))
 	}
@@ -136,16 +136,16 @@ type NoopLoggerAndTracer struct{}
 var _ LoggerAndTracer = NoopLoggerAndTracer{}
 
 // Infof implements LoggerAndTracer.
-func (l NoopLoggerAndTracer) Infof(format string, args ...any) {}
+func (l NoopLoggerAndTracer) Infof(_ string, _ ...any) {}
 
 // Errorf implements LoggerAndTracer.
-func (l NoopLoggerAndTracer) Errorf(format string, args ...any) {}
+func (l NoopLoggerAndTracer) Errorf(_ string, _ ...any) {}
 
 // Fatalf implements LoggerAndTracer.
-func (l NoopLoggerAndTracer) Fatalf(format string, args ...any) {}
+func (l NoopLoggerAndTracer) Fatalf(_ string, _ ...any) {}
 
 // Eventf implements LoggerAndTracer.
-func (l NoopLoggerAndTracer) Eventf(ctx context.Context, format string, args ...any) {
+func (l NoopLoggerAndTracer) Eventf(ctx context.Context, _ string, _ ...any) {
 	if invariants.Enabled && ctx == nil {
 		panic(errors.AssertionFailedf("Eventf context is nil"))
 	}

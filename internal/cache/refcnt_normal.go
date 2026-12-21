@@ -49,7 +49,7 @@ func (v *refcnt) release() bool {
 	}
 }
 
-func (v *refcnt) trace(msg string) {
+func (v *refcnt) trace(_ string) {
 }
 
 func (v *refcnt) traces() string {

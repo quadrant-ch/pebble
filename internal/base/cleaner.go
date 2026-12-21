@@ -21,7 +21,7 @@ type NeedsFileContents interface {
 type DeleteCleaner struct{}
 
 // Clean removes file.
-func (DeleteCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
+func (DeleteCleaner) Clean(fs vfs.FS, _ FileType, path string) error {
 	return fs.Remove(path)
 }
 

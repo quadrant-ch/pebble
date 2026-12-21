@@ -30,13 +30,13 @@ func (o *obsoleteKeyBlockPropertyCollector) Name() string {
 }
 
 // AddPointKey is part of the BlockPropertyCollector interface.
-func (o *obsoleteKeyBlockPropertyCollector) AddPointKey(key InternalKey, value []byte) error {
+func (o *obsoleteKeyBlockPropertyCollector) AddPointKey(_ InternalKey, _ []byte) error {
 	// Ignore.
 	return nil
 }
 
 // AddRangeKeys is part of the BlockPropertyCollector interface.
-func (o *obsoleteKeyBlockPropertyCollector) AddRangeKeys(span Span) error {
+func (o *obsoleteKeyBlockPropertyCollector) AddRangeKeys(_ Span) error {
 	// Ignore.
 	return nil
 }
@@ -72,7 +72,7 @@ func (o *obsoleteKeyBlockPropertyCollector) FinishTable(buf []byte) ([]byte, err
 
 // AddCollectedWithSuffixReplacement is part of the BlockPropertyCollector interface.
 func (o *obsoleteKeyBlockPropertyCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	oldProp []byte, _, _ []byte,
 ) error {
 	// Verify the property is valid.
 	_, err := obsoleteKeyBlockPropertyDecode(oldProp)
@@ -124,7 +124,7 @@ func (o obsoleteKeyBlockPropertyFilter) Intersects(prop []byte) (bool, error) {
 // expects that synthetic suffix is never used with tables that contain obsolete
 // keys.
 func (o obsoleteKeyBlockPropertyFilter) SyntheticSuffixIntersects(
-	prop []byte, suffix []byte,
+	prop []byte, _ []byte,
 ) (bool, error) {
 	isObsolete, err := obsoleteKeyBlockPropertyDecode(prop)
 	if err != nil {

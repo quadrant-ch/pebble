@@ -18,7 +18,7 @@ import (
 
 // NewDeletableSumValueMerger return a ValueMerger which computes the sum of its
 // arguments, but transforms a zero sum into a non-existent entry.
-func NewDeletableSumValueMerger(key, value []byte) (ValueMerger, error) {
+func NewDeletableSumValueMerger(_, value []byte) (ValueMerger, error) {
 	m := &deletableSumValueMerger{}
 	return m, m.MergeNewer(value)
 }
@@ -43,7 +43,7 @@ func (m *deletableSumValueMerger) MergeOlder(value []byte) error {
 	return m.parseAndCalculate(value)
 }
 
-func (m *deletableSumValueMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (m *deletableSumValueMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	if m.sum == 0 {
 		return nil, nil, nil
 	}
@@ -149,7 +149,7 @@ func (f *FakeIter) SeekPrefixGE(prefix, key []byte, flags SeekGEFlags) *Internal
 }
 
 // SeekLT is part of the InternalIterator interface.
-func (f *FakeIter) SeekLT(key []byte, flags SeekLTFlags) *InternalKV {
+func (f *FakeIter) SeekLT(key []byte, _ SeekLTFlags) *InternalKV {
 	f.prefix = nil
 	for f.index = len(f.kvs) - 1; f.index >= 0; f.index-- {
 		if f.cmp(key, f.key().UserKey) > 0 {

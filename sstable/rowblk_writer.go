@@ -538,7 +538,7 @@ func (w *RawRowWriter) Add(key InternalKey, value []byte, forceObsolete bool, _ 
 // AddWithBlobHandle implements the RawWriter interface. This implementation
 // does not support writing blob value handles.
 func (w *RawRowWriter) AddWithBlobHandle(
-	key InternalKey, h blob.InlineHandle, attr base.ShortAttribute, forceObsolete bool, _ base.KVMeta,
+	_ InternalKey, _ blob.InlineHandle, _ base.ShortAttribute, _ bool, _ base.KVMeta,
 ) error {
 	w.err = errors.Newf("pebble: blob value handles are not supported in %s", w.tableFormat.String())
 	return w.err
@@ -547,10 +547,10 @@ func (w *RawRowWriter) AddWithBlobHandle(
 // AddWithDualTierBlobHandles implements the RawWriter interface. This
 // implementation does not support writing dual-tier blob value handles.
 func (w *RawRowWriter) AddWithDualTierBlobHandles(
-	key InternalKey,
-	hotHandle, secondaryHandle blob.InlineHandle,
-	attr base.ShortAttribute,
-	forceObsolete bool,
+	_ InternalKey,
+	_, _ blob.InlineHandle,
+	_ base.ShortAttribute,
+	_ bool,
 	_ base.KVMeta,
 ) error {
 	w.err = errors.Newf("pebble: dual-tier blob value handles are not supported in %s", w.tableFormat.String())

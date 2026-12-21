@@ -11,7 +11,7 @@ import _ "github.com/cockroachdb/errors"
 // Sometimes returns true percent% of the time if invariants are Enabled (i.e.
 // we were built with the "invariants" or "race" build tags). Otherwise, always
 // returns false.
-func Sometimes(percent int) bool {
+func Sometimes(_ int) bool {
 	return false
 }
 
@@ -56,13 +56,13 @@ func (*Value[V]) Get() V {
 }
 
 // Set the value; no-op in non-invariant builds.
-func (*Value[V]) Set(v V) {}
+func (*Value[V]) Set(_ V) {}
 
 // MaybeMangle mangles a byte slice sometimes in invariant builds.
-func MaybeMangle(b []byte) {}
+func MaybeMangle(_ []byte) {}
 
 // Mangle mangles a byte slice in invariant builds.
-func Mangle(b []byte) {}
+func Mangle(_ []byte) {}
 
 // BufMangler is a utility that can be used to test that the caller doesn't use.
 type BufMangler struct{}
@@ -75,7 +75,7 @@ func (bm *BufMangler) MaybeMangleLater(buf []byte) []byte {
 
 // CheckBounds panics if the index is not in the range [0, n). No-op in
 // non-invariant builds.
-func CheckBounds[T Integer](i T, n T) {}
+func CheckBounds[T Integer](_ T, _ T) {}
 
 // SafeSub returns a - b. If a < b, it panics in invariant builds and returns 0
 // in non-invariant builds.

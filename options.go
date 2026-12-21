@@ -1872,7 +1872,7 @@ func (o *Options) EnsureDefaults() {
 		o.MultiLevelCompactionHeuristic = OptionWriteAmpHeuristic
 	}
 	if o.SpanPolicyFunc == nil {
-		o.SpanPolicyFunc = func(bounds base.UserKeyBounds) (base.SpanPolicy, error) { return base.SpanPolicy{}, nil }
+		o.SpanPolicyFunc = func(_ base.UserKeyBounds) (base.SpanPolicy, error) { return base.SpanPolicy{}, nil }
 	}
 	if o.VirtualTableRewriteUnreferencedFraction == nil {
 		o.VirtualTableRewriteUnreferencedFraction = func() float64 { return defaultVirtualTableUnreferencedFraction }
@@ -2187,7 +2187,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 		upperSet bool
 	}
 
-	visitKeyValue := func(i, j int, section, key, value string) error {
+	visitKeyValue := func(_, _ int, section, key, value string) error {
 		parseComparer := func(name string) (*Comparer, error) {
 			switch name {
 			case DefaultComparer.Name:
@@ -2710,7 +2710,7 @@ func (e ErrSecondaryIdentifierMismatch) Error() string {
 func (o *Options) CheckCompatibility(storeDir string, previousOptions string) error {
 	previousWALDir := ""
 
-	visitKeyValue := func(i, j int, section, key, value string) error {
+	visitKeyValue := func(_, _ int, section, key, value string) error {
 		switch section + "." + key {
 		case "Options.comparer":
 			if value != o.Comparer.Name {

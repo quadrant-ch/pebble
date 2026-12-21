@@ -241,7 +241,7 @@ var (
 func (l literal[T]) header() string { return " " }
 func (l literal[T]) width() int     { return len(l) }
 func (l literal[T]) align() Align   { return AlignLeft }
-func (l literal[T]) renderValue(tupleIndex int, tuple T) string {
+func (l literal[T]) renderValue(_ int, _ T) string {
 	return string(l)
 }
 
@@ -278,21 +278,21 @@ func pad(cur ascii.Cursor, toWidth int, align Align, s string) {
 
 // String returns a field that renders the string returned by fn for each tuple.
 func String[T any](header string, width int, align Align, fn func(r T) string) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, r T) string {
+	return makeFuncField(header, width, align, func(_ int, r T) string {
 		return fn(r)
 	})
 }
 
 // Int returns a field that renders the int returned by fn for each tuple.
 func Int[T any](header string, width int, align Align, fn func(r T) int) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return strconv.Itoa(fn(tuple))
 	})
 }
 
 // Int64 returns a field that renders the int64 returned by fn for each tuple.
 func Int64[T any](header string, width int, align Align, fn func(r T) int64) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return strconv.FormatInt(fn(tuple), 10)
 	})
 }
@@ -309,7 +309,7 @@ func StringWithTupleIndex[T any](
 
 // AutoIncrement returns a field that renders the index of each tuple.
 func AutoIncrement[T any](header string, width int, align Align) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(tupleIndex int, _ T) string {
 		return strconv.Itoa(tupleIndex)
 	})
 }
@@ -319,7 +319,7 @@ func AutoIncrement[T any](header string, width int, align Align) Field[T] {
 func Count[T any, N constraints.Integer](
 	header string, width int, align Align, fn func(r T) N,
 ) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return string(crhumanize.Count(fn(tuple), crhumanize.Compact, crhumanize.OmitI))
 	})
 }
@@ -329,7 +329,7 @@ func Count[T any, N constraints.Integer](
 func Bytes[T any, N constraints.Integer](
 	header string, width int, align Align, fn func(r T) N,
 ) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return string(crhumanize.Bytes(fn(tuple), crhumanize.Compact, crhumanize.OmitI))
 	})
 }
@@ -337,7 +337,7 @@ func Bytes[T any, N constraints.Integer](
 // Float returns a field that renders the float returned by fn for each tuple,
 // using a precision that fits the field width.
 func Float[T any](header string, width int, align Align, fn func(r T) float64) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return humanizeFloat(fn(tuple), width)
 	})
 }

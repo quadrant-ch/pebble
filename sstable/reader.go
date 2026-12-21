@@ -1298,7 +1298,7 @@ var _ valblk.ReaderProvider = (*trivialReaderProvider)(nil)
 
 // GetReader implements ReaderProvider.
 func (trp *trivialReaderProvider) GetReader(
-	ctx context.Context, _ block.InitFileReadStats,
+	_ context.Context, _ block.InitFileReadStats,
 ) (valblk.ExternalBlockReader, error) {
 	return (*Reader)(trp), nil
 }

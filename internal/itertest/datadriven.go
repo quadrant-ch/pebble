@@ -82,7 +82,7 @@ func defaultFormatKV(w io.Writer, key *base.InternalKey, v []byte, iter base.Int
 }
 
 // condensedFormatKV is a FormatKV that outputs condensed results.
-func condensedFormatKV(w io.Writer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
+func condensedFormatKV(w io.Writer, key *base.InternalKey, _ []byte, iter base.InternalIterator) {
 	if key != nil {
 		_, _ = fmt.Fprintf(w, "<%s:%d>", key.UserKey, key.SeqNum())
 	} else if err := iter.Error(); err != nil {

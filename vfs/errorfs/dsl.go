@@ -192,17 +192,17 @@ func NewParser() *Parser {
 	p.predicates.DefineConstant("Writes", func() dsl.Predicate[Op] { return Writes })
 	p.predicates.DefineConstant("OpFileWrite", func() dsl.Predicate[Op] { return OpKindIn("OpFileWrite", MakeOpKinds(OpFileWrite)) })
 	p.predicates.DefineFunc("PathMatch",
-		func(p *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
+		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			pattern := s.ConsumeString()
 			s.Consume(token.RPAREN)
 			return PathMatch(pattern)
 		})
 	p.predicates.DefineFunc("OpFileReadAt",
-		func(p *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
+		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			return parseFileReadAtOp(s)
 		})
 	p.predicates.DefineFunc("Randomly",
-		func(p *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
+		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			return parseRandomly(s)
 		})
 	p.AddError(ErrInjected)

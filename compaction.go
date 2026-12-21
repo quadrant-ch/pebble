@@ -1162,7 +1162,7 @@ func (c *tableCompaction) newInputIters(
 				}
 			}
 			if hasRangeKeys {
-				newRangeKeyIterWrapper := func(ctx context.Context, file *manifest.TableMetadata, iterOptions keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+				newRangeKeyIterWrapper := func(ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
 					iters, err := newIters(ctx, file, &iterOpts, iiopts, iterRangeKeys)
 					if err != nil {
 						return nil, err
@@ -2034,7 +2034,7 @@ func (d *DB) maybeTransitionSnapshotsToFileOnlyLocked() {
 				// the flushable is a flushable ingest and not a memtable. In that
 				// case we don't open the sstables to check; we just pessimistically
 				// assume an overlap.
-				d.mu.mem.queue[i].computePossibleOverlaps(func(b bounded) shouldContinue {
+				d.mu.mem.queue[i].computePossibleOverlaps(func(_ bounded) shouldContinue {
 					overlapsFlushable = true
 					return stopIteration
 				}, protectedRanges...)
@@ -2702,7 +2702,7 @@ func (d *DB) runCopyCompaction(
 
 		// NB: external files are always virtual.
 		var wrote uint64
-		err = d.fileCache.withReader(c.ctx, block.NoReadEnv, inputMeta.VirtualMeta(), func(r *sstable.Reader, env sstable.ReadEnv) error {
+		err = d.fileCache.withReader(c.ctx, block.NoReadEnv, inputMeta.VirtualMeta(), func(r *sstable.Reader, _ sstable.ReadEnv) error {
 			var err error
 			writerOpts := d.opts.MakeWriterOptions(c.outputLevel.level, d.TableFormat())
 			writerOpts.CompressionCounters = d.compressionCounters.Compressed.ForLevel(base.MakeLevel(c.outputLevel.level))

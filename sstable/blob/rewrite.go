@@ -119,6 +119,6 @@ type inputFileMapping struct {
 // Assert that (*inputFileMapping) implements base.BlobFileMapping.
 var _ base.BlobFileMapping = inputFileMapping{}
 
-func (m inputFileMapping) Lookup(fileID base.BlobFileID) (base.ObjectInfo, bool) {
+func (m inputFileMapping) Lookup(_ base.BlobFileID) (base.ObjectInfo, bool) {
 	return m.info, true
 }

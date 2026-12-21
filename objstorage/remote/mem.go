@@ -44,7 +44,7 @@ func (s *inMemStore) Close() error {
 }
 
 func (s *inMemStore) ReadObject(
-	ctx context.Context, objName string,
+	_ context.Context, objName string,
 ) (_ ObjectReader, objSize int64, _ error) {
 	obj, err := s.getObj(objName)
 	if err != nil {
@@ -60,7 +60,7 @@ type inMemReader struct {
 
 var _ ObjectReader = (*inMemReader)(nil)
 
-func (r *inMemReader) ReadAt(ctx context.Context, p []byte, offset int64) error {
+func (r *inMemReader) ReadAt(_ context.Context, p []byte, offset int64) error {
 	// We don't just store obj.data in the inMemReader because we want to emit an
 	// error if the object is deleted from under us.
 	obj, err := r.store.getObj(r.objName)

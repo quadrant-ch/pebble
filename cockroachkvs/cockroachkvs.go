@@ -879,7 +879,7 @@ func (ks *cockroachKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) boo
 
 // SeekGE is part of the KeySeeker interface.
 func (ks *cockroachKeySeeker) SeekGE(
-	key []byte, boundRow int, searchDir int8,
+	key []byte, _ int, _ int8,
 ) (row int, equalPrefix bool) {
 	si := Split(key)
 	row, eq := ks.roachKeys.Search(key[:si-1])
@@ -1138,7 +1138,7 @@ func FormatKeySuffix(suffix []byte) fmt.Formatter {
 
 type formatKeySuffix []byte
 
-func (fk formatKeySuffix) Format(f fmt.State, c rune) {
+func (fk formatKeySuffix) Format(f fmt.State, _ rune) {
 	switch len(fk) {
 	case suffixLenWithLockTable:
 		// Format as a UUID.

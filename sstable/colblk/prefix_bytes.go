@@ -1061,7 +1061,7 @@ func writePrefixCompressed[T Uint](
 // Finish only supports values of [rows] equal to the number of keys set on the
 // builder, or one less.
 func (b *PrefixBytesBuilder) Finish(
-	col int, rows int, offset uint32, buf []byte,
+	_ int, rows int, offset uint32, buf []byte,
 ) (endOffset uint32) {
 	if rows < b.nKeys-1 || rows > b.nKeys {
 		panic(errors.AssertionFailedf("PrefixBytes has accumulated %d keys, asked to Finish %d", errors.Safe(b.nKeys), errors.Safe(rows)))
