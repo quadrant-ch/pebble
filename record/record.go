@@ -225,7 +225,7 @@ var (
 	// offset should be valid and durably synced.)
 	//
 	// This error is defined separately from io.ErrUnexpectedEOF to disambiguate
-	// this case from from the case of an unexpected end of the record's payload
+	// this case from the case of an unexpected end of the record's payload
 	// while decoding at a higher-level (eg, version edit decoding). If a
 	// higher-level decoding routine returns record.ErrUnexpectedEOF, it
 	// unambiguously indicates that the log file itself ended unexpectedly. The

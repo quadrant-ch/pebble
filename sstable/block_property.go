@@ -505,7 +505,7 @@ func (b *BlockIntervalFilter) SetInterval(lower, upper uint64) {
 
 // When encoding block properties for each block, we cannot afford to encode the
 // name. Instead, the name is mapped to a shortID, in the scope of that sstable,
-// and the shortID is encoded as a single byte (which imposes a limit of of 256
+// and the shortID is encoded as a single byte (which imposes a limit of 256
 // block property collectors per sstable).
 // Note that the in-memory type is int16 to avoid overflows (e.g. in loops) and
 // to allow special values like -1 in code.

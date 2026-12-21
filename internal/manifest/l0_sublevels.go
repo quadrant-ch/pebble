@@ -1463,7 +1463,7 @@ func (s *l0Sublevels) PickBaseCompaction(
 				continue
 			}
 			// We chose a compaction seed file that should not be compacting; this
-			// indicates that the the internal state is inconsistent. Note that
+			// indicates that the internal state is inconsistent. Note that
 			// base.AssertionFailedf panics in invariant builds.
 			logger.Errorf("%v", base.AssertionFailedf("seed file %s should not be compacting", f.TableNum))
 			continue

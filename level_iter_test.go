@@ -400,7 +400,7 @@ func TestLevelIterBoundaries(t *testing.T) {
 }
 
 // levelIterTestIter allows a datadriven test to use runInternalIterCmd and
-// perform parallel operations on both both a levelIter and rangeDelIter.
+// perform parallel operations on both a levelIter and rangeDelIter.
 type levelIterTestIter struct {
 	*levelIter
 	rangeDelIter keyspan.FragmentIterator

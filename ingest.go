@@ -571,7 +571,7 @@ func constructBlobFileMetadataForIngestedTable(
 		readerOpts.CacheOpts.FileNum = fileNum
 
 		// Validate the blob file format.
-		// This function will close the the reader at blobFiles[i].
+		// This function will close the reader at blobFiles[i].
 		if err = func() error {
 			blobFile, err := blob.NewFileReader(ctx, readable, blob.FileReaderOptions{
 				ReaderOptions: readerOpts.ReaderOptions,

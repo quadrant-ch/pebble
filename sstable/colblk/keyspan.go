@@ -276,7 +276,7 @@ func (d *KeyspanDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node) {
 
 	for i := range keyspanColumnCount {
 		// Not all columns in a keyspan block have the same number of rows; the
-		// boundary columns columns are different (and their lengths are held in
+		// boundary columns are different (and their lengths are held in
 		// the keyspan block header that precedes the ordinary columnar block
 		// header).
 		rows := int(d.blockDecoder.header.Rows)

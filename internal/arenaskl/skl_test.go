@@ -819,7 +819,7 @@ func TestSkiplistFindSplice(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, uint64(seed)))
 	skl, keys := randomTestkeysSkiplist(rng, 4<<20)
 
-	// Build a slice of all the the nodes.
+	// Build a slice of all the nodes.
 	var nodes []*node
 	for n := skl.head; n != skl.tail; n = skl.getNext(n, 0) {
 		nodes = append(nodes, n)

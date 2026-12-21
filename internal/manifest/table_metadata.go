@@ -358,7 +358,7 @@ type TableBacking struct {
 	DiskFileNum base.DiskFileNum
 	Size        uint64
 
-	// ReferencedBlobValueSizeTotal is the the sum of the length of uncompressed
+	// ReferencedBlobValueSizeTotal is the sum of the length of uncompressed
 	// values in all blob files for which there exists a reference in the backing
 	// table.
 	ReferencedBlobValueSizeTotal uint64

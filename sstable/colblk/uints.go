@@ -168,7 +168,7 @@ type UintBuilder struct {
 	//
 	// Every Set(i, v) call updates minimum and maximum if necessary. If a call
 	// updates minimum, maximum or both, it recalculates the encoding and if it
-	// changed sets sets encodingRow=i, indicating which row last updated the
+	// changed sets encodingRow=i, indicating which row last updated the
 	// width.
 	//
 	// Any call to Size or Finish that supplies [rows] that's inclusive of the

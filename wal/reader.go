@@ -279,7 +279,7 @@ func (r *virtualWALReader) nextRecord() (io.Reader, batchrepr.Header, Offset, er
 		// that NextRecord returns the next record, even if the caller never
 		// exhausts the previous record's Reader. The record.Reader requires the
 		// record to be exhausted to read all of the record's chunks before
-		// attempting to read the next record. Buffering also also allows us to
+		// attempting to read the next record. Buffering also allows us to
 		// easily read the header of the batch down below for deduplication.
 		r.recordBuf.Reset()
 		if err == nil {

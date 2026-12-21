@@ -1098,7 +1098,7 @@ type Options struct {
 	// scheduled or not. The default is false (enabled). This option is only used
 	// externally when running a manual compaction, and internally for tests.
 	//
-	// Note that this field is only consulted while holding DB.mu, so it it safe
+	// Note that this field is only consulted while holding DB.mu, so it is safe
 	// for a test to modify it while holding DB.mu.
 	DisableAutomaticCompactions bool
 

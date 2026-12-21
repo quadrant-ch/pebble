@@ -1126,7 +1126,7 @@ func (rw *readerWorkload) setCallAfterInvalid() {
 	if rw.rng.Int32N(10) == 0 {
 		// Occasioinally seek without a prefix, even if there is one, which may not
 		// land the iterator back in valid key space. This further checks that both
-		// iterators behave the same in in invalid key space.
+		// iterators behave the same in invalid key space.
 		rw.seekKeyAfterInvalid = append(rw.seekKeyAfterInvalid[:0], key...)
 	}
 

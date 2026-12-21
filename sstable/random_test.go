@@ -137,7 +137,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		beforeCount := counter.Load()
 
 		// nextOp returns a function that *may* run the operation. If the
-		// current test state makes the operation an invalid operation, the the
+		// current test state makes the operation an invalid operation, the
 		// function returns `false` indicating it was not run. If the operation
 		// is a valid operation and was performed, `opFunc` returns true.
 		//

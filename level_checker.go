@@ -50,7 +50,7 @@ import (
 // and we can't use the exclusive end key, c, for a containment check since it
 // is the sentinel key. We observe that if these tombstones were fragmented
 // wrt each other we would have [a, b)#8 and [b, c)#8 at the higher level and
-// [b, c)#10 at the lower level and then it is is trivial to compare the two
+// [b, c)#10 at the lower level and then it is trivial to compare the two
 // [b, c) tombstones. Note that this fragmentation needs to take into account
 // that tombstones in a file may be untruncated and need to act within the
 // bounds of the file. This checking is performed by checkRangeTombstones()
