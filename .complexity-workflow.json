@@ -1215,6 +1215,103 @@
       "path": "internal/pacertoy/rocksdb/main.go",
       "symbol": "simulateWrite",
       "reason": "The simulator goroutine runs for the life of the process."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "flushable.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "mem_table.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "obsolete_files.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "db.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract. DB.commitWrite stops the engine when a WAL write fails."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "batch.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Exceeding the batch format limits panics; Batch.grow raises ErrBatchTooLarge."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "ingest.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "snapshot.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "disk_usage.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "download.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "excise.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "format_major_version.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "get.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "mid_key.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "scan_internal.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Using the DB or a snapshot after Close panics by API contract."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "iterator.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. Iterator.SetOptions has no error result, so invalid options or a failed reopen of an external iterator can only panic."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "open.go",
+      "reason": "Open re-raises a recovered panic after it cleans up."
+    },
+    {
+      "rule": "PROD_PANIC",
+      "path": "options.go",
+      "reason": "Invariant and corruption assertions panic on purpose: the engine stops instead of continuing on corrupt state, as in upstream Pebble. LevelOptions.EnsureL0Defaults and EnsureL1PlusDefaults have no error result, so a block size over the format limit panics as a configuration error."
+    },
+    {
+      "rule": "INIT_SIDE_EFFECT",
+      "path": "batch.go",
+      "symbol": "init",
+      "reason": "init only registers a hook that gives a sibling package access to an unexported function."
+    },
+    {
+      "rule": "DEFER_IN_LOOP",
+      "path": "db.go",
+      "symbol": "DB.Compact",
+      "reason": "The function returns in the same iteration, and the lock must stay held until then."
     }
   ]
 }
