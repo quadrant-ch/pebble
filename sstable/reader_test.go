@@ -1989,9 +1989,11 @@ var basicBenchmarks = []struct {
 	},
 }
 
-// BenchmarkTableIterSeekGE measures the performance of SeekGE on an sstable
-// iterator.
-func BenchmarkTableIterSeekGE(b *testing.B) {
+// runTableIterBenchmarks calls run with an iterator over a new table and the keys
+// of that table, once for each of the basic benchmark configurations. The setup
+// and cleanup are not part of the measured time.
+func runTableIterBenchmarks(b *testing.B, run func(b *testing.B, it Iterator, keys [][]byte)) {
+	b.Helper()
 	for _, bm := range basicBenchmarks {
 		b.Run(bm.name,
 			func(b *testing.B) {
@@ -2000,14 +2002,11 @@ func BenchmarkTableIterSeekGE(b *testing.B) {
 				r, keys := buildBenchmarkTable(b, bm.options, false, 0, ch)
 				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
 				require.NoError(b, err)
-				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 				b.ResetTimer()
-				for range b.N {
-					it.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
-				}
-
+				run(b, it, keys)
 				b.StopTimer()
+
 				if err := it.Close(); err != nil {
 					b.Fatal(err)
 				}
@@ -2018,115 +2017,70 @@ func BenchmarkTableIterSeekGE(b *testing.B) {
 				c.Unref()
 			})
 	}
+}
+
+// BenchmarkTableIterSeekGE measures the performance of SeekGE on an sstable
+// iterator.
+func BenchmarkTableIterSeekGE(b *testing.B) {
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, keys [][]byte) {
+		b.Helper()
+		rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
+		for range b.N {
+			it.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
+		}
+	})
 }
 
 // BenchmarkTableIterSeekLT measures the performance of SeekLT on an sstable
 // iterator.
 func BenchmarkTableIterSeekLT(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, keys := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-				b.ResetTimer()
-				for range b.N {
-					it.SeekLT(keys[rng.IntN(len(keys))], base.SeekLTFlagsNone)
-				}
-
-				b.StopTimer()
-				if err := it.Close(); err != nil {
-					b.Fatal(err)
-				}
-				if err := r.Close(); err != nil {
-					b.Fatal(err)
-				}
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, keys [][]byte) {
+		b.Helper()
+		rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
+		for range b.N {
+			it.SeekLT(keys[rng.IntN(len(keys))], base.SeekLTFlagsNone)
+		}
+	})
 }
 
 // BenchmarkTableIterNext measures the performance of Next on an sstable
 // iterator.
 func BenchmarkTableIterNext(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, _ := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-
-				b.ResetTimer()
-				var sum int64
-				var kv *base.InternalKV
-				for range b.N {
-					if kv == nil {
-						kv = it.First()
-					}
-					sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
-					kv = it.Next()
-				}
-				if testing.Verbose() {
-					_, _ = fmt.Fprint(io.Discard, sum)
-				}
-
-				b.StopTimer()
-				if err := it.Close(); err != nil {
-					b.Fatal(err)
-				}
-				if err := r.Close(); err != nil {
-					b.Fatal(err)
-				}
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, _ [][]byte) {
+		b.Helper()
+		var sum int64
+		var kv *base.InternalKV
+		for range b.N {
+			if kv == nil {
+				kv = it.First()
+			}
+			sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
+			kv = it.Next()
+		}
+		if testing.Verbose() {
+			_, _ = fmt.Fprint(io.Discard, sum)
+		}
+	})
 }
 
 // BenchmarkTableIterPrev measures the performance of Prev on an sstable
 // iterator.
 func BenchmarkTableIterPrev(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, _ := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-
-				b.ResetTimer()
-				var sum int64
-				var kv *base.InternalKV
-				for range b.N {
-					if kv == nil {
-						kv = it.Last()
-					}
-					sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
-					kv = it.Prev()
-				}
-				if testing.Verbose() {
-					_, _ = fmt.Fprint(io.Discard, sum)
-				}
-
-				b.StopTimer()
-				if err := it.Close(); err != nil {
-					b.Fatal(err)
-				}
-				if err := r.Close(); err != nil {
-					b.Fatal(err)
-				}
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, _ [][]byte) {
+		b.Helper()
+		var sum int64
+		var kv *base.InternalKV
+		for range b.N {
+			if kv == nil {
+				kv = it.Last()
+			}
+			sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
+			kv = it.Prev()
+		}
+		if testing.Verbose() {
+			_, _ = fmt.Fprint(io.Discard, sum)
+		}
+	})
 }
 
 // BenchmarkLayout measures the performance of reading the layout of an sstable.
