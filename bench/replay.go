@@ -325,7 +325,7 @@ func makeMerger(name string) (*pebble.Merger, error) {
 	switch name {
 	case base.DefaultMerger.Name:
 		return base.DefaultMerger, nil
-	case "cockroach_merge_operator":
+	case cockroachMergerName:
 		merger := new(pebble.Merger)
 		merger.Merge = func(key, value []byte) (pebble.ValueMerger, error) {
 			return &overwriteValueMerger{value: append([]byte{}, value...)}, nil

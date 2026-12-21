@@ -60,6 +60,9 @@ func (k *key) Set(v string) error {
 	return nil
 }
 
+// formatNull is the format that omits keys or values from the output.
+const formatNull = "null"
+
 type keyFormatter struct {
 	spec      string
 	fn        base.FormatKey
@@ -79,7 +82,7 @@ func (f *keyFormatter) Set(spec string) error {
 	f.spec = spec
 	f.setByUser = true
 	switch spec {
-	case "null":
+	case formatNull:
 		f.fn = formatKeyNull
 	case "quoted":
 		f.fn = formatKeyQuoted
@@ -156,7 +159,7 @@ func (f *valueFormatter) Set(spec string) error {
 	f.spec = spec
 	f.setByUser = true
 	switch spec {
-	case "null":
+	case formatNull:
 		f.fn = formatValueNull
 	case "quoted":
 		f.fn = formatValueQuoted
@@ -267,7 +270,7 @@ func formatValueSize(k, v []byte) fmt.Formatter {
 }
 
 func formatKey(w io.Writer, fmtKey keyFormatter, key *base.InternalKey) bool {
-	if fmtKey.spec == "null" {
+	if fmtKey.spec == formatNull {
 		return false
 	}
 	_, _ = fmt.Fprintf(w, "%s", key.Pretty(fmtKey.fn))
@@ -279,7 +282,7 @@ func formatSeqNumRange(w io.Writer, seqNums base.SeqNumRange) {
 }
 
 func formatKeyRange(w io.Writer, fmtKey keyFormatter, start, end *base.InternalKey) {
-	if fmtKey.spec == "null" {
+	if fmtKey.spec == formatNull {
 		return
 	}
 	_, _ = fmt.Fprintf(w, "[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
@@ -289,14 +292,14 @@ func formatKeyValue(
 	w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, key *base.InternalKey, value []byte,
 ) {
 	if key.Kind() == base.InternalKeyKindRangeDelete {
-		if fmtKey.spec != "null" {
+		if fmtKey.spec != formatNull {
 			_, _ = fmt.Fprintf(w, "%s-%s#%d,%s",
 				fmtKey.fn(key.UserKey), fmtKey.fn(value),
 				key.SeqNum(), key.Kind())
 		}
 	} else {
 		needDelimiter := formatKey(w, fmtKey, key)
-		if fmtValue.spec != "null" {
+		if fmtValue.spec != formatNull {
 			if needDelimiter {
 				_, _ = w.Write([]byte{' '})
 			}
@@ -307,7 +310,7 @@ func formatKeyValue(
 }
 
 func formatSpan(w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, s *keyspan.Span) {
-	if fmtKey.spec != "null" {
+	if fmtKey.spec != formatNull {
 		_, _ = fmt.Fprintf(w, "[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
 		for _, k := range s.Keys {
 			_, _ = fmt.Fprintf(w, "  #%d,%s", k.SeqNum(), k.Kind())

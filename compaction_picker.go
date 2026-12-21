@@ -1985,7 +1985,7 @@ func (nml NoMultiLevel) pick(
 
 func (nml NoMultiLevel) allowL0() bool { return false }
 
-// String implements [fmt.Stringer].
+//nolint:goconst // The other uses of this string are unrelated.
 func (nml NoMultiLevel) String() string { return "none" }
 
 func (pc *pickedTableCompaction) predictedWriteAmp() float64 {

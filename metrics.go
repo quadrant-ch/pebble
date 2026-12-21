@@ -658,6 +658,7 @@ var (
 		def := table.Define[*LevelMetrics](
 			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, m *LevelMetrics) string {
 				if tupleIndex == manifest.NumLevels {
+					//nolint:goconst // The other uses of this string are unrelated.
 					return "total"
 				}
 				return fmt.Sprintf("L%d", tupleIndex)
@@ -1199,6 +1200,7 @@ func (m *Metrics) String() string {
 
 	compressionContents := []compressionInfo{
 		{
+			//nolint:goconst // The other uses of this string are unrelated.
 			algorithm: "none",
 			tables:    humanizeBytesOrEmpty(m.Table.Compression.NoCompressionBytes),
 			blobFiles: humanizeBytesOrEmpty(m.BlobFiles.Compression.NoCompressionBytes),
@@ -1207,6 +1209,7 @@ func (m *Metrics) String() string {
 		makeCompressionInfo("minlz", m.Table.Compression.MinLZ, m.BlobFiles.Compression.MinLZ),
 		makeCompressionInfo("zstd", m.Table.Compression.Zstd, m.BlobFiles.Compression.Zstd),
 		{
+			//nolint:goconst // The other uses of this string are unrelated.
 			algorithm: "unknown",
 			tables:    humanizeBytesOrEmpty(m.Table.Compression.CompressedBytesWithoutStats),
 			blobFiles: humanizeBytesOrEmpty(m.BlobFiles.Compression.CompressedBytesWithoutStats),

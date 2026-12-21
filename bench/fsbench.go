@@ -35,6 +35,9 @@ type FsBenchConfig struct {
 	Verbose bool
 }
 
+// tempFilePrefix starts the name of every file that the benchmarks create.
+const tempFilePrefix = "temp_"
+
 // DefaultFsBenchConfig returns an FsBenchConfig with the same defaults as the
 // cmd/pebble CLI.
 func DefaultFsBenchConfig() FsBenchConfig {
@@ -248,7 +251,7 @@ func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchma
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		var numFiles int
 		var done atomic.Bool
 
@@ -353,7 +356,7 @@ func (e *fsEnv) deleteUniformBench(
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		for i := range numFiles {
 			fh := e.createFile(path.Join(dirpath, fmt.Sprintf("%s%d", pref, i)))
 			if fileSize > 0 {
@@ -414,7 +417,7 @@ func (e *fsEnv) writeSyncBench(
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		var benchData struct {
 			done         atomic.Bool
 			fh           vfs.File
@@ -478,7 +481,7 @@ func (e *fsEnv) diskUsageBench(
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		var benchData struct {
 			done         atomic.Bool
 			fh           vfs.File

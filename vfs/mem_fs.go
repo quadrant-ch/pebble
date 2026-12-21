@@ -79,6 +79,9 @@ func NewMemFile(data []byte) File {
 	}
 }
 
+// opOpen is the operation that errors from opening a file report.
+const opOpen = "open"
+
 // MemFS implements FS.
 type MemFS struct {
 	mu   sync.Mutex
@@ -207,14 +210,14 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 		child := dir.children[frag]
 		if child == nil {
 			return &os.PathError{
-				Op:   "open",
+				Op:   opOpen,
 				Path: fullname,
 				Err:  oserror.ErrNotExist,
 			}
 		}
 		if !child.isDir {
 			return &os.PathError{
-				Op:   "open",
+				Op:   opOpen,
 				Path: fullname,
 				Err:  errors.New("not a directory"),
 			}
@@ -282,6 +285,7 @@ func (y *MemFS) Link(oldname, newname string) error {
 	}
 	if n == nil {
 		return &os.LinkError{
+			//nolint:goconst // The other uses of this string are unrelated.
 			Op:  "link",
 			Old: oldname,
 			New: newname,
@@ -336,7 +340,7 @@ func (y *MemFS) open(fullname string, openForWrite bool) (File, error) {
 	}
 	if ret == nil {
 		return nil, &os.PathError{
-			Op:   "open",
+			Op:   opOpen,
 			Path: fullname,
 			Err:  oserror.ErrNotExist,
 		}
@@ -457,7 +461,7 @@ func (y *MemFS) rename(oldname, newname string) error {
 	}
 	if n == nil {
 		return &os.PathError{
-			Op:   "open",
+			Op:   opOpen,
 			Path: oldname,
 			Err:  oserror.ErrNotExist,
 		}
@@ -519,7 +523,7 @@ func (y *MemFS) MkdirAll(dirname string, perm os.FileMode) error {
 		}
 		if !child.isDir {
 			return &os.PathError{
-				Op:   "open",
+				Op:   opOpen,
 				Path: dirname,
 				Err:  errors.New("not a directory"),
 			}

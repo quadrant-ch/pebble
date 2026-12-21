@@ -91,6 +91,7 @@ func (o OpType) String() string {
 	case OpTypeCreate:
 		return "create"
 	case OpTypeLink:
+		//nolint:goconst // The other uses of this string are unrelated.
 		return "link"
 	case OpTypeMkdirAll:
 		return "mkdirall"

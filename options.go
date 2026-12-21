@@ -1937,8 +1937,9 @@ func (o *Options) Clone() *Options {
 	return &n
 }
 
-// String returns the options serialized in the format written to the OPTIONS
-// file.
+// walFailoverSection names the OPTIONS section that configures WAL failover.
+const walFailoverSection = "WAL Failover"
+
 func (o *Options) String() string {
 	var buf bytes.Buffer
 
@@ -2392,6 +2393,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				o.DeletionPacing.BacklogTimeframe, err = time.ParseDuration(value)
 			case "multilevel_compaction_heuristic":
 				switch {
+				//nolint:goconst // The other uses of this string are unrelated.
 				case value == "none":
 					o.MultiLevelCompactionHeuristic = OptionNoMultiLevel
 				case strings.HasPrefix(value, "wamp"):
@@ -2536,7 +2538,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 			}
 			return err
 
-		case section == "WAL Failover":
+		case section == walFailoverSection:
 			if o.WALFailover == nil {
 				o.WALFailover = new(WALFailoverOptions)
 			}

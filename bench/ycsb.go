@@ -43,12 +43,15 @@ type YCSBConfig struct {
 	Workload         string
 }
 
+// keyDistZipf names the zipfian key distribution.
+const keyDistZipf = "zipf"
+
 // DefaultYCSBConfig returns a YCSBConfig populated with the same defaults as
 // the cmd/pebble CLI.
 func DefaultYCSBConfig() YCSBConfig {
 	return YCSBConfig{
 		Batch:       randvar.NewFlag("1"),
-		Keys:        "zipf",
+		Keys:        keyDistZipf,
 		InitialKeys: 10000,
 		Scans:       randvar.NewFlag("zipf:1-1000"),
 		Workload:    "B",
@@ -142,7 +145,7 @@ func ycsbParseKeyDist(d string, cfg *YCSBConfig) (randvar.Dynamic, error) {
 		return randvar.NewDefaultSkewedLatest()
 	case "uniform":
 		return randvar.NewUniform(1, totalKeys), nil
-	case "zipf":
+	case keyDistZipf:
 		return randvar.NewZipf(1, totalKeys, 0.99)
 	default:
 		return nil, errors.Errorf("unknown distribution: %s", errors.Safe(d))

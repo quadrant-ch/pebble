@@ -74,7 +74,7 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 		MemTableSize:                64 << 20,
 		MemTableStopWritesThreshold: 4,
 		Merger: &pebble.Merger{
-			Name: "cockroach_merge_operator",
+			Name: cockroachMergerName,
 		},
 		CompactionConcurrencyRange: func() (int, int) {
 			return 1, 3

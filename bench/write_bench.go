@@ -46,7 +46,7 @@ func DefaultWriteBenchConfig() WriteBenchConfig {
 	return WriteBenchConfig{
 		Batch:              randvar.NewFlag("1"),
 		Values:             randvar.NewBytesFlag("1000"),
-		Keys:               "zipf",
+		Keys:               keyDistZipf,
 		Concurrency:        1,
 		RateStart:          1000,
 		IncBase:            100,

@@ -203,7 +203,7 @@ func (s *sstableT) runCheck(cmd *cobra.Command, args []string) {
 		for kv := iter.First(); kv != nil; kv = iter.Next() {
 			if base.InternalCompare(r.Comparer.Compare, lastKey, kv.K) >= 0 {
 				_, _ = fmt.Fprintf(stdout, "WARNING: OUT OF ORDER KEYS!\n")
-				if s.fmtKey.spec != "null" {
+				if s.fmtKey.spec != formatNull {
 					_, _ = fmt.Fprintf(stdout, "    %s >= %s\n",
 						lastKey.Pretty(s.fmtKey.fn), kv.K.Pretty(s.fmtKey.fn))
 				}
@@ -216,7 +216,7 @@ func (s *sstableT) runCheck(cmd *cobra.Command, args []string) {
 			kv2 := prefixIter.SeekPrefixGE(prefix, kv.K.UserKey, base.SeekGEFlagsNone)
 			if kv2 == nil {
 				_, _ = fmt.Fprintf(stdout, "WARNING: PREFIX ITERATION FAILURE!\n")
-				if s.fmtKey.spec != "null" {
+				if s.fmtKey.spec != formatNull {
 					_, _ = fmt.Fprintf(stdout, "    %s not found\n", kv.K.Pretty(s.fmtKey.fn))
 				}
 			}
@@ -247,7 +247,7 @@ func (s *sstableT) runLayout(cmd *cobra.Command, args []string) {
 			return
 		}
 		var fmtRecord func(key *base.InternalKey, value []byte) string
-		if s.fmtKey.spec != "null" || s.fmtValue.spec != "null" {
+		if s.fmtKey.spec != formatNull || s.fmtValue.spec != formatNull {
 			var buf bytes.Buffer
 			fmtRecord = func(key *base.InternalKey, value []byte) string {
 				buf.Reset()

@@ -57,6 +57,12 @@ type Layout struct {
 	Format             TableFormat
 }
 
+// The names of the footer blocks in a Layout.
+const (
+	footerName        = "footer"
+	levelDBFooterName = "leveldb-footer"
+)
+
 // NamedBlockHandle holds a block.Handle and corresponding name.
 type NamedBlockHandle struct {
 	block.Handle
@@ -101,9 +107,9 @@ func (l *Layout) orderedBlocks() []NamedBlockHandle {
 	}
 	if l.Footer.Length != 0 {
 		if l.Footer.Length == levelDBFooterLen {
-			blocks = append(blocks, NamedBlockHandle{l.Footer, "leveldb-footer"})
+			blocks = append(blocks, NamedBlockHandle{l.Footer, levelDBFooterName})
 		} else {
-			blocks = append(blocks, NamedBlockHandle{l.Footer, "footer"})
+			blocks = append(blocks, NamedBlockHandle{l.Footer, footerName})
 		}
 	}
 	slices.SortFunc(blocks, func(a, b NamedBlockHandle) int {
@@ -141,7 +147,7 @@ func (l *Layout) Describe(
 			continue
 		}
 
-		if b.Name == "footer" || b.Name == "leveldb-footer" {
+		if b.Name == footerName || b.Name == levelDBFooterName {
 			trailer, offset := make([]byte, b.Length), 0
 			_ = r.blockReader.Readable().ReadAt(ctx, trailer, int64(b.Offset))
 
@@ -172,7 +178,7 @@ func (l *Layout) Describe(
 				encodedChecksum = binary.LittleEndian.Uint32(trailer[checksumOffset:])
 			}
 
-			if b.Name == "footer" {
+			if b.Name == footerName {
 				checksumType := block.ChecksumType(trailer[0])
 				tpNode.Childf("%03d  checksum type: %s", offset, checksumType)
 				trailer, offset = trailer[1:], offset+1
@@ -190,7 +196,7 @@ func (l *Layout) Describe(
 
 			// Set the offset to the start of footer's remaining trailing fields.
 			trailing := magicLen
-			if b.Name != "leveldb-footer" {
+			if b.Name != levelDBFooterName {
 				trailing += versionLen
 			}
 			if format >= TableFormatPebblev6 {

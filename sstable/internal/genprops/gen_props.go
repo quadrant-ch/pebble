@@ -168,10 +168,13 @@ const (
 // zeroVal returns a literal zero value string for the given kind.
 func zeroVal(kind string) string {
 	switch kind {
+	//nolint:goconst // The cases are names of Go types.
 	case "bool":
 		return "false"
+	//nolint:goconst // The cases are names of Go types.
 	case "uint8", "uint32", "uint64":
 		return "0"
+	//nolint:goconst // The cases are names of Go types.
 	case "string":
 		return `""`
 	default:

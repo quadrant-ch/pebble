@@ -63,10 +63,14 @@ func mvccReverseScan(d DB, start, end, ts []byte) (int, int64) {
 	return count, nbytes
 }
 
+// cockroachMergerName is the merger name recorded in stores that use the MVCC
+// merger.
+const cockroachMergerName = "cockroach_merge_operator"
+
 // FauxMVCCMerger is a Pebble Merger that approximates the CockroachDB MVCC
 // merger. It is exposed so cmd/pebble can register it with the tool commands.
 var FauxMVCCMerger = &pebble.Merger{
-	Name: "cockroach_merge_operator",
+	Name: cockroachMergerName,
 	Merge: func(key, value []byte) (pebble.ValueMerger, error) {
 		// This merger is used by the compact benchmark and use the
 		// pebble default value merger to concatenate values.

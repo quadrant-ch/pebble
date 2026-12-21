@@ -975,6 +975,7 @@ func (k APIMisuseKind) String() string {
 	case InvalidValue:
 		return "invalid value"
 	default:
+		//nolint:goconst // The other uses of this string are unrelated.
 		return "unknown"
 	}
 }

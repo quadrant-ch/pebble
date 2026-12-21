@@ -648,8 +648,8 @@ func (d *dbT) runScan(cmd *cobra.Command, args []string) {
 	}
 
 	start := timeNow()
-	fmtKeys := d.fmtKey.spec != "null"
-	fmtValues := d.fmtValue.spec != "null"
+	fmtKeys := d.fmtKey.spec != formatNull
+	fmtValues := d.fmtValue.spec != formatNull
 	var count int64
 
 	iter, _ := db.NewIter(&pebble.IterOptions{

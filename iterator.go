@@ -3333,6 +3333,7 @@ func iterValidityString(state IterValidityState, key []byte) string {
 	case IterValid:
 		return fmt.Sprintf("%q", key)
 	default:
+		//nolint:goconst // The other uses of this string are unrelated.
 		return "unknown"
 	}
 }

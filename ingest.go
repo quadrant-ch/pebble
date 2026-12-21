@@ -610,6 +610,10 @@ func constructBlobFileMetadataForIngestedTable(
 	return blobMetas, nil
 }
 
+// ingestReason is the reason that events report for files created by an
+// ingestion.
+const ingestReason = "ingesting"
+
 type ingestLoadResult struct {
 	local    []ingestLocalMeta
 	shared   []ingestSharedMeta
@@ -885,7 +889,7 @@ func ingestLinkLocal(
 			if opts.EventListener.BlobFileCreated != nil {
 				opts.EventListener.BlobFileCreated(BlobFileCreateInfo{
 					JobID:   int(jobID),
-					Reason:  "ingesting",
+					Reason:  ingestReason,
 					Path:    objProvider.Path(objMeta),
 					FileNum: objMeta.DiskFileNum,
 				})
@@ -905,7 +909,7 @@ func ingestLinkLocal(
 		if opts.EventListener.TableCreated != nil {
 			opts.EventListener.TableCreated(TableCreateInfo{
 				JobID:   int(jobID),
-				Reason:  "ingesting",
+				Reason:  ingestReason,
 				Path:    objProvider.Path(objMeta),
 				FileNum: base.PhysicalTableDiskFileNum(localMetas[i].TableNum),
 			})
@@ -1007,7 +1011,7 @@ func (d *DB) ingestAttachRemote(jobID JobID, lr ingestLoadResult) error {
 		for i := range remoteObjMetas {
 			d.opts.EventListener.TableCreated(TableCreateInfo{
 				JobID:   int(jobID),
-				Reason:  "ingesting",
+				Reason:  ingestReason,
 				Path:    d.objProvider.Path(remoteObjMetas[i]),
 				FileNum: remoteObjMetas[i].DiskFileNum,
 			})

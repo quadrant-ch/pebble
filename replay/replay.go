@@ -41,6 +41,12 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// Units of the reported benchmark values.
+const (
+	unitBytes    = "bytes"
+	unitSecPerOp = "sec/op"
+)
+
 // A Pacer paces replay of a workload, determining when to apply the next
 // incoming write.
 type Pacer interface {
@@ -186,29 +192,29 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 		// space amplification continuously is prohibitvely expensive (it
 		// requires totally compacting a copy of the LSM).
 		{label: "DatabaseSize/mean", values: []benchfmt.Value{
-			{Value: m.TotalSize.Mean(), Unit: "bytes"},
+			{Value: m.TotalSize.Mean(), Unit: unitBytes},
 		}},
 		{label: "DatabaseSize/max", values: []benchfmt.Value{
-			{Value: float64(m.TotalSize.Max()), Unit: "bytes"},
+			{Value: float64(m.TotalSize.Max()), Unit: unitBytes},
 		}},
 		// Time applying the workload and time waiting for compactions to
 		// quiesce after the workload has completed.
 		{label: "DurationWorkload", values: []benchfmt.Value{
-			{Value: m.WorkloadDuration.Seconds(), Unit: "sec/op"},
+			{Value: m.WorkloadDuration.Seconds(), Unit: unitSecPerOp},
 		}},
 		{label: "DurationQuiescing", values: []benchfmt.Value{
-			{Value: m.QuiesceDuration.Seconds(), Unit: "sec/op"},
+			{Value: m.QuiesceDuration.Seconds(), Unit: unitSecPerOp},
 		}},
 		{label: "DurationPaceDelay", values: []benchfmt.Value{
-			{Value: m.PaceDuration.Seconds(), Unit: "sec/op"},
+			{Value: m.PaceDuration.Seconds(), Unit: unitSecPerOp},
 		}},
 		// Estimated compaction debt, sampled after every workload step and
 		// compaction.
 		{label: "EstimatedDebt/mean", values: []benchfmt.Value{
-			{Value: m.EstimatedDebt.Mean(), Unit: "bytes"},
+			{Value: m.EstimatedDebt.Mean(), Unit: unitBytes},
 		}},
 		{label: "EstimatedDebt/max", values: []benchfmt.Value{
-			{Value: float64(m.EstimatedDebt.Max()), Unit: "bytes"},
+			{Value: float64(m.EstimatedDebt.Max()), Unit: unitBytes},
 		}},
 		{label: "ExciseDuringIngestion", values: []benchfmt.Value{
 			{Value: float64(m.Ingest.ExciseIngestCount), Unit: "excise"},
@@ -217,10 +223,10 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 			{Value: m.Final.Flush.WriteThroughput.Utilization(), Unit: "util"},
 		}},
 		{label: "IngestedIntoL0", values: []benchfmt.Value{
-			{Value: float64(m.Ingest.BytesIntoL0), Unit: "bytes"},
+			{Value: float64(m.Ingest.BytesIntoL0), Unit: unitBytes},
 		}},
 		{label: "IngestWeightedByLevel", values: []benchfmt.Value{
-			{Value: float64(m.Ingest.BytesWeightedByLevel), Unit: "bytes"},
+			{Value: float64(m.Ingest.BytesWeightedByLevel), Unit: unitBytes},
 		}},
 		{label: "ReadAmp/mean", values: []benchfmt.Value{
 			{Value: m.ReadAmp.Mean(), Unit: "files"},

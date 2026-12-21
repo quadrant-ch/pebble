@@ -527,14 +527,14 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 	// section.
 	err = parseOptions(string(b), parseOptionsFuncs{
 		visitNewSection: func(startOff, endOff int, section string) error {
-			if section == "WAL Failover" {
+			if section == walFailoverSection {
 				buf.WriteString("# ")
 			}
 			buf.Write(b[startOff:endOff])
 			return nil
 		},
 		visitKeyValue: func(startOff, endOff int, section, key, value string) error {
-			if section == "WAL Failover" {
+			if section == walFailoverSection {
 				buf.WriteString("# ")
 			}
 			buf.Write(b[startOff:endOff])
