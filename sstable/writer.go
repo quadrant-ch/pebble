@@ -312,6 +312,8 @@ type KVMeta = base.KVMeta
 
 // RawWriter defines an interface for sstable writers. Implementations may vary
 // depending on the TableFormat being written.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type RawWriter interface {
 	// Error returns the current accumulated error if any.
 	Error() error

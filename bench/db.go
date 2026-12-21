@@ -28,6 +28,8 @@ type DB interface {
 }
 
 // Iterator is the iterator interface used by the benchmarks.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Iterator interface {
 	SeekLT(key []byte) bool
 	SeekGE(key []byte) bool

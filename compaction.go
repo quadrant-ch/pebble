@@ -217,6 +217,7 @@ func AllCompactionKindStrings() map[string]bool {
 	return kinds
 }
 
+//nolint:interfacebloat // Each compaction kind implements every step.
 type compaction interface {
 	AddInProgressLocked(d *DB)
 	BeganAt() time.Time

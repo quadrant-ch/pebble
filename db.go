@@ -105,6 +105,8 @@ type Reader interface {
 // Writer is a writable key/value store.
 //
 // Goroutine safety is dependent on the specific implementation.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Writer interface {
 	// Apply the operations contained in the batch to the DB.
 	//

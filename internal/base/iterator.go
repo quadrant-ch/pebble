@@ -100,6 +100,8 @@ import (
 // methods return without advancing if the iterator has accumulated an error.
 //
 // nilv == shorthand for LazyValue{}, which represents a nil value.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type InternalIterator interface {
 	// SeekGE moves the iterator to the first key/value pair whose key is greater
 	// than or equal to the given key. Returns the key and value if the iterator

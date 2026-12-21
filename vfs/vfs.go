@@ -24,6 +24,8 @@ import (
 //
 // Write-oriented operations (Write, Sync) must be called sequentially: At most
 // 1 call to Write or Sync may be executed at any given time.
+//
+//nolint:interfacebloat // The interface mirrors the operating system's file API.
 type File interface {
 	io.Closer
 	io.Reader
@@ -92,6 +94,8 @@ type OpenOption interface {
 //
 // The names are filepath names: they may be / separated or \ separated,
 // depending on the underlying operating system.
+//
+//nolint:interfacebloat // The interface mirrors the operating system's file API.
 type FS interface {
 	// Create creates the named file for reading and writing. If a file
 	// already exists at the provided name, it's removed first ensuring the

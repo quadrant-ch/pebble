@@ -300,6 +300,8 @@ type CreateOptions struct {
 // via AddObjects.
 //
 // Objects are currently backed by a vfs.File or a remote.Storage object.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Provider interface {
 	// OpenForReading opens an existing object.
 	OpenForReading(
