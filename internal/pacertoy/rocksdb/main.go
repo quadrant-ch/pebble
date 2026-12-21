@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Command rocksdb simulates the pacing of user writes, flushes and compactions
+// in RocksDB.
 package main
 
 import (

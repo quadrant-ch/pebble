@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package iterv2 defines an internal iterator interface that exposes spans
+// along with point keys, and implementations of that interface.
 package iterv2
 
 import (
@@ -149,15 +151,18 @@ import (
 //     Seek key a@2 is > a@4.
 //   - SeekPrefixGE(a) -> a@4; Next() -> a@2; SeekPrefixGE(a@1, TrySeekUsingNext) -> c#BOUNDARY
 //     Seek key a@1 is > a@2.
-//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; SeekPrefixGE(a@1, TrySeekUsingNext) -> c#BOUNDARY
+//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY;
+//     SeekPrefixGE(a@1, TrySeekUsingNext) -> c#BOUNDARY
 //     Seek key a@1 is > a@2.
-//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; SeekPrefixGE(b, TrySeekUsingNext) -> b@1
+//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY;
+//     SeekPrefixGE(b, TrySeekUsingNext) -> b@1
 //     Seek key b is > a@2. Notice that the SeekPrefixGE(b, TrySeekUsingNext)
 //     operation returns a key that is before the previously returned boundary
 //     key and we seem to be going backward. This is because of the special
 //     semantics of prefix iteration where the b keys before the boundary were
 //     not exposed.
-//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; Next() -> nil; SeekPrefixGE(c, TrySeekUsingNext) -> c@1
+//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; Next() -> nil;
+//     SeekPrefixGE(c, TrySeekUsingNext) -> c@1
 //     Seek key c is > c#BOUNDARY. This is similar to above, in that the
 //     position seems to be moving backward (from exhausted to not exhausted).
 //
@@ -166,7 +171,8 @@ import (
 //     The seek key must be >= previous seek key a@2.
 //   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; SeekPrefixGE(a@3, TrySeekUsingNext)
 //     The seek key must be > a@2 (key returned before the last Next).
-//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; Next() -> nil; SeekPrefixGE(b, TrySeekUsingNext)
+//   - SeekPrefixGE(a) -> a@4; Next() -> a@2; Next() -> c#BOUNDARY; Next() -> nil;
+//     SeekPrefixGE(b, TrySeekUsingNext)
 //     The seek key must be > c#BOUNDARY.
 //
 // ## NextPrefix

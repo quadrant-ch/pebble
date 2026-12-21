@@ -507,7 +507,7 @@ func (t *TestIter) SetBounds(lower, upper []byte) {
 // SetContext implements InternalIterator.
 func (t *TestIter) SetContext(_ context.Context) {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *TestIter) String() string { return "test-iter" }
 
 // TreeStepsNode implements treesteps.Node.

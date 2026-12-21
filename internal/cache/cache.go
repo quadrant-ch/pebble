@@ -184,6 +184,8 @@ func (c *Cache) destroy() {
 	c.shards = nil
 }
 
+// NewHandle returns a new handle to the cache with a unique ID. The handle
+// holds a reference to the cache until it is closed.
 func (c *Cache) NewHandle() *Handle {
 	c.Ref()
 	id := handleID(c.idAlloc.Add(1))
@@ -351,6 +353,8 @@ func (c *Handle) EvictFile(fileNum base.DiskFileNum) {
 	}
 }
 
+// Close releases the handle's reference to the cache. The handle must not be
+// used after it is closed.
 func (c *Handle) Close() {
 	c.cache.Unref()
 	*c = Handle{}

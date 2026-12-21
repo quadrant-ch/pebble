@@ -78,7 +78,7 @@ type ErrorProbe struct {
 	err  error
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p *ErrorProbe) String() string {
 	return p.name
 }
@@ -109,7 +109,7 @@ type ifProbe struct {
 	Else      Probe
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p ifProbe) String() string { return fmt.Sprintf("(If %s %s %s)", p.Predicate, p.Then, p.Else) }
 
 // Probe implements Probe.
@@ -152,7 +152,7 @@ func (lp loggingProbe) Probe(pctx *ProbeContext) {
 // InternalKey holds a specific user key.
 type UserKey []byte
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p UserKey) String() string { return fmt.Sprintf("(UserKey %q)", string(p)) }
 
 // Evaluate implements Predicate.

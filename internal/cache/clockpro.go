@@ -12,10 +12,11 @@
 //
 // Slides describing the algorithm: http://fr.slideshare.net/huliang64/clockpro
 //
-// The original paper: http://static.usenix.org/event/usenix05/tech/general/full_papers/jiang/jiang_html/html.html
-//
 // It is MIT licensed, like the original.
 package cache
+
+// The original CLOCK-Pro paper:
+// http://static.usenix.org/event/usenix05/tech/general/full_papers/jiang/jiang_html/html.html
 
 import (
 	"fmt"

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+// Package arenaskl implements an arena-backed, lock-free skiplist.
 package arenaskl
 
 import (
@@ -41,6 +42,7 @@ var (
 	ErrArenaFull = errors.New("allocation failed because arena is full")
 )
 
+// MaxArenaSize is the maximum size of an arena.
 const MaxArenaSize = min(math.MaxUint32, math.MaxInt)
 
 // NewArena allocates a new arena using the specified buffer as the backing

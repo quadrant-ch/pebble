@@ -158,7 +158,7 @@ func (e *entry) acquireValue() *Value {
 }
 
 // The entries are normally allocated using the manual package. We use a
-// sync.Pool with each item in the pool holding multiple entries that can be
+// [sync.Pool] with each item in the pool holding multiple entries that can be
 // reused.
 //
 // We cannot use manual memory when the Value is allocated using the Go

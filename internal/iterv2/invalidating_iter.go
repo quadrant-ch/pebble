@@ -175,7 +175,7 @@ func (i *InvalidatingIter) TreeStepsNode() treesteps.NodeInfo {
 	return i.inner.TreeStepsNode()
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *InvalidatingIter) String() string {
 	return i.inner.String()
 }

@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package compact implements the logic of a compaction: iterating over the
+// input keys and splitting and writing the outputs.
 package compact
 
 import (

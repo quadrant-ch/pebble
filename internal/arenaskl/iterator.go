@@ -86,6 +86,7 @@ func (it *Iterator) Close() error {
 	return nil
 }
 
+// String implements [fmt.Stringer].
 func (it *Iterator) String() string {
 	return "memtable"
 }

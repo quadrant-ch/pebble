@@ -136,6 +136,7 @@ func (k Key) Clone() Key {
 	return res
 }
 
+// String implements [fmt.Stringer].
 func (k Key) String() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "(#%d,%s", k.SeqNum(), k.Kind())

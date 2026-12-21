@@ -68,6 +68,8 @@ type Value[V any] struct {
 	v V
 }
 
+// MakeValue returns a Value that stores v in invariant builds and stores nothing
+// otherwise.
 func MakeValue[V any](v V) Value[V] {
 	return Value[V]{v: v}
 }

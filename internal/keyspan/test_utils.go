@@ -260,6 +260,7 @@ const (
 	numOpKinds
 )
 
+// String implements [fmt.Stringer].
 func (o OpKind) String() string { return opNames[o] }
 
 // Evaluate implements dsl.Predicate.

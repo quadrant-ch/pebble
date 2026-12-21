@@ -46,7 +46,7 @@ func (l Line) Fields(delims ...rune) Fields {
 // Fields wraps a []string with facilities for parsing out values.
 type Fields []string
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (fs Fields) String() string {
 	return strings.Join(fs, " ")
 }

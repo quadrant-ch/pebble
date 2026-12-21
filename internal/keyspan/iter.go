@@ -223,6 +223,7 @@ func (i *Iter) SetContext(ctx context.Context) {}
 // Close implements FragmentIterator.Close.
 func (i *Iter) Close() {}
 
+// String implements [fmt.Stringer].
 func (i *Iter) String() string {
 	return "keyspan.Iter"
 }

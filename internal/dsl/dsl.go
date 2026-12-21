@@ -146,7 +146,7 @@ type Token struct {
 	Lit  string
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *Token) String() string {
 	if t.Lit != "" {
 		return fmt.Sprintf("(%s, %q) at pos %v", t.Kind, t.Lit, t.pos)

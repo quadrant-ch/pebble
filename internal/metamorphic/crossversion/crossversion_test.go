@@ -468,7 +468,7 @@ func (v pebbleVersion) String() string {
 	return fmt.Sprintf("%s,%s,%s", v.Label, v.SHA, v.TestBinaryPath)
 }
 
-// pebbleVersions implements flag.Value for the -version flag.
+// pebbleVersions implements [flag.Value] for the -version flag.
 type pebbleVersions []pebbleVersion
 
 var _ flag.Value = (*pebbleVersions)(nil)
@@ -485,7 +485,7 @@ func (f *pebbleVersions) String() string {
 	return buf.String()
 }
 
-// Set is part of the flag.Value interface; it is called once for every
+// Set is part of the [flag.Value] interface; it is called once for every
 // occurrence of the version flag.
 func (f *pebbleVersions) Set(value string) error {
 	// Expected format is `<label>,<sha>,<path>`.

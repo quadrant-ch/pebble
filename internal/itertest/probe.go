@@ -54,7 +54,7 @@ var opNames = [numOpKinds]string{
 // OpKind implements Predicate.
 var _ Predicate = OpKind(0)
 
-// String imlements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (o OpKind) String() string { return opNames[o] }
 
 // Evaluate implements Predicate.

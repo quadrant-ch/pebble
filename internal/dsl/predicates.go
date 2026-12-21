@@ -44,7 +44,7 @@ type Index[E any] struct {
 	atomic.Int32
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p *Index[E]) String() string {
 	return fmt.Sprintf("(OnIndex %d)", p.Load())
 }

@@ -13,9 +13,11 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// NumLevels is the number of levels for which hits and misses are tracked,
+// including one for an unknown level.
 const NumLevels = 1 /* unknown level */ + 7
 
-// Levels is an iter.Seq[base.Level] that produces all the levels in the
+// Levels is an [iter.Seq] of base.Level that produces all the levels in the
 // HitsAndMisses array.
 func Levels(yield func(l base.Level) bool) {
 	if !yield(base.Level{}) {
@@ -45,9 +47,13 @@ const (
 	// CategoryBackground is used for cache accesses made by compactions or
 	// downloads.
 	CategoryBackground Category = iota
+	// CategorySSTableData is used for sstable data blocks.
 	CategorySSTableData
+	// CategorySSTableValue is used for sstable value blocks.
 	CategorySSTableValue
+	// CategoryBlobValue is used for blob file value blocks.
 	CategoryBlobValue
+	// CategoryFilter is used for filter blocks.
 	CategoryFilter
 	// CategoryIndex includes index blocks and other metadata blocks (for both
 	// sstables and blob files).
@@ -57,8 +63,10 @@ const (
 	Categories
 )
 
+// NumCategories is the number of categories.
 const NumCategories = int(Categories)
 
+// String implements [fmt.Stringer].
 func (c Category) String() string {
 	switch c {
 	case CategoryBackground:
@@ -101,15 +109,18 @@ type HitsAndMisses [NumLevels][NumCategories]struct {
 	Misses int64
 }
 
+// Get returns the hits and misses for the given level and category.
 func (hm *HitsAndMisses) Get(level base.Level, category Category) (hits, misses int64) {
 	v := hm[levelIndex(level)][category]
 	return v.Hits, v.Misses
 }
 
+// Hits returns the hits for the given level and category.
 func (hm *HitsAndMisses) Hits(level base.Level, category Category) int64 {
 	return hm[levelIndex(level)][category].Hits
 }
 
+// Misses returns the misses for the given level and category.
 func (hm *HitsAndMisses) Misses(level base.Level, category Category) int64 {
 	return hm[levelIndex(level)][category].Misses
 }

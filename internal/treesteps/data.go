@@ -59,6 +59,7 @@ func (s Steps) String() string {
 	return buf.String()
 }
 
+// String implements [fmt.Stringer].
 func (t *TreeNode) String() string {
 	tp := treeprinter.New()
 	t.print(tp)

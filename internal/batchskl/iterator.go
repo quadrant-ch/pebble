@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+// Package batchskl implements a skiplist that indexes the entries of a batch.
 package batchskl
 
 import "github.com/quadrant-ch/pebble/v2/internal/base"
@@ -191,6 +192,7 @@ func (it *Iterator) KeyInfo() (offset, keyStart, keyEnd uint32) {
 	return n.offset, n.keyStart, n.keyEnd
 }
 
+// String implements [fmt.Stringer].
 func (it *Iterator) String() string {
 	return "batch"
 }

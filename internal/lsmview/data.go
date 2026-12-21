@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package lsmview generates links to a visualization of an LSM.
 package lsmview
 
 // Data encodes the data necessary to generate an LSM diagram.

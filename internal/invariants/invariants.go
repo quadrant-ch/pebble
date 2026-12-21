@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package invariants provides checks that are enabled only in invariants and
+// race builds.
 package invariants
 
 import (
@@ -27,7 +29,7 @@ const RaceEnabled = buildtags.Race
 // finalizer-related race detector bugs.
 const UseFinalizers = !buildtags.Race && (buildtags.Invariants || buildtags.Tracing)
 
-// SetFinalizer is a wrapper around runtime.SetFinalizer that is a no-op under
+// SetFinalizer is a wrapper around [runtime.SetFinalizer] that is a no-op under
 // race builds or if neither the invariants nor tracing build tags are
 // specified.
 //

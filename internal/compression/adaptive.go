@@ -53,6 +53,8 @@ type AdaptiveCompressorParams struct {
 	SamplingSeed   uint64
 }
 
+// NewAdaptiveCompressor returns an AdaptiveCompressor with the given
+// parameters. It must be closed after use.
 func NewAdaptiveCompressor(p AdaptiveCompressorParams) *AdaptiveCompressor {
 	ac := adaptiveCompressorPool.Get().(*AdaptiveCompressor)
 	ac.fast = GetCompressor(p.Fast)
@@ -70,6 +72,7 @@ var adaptiveCompressorPool = sync.Pool{
 	New: func() any { return &AdaptiveCompressor{} },
 }
 
+// Compress implements the Compressor interface.
 func (ac *AdaptiveCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 	estimate := ac.estimator.Estimate()
 	// TODO(radu): consider decreasing the sampling frequency if the estimate is
@@ -94,6 +97,7 @@ func (ac *AdaptiveCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 	return dst, slowSetting
 }
 
+// Close implements the Compressor interface.
 func (ac *AdaptiveCompressor) Close() {
 	ac.fast.Close()
 	ac.slow.Close()

@@ -65,6 +65,7 @@ func (e TombstoneElision) ElidesEverything() bool {
 	return e.mode == elideNotInUse && len(e.inUseRanges) == 0
 }
 
+// String implements [fmt.Stringer].
 func (e TombstoneElision) String() string {
 	switch {
 	case e.ElidesNothing():

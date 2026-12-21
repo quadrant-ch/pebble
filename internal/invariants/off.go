@@ -43,6 +43,8 @@ func (d *CloseChecker) AssertNotClosed() {}
 // allow getting a valid pointer address of the field).
 type Value[V any] struct{}
 
+// MakeValue returns a Value that stores v in invariant builds and stores
+// nothing otherwise.
 func MakeValue[V any](v V) Value[V] {
 	return Value[V]{}
 }

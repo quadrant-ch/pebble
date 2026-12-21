@@ -50,7 +50,7 @@ var runOnceFlags, runFlags = metaflags.InitAllFlags()
 // operations and options to differ.
 //
 // Each instance of the test is run in a different process, by executing the
-// same binary (i.e. os.Args[0]) and passing `--run_dir`; the "inner" binary can
+// same binary (i.e. [os.Args][0]) and passing `--run_dir`; the "inner" binary can
 // be customized via the --inner-binary flag (used for code coverage
 // instrumentation).
 func TestMeta(t *testing.T) {

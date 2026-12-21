@@ -12,6 +12,7 @@
 // implied. See the License for the specific language governing
 // permissions and limitations under the License.
 
+// Package bytealloc provides a chunked byte slice allocator.
 package bytealloc
 
 import "github.com/quadrant-ch/pebble/v2/internal/rawalloc"

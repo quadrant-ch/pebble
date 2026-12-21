@@ -22,7 +22,7 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
-// parseUintBytes is like strconv.ParseUint, but using a []byte. Use of this
+// parseUintBytes is like [strconv.ParseUint], but using a []byte. Use of this
 // function avoids an allocation when parsing an integer out of a []byte.
 //
 // This function is copied from go4.org/strconv.

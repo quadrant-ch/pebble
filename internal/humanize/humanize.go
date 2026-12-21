@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package humanize formats counts and byte sizes for human consumption.
 package humanize
 
 import (
@@ -64,5 +65,5 @@ var _ redact.SafeValue = FormattedString("")
 // SafeValue implements redact.SafeValue.
 func (fs FormattedString) SafeValue() {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (fs FormattedString) String() string { return string(fs) }

@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package treeprinter prints trees using box-drawing characters or bullets.
 package treeprinter
 
 import (
@@ -364,6 +365,7 @@ func (n Node) FormattedRows() []string {
 	return res
 }
 
+// String returns the printed tree. It can only be called on the root node.
 func (n Node) String() string {
 	if n.level != 0 {
 		panic(errors.AssertionFailedf("Only the root can be stringified"))

@@ -361,7 +361,7 @@ func (i *SingleSpanIter) Close() error {
 // SetContext implements InternalIterator.
 func (i *SingleSpanIter) SetContext(_ context.Context) {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *SingleSpanIter) String() string {
 	t := i.keys[0].Trailer
 	return fmt.Sprintf("single-span-iter([%q, %q) %s#%d)",

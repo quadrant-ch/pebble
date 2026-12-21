@@ -33,6 +33,7 @@ func NewFlag(spec string) *Flag {
 	return f
 }
 
+// String implements [fmt.Stringer].
 func (f *Flag) String() string {
 	return f.spec
 }
@@ -103,16 +104,17 @@ func NewBytesFlag(spec string) *BytesFlag {
 	return f
 }
 
+// String implements [fmt.Stringer].
 func (f *BytesFlag) String() string {
 	return f.spec
 }
 
-// Type implements the flag.Value interface.
+// Type implements the [flag.Value] interface.
 func (f *BytesFlag) Type() string {
 	return "randbytes"
 }
 
-// Set implements the flag.Value interface.
+// Set implements the [flag.Value] interface.
 func (f *BytesFlag) Set(spec string) error {
 	parts := strings.Split(spec, "/")
 	if len(parts) == 0 || len(parts) > 2 {

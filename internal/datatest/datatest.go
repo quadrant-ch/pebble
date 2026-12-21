@@ -145,7 +145,9 @@ func (cql *CompactionTracker) WaitForInflightCompactionsToEqual(target int) {
 	cql.L.Unlock()
 }
 
-// Below functions are more or less replica from data_test.go pebble package.
+// RunBuildSSTCmd builds an sstable at path from the keys described by input,
+// using writer options parsed from writerArgs. It more or less replicates the
+// command in the pebble package's data_test.go.
 func RunBuildSSTCmd(
 	input string,
 	writerArgs []datadriven.CmdArg,
@@ -190,10 +192,14 @@ type dataDrivenCmdOptions struct {
 	defaultWriterOpts sstable.WriterOptions
 }
 
+// WithDefaultWriterOpts returns an option that sets the default sstable writer
+// options.
 func WithDefaultWriterOpts(defaultWriterOpts sstable.WriterOptions) func(*dataDrivenCmdOptions) {
 	return func(o *dataDrivenCmdOptions) { o.defaultWriterOpts = defaultWriterOpts }
 }
 
+// RunIngestAndExciseCmd ingests the sstables named in the command arguments and
+// excises the key span given by the excise argument.
 func RunIngestAndExciseCmd(td *datadriven.TestData, d *pebble.DB) error {
 	paths := make([]string, 0)
 	var exciseSpan pebble.KeyRange

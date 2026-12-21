@@ -4,6 +4,7 @@
 
 //go:build !cgo
 
+// Package buildtags exposes build tags as constants.
 package buildtags
 
 // Cgo is true if we were built with the "cgo" build tag.

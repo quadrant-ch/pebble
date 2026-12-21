@@ -192,7 +192,7 @@ const (
 	posKeyspanEnd
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p interleavePos) String() string {
 	switch p {
 	case posUninitialized:

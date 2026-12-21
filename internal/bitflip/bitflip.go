@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package bitflip checks for single bit flips in checksummed data.
 package bitflip
 
 // CheckSliceForBitFlip flips bits in data to see if it matches the expected checksum.

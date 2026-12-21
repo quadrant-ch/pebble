@@ -6,19 +6,22 @@ package testutils
 
 import "testing"
 
-// Logger is a logger that writes to a testing.TB.
+// Logger is a logger that writes to a [testing.TB].
 type Logger struct {
 	T testing.TB
 }
 
+// Infof logs the message to the test.
 func (l Logger) Infof(format string, args ...any) {
 	l.T.Logf(format, args...)
 }
 
+// Errorf logs the message to the test. It does not fail the test.
 func (l Logger) Errorf(format string, args ...any) {
 	l.T.Logf(format, args...)
 }
 
+// Fatalf logs the message and fails the test.
 func (l Logger) Fatalf(format string, args ...any) {
 	l.T.Helper()
 	l.T.Fatalf(format, args...)

@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package invalidating provides an iterator that trashes returned key-value
+// pairs, to detect unsafe reuse of key and value slices.
 package invalidating
 
 import (

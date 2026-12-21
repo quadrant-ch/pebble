@@ -407,7 +407,7 @@ func (f *frontier) Init(frontiers *Frontiers, initialKey []byte, reached frontie
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (f *frontier) String() string {
 	return string(f.key)
 }
@@ -461,7 +461,7 @@ func (f *Frontiers) Init(cmp base.Compare) {
 	f.cmp = cmp
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (f *Frontiers) String() string {
 	var buf bytes.Buffer
 	for i := range len(f.items) {

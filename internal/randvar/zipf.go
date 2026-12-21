@@ -29,17 +29,18 @@ import (
 
 const (
 	// See https://github.com/brianfrankcooper/YCSB/blob/f886c1e7988f8f4965cb88a1fe2f6bad2c61b56d/core/src/main/java/com/yahoo/ycsb/generator/ScrambledZipfianGenerator.java#L33-L35
+
 	defaultMax   = 10000000000
 	defaultTheta = 0.99
 	defaultZetaN = 26.46902820178302
 )
 
 // Zipf is a random number generator that generates random numbers from a Zipf
-// distribution. Unlike rand.Zipf, this generator supports incrementing the max
+// distribution. Unlike [rand.Zipf], this generator supports incrementing the max
 // parameter without performing an expensive recomputation of the underlying
 // hidden parameters, which is a pattern used in [1] for efficiently generating
 // large volumes of Zipf-distributed records for synthetic data. Second,
-// rand.Zipf only supports theta > 1, while this generator supports any
+// [rand.Zipf] only supports theta > 1, while this generator supports any
 // theta > 0 except for theta == 1.
 type Zipf struct {
 	// Supplied constants.

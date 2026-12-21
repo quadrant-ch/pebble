@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package compression provides compressors and decompressors for the supported
+// compression algorithms.
 package compression
 
 import (
@@ -20,17 +22,23 @@ import (
 type Algorithm uint8
 
 const (
+	// NoAlgorithm indicates that no compression is used.
 	NoAlgorithm Algorithm = iota
+	// Snappy is the Snappy algorithm.
 	Snappy
+	// MinLZ is the MinLZ algorithm.
 	MinLZ
+	// Zstd is the Zstandard algorithm.
 	Zstd
 
+	// NumAlgorithms is the number of known algorithms.
 	NumAlgorithms
 
+	// Unknown indicates that the algorithm is not known.
 	Unknown Algorithm = 100
 )
 
-// String implements fmt.Stringer, returning a human-readable name for the
+// String implements [fmt.Stringer], returning a human-readable name for the
 // compression algorithm.
 func (a Algorithm) String() string {
 	switch a {
@@ -58,6 +66,7 @@ type Setting struct {
 	Level uint8
 }
 
+// String implements [fmt.Stringer].
 func (s Setting) String() string {
 	if s.Level == 0 {
 		return s.Algorithm.String()
@@ -109,6 +118,8 @@ type Compressor interface {
 	Close()
 }
 
+// GetCompressor returns a compressor for the given setting. It must be closed
+// after use.
 func GetCompressor(s Setting) Compressor {
 	switch s.Algorithm {
 	case NoAlgorithm:
@@ -142,6 +153,8 @@ type Decompressor interface {
 	Close()
 }
 
+// GetDecompressor returns a decompressor for the given algorithm. It must be
+// closed after use.
 func GetDecompressor(a Algorithm) Decompressor {
 	switch a {
 	case NoAlgorithm:

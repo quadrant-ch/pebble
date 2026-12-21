@@ -191,7 +191,6 @@
 // the tombstone spans. Since a key can only have its sequence number zeroed if
 // nothing exists beneath it, any tombstones that are more recent than zeroed
 // keys have already been removed from the LSM.
-
 package tombspan
 
 import (
@@ -244,7 +243,7 @@ func (wt WideTombstone) HighestSeqNum() base.SeqNum {
 	return max(wt.PointSeqNums.High, wt.RangeSeqNums.High)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (wt WideTombstone) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "L%d.%s %s seqnums{", wt.Level, wt.Table.TableNum, wt.Bounds)
@@ -409,7 +408,7 @@ type DeleteOnlyCompaction struct {
 	Excise bool
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (d DeleteOnlyCompaction) String() string {
 	if d.Excise {
 		return fmt.Sprintf("excise L%d.%s (partially overlapping with %s)",

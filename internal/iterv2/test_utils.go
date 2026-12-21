@@ -22,7 +22,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
-// TB is a subset of testing.TB used by CheckIter, allowing it to be used
+// TB is a subset of [testing.TB] used by CheckIter, allowing it to be used
 // without a direct dependency on the testing package.
 type TB interface {
 	Helper()
@@ -35,17 +35,31 @@ type TB interface {
 type TestOp int
 
 const (
+	// TestOpFirst calls First.
 	TestOpFirst TestOp = iota
+	// TestOpLast calls Last.
 	TestOpLast
+	// TestOpSeekGE calls SeekGE.
 	TestOpSeekGE
+	// TestOpSeekPrefixGE calls SeekPrefixGE.
 	TestOpSeekPrefixGE
+	// TestOpSeekLT calls SeekLT.
 	TestOpSeekLT
+	// TestOpNext calls Next.
 	TestOpNext
+	// TestOpPrev calls Prev.
 	TestOpPrev
+	// TestOpNextPrefix calls NextPrefix.
 	TestOpNextPrefix
+	// TestOpSetBounds calls SetBounds.
 	TestOpSetBounds
+	// TestOpSeekGEWithTrySeekUsingNext calls SeekGE with the TrySeekUsingNext
+	// flag.
 	TestOpSeekGEWithTrySeekUsingNext
+	// TestOpSeekPrefixGEWithTrySeekUsingNext calls SeekPrefixGE with the
+	// TrySeekUsingNext flag.
 	TestOpSeekPrefixGEWithTrySeekUsingNext
+	// NumTestOps is the number of test operations.
 	NumTestOps
 )
 
@@ -397,6 +411,8 @@ func RandSpans(rng *rand.Rand, cfg KeyGenConfig, maxNum int) []keyspan.Span {
 	return spans
 }
 
+// RandBounds returns random bounds that fall within [startKey, endKey]. Either
+// bound can be nil.
 func RandBounds(rng *rand.Rand, cfg KeyGenConfig, startKey, endKey []byte) (lower, upper []byte) {
 	if rng.IntN(2) == 0 {
 		lower = cfg.RandKey(rng)
@@ -416,6 +432,8 @@ func RandBounds(rng *rand.Rand, cfg KeyGenConfig, startKey, endKey []byte) (lowe
 	return lower, upper
 }
 
+// RunIterOps runs the iterator operations in the input, one per line, and
+// returns a textual description of the results.
 func RunIterOps(t TB, iter Iter, input string) string {
 	t.Helper()
 	var lastKV *base.InternalKV

@@ -323,7 +323,7 @@ func (t *TriggerIter) Close() error { return nil }
 // SetContext implements Iter.
 func (t *TriggerIter) SetContext(_ context.Context) {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *TriggerIter) String() string { return "trigger-iter" }
 
 // TreeStepsNode implements treesteps.Node.

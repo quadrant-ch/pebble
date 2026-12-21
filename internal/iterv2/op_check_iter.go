@@ -31,6 +31,7 @@ type IllegalOpError struct {
 	msg string
 }
 
+// Error implements the error interface.
 func (e *IllegalOpError) Error() string { return e.msg }
 
 func illegalOpf(format string, args ...any) *IllegalOpError {
@@ -309,7 +310,7 @@ func (c *OpCheckIter) SetContext(ctx context.Context) {
 	c.inner.SetContext(ctx)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c *OpCheckIter) String() string {
 	return fmt.Sprintf("op-check(%s)", c.inner.String())
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
+// Enabled is true if treesteps recordings are supported in this build.
 const Enabled = true
 
 // StartRecording starts a new recording that captures step-by-step propagation

@@ -72,6 +72,8 @@ type Tracker struct {
 // A zero Handle is not valid.
 type Handle uint64
 
+// IsValid returns true if the handle was returned by a tracker. The zero handle
+// is invalid.
 func (h Handle) IsValid() bool {
 	return h != 0
 }

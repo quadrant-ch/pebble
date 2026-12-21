@@ -25,7 +25,8 @@ import (
 // is parsed into two Nodes (a and b). Node a has two children (a1, a2), and a2
 // has one child (a11); node b has one child (b1).
 //
-// The indentation level is arbitrary but it must be consistent. across nodes. For example, the following is not valid:
+// The indentation level is arbitrary but it must be consistent across nodes.
+// For example, the following is not valid:
 //
 //	a
 //	 a1

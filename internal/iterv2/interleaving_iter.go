@@ -865,7 +865,7 @@ func (i *InterleavingIter) SetContext(ctx context.Context) {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *InterleavingIter) String() string {
 	if i.spanIter != nil {
 		return fmt.Sprintf("interleaving(%s, %s)", i.pointIter.String(), i.spanIter)

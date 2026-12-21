@@ -695,7 +695,7 @@ func (m *MergingIter) Close() {
 	m.heap.items = m.heap.items[:0]
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m *MergingIter) String() string {
 	return "merging-keyspan"
 }
