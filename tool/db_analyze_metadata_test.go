@@ -26,6 +26,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[0].numTotalFiles = 100
 			stats.levels[0].numSampledFiles = 50
 			stats.levels[0].numFilesWithTwoLevelIndex = 10
+			//nolint:dupl // Each level is a fixture with its own literal values; a shared helper would hide them.
 			for i := range 50 {
 				stats.levels[0].commonPrefix.Add(float64(10 + i%5))
 				stats.levels[0].sstableFileSize.Add(float64(1024 * 1024 * (1 + i%3)))          // 1-3 MB.
@@ -50,6 +51,7 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[3].numTotalFiles = 30
 			stats.levels[3].numSampledFiles = 15
 			stats.levels[3].numFilesWithTwoLevelIndex = 0 // No two-level index files.
+			//nolint:dupl // Each level is a fixture with its own literal values; a shared helper would hide them.
 			for i := range 15 {
 				stats.levels[3].commonPrefix.Add(float64(5 + i%3))
 				stats.levels[3].sstableFileSize.Add(float64(512 * 1024 * (1 + i%2))) // 512KB - 1MB.
