@@ -447,7 +447,7 @@ func TestManagerFailover(t *testing.T) {
 						stats.Failover.PrimaryWriteDuration.String(), stats.Failover.SecondaryWriteDuration.String())
 					var latencyProto io_prometheus_client.Metric
 					stats.Failover.FailoverWriteAndSyncLatency.Write(&latencyProto)
-					latencySampleCount := *latencyProto.Histogram.SampleCount
+					latencySampleCount := latencyProto.GetHistogram().GetSampleCount()
 					if latencySampleCount > 0 {
 						fmt.Fprintf(&b, "  latency sample count: %d\n", latencySampleCount)
 					}

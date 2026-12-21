@@ -483,18 +483,18 @@ func TestMetricsWithSync(t *testing.T) {
 	writeTo := &prometheusgo.Metric{}
 	require.NoError(t, syncLatencyMicros.Write(writeTo))
 	for i := 0; i < 100; i += 10 {
-		t.Logf("%d%%: %v", i, valueAtQuantileWindowed(writeTo.Histogram, float64(i)))
+		t.Logf("%d%%: %v", i, valueAtQuantileWindowed(writeTo.GetHistogram(), float64(i)))
 	}
 	// Allow for some inaccuracy in sleep and for two syncs, one of which was
 	// fast.
 	require.LessOrEqual(t, float64(syncLatency/(2*time.Microsecond)),
-		valueAtQuantileWindowed(writeTo.Histogram, 90))
+		valueAtQuantileWindowed(writeTo.GetHistogram(), 90))
 	require.LessOrEqual(t, syncLatency/2, m.WriteThroughput.WorkDuration)
 }
 
 func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float64 {
-	buckets := histogram.Bucket
-	n := float64(*histogram.SampleCount)
+	buckets := histogram.GetBucket()
+	n := float64(histogram.GetSampleCount())
 	if n == 0 {
 		return 0
 	}
@@ -507,19 +507,19 @@ func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float
 	// rank. By omitting the highest bucket we have from the search, the failed
 	// search will land on that last bucket and we don't have to do any special
 	// checks regarding landing on a non-existent bucket.
-	b := sort.Search(len(buckets)-1, func(i int) bool { return *buckets[i].CumulativeCount >= rank })
+	b := sort.Search(len(buckets)-1, func(i int) bool { return buckets[i].GetCumulativeCount() >= rank })
 
 	var (
 		bucketStart float64 // defaults to 0, which we assume is the lower bound of the smallest bucket.
-		bucketEnd   = *buckets[b].UpperBound
-		count       = *buckets[b].CumulativeCount
+		bucketEnd   = buckets[b].GetUpperBound()
+		count       = buckets[b].GetCumulativeCount()
 	)
 
 	// Calculate the linearly interpolated value within the bucket.
 	if b > 0 {
-		bucketStart = *buckets[b-1].UpperBound
-		count -= *buckets[b-1].CumulativeCount
-		rank -= *buckets[b-1].CumulativeCount
+		bucketStart = buckets[b-1].GetUpperBound()
+		count -= buckets[b-1].GetCumulativeCount()
+		rank -= buckets[b-1].GetCumulativeCount()
 	}
 	val := bucketStart + (bucketEnd-bucketStart)*(float64(rank)/float64(count))
 	if math.IsNaN(val) || math.IsInf(val, -1) {
@@ -542,8 +542,8 @@ func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float
 	// last bucket -- see [1].
 	//
 	// [1]: https://github.com/prometheus/prometheus/blob/d9162189/promql/quantile.go#L103.
-	if val > *buckets[len(buckets)-1].UpperBound {
-		return *buckets[len(buckets)-1].UpperBound
+	if val > buckets[len(buckets)-1].GetUpperBound() {
+		return buckets[len(buckets)-1].GetUpperBound()
 	}
 
 	return val
