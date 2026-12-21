@@ -67,6 +67,7 @@ func (m *keyMeta) mergeInto(dst *keyMeta) {
 	}
 }
 
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type bounds struct {
 	smallest    []byte
 	largest     []byte

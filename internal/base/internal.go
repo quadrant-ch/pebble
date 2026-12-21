@@ -318,6 +318,8 @@ func (t InternalKeyTrailer) IsExclusiveSentinel() bool {
 // followed by 8-bytes of metadata:
 //   - 1 byte for the type of internal key: delete or set,
 //   - 7 bytes for a uint56 sequence number, in little-endian format.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type InternalKey struct {
 	UserKey []byte
 	Trailer InternalKeyTrailer

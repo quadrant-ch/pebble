@@ -35,6 +35,8 @@ import (
 // Note that at the user level, range key span start and end keys never have
 // suffixes. Internally, range key spans get fragmented along sstable
 // boundaries; however, this is transparent to the user.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type Span struct {
 	// Start and End encode the user key range of all the contained items, with
 	// an inclusive start key and exclusive end key. Both Start and End must be
@@ -68,6 +70,8 @@ const (
 // Key represents a single key applied over a span of user keys. A Key is
 // contained by a Span which specifies the span of user keys over which the Key
 // is applied.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type Key struct {
 	// Trailer contains the key kind and sequence number.
 	Trailer base.InternalKeyTrailer

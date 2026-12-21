@@ -248,8 +248,8 @@ func (o *downloadOp) formattedString(kf KeyFormat) string {
 	return fmt.Sprintf("%s.Download(%s)", o.dbID, spanStr.String())
 }
 
-func (o *downloadOp) receiver() objID     { return o.dbID }
-func (o downloadOp) syncObjs() objIDSlice { return nil }
+func (o *downloadOp) receiver() objID      { return o.dbID }
+func (o *downloadOp) syncObjs() objIDSlice { return nil }
 
 func (o *downloadOp) rewriteKeys(fn func(UserKey) UserKey) {
 	for i := range o.spans {

@@ -190,6 +190,8 @@ import (
 // immediately adjacent to it in the data array. We can slightly optimize the
 // binary search by skipping over all of the keys in the bundle on prefix
 // mismatches.
+//
+//nolint:recvcheck // At implements Array on values; the pointer methods avoid copying the struct.
 type PrefixBytes struct {
 	bundleCalc
 	rows            int

@@ -76,6 +76,8 @@ func (u *TableUsageByPlacement) Accumulate(rhs TableUsageByPlacement) {
 }
 
 // TableDiskUsage contains space usage information for a set of sstables.
+//
+//nolint:recvcheck // The accessor works on copies; Accumulate changes the receiver.
 type TableDiskUsage struct {
 	// Physical contains the count and total size of physical tables in the set.
 	Physical metrics.CountAndSize

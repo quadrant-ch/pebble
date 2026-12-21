@@ -17,6 +17,8 @@ import (
 // inclusive while its End is exclusive.
 //
 // KeyRange is equivalent to UserKeyBounds with exclusive end.
+//
+//nolint:recvcheck // UserKeyBounds works on copies and is part of the public method set.
 type KeyRange struct {
 	Start, End []byte
 }
@@ -138,6 +140,8 @@ func (eb UserKeyBoundary) CompareUpperBounds(cmp Compare, other UserKeyBoundary)
 // with an end boundary that can be either inclusive or exclusive.
 //
 // Unset bounds are not valid (but can be used as the identity for Union).
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type UserKeyBounds struct {
 	Start []byte
 	End   UserKeyBoundary

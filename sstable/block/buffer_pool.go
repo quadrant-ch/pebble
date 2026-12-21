@@ -24,6 +24,8 @@ func Alloc(n int, p *BufferPool) Value {
 }
 
 // Value is a block buffer, either backed by the block cache or a BufferPool.
+//
+//nolint:recvcheck // The type is a small handle that is passed by value.
 type Value struct {
 	// buf.Valid() returns true if backed by a BufferPool.
 	buf Buf
@@ -242,6 +244,8 @@ func (p *BufferPool) Alloc(n int) Buf {
 }
 
 // A Buf holds a reference to a manually-managed, pooled byte buffer.
+//
+//nolint:recvcheck // Valid works on copies; Release clears the receiver.
 type Buf struct {
 	p *BufferPool
 	// i holds the index into p.pool where the buffer may be found. This scheme

@@ -17,6 +17,8 @@ import (
 // When allocation size classes are used, we use the allocation class that is
 // closest to the target block size. We also take into account the next
 // allocation class and use it if it reduces internal fragmentation.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type FlushGovernor struct {
 	// We always add another KV to a block if its initial size is below
 	// lowWatermark (even if the block is very large after adding the KV). This is

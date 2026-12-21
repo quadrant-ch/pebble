@@ -49,6 +49,8 @@ import (
 //
 // The UintEncoding bits of the ColumnEncoding for a RawBytes column describes
 // the encoding of the offset table.
+//
+//nolint:recvcheck // At implements Array on values; the pointer methods avoid copying the struct.
 type RawBytes struct {
 	slices  int
 	offsets UnsafeOffsets

@@ -19,6 +19,8 @@ import (
 // A cursor can be thought of as a boundary between two files in a version
 // (ordered by level, then by Smallest.UserKey, then by SeqNums.High). A file
 // is either "before" or "after" the cursor.
+//
+//nolint:recvcheck // Compare works on copies; the pointer methods avoid copying the struct.
 type ScanCursor struct {
 	// Level is the LSM level (0 to NumLevels). When Level=NumLevels, the cursor
 	// is at the end and the scan is complete.

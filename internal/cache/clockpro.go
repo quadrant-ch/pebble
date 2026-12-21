@@ -33,6 +33,8 @@ import (
 )
 
 // key is associated with a specific block.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type key struct {
 	// id is the namespace for fileNums.
 	id      handleID

@@ -139,6 +139,8 @@ var (
 )
 
 // WriterOptions holds the parameters used to control building an sstable.
+//
+//nolint:recvcheck // ensureDefaults returns a changed copy; SetInternal changes the receiver.
 type WriterOptions struct {
 	// BlockRestartInterval is the number of keys between restart points
 	// for delta encoding of keys.

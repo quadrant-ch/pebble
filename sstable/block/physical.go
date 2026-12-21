@@ -20,6 +20,8 @@ import (
 //
 // A PhysicalBlock is always backed by a TempBuffer and should be released after
 // it is written out.
+//
+//nolint:recvcheck // The accessors work on copies; Release and Take clear the receiver.
 type PhysicalBlock struct {
 	tb *TempBuffer
 }

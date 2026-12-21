@@ -75,6 +75,8 @@ func parseObjID(str string) (objID, error) {
 
 // objIDSlice is an unordered set of integers used when random selection of an
 // element is required.
+//
+//nolint:recvcheck // sort.Interface is implemented on the slice value; remove changes the receiver.
 type objIDSlice []objID
 
 func (s objIDSlice) Len() int           { return len(s) }

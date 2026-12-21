@@ -24,6 +24,8 @@ import (
 //
 // Compression statistics consist of the total compressed and uncompressed sizes for
 // each distinct compression.Setting used.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type CompressionStats struct {
 	// We inline common values to avoid allocating the map in most cases.
 
@@ -35,8 +37,7 @@ type CompressionStats struct {
 	others map[compression.Setting]CompressionStatsForSetting
 }
 
-// CompressionStatsForSetting holds the compressed and uncompressed bytes for a
-// compression setting.
+//nolint:recvcheck // The accessor works on copies; Add changes the receiver.
 type CompressionStatsForSetting struct {
 	CompressedBytes   uint64
 	UncompressedBytes uint64

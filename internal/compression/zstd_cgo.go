@@ -106,7 +106,7 @@ func (z *zstdDecompressor) DecompressInto(dst, src []byte) error {
 	return nil
 }
 
-func (zstdDecompressor) DecompressedLen(b []byte) (decompressedLen int, err error) {
+func (*zstdDecompressor) DecompressedLen(b []byte) (decompressedLen int, err error) {
 	// This will also be used by zlib, bzip2 and lz4 to retrieve the decodedLen
 	// if we implement these algorithms in the future.
 	decodedLenU64, varIntLen := binary.Uvarint(b)

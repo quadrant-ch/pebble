@@ -24,6 +24,8 @@ import "github.com/quadrant-ch/pebble/v2/internal/rawalloc"
 // the total amount of memory and len() is the amount already allocated. The
 // size of the buffer to allocate from is grown exponentially when it runs out
 // of room up to a maximum size (chunkAllocMaxSize).
+//
+//nolint:recvcheck // Alloc and Copy return a new value; only Reset changes the receiver.
 type A []byte
 
 const chunkAllocMinSize = 512

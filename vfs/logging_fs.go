@@ -109,24 +109,24 @@ func (fs *loggingFS) Lock(name string) (io.Closer, error) {
 	return fs.FS.Lock(name)
 }
 
-func (fs loggingFS) Remove(name string) error {
+func (fs *loggingFS) Remove(name string) error {
 	fs.logFn("remove: %s", name)
 	err := fs.FS.Remove(name)
 	return err
 }
 
-func (fs loggingFS) RemoveAll(name string) error {
+func (fs *loggingFS) RemoveAll(name string) error {
 	fs.logFn("remove-all: %s", name)
 	err := fs.FS.RemoveAll(name)
 	return err
 }
 
-func (fs loggingFS) GetDiskUsage(path string) (DiskUsage, error) {
+func (fs *loggingFS) GetDiskUsage(path string) (DiskUsage, error) {
 	fs.logFn("get-disk-usage: %s", path)
 	return fs.FS.GetDiskUsage(path)
 }
 
-func (fs loggingFS) Unwrap() FS {
+func (fs *loggingFS) Unwrap() FS {
 	return fs.FS
 }
 

@@ -2554,7 +2554,7 @@ func (i *flushFlushableBatchIter) Next() *base.InternalKV {
 	return i.getKV(i.index)
 }
 
-func (i flushFlushableBatchIter) Prev() *base.InternalKV {
+func (i *flushFlushableBatchIter) Prev() *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: Prev unimplemented"))
 }
 

@@ -7,6 +7,8 @@ package sstable
 import "strings"
 
 // Attributes is a bitset containing features in use in an sstable.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type Attributes uint32
 
 const (

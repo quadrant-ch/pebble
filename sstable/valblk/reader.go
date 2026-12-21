@@ -39,6 +39,7 @@ type IteratorBlockReader interface {
 	ReadValueBlock(handle block.Handle) (block.BufferHandle, error)
 }
 
+//nolint:recvcheck // The type is stored in an interface by value.
 type blockProviderWhenClosed struct {
 	rp    ReaderProvider
 	r     ExternalBlockReader

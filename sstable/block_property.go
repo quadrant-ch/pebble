@@ -353,6 +353,8 @@ func (b *BlockIntervalCollector) FinishTable(buf []byte) ([]byte, error) {
 // opaque to the BlockIntervalCollector.
 //
 // If Lower >= Upper, the interval is the empty set.
+//
+//nolint:recvcheck // The accessors work on copies; UnionWith changes the receiver.
 type BlockInterval struct {
 	Lower uint64
 	Upper uint64

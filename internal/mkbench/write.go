@@ -189,7 +189,7 @@ func (r *rawWriteRun) writeAmp() float64 {
 // formatCSV returns a comma-separated string representation of the rawWriteRun.
 // The value itself is a newline-delimited string value comprised of the CSV
 // representation of the individual writePoints.
-func (r rawWriteRun) formatCSV() string {
+func (r *rawWriteRun) formatCSV() string {
 	var b bytes.Buffer
 	for _, p := range r.points {
 		_, _ = fmt.Fprintf(&b, "%s\n", p.formatCSV())

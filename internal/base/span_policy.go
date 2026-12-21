@@ -16,6 +16,8 @@ import (
 )
 
 // SpanPolicy contains policies that can vary by key range.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type SpanPolicy struct {
 	// KeyRange defines the key range for which this policy is valid.
 	//
@@ -112,6 +114,8 @@ func (p SpanPolicy) String() string {
 // ValueStoragePolicyAdjustment is used to determine where to store the values for
 // KVs, overriding global policies. Values can be configured to be stored in-place,
 // in value blocks, or in blob files.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type ValueStoragePolicyAdjustment struct {
 	// DisableSeparationBySuffix disables discriminating KVs depending on
 	// suffix.

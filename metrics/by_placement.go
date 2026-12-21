@@ -14,6 +14,8 @@ import (
 
 // CountAndSizeByPlacement contains space usage information for a set of files
 // (e.g. blob files, table backings), broken down by where they are stored.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type CountAndSizeByPlacement struct {
 	ByPlacement[CountAndSize]
 }
@@ -122,6 +124,8 @@ func (bp *ByPlacement[T]) Ptr(placement base.Placement) *T {
 }
 
 // FileCountsAndSizes contains counts and sizes for all file types.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type FileCountsAndSizes struct {
 	// Tables contains counts and sizes for tables.
 	Tables CountAndSizeByPlacement

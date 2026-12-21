@@ -260,6 +260,8 @@ func newBoundedLevelSlice(
 //
 // LevelSlices should be constructed through one of the existing constructors,
 // not manually initialized.
+//
+//nolint:recvcheck // The type is passed by value; the pointer methods avoid copying the struct.
 type LevelSlice struct {
 	iter   iterator[*TableMetadata]
 	length int
@@ -456,6 +458,8 @@ func (kt KeyType) String() string {
 
 // LevelIterator iterates over a set of tables' metadata. Its zero value is an
 // empty iterator.
+//
+//nolint:recvcheck // String prints values; the other methods move the iterator.
 type LevelIterator struct {
 	iter iterator[*TableMetadata]
 	// If set, start is an inclusive lower bound on the iterator.

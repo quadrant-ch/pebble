@@ -12,6 +12,8 @@ import (
 )
 
 // CountAndSize tracks the count and total size of a set of items.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type CountAndSize struct {
 	// Count is the number of files.
 	Count uint64
