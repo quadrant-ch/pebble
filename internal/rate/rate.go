@@ -3,7 +3,7 @@
 // the LICENSE file.
 
 // Package rate provides a rate limiter.
-package rate // import "github.com/quadrant-ch/pebble/v2/internal/rate"
+package rate
 
 import (
 	"sync"

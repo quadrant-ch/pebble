@@ -121,7 +121,7 @@ func rawBytesToBinFormatter(
 
 //gcassert:inline
 func (b *RawBytes) ptr(offset uint32) unsafe.Pointer {
-	return unsafe.Pointer(uintptr(b.data) + uintptr(offset))
+	return unsafe.Add(b.data, offset)
 }
 
 //gcassert:inline

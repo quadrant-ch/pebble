@@ -123,11 +123,11 @@ func (p *provider) metaPath(
 //
 // Assumes the path was already validated by base.ParseFilename.
 func offsetFromMetaPath(filename string) (startOffset int64, ok bool) {
-	idx := strings.LastIndexByte(filename, '.')
-	if idx == -1 {
+	_, after, ok := strings.CutLast(filename, ".")
+	if !ok {
 		return 0, false
 	}
-	startOffset, err := strconv.ParseInt(filename[idx+1:], 10, 64)
+	startOffset, err := strconv.ParseInt(after, 10, 64)
 	if err != nil {
 		return 0, false
 	}

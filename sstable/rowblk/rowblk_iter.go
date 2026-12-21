@@ -335,7 +335,7 @@ func (i *Iter) IsDataInvalidated() bool {
 }
 
 func (i *Iter) readEntry() {
-	ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(i.offset))
+	ptr := unsafe.Add(i.ptr, i.offset)
 
 	// This is an ugly performance hack. Reading entries from blocks is one of
 	// the inner-most routines and decoding the 3 varints per-entry takes
@@ -661,7 +661,7 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			// For a restart point, there are 0 bytes shared with the previous key.
 			// The varint encoding of 0 occupies 1 byte.
-			ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(offset+1))
+			ptr := unsafe.Add(i.ptr, (offset + 1))
 
 			// Decode the key at that restart point, and compare it to the key
 			// sought. See the comment in readEntry for why we manually inline the
@@ -837,7 +837,7 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			// For a restart point, there are 0 bytes shared with the previous key.
 			// The varint encoding of 0 occupies 1 byte.
-			ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(offset+1))
+			ptr := unsafe.Add(i.ptr, (offset + 1))
 
 			// Decode the key at that restart point, and compare it to the key
 			// sought. See the comment in readEntry for why we manually inline the
@@ -1262,7 +1262,7 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 			return nil
 		}
 		// Need to decode the length integers, so we can compute nextOffset.
-		ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(i.offset))
+		ptr := unsafe.Add(i.ptr, i.offset)
 		// This is an ugly performance hack. Reading entries from blocks is one of
 		// the inner-most routines and decoding the 3 varints per-entry takes
 		// significant time. Neither go1.11 or go1.12 will inline decodeVarint for
@@ -1795,12 +1795,12 @@ func (i *RawIter) Init(cmp base.Compare, blk []byte) error {
 }
 
 func (i *RawIter) readEntry() {
-	ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(i.offset))
+	ptr := unsafe.Add(i.ptr, i.offset)
 	shared, ptr := decodeVarint(ptr)
 	unshared, ptr := decodeVarint(ptr)
 	value, ptr := decodeVarint(ptr)
 	i.key = append(i.key[:shared], unsafe.Slice((*byte)(ptr), int(unshared))...)
-	i.key = i.key[:len(i.key):len(i.key)]
+	i.key = slices.Clip(i.key)
 	ptr = unsafe.Add(ptr, unshared)
 	i.val = unsafe.Slice((*byte)(ptr), int(value))
 	i.nextOffset = offsetInBlock(uintptr(ptr)-uintptr(i.ptr)) + offsetInBlock(value)

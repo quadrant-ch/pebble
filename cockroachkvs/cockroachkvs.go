@@ -1019,7 +1019,7 @@ func (ks *cockroachKeySeeker) MaterializeUserKey(
 	}
 
 	roachKeyLen := len(ki.Buf)
-	ptr := unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(ki.Buf))) + uintptr(roachKeyLen))
+	ptr := unsafe.Add(unsafe.Pointer(unsafe.SliceData(ki.Buf)), roachKeyLen)
 	mvccWall := ks.mvccWallTimes.At(row)
 	mvccLogical := uint32(ks.mvccLogical.At(row))
 	if mvccWall == 0 && mvccLogical == 0 {
@@ -1082,9 +1082,9 @@ func (ks *cockroachKeySeeker) MaterializeUserKeyWithSyntheticSuffix(
 
 	// Slice first, to check that the capacity is sufficient.
 	res := ki.Buf[:len(ki.Buf)+1+len(suffix)]
-	ptr := unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(ki.Buf))) + uintptr(len(ki.Buf)))
+	ptr := unsafe.Add(unsafe.Pointer(unsafe.SliceData(ki.Buf)), len(ki.Buf))
 	*(*byte)(ptr) = 0
-	memmove(unsafe.Pointer(uintptr(ptr)+1), unsafe.Pointer(unsafe.SliceData(suffix)), uintptr(len(suffix)))
+	memmove(unsafe.Add(ptr, 1), unsafe.Pointer(unsafe.SliceData(suffix)), uintptr(len(suffix)))
 	return res
 }
 
@@ -1181,12 +1181,12 @@ func ParseFormattedKey(formattedKey string) []byte {
 		}
 		return decoded
 	}
-	i := strings.IndexByte(formattedKey, '@')
-	if i == -1 {
+	before, after, ok := strings.Cut(formattedKey, "@")
+	if !ok {
 		// Suffix-less.
 		return append([]byte(formattedKey), 0x00)
 	}
-	return append(append([]byte(formattedKey[:i]), 0x00), ParseFormattedKeySuffix(formattedKey[i+1:])...)
+	return append(append([]byte(before), 0x00), ParseFormattedKeySuffix(after)...)
 }
 
 // ParseFormattedKeySuffix parses a human-readable representation of a Cockroach

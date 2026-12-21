@@ -435,7 +435,7 @@ func (ks *defaultKeySeeker) MaterializeUserKey(keyIter *PrefixBytesIter, prevRow
 	suffix := ks.suffixes.At(row)
 	res := keyIter.Buf[:len(keyIter.Buf)+len(suffix)]
 	memmove(
-		unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)))+uintptr(len(keyIter.Buf))),
+		unsafe.Add(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)), len(keyIter.Buf)),
 		unsafe.Pointer(unsafe.SliceData(suffix)),
 		uintptr(len(suffix)),
 	)
@@ -453,7 +453,7 @@ func (ks *defaultKeySeeker) MaterializeUserKeyWithSyntheticSuffix(
 	}
 	res := keyIter.Buf[:len(keyIter.Buf)+len(suffix)]
 	memmove(
-		unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)))+uintptr(len(keyIter.Buf))),
+		unsafe.Add(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)), len(keyIter.Buf)),
 		unsafe.Pointer(unsafe.SliceData(suffix)),
 		uintptr(len(suffix)),
 	)

@@ -311,14 +311,14 @@ func (b *PrefixBytes) SetAt(it *PrefixBytesIter, i int) {
 	ptr = unsafe.Add(ptr, b.sharedPrefixLen)
 	memmove(
 		ptr,
-		unsafe.Pointer(uintptr(b.rawBytes.data)+uintptr(bundleOffsetStart)),
+		unsafe.Add(b.rawBytes.data, bundleOffsetStart),
 		uintptr(bundlePrefixLen))
 
 	// Copy the per-row suffix.
 	ptr = unsafe.Add(ptr, bundlePrefixLen)
 	memmove(
 		ptr,
-		unsafe.Pointer(uintptr(b.rawBytes.data)+uintptr(rowSuffixStart)),
+		unsafe.Add(b.rawBytes.data, rowSuffixStart),
 		uintptr(rowSuffixLen))
 	// Set nextBundleOffsetIndex so that a call to SetNext can cheaply determine
 	// whether the next row is in the same bundle.
@@ -349,7 +349,7 @@ func (b *PrefixBytes) SetNext(it *PrefixBytesIter) {
 		ptr := unsafe.Pointer(unsafe.SliceData(it.Buf))
 		memmove(
 			unsafe.Add(ptr, it.sharedAndBundlePrefixLen),
-			unsafe.Pointer(uintptr(b.rawBytes.data)+uintptr(rowSuffixStart)),
+			unsafe.Add(b.rawBytes.data, rowSuffixStart),
 			uintptr(rowSuffixLen))
 		return
 	}
@@ -376,13 +376,13 @@ func (b *PrefixBytes) SetNext(it *PrefixBytesIter) {
 	ptr = unsafe.Add(ptr, b.sharedPrefixLen)
 	memmove(
 		ptr,
-		unsafe.Pointer(uintptr(b.rawBytes.data)+uintptr(bundlePrefixStart)),
+		unsafe.Add(b.rawBytes.data, bundlePrefixStart),
 		uintptr(bundlePrefixLen))
 	// Copy in the per-row suffix.
 	ptr = unsafe.Add(ptr, bundlePrefixLen)
 	memmove(
 		ptr,
-		unsafe.Pointer(uintptr(b.rawBytes.data)+uintptr(rowSuffixStart)),
+		unsafe.Add(b.rawBytes.data, rowSuffixStart),
 		uintptr(rowSuffixLen))
 }
 

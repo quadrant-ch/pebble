@@ -51,7 +51,7 @@ Key differences:
 - Node storage grows to an arbitrary size.
 */
 
-package batchskl // import "github.com/quadrant-ch/pebble/v2/internal/batchskl"
+package batchskl
 
 import (
 	"bytes"
@@ -296,10 +296,7 @@ func (s *Skiplist) alloc(size uint32) (uint32, error) {
 	// to allocate a node whose tail points into unallocated memory.
 	minAllocSize := offset + maxNodeSize
 	if uint64(cap(s.nodes)) < minAllocSize {
-		allocSize := uint64(cap(s.nodes)) * 2
-		if allocSize < minAllocSize {
-			allocSize = minAllocSize
-		}
+		allocSize := max(uint64(cap(s.nodes))*2, minAllocSize)
 		// Cap the allocation at the max allowed size to avoid wasted capacity.
 		if allocSize > maxNodesSize {
 			// The new record may still not fit within the allocation, in which case

@@ -41,7 +41,7 @@ Key differences:
 - Iterator includes mutator functions.
 */
 
-package arenaskl // import "github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+package arenaskl
 
 import (
 	"math"

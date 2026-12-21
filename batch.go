@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -1481,7 +1482,7 @@ func fragmentRangeDels(frag *keyspan.Fragmenter, it internalIterator, count int)
 		keyBuf = s.Keys[len(s.Keys):]
 
 		// Set a fixed capacity to avoid accidental overwriting.
-		s.Keys = s.Keys[:len(s.Keys):len(s.Keys)]
+		s.Keys = slices.Clip(s.Keys)
 		frag.Add(s)
 	}
 	frag.Finish()
@@ -1561,7 +1562,7 @@ func fragmentRangeKeys(frag *keyspan.Fragmenter, it internalIterator, count int)
 		keyBuf = s.Keys[len(s.Keys):]
 
 		// Set a fixed capacity to avoid accidental overwriting.
-		s.Keys = s.Keys[:len(s.Keys):len(s.Keys)]
+		s.Keys = slices.Clip(s.Keys)
 		frag.Add(s)
 	}
 	frag.Finish()

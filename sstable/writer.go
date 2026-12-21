@@ -269,10 +269,7 @@ func (w *Writer) addRangeKeySpanToFragmenter(span keyspan.Span) error {
 // the Writer.
 func (w *Writer) tempRangeKeyBuf(n int) []byte {
 	if cap(w.rkBuf)-len(w.rkBuf) < n {
-		size := len(w.rkBuf) + 2*n
-		if size < 2*cap(w.rkBuf) {
-			size = 2 * cap(w.rkBuf)
-		}
+		size := max(len(w.rkBuf)+2*n, 2*cap(w.rkBuf))
 		buf := make([]byte, len(w.rkBuf), size)
 		copy(buf, w.rkBuf)
 		w.rkBuf = buf

@@ -66,13 +66,11 @@ func TestMonotonicReads(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	run := func(f func()) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for !stop.Load() {
 				f()
 			}
-		}()
+		})
 	}
 
 	// Writer. Every 1024th write is a large batch, which is queued as its own

@@ -183,9 +183,9 @@ func TestBlockIterKeyStability(t *testing.T) {
 	check := func(v []byte) {
 		t.Helper()
 		begin := unsafe.Pointer(&v[0])
-		end := unsafe.Pointer(uintptr(begin) + uintptr(len(v)))
+		end := unsafe.Add(begin, len(v))
 		blockBegin := unsafe.Pointer(&blk[0])
-		blockEnd := unsafe.Pointer(uintptr(blockBegin) + uintptr(len(blk)))
+		blockEnd := unsafe.Add(blockBegin, len(blk))
 		if uintptr(begin) < uintptr(blockBegin) || uintptr(end) > uintptr(blockEnd) {
 			t.Fatalf("key %p-%p resides outside of block %p-%p", begin, end, blockBegin, blockEnd)
 		}

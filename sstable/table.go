@@ -65,7 +65,7 @@
 //		return err
 //	}
 //	return w.Close()
-package sstable // import "github.com/quadrant-ch/pebble/v2/sstable"
+package sstable
 
 import (
 	"context"

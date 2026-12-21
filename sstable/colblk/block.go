@@ -388,7 +388,7 @@ func (d *BlockDecoder) pageStart(col int) uint64 {
 }
 
 func (d *BlockDecoder) pointer(offset uint32) unsafe.Pointer {
-	return unsafe.Pointer(uintptr(unsafe.Pointer(&d.data[0])) + uintptr(offset))
+	return unsafe.Add(unsafe.Pointer(&d.data[0]), offset)
 }
 
 // FormattedString returns a formatted representation of the block's binary

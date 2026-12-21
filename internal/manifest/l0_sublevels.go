@@ -796,10 +796,7 @@ func (s *l0Sublevels) InitCompactingFileInfo(inProgress []L0Compaction) {
 	for i := range s.orderedIntervals {
 		interval := &s.orderedIntervals[i]
 		if interval.isBaseCompacting {
-			minIndex := interval.filesMinIntervalIndex
-			if minIndex < min {
-				minIndex = min
-			}
+			minIndex := max(interval.filesMinIntervalIndex, min)
 			for j := minIndex; j <= interval.filesMaxIntervalIndex; j++ {
 				min = j
 				s.orderedIntervals[j].intervalRangeIsBaseCompacting = true

@@ -232,7 +232,7 @@ func (ps SyntheticPrefixAndSuffix) Suffix() SyntheticSuffix {
 	if ps.suffixLen == 0 {
 		return nil
 	}
-	return unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ps.buf)+uintptr(ps.prefixLen))), ps.suffixLen)
+	return unsafe.Slice((*byte)(unsafe.Add(ps.buf, ps.prefixLen)), ps.suffixLen)
 }
 
 // RemoveSuffix returns a SyntheticPrefixAndSuffix that has the same prefix as

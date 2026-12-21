@@ -549,10 +549,7 @@ func (e *blockPropertiesEncoder) addProp(id shortID, scratch []byte) {
 	lenProp := uvarintLen(uint32(len(scratch)))
 	n := lenID + lenProp + len(scratch)
 	if cap(e.propsBuf)-len(e.propsBuf) < n {
-		size := len(e.propsBuf) + 2*n
-		if size < 2*cap(e.propsBuf) {
-			size = 2 * cap(e.propsBuf)
-		}
+		size := max(len(e.propsBuf)+2*n, 2*cap(e.propsBuf))
 		buf := make([]byte, len(e.propsBuf), size)
 		copy(buf, e.propsBuf)
 		e.propsBuf = buf

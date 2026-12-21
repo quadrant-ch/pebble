@@ -682,10 +682,8 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 	opts.ValidateOnIngest = rng.IntN(2) != 0
 	opts.L0CompactionThreshold = 1 + rng.IntN(100)                 // 1 - 100
 	opts.L0CompactionFileThreshold = int(randPowerOf2(rng, 0, 10)) // 1 - 1024
-	opts.L0StopWritesThreshold = randInRange(rng, 50, 150)         // 50 - 150
-	if opts.L0StopWritesThreshold < 2*opts.L0CompactionThreshold {
-		opts.L0StopWritesThreshold = 2 * opts.L0CompactionThreshold
-	}
+	// 50 - 150, and at least twice the compaction threshold.
+	opts.L0StopWritesThreshold = max(randInRange(rng, 50, 150), 2*opts.L0CompactionThreshold)
 	opts.LBaseMaxBytes = int64(randPowerOf2(rng, 0, 30)) // 1B - 1GB.
 	maxConcurrentCompactions := rng.IntN(3) + 1          // 1-3
 	minConcurrentCompactions := 1

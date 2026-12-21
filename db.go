@@ -3,7 +3,7 @@
 // the LICENSE file.
 
 // Package pebble provides an ordered key/value store.
-package pebble // import "github.com/quadrant-ch/pebble/v2"
+package pebble
 
 import (
 	"context"
