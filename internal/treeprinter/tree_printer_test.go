@@ -168,6 +168,7 @@ func TestTreePrinterUTF(t *testing.T) {
 	r1.Child("日本語\n本語\n本語")
 	r.Child("日本語\n本語\n本語")
 	res := n.String()
+	//nolint:dupword // The repeated lines are the expected tree.
 	exp := `
 root
  ├── 日本語

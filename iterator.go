@@ -452,7 +452,7 @@ type iteratorRangeKeyState struct {
 	updated bool
 	// prevPosHadRangeKey records whether the previous Iterator position had a
 	// range key (HasPointAndRage() = (_, true)). It's updated at the beginning
-	// of each new Iterator positioning operation. It's required by saveRangeKey to
+	// of each new Iterator positioning operation. It's required by saveRangeKey
 	// to set `updated` appropriately: Without this record of the previous iterator
 	// state, it's ambiguous whether an iterator only temporarily stepped onto a
 	// position without a range key.

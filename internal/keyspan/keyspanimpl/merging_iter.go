@@ -113,8 +113,8 @@ import (
 // in the appropriate direction and location, the merging iterator uses
 // find{Next,Prev}FragmentSet to find the next/previous span bounds.
 //
-// During forward iteration, the root of the heap's user key is the start key
-// key of next merged span. findNextFragmentSet sets m.start to this user
+// During forward iteration, the root of the heap's user key is the start
+// key of the next merged span. findNextFragmentSet sets m.start to this user
 // key. The heap may contain other boundKeys with the same user key if another
 // level has a fragment starting or ending at the same key, so the
 // findNextFragmentSet method pulls from the heap until it finds the first key

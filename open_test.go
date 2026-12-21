@@ -897,6 +897,7 @@ func TestOpenReadOnly(t *testing.T) {
 		if err == nil {
 			t.Fatalf("expected error, but found success")
 		}
+		//nolint:dupword // The logger prints the entry name twice.
 		const expected = "open-dir: \nopen-dir: non-existent-waldir\nclose:"
 		if trimmed := strings.TrimSpace(memLog.String()); expected != trimmed {
 			t.Fatalf("expected %q, but found %q", expected, trimmed)

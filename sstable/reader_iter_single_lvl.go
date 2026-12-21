@@ -1279,7 +1279,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekLT(
 		// the position within that block) that is behind the seek position.
 		// However it can be positioned at a later block. This fast-path to
 		// use Prev() on the block is only applied when we are already at the
-		// block that can satisfy this seek -- this is the motivation for the
+		// block that can satisfy this seek -- this is the motivation for
 		// the i.cmp(i.data.firstKey.UserKey, key) < 0 predicate.
 		i.initBounds()
 		ikv, done := i.trySeekLTUsingPrevWithinBlock(key)

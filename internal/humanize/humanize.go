@@ -56,7 +56,7 @@ func (c *config) Uint64(s uint64) FormattedString {
 }
 
 // FormattedString represents a human readable representation of a value. It
-// implements the redact.SafeValue interface to signal that it represents a
+// implements the redact.SafeValue interface to signal that it represents
 // a string that does not need to be redacted.
 type FormattedString string
 

@@ -78,7 +78,7 @@
 // 2. Details
 //
 // Note that the notion of the latest value is local to the sstable. It is
-// possible that that latest value has been deleted by a sstable in a higher
+// possible that the latest value has been deleted by a sstable in a higher
 // level, and what is the latest value from the perspective of the whole LSM
 // is an older MVCC version. This only affects performance and not
 // correctness. This local knowledge is also why we continue to store these

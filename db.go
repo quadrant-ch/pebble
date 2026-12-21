@@ -1751,7 +1751,7 @@ func (d *DB) NewBatch(opts ...BatchOption) *Batch {
 	return newBatch(d, opts...)
 }
 
-// NewBatchWithSize is mostly identical to NewBatch, but it will allocate the
+// NewBatchWithSize is mostly identical to NewBatch, but it will allocate
 // the specified memory space for the internal slice in advance.
 func (d *DB) NewBatchWithSize(size int, opts ...BatchOption) *Batch {
 	return newBatchWithSize(d, size, opts...)

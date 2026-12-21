@@ -46,6 +46,7 @@ func TestIkeyRange(t *testing.T) {
 			"a-e",
 		},
 		{
+			//nolint:dupword // The repeated interval is the test input.
 			"a-e a-e",
 			"a-e",
 		},

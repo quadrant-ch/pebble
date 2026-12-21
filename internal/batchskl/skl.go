@@ -338,7 +338,7 @@ func (s *Skiplist) findSplice(key []byte, abbreviatedKey uint64, spl *[maxHeight
 
 	for level := s.height - 1; ; level-- {
 		// The code in this loop is the same as findSpliceForLevel(). For some
-		// reason, calling findSpliceForLevel() here is much much slower than the
+		// reason, calling findSpliceForLevel() here is much slower than the
 		// inlined code below. The excess time is also caught up in the final
 		// return statement which makes little sense. Revisit when in go1.14 or
 		// later if inlining improves.

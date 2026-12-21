@@ -356,7 +356,7 @@ func TestSnapshotRangeDeletionStress(t *testing.T) {
 //
 // It tests for a regression of a previous race condition in which NewSnapshot
 // would retrieve the visible sequence number for a new snapshot before
-// locking the database mutex to add the snapshot. A write and flush that
+// locking the database mutex to add the snapshot. A write and flush
 // that occurred between the reading of the sequence number and appending the
 // snapshot could drop keys required by the snapshot.
 func TestNewSnapshotRace(t *testing.T) {
