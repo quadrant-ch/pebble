@@ -1720,6 +1720,7 @@ func makePointIterV2Builder(
 
 func (bld *pointIterV2Builder) AddLevel(iter iterv2.Iter) {
 	if invariants.Enabled {
+		//nolint:gosec // G404: the number only picks a check in invariant builds.
 		switch rand.IntN(10) {
 		case 0:
 			iter = iterv2.NewInvalidating(iter)
@@ -1844,8 +1845,8 @@ func (d *DB) NewEventuallyFileOnlySnapshot(keyRanges []KeyRange) *EventuallyFile
 	if err := d.closed.Load(); err != nil {
 		panic(err)
 	}
-	for i := range keyRanges {
-		if i > 0 && d.cmp(keyRanges[i-1].End, keyRanges[i].Start) > 0 {
+	for i := 1; i < len(keyRanges); i++ {
+		if d.cmp(keyRanges[i-1].End, keyRanges[i].Start) > 0 {
 			panic(errors.AssertionFailedf("pebble: key ranges for eventually-file-only-snapshot not in order"))
 		}
 	}

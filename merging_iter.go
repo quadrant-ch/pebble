@@ -304,8 +304,8 @@ func newMergingIter(
 ) *mergingIter {
 	m := &mergingIter{}
 	levels := make([]mergingIterLevel, len(iters))
-	for i := range levels {
-		levels[i].iter = iters[i]
+	for i, iter := range iters {
+		levels[i].iter = iter
 	}
 	m.init(&IterOptions{logger: logger}, stats, cmp, split, levels...)
 	return m

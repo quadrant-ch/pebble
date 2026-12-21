@@ -895,6 +895,7 @@ func (i *Iterator) maybeSampleRead() {
 	}
 	bytesRead := uint64(len(i.key) + i.value.Len())
 	for i.readSampling.bytesUntilReadSampling < bytesRead {
+		//nolint:gosec // G404: read sampling needs speed, not unpredictable numbers.
 		i.readSampling.bytesUntilReadSampling += uint64(rand.Uint32N(2 * uint32(samplingPeriod)))
 		// The block below tries to adjust for the case where this is the
 		// first read in a newly-opened iterator. As bytesUntilReadSampling
@@ -903,6 +904,7 @@ func (i *Iterator) maybeSampleRead() {
 		if !i.readSampling.initialSamplePassed {
 			i.readSampling.initialSamplePassed = true
 			if i.readSampling.bytesUntilReadSampling > bytesRead {
+				//nolint:gosec // G404: read sampling needs speed, not unpredictable numbers.
 				if rand.Uint64N(i.readSampling.bytesUntilReadSampling) > bytesRead {
 					continue
 				}
@@ -2844,6 +2846,7 @@ func (i *Iterator) SetOptions(o *IterOptions) {
 	// deterministic optimization counts.
 	allowFastPath := true
 	if invariants.Enabled && !i.forceEnableSeekOpt {
+		//nolint:gosec // G404: the number only picks a check in invariant builds.
 		switch rand.IntN(10) {
 		case 0:
 			reusePointIter = false

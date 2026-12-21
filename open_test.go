@@ -610,7 +610,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 					var tmpDirs [4]string
 					for i := range tmpDirs {
 						tmpDirs[i] = filepath.Join(tempRoot, fmt.Sprintf("dir%d", i))
-						require.NoError(t, os.Mkdir(tmpDirs[i], 0o755), "Failed to create temp dir %s", tmpDirs[i])
+						require.NoError(t, os.Mkdir(tmpDirs[i], 0o750), "Failed to create temp dir %s", tmpDirs[i])
 						rel, err := filepath.Rel(tempRoot, tmpDirs[i])
 						require.NoError(t, err)
 						tmpDirs[i] = rel
@@ -1232,7 +1232,8 @@ func TestTwoWALReplayCorrupt(t *testing.T) {
 
 	// Corrupt the (n-1)th WAL by zeroing four bytes, 100 bytes from the end
 	// of the file.
-	f, err := os.OpenFile(filepath.Join(dir, logs[len(logs)-2]), os.O_RDWR, os.ModePerm)
+	//nolint:gosec // G304: the path is a log file that this test created in its temporary directory.
+	f, err := os.OpenFile(filepath.Join(dir, logs[len(logs)-2]), os.O_RDWR, 0)
 	require.NoError(t, err)
 	off, err := f.Seek(-100, 2)
 	require.NoError(t, err)

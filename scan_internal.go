@@ -747,6 +747,7 @@ func (d *DB) truncateSharedFile(
 	}
 	// Check if we need to truncate on the left side. This means finding a new
 	// LargestPointKey and LargestRangeKey that is >= lower.
+	//nolint:dupl // The bounds mirror each other; a shared version would take every accessor as a parameter.
 	if needsLowerTruncate {
 		sst.SmallestPointKey.UserKey = sst.SmallestPointKey.UserKey[:0]
 		sst.SmallestPointKey.Trailer = 0
@@ -787,6 +788,7 @@ func (d *DB) truncateSharedFile(
 	}
 	// Check if we need to truncate on the right side. This means finding a new
 	// LargestPointKey and LargestRangeKey that is < upper.
+	//nolint:dupl // The bounds mirror each other; a shared version would take every accessor as a parameter.
 	if needsUpperTruncate {
 		sst.LargestPointKey.UserKey = sst.LargestPointKey.UserKey[:0]
 		sst.LargestPointKey.Trailer = 0

@@ -1710,6 +1710,7 @@ func (o *Options) EnsureDefaults() {
 	if o.IteratorStack == IteratorStackDefault {
 		// Default to V1; in invariant builds randomize the default.
 		o.IteratorStack = IteratorStackV1
+		//nolint:gosec // G404: the number only picks a variant in invariant builds.
 		if invariants.Enabled && rand.IntN(2) == 0 {
 			o.IteratorStack = IteratorStackV2
 		}

@@ -888,16 +888,17 @@ func ingestLinkLocal(
 	localMetas []ingestLocalMeta,
 ) error {
 	for i := range localMetas {
+		lm := &localMetas[i]
 		// Link blob files first.
-		blobPaths := localMetas[i].local.BlobPaths
-		hasBlobRefs := len(localMetas[i].blobFiles) > 0
-		for blobInd, bf := range localMetas[i].blobFiles {
+		blobPaths := lm.local.BlobPaths
+		hasBlobRefs := len(lm.blobFiles) > 0
+		for blobInd, bf := range lm.blobFiles {
 			objMeta, err := objProvider.LinkOrCopyFromLocal(
 				ctx, opts.FS, blobPaths[blobInd], base.FileTypeBlob, bf.Physical.FileNum,
 				objstorage.CreateOptions{PreferSharedStorage: false},
 			)
 			if err != nil {
-				if err2 := ingestCleanup(objProvider, localMetas[:i], localMetas[i].blobFiles[:blobInd]); err2 != nil {
+				if err2 := ingestCleanup(objProvider, localMetas[:i], lm.blobFiles[:blobInd]); err2 != nil {
 					opts.Logger.Errorf("ingest cleanup failed: %v", err2)
 				}
 				return err
@@ -913,11 +914,11 @@ func ingestLinkLocal(
 		}
 
 		objMeta, err := objProvider.LinkOrCopyFromLocal(
-			ctx, opts.FS, localMetas[i].local.Path, base.FileTypeTable, localMetas[i].TableBacking.DiskFileNum,
+			ctx, opts.FS, lm.local.Path, base.FileTypeTable, lm.TableBacking.DiskFileNum,
 			objstorage.CreateOptions{PreferSharedStorage: !hasBlobRefs},
 		)
 		if err != nil {
-			if err2 := ingestCleanup(objProvider, localMetas[:i], localMetas[i].blobFiles); err2 != nil {
+			if err2 := ingestCleanup(objProvider, localMetas[:i], lm.blobFiles); err2 != nil {
 				opts.Logger.Errorf("ingest cleanup failed: %v", err2)
 			}
 			return err
@@ -927,7 +928,7 @@ func ingestLinkLocal(
 				JobID:   int(jobID),
 				Reason:  ingestReason,
 				Path:    objProvider.Path(objMeta),
-				FileNum: base.PhysicalTableDiskFileNum(localMetas[i].TableNum),
+				FileNum: base.PhysicalTableDiskFileNum(lm.TableNum),
 			})
 		}
 	}
