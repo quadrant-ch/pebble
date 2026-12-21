@@ -17,6 +17,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 )
 
+// TestVersionEditRoundTrip tests that decoding an encoded version edit returns
+// the original.
 func TestVersionEditRoundTrip(t *testing.T) {
 	for _, ve := range []VersionEdit{
 		{},

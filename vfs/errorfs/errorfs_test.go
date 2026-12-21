@@ -13,6 +13,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestErrorFS runs data-driven tests of parsing and evaluating error injectors.
 func TestErrorFS(t *testing.T) {
 	var sb strings.Builder
 	datadriven.RunTest(t, "testdata/errorfs", func(t *testing.T, td *datadriven.TestData) string {

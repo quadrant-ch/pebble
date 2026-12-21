@@ -117,6 +117,7 @@ func testLiterals(t *testing.T, s []string) {
 	testGenerator(t, reset, gen)
 }
 
+// TestMany tests writing and reading many small records.
 func TestMany(t *testing.T) {
 	const n = 1e5
 	var i int
@@ -133,6 +134,7 @@ func TestMany(t *testing.T) {
 	testGenerator(t, reset, gen)
 }
 
+// TestRandom tests writing and reading records of random sizes.
 func TestRandom(t *testing.T) {
 	const n = 1e2
 	var (
@@ -152,6 +154,7 @@ func TestRandom(t *testing.T) {
 	testGenerator(t, reset, gen)
 }
 
+// TestBasic tests writing and reading a few records.
 func TestBasic(t *testing.T) {
 	testLiterals(t, []string{
 		strings.Repeat("a", 1000),
@@ -160,6 +163,8 @@ func TestBasic(t *testing.T) {
 	})
 }
 
+// TestBoundary tests writing and reading records with sizes near the block
+// size.
 func TestBoundary(t *testing.T) {
 	for i := blockSize - 4; i < blockSize+4; i++ {
 		s0 := big("abcd", i)
@@ -172,6 +177,8 @@ func TestBoundary(t *testing.T) {
 	}
 }
 
+// TestFlush tests that records are buffered until they are flushed or fill a
+// block.
 func TestFlush(t *testing.T) {
 	buf := new(bytes.Buffer)
 	w := NewWriter(buf)
@@ -233,6 +240,8 @@ func TestFlush(t *testing.T) {
 	}
 }
 
+// TestNonExhaustiveRead tests moving to the next record without fully reading
+// the current one.
 func TestNonExhaustiveRead(t *testing.T) {
 	const n = 100
 	buf := new(bytes.Buffer)
@@ -263,6 +272,8 @@ func TestNonExhaustiveRead(t *testing.T) {
 	}
 }
 
+// TestStaleReader tests that reading a record after moving to the next one
+// returns an error.
 func TestStaleReader(t *testing.T) {
 	buf := new(bytes.Buffer)
 
@@ -362,6 +373,7 @@ func corruptBlock(buf []byte, blockNum int) {
 	buf[blockSize*blockNum+3] = 0x00
 }
 
+// TestBasicReads tests reading records that fill whole blocks.
 func TestBasicReads(t *testing.T) {
 	recs, err := makeTestRecords(
 		blockSize-legacyHeaderSize,
@@ -410,6 +422,7 @@ func TestBasicReads(t *testing.T) {
 	}
 }
 
+// TestCorruptBlock tests that reading a corrupt block returns an error.
 func TestCorruptBlock(t *testing.T) {
 	// The first record will be blockSize * 3 bytes long. Since each block has
 	// a 7 byte header, the first record will roll over into 4 blocks.
@@ -443,6 +456,7 @@ func TestCorruptBlock(t *testing.T) {
 	}
 }
 
+// TestReaderOffset tests the offset reported by the reader after each record.
 func TestReaderOffset(t *testing.T) {
 	recs, err := makeTestRecords(
 		blockSize*2,
@@ -474,6 +488,8 @@ func TestReaderOffset(t *testing.T) {
 	}
 }
 
+// TestSeekRecordInvalidChunk tests that seeking to an offset that is not a
+// chunk boundary results in an error.
 func TestSeekRecordInvalidChunk(t *testing.T) {
 	recs, err := makeTestRecords(
 		// The first record will consume 3 entire blocks but a fraction of the 4th.
@@ -518,6 +534,7 @@ func TestSeekRecordInvalidChunk(t *testing.T) {
 	}
 }
 
+// TestSeekRecordEndOfFile tests seeking near and past the end of the file.
 func TestSeekRecordEndOfFile(t *testing.T) {
 	recs, err := makeTestRecords(
 		// The first record will consume 3 entire blocks but a fraction of the 4th.
@@ -588,6 +605,7 @@ func TestSeekRecordEndOfFile(t *testing.T) {
 	}
 }
 
+// TestLastRecordOffset tests the offset of the last written record.
 func TestLastRecordOffset(t *testing.T) {
 	recs, err := makeTestRecords(
 		// The first record will consume 3 entire blocks but a fraction of the 4th.
@@ -613,6 +631,8 @@ func TestLastRecordOffset(t *testing.T) {
 	}
 }
 
+// TestNoLastRecordOffset tests that LastRecordOffset returns ErrNoLastRecord
+// before any record is written.
 func TestNoLastRecordOffset(t *testing.T) {
 	buf := new(bytes.Buffer)
 	w := NewWriter(buf)
@@ -638,6 +658,8 @@ func TestNoLastRecordOffset(t *testing.T) {
 	}
 }
 
+// TestInvalidLogNum tests that a log cannot be read with a different log
+// number.
 func TestInvalidLogNum(t *testing.T) {
 	var buf bytes.Buffer
 	w := NewLogWriter(&buf, 1, LogWriterConfig{
@@ -677,6 +699,8 @@ func TestInvalidLogNum(t *testing.T) {
 	}
 }
 
+// TestSize tests that the size reported by the writer matches the number of
+// bytes written.
 func TestSize(t *testing.T) {
 	var buf bytes.Buffer
 	zeroes := make([]byte, 8<<10)
@@ -706,6 +730,8 @@ func (w *limitedWriter) Write(p []byte) (n int, err error) {
 	return w.Writer.Write(p)
 }
 
+// TestRecycleLog tests that records from the previous use of a recycled log are
+// not returned.
 func TestRecycleLog(t *testing.T) {
 	const min = 16
 	const max = 4096
@@ -779,6 +805,8 @@ func TestRecycleLog(t *testing.T) {
 	}
 }
 
+// TestTruncatedLog tests that reading a record that is cut off at a block
+// boundary returns ErrUnexpectedEOF.
 func TestTruncatedLog(t *testing.T) {
 	backing := make([]byte, 2*blockSize)
 	w := NewLogWriter(bytes.NewBuffer(backing[:0]), base.DiskFileNum(1), LogWriterConfig{
@@ -796,6 +824,8 @@ func TestTruncatedLog(t *testing.T) {
 	require.Equal(t, err, ErrUnexpectedEOF)
 }
 
+// TestRecycleLogWithPartialBlock tests reading a recycled log that ends with a
+// partial block.
 func TestRecycleLogWithPartialBlock(t *testing.T) {
 	backing := make([]byte, 27)
 	w := NewLogWriter(bytes.NewBuffer(backing[:0]), base.DiskFileNum(1), LogWriterConfig{
@@ -825,6 +855,8 @@ func TestRecycleLogWithPartialBlock(t *testing.T) {
 	}
 }
 
+// TestRecycleLogNumberOverflow tests recycling a log when the truncated log
+// number wraps around.
 func TestRecycleLogNumberOverflow(t *testing.T) {
 	// We truncate log numbers to 32-bits when writing to the WAL. Test log
 	// recycling at the wraparound point, ensuring that EOF chunks are
@@ -858,6 +890,8 @@ func TestRecycleLogNumberOverflow(t *testing.T) {
 	}
 }
 
+// TestRecycleLogWithPartialRecord tests reading a recycled log that ends with
+// part of an old record.
 func TestRecycleLogWithPartialRecord(t *testing.T) {
 	const recordSize = (blockSize * 3) / 2
 
@@ -908,6 +942,8 @@ func (l *readerLogger) logf(format string, args ...any) {
 	fmt.Fprintf(&l.builder, format, args...)
 }
 
+// TestWALSync runs data-driven tests of distinguishing corruption from an
+// unsynced tail using sync offsets.
 func TestWALSync(t *testing.T) {
 	defer func(prev bool) { disableBitFlipCheckForTesting = prev }(disableBitFlipCheckForTesting)
 	disableBitFlipCheckForTesting = true
@@ -1091,6 +1127,8 @@ func describeWALSyncBlocks(
 	f.ToTreePrinter(n)
 }
 
+// BenchmarkRecordWrite measures the performance of writing records of various
+// sizes.
 func BenchmarkRecordWrite(b *testing.B) {
 	for _, size := range []int{8, 16, 32, 64, 256, 1028, 4096, 65_536} {
 		b.Run(fmt.Sprintf("size=%d", size), func(b *testing.B) {

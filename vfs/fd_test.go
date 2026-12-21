@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestFileWrappersHaveFd tests that wrapped files expose the file descriptor of
+// the underlying file.
 func TestFileWrappersHaveFd(t *testing.T) {
 	// Use the real filesystem so that we can test vfs.Default, which returns
 	// files with Fd().

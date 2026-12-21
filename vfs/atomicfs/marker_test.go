@@ -22,6 +22,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// TestMarker_FilenameRoundtrip tests that constructing a parsed marker filename
+// returns the original.
 func TestMarker_FilenameRoundtrip(t *testing.T) {
 	filenames := []string{
 		"marker.foo.000003.MANIFEST-000021",
@@ -42,6 +44,7 @@ func TestMarker_FilenameRoundtrip(t *testing.T) {
 	}
 }
 
+// TestMarker_Parsefilename tests parsing valid and invalid marker filenames.
 func TestMarker_Parsefilename(t *testing.T) {
 	testCases := map[string]func(require.TestingT, error, ...any){
 		"marker.current.000003.MANIFEST-000021":  require.NoError,
@@ -60,6 +63,7 @@ func TestMarker_Parsefilename(t *testing.T) {
 	}
 }
 
+// TestMarker runs data-driven tests of Marker.
 func TestMarker(t *testing.T) {
 	markers := map[string]*Marker{}
 	memFS := vfs.NewMem()
@@ -166,6 +170,7 @@ func TestMarker(t *testing.T) {
 	})
 }
 
+// TestMarker_StrictSync tests that a moved marker survives a crash.
 func TestMarker_StrictSync(t *testing.T) {
 	// Use an in-memory FS that strictly enforces syncs.
 	mem := vfs.NewCrashableMem()

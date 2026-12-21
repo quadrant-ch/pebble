@@ -119,18 +119,22 @@ func checkClonedIsEquivalent(t *testing.T, fs *MemFS, path string) {
 	require.Equal(t, fs.String(), clone.String())
 }
 
+// TestMemFSBasics runs data-driven tests of basic MemFS operations.
 func TestMemFSBasics(t *testing.T) {
 	runMemFSDataDriven(t, "testdata/memfs_basics", NewMem())
 }
 
+// TestMemFSList runs data-driven tests of listing directories of a MemFS.
 func TestMemFSList(t *testing.T) {
 	runMemFSDataDriven(t, "testdata/memfs_list", NewMem())
 }
 
+// TestMemFSCrashable runs data-driven tests of a crashable MemFS.
 func TestMemFSCrashable(t *testing.T) {
 	runMemFSDataDriven(t, "testdata/memfs_crashable", NewCrashableMem())
 }
 
+// TestMemFile tests reading a file created by NewMemFile.
 func TestMemFile(t *testing.T) {
 	want := "foo"
 	f := NewMemFile([]byte(want))
@@ -246,6 +250,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	g.Wait()
 }
 
+// TestMemFSLock runs data-driven tests of locking files in a MemFS.
 func TestMemFSLock(t *testing.T) {
 	filesystems := map[string]FS{}
 	fileLocks := map[string]io.Closer{}

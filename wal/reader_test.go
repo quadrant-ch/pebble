@@ -30,6 +30,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/vfstest"
 )
 
+// TestList runs data-driven tests of listing the logs in a set of directories.
 func TestList(t *testing.T) {
 	var buf bytes.Buffer
 	filesystems := map[string]*vfs.MemFS{}

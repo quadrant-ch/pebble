@@ -21,6 +21,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSharedCache runs data-driven tests of the shared cache.
 func TestSharedCache(t *testing.T) {
 	ctx := context.Background()
 
@@ -116,6 +117,7 @@ func TestSharedCache(t *testing.T) {
 	})
 }
 
+// TestSharedCacheRandomized tests random reads through the shared cache.
 func TestSharedCacheRandomized(t *testing.T) {
 	ctx := context.Background()
 

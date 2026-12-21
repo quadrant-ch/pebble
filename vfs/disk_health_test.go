@@ -221,6 +221,8 @@ func (m mockFS) Unwrap() FS { return nil }
 
 var _ FS = &mockFS{}
 
+// TestDiskHealthChecking_WriteStatsCollector tests that written bytes are
+// attributed to the write category.
 func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 	writeBuffer := []byte("test")
 	writeSizeInBytes := uint64(len(writeBuffer))
@@ -281,6 +283,7 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 	}
 }
 
+// TestDiskHealthChecking_File tests that slow file operations are reported.
 func TestDiskHealthChecking_File(t *testing.T) {
 	oldTickInterval := defaultTickInterval
 	defaultTickInterval = time.Millisecond
@@ -350,6 +353,8 @@ func TestDiskHealthChecking_File(t *testing.T) {
 	}
 }
 
+// TestDiskHealthChecking_NotTooManyOps tests that all operation types fit in
+// the packed representation.
 func TestDiskHealthChecking_NotTooManyOps(t *testing.T) {
 	numBitsForOpType := 64 - deltaBits - writeSizeBits
 	numOpTypesAllowed := int(math.Pow(2, float64(numBitsForOpType)))
@@ -357,6 +362,8 @@ func TestDiskHealthChecking_NotTooManyOps(t *testing.T) {
 	require.LessOrEqual(t, numOpTypes, numOpTypesAllowed)
 }
 
+// TestDiskHealthChecking_File_PackingAndUnpacking tests packing and unpacking
+// the state of an operation, including values that are out of range.
 func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 	testCases := []struct {
 		desc          string
@@ -426,6 +433,8 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 	}
 }
 
+// TestDiskHealthChecking_File_Underflow tests that an operation panics when the
+// time since the file was created is too large to be packed.
 func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 	f := &mockFile{}
 	hcFile := newDiskHealthCheckingFile(f, 1*time.Second, "test-category", nil,
@@ -537,6 +546,8 @@ type filesystemOperation struct {
 	f      func()
 }
 
+// TestDiskHealthChecking_Filesystem tests that slow filesystem operations are
+// reported.
 func TestDiskHealthChecking_Filesystem(t *testing.T) {
 	const stallThreshold = 10 * time.Millisecond
 	if runtime.GOOS == "windows" {
@@ -634,6 +645,8 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 	wg.Wait()
 }
 
+// TestDiskSlowInfo tests that the string form of DiskSlowInfo includes the
+// operation, path, size and duration.
 func TestDiskSlowInfo(t *testing.T) {
 	info := DiskSlowInfo{
 		Path:      "/some/really/deep/path/to/wal/000123.log",

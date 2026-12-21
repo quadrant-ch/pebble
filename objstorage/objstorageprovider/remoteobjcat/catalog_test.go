@@ -23,6 +23,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/vfstest"
 )
 
+// TestCatalog runs data-driven tests of Catalog.
 func TestCatalog(t *testing.T) {
 	mem, dumpOpenFiles := vfstest.WithOpenFileTracking(vfs.NewMem())
 	var memLog base.InMemLogger

@@ -40,6 +40,7 @@ func (f syncErrorFile) Sync() error {
 	return f.err
 }
 
+// TestSyncQueue tests concurrent pushes to and pops from the sync queue.
 func TestSyncQueue(t *testing.T) {
 	var q syncQueue
 	var closed atomic.Bool
@@ -77,6 +78,8 @@ func TestSyncQueue(t *testing.T) {
 	flusherWG.Wait()
 }
 
+// TestFlusherCond tests that no signals of the flusher's condition variable are
+// lost.
 func TestFlusherCond(t *testing.T) {
 	var mu sync.Mutex
 	var c flusherCond
@@ -137,6 +140,8 @@ func TestFlusherCond(t *testing.T) {
 	flusherWG.Wait()
 }
 
+// TestSyncError tests that a sync error is returned to the waiter of a synced
+// record.
 func TestSyncError(t *testing.T) {
 	mem := vfs.NewMem()
 	f, err := mem.Create("log", vfs.WriteCategoryUnspecified)
@@ -183,6 +188,8 @@ func (f *syncFile) Sync() error {
 	return nil
 }
 
+// TestSyncRecord tests that a record is synced to the file when its sync
+// completes.
 func TestSyncRecord(t *testing.T) {
 	f := &syncFile{}
 	w := NewLogWriter(f, 0, LogWriterConfig{
@@ -206,6 +213,8 @@ func TestSyncRecord(t *testing.T) {
 	}
 }
 
+// TestSyncRecordWithSignalChan tests that each completed sync receives a value
+// from the queue semaphore channel.
 func TestSyncRecordWithSignalChan(t *testing.T) {
 	f := &syncFile{}
 	semChan := make(chan struct{}, 5)
@@ -256,6 +265,7 @@ func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
 	}
 }
 
+// TestMinSyncInterval tests that syncs are spaced by the minimum sync interval.
 func TestMinSyncInterval(t *testing.T) {
 	const minSyncInterval = 100 * time.Millisecond
 
@@ -328,6 +338,8 @@ func TestMinSyncInterval(t *testing.T) {
 	}
 }
 
+// TestMinSyncIntervalClose tests closing the writer while a sync is delayed by
+// the minimum sync interval.
 func TestMinSyncIntervalClose(t *testing.T) {
 	const minSyncInterval = 100 * time.Millisecond
 
@@ -383,6 +395,8 @@ func (f *syncFileWithWait) Sync() error {
 	return f.f.Sync()
 }
 
+// TestLogWriterFlush tests that Flush waits until buffered records are written,
+// without syncing them.
 func TestLogWriterFlush(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		file := &syncFileWithWait{}
@@ -405,6 +419,8 @@ func TestLogWriterFlush(t *testing.T) {
 	})
 }
 
+// TestMetricsWithoutSync tests the writer's metrics when no syncs are
+// requested.
 func TestMetricsWithoutSync(t *testing.T) {
 	f := &syncFileWithWait{}
 	f.writeWG.Add(1)
@@ -436,6 +452,7 @@ func TestMetricsWithoutSync(t *testing.T) {
 	require.Less(t, int64(numRecords*recordSize), m.WriteThroughput.Bytes)
 }
 
+// TestMetricsWithSync tests the writer's metrics when syncs are requested.
 func TestMetricsWithSync(t *testing.T) {
 	f := &syncFileWithWait{}
 	f.syncWG.Add(1)
@@ -581,6 +598,8 @@ func TestQueueWALBlocks(t *testing.T) {
 	require.GreaterOrEqual(t, logSize, int64(numBlocks*blockSize))
 }
 
+// TestPendingSyncsWithHighestSyncIndex tests the pending sync queue that tracks
+// only the highest index.
 func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	var psi PendingSyncIndex
 	psi.Index = NoSyncIndex
@@ -661,6 +680,8 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	require.Equal(t, int64(highestIndex), latestValue)
 }
 
+// TestSyncRecordGeneralized tests the external sync callback for synced records
+// and for records that are synced on close.
 func TestSyncRecordGeneralized(t *testing.T) {
 	f := &syncFile{}
 	// Write two records, where the first one requests a sync. The callback
@@ -711,6 +732,8 @@ func (f *syncFileWithError) Sync() error {
 	return f.syncFile.Sync()
 }
 
+// TestSyncRecordGeneralizedWithCloseError tests that the external sync callback
+// receives an error that occurs when syncing on close.
 func TestSyncRecordGeneralizedWithCloseError(t *testing.T) {
 	f := &syncFileWithError{}
 	// Write two records, where the first one requests a sync. The callback
@@ -829,6 +852,8 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 	}
 }
 
+// TestWALSyncOffsetSimple tests the sync offsets that are written with records
+// that fill a block.
 func TestWALSyncOffsetSimple(t *testing.T) {
 	recordSizes := []int{}
 	for range 1000 {
@@ -838,6 +863,8 @@ func TestWALSyncOffsetSimple(t *testing.T) {
 	validateWALSyncRecords(t, &f.buffer)
 }
 
+// TestWALSyncOffsetRandom tests the sync offsets that are written with records
+// of random sizes.
 func TestWALSyncOffsetRandom(t *testing.T) {
 	recordSizes := []int{}
 	for range 1000 {

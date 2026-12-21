@@ -265,6 +265,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 	})
 }
 
+// TestVFS runs data-driven tests of the in-memory and default filesystems.
 func TestVFS(t *testing.T) {
 	t.Run("mem", func(t *testing.T) {
 		runTestVFS(t, NewMem(), "")
@@ -281,6 +282,7 @@ func TestVFS(t *testing.T) {
 	}
 }
 
+// TestVFSGetDiskUsage tests that the default filesystem can report disk usage.
 func TestVFSGetDiskUsage(t *testing.T) {
 	dir, err := os.MkdirTemp("", "test-free-space")
 	require.NoError(t, err)
@@ -291,6 +293,8 @@ func TestVFSGetDiskUsage(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// TestVFSCreateLinkSemantics tests that creating a file does not modify other
+// links to the file that it replaces.
 func TestVFSCreateLinkSemantics(t *testing.T) {
 	dir, err := os.MkdirTemp("", "test-create-link")
 	require.NoError(t, err)

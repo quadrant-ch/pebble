@@ -20,10 +20,13 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// Event is an alias for objiotracing.Event.
 type Event = objiotracing.Event
 
 const eventSize = int(unsafe.Sizeof(Event{}))
 
+// TestTracing tests that database operations are traced with the expected
+// metadata.
 func TestTracing(t *testing.T) {
 	if !objiotracing.Enabled {
 		t.Skipf("test can only be run under pebble_obj_io_tracing build tag")

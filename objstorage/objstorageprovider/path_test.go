@@ -25,6 +25,8 @@ func (f *pathJoinCountingFS) PathJoin(elem ...string) string {
 	return f.FS.PathJoin(elem...)
 }
 
+// TestLocalObjectPath tests that the path of a local object is stored in its
+// metadata and is not recomputed.
 func TestLocalObjectPath(t *testing.T) {
 	ctx := context.Background()
 

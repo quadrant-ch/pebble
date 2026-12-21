@@ -50,6 +50,8 @@ func (r *testObjectReader) Close() error {
 	return nil
 }
 
+// TestRemoteReadHandle runs data-driven tests of readahead by remote read
+// handles.
 func TestRemoteReadHandle(t *testing.T) {
 	var or testObjectReader
 	var rr *remoteReadable

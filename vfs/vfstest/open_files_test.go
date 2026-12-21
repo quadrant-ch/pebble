@@ -14,6 +14,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestOpenFiles tests tracking the files that are open.
 func TestOpenFiles(t *testing.T) {
 	var buf bytes.Buffer
 	fs, dumpOpenFiles := WithOpenFileTracking(vfs.NewMem())

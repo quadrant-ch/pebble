@@ -12,6 +12,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestRotation runs data-driven tests of RotationHelper.
 func TestRotation(t *testing.T) {
 	var rh RotationHelper
 	datadriven.RunTest(t, "testdata/rotation", func(t *testing.T, td *datadriven.TestData) string {

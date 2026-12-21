@@ -12,6 +12,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestLogRecycler tests adding logs to and popping logs from the recycler.
 func TestLogRecycler(t *testing.T) {
 	r := LogRecycler{limit: 3, minRecycleLogNum: 4}
 

@@ -15,6 +15,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
+// TestSharedObjectNames tests the names of shared objects and their reference
+// markers.
 func TestSharedObjectNames(t *testing.T) {
 	t.Run("crosscheck", func(t *testing.T) {
 		for range 100 {

@@ -344,6 +344,8 @@ func TestProvider(t *testing.T) {
 	})
 }
 
+// TestSharedMultipleLocators tests sharing objects between providers that use
+// different locators.
 func TestSharedMultipleLocators(t *testing.T) {
 	ctx := context.Background()
 	stores := map[remote.Locator]remote.Storage{
@@ -452,6 +454,7 @@ func TestSharedMultipleLocators(t *testing.T) {
 	require.NoError(t, p3.Close())
 }
 
+// TestAttachExternalObject tests attaching and reading an external object.
 func TestAttachExternalObject(t *testing.T) {
 	ctx := context.Background()
 	storage := remote.NewInMem()
@@ -529,6 +532,8 @@ func TestAttachExternalObject(t *testing.T) {
 	require.NoError(t, r.Close())
 }
 
+// TestNotExistError tests that not-exist errors are recognized for local and
+// remote objects.
 func TestNotExistError(t *testing.T) {
 	fs := vfs.NewMem()
 	st := DefaultSettings(fs, "")

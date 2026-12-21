@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// TestIsNoSpaceError tests that a wrapped ENOSPC error is recognized.
 func TestIsNoSpaceError(t *testing.T) {
 	err := errors.WithStack(unix.ENOSPC)
 	require.True(t, IsNoSpaceError(err))

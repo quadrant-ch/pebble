@@ -40,6 +40,7 @@ const (
 	noneOfTheAbove
 )
 
+// TestFailoverWriter runs data-driven tests of the failover writer.
 func TestFailoverWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -600,6 +601,8 @@ func (f blockingFile) Close() error {
 	return f.File.Close()
 }
 
+// TestFailoverWriterFlush tests Flush with blocked and failing I/O, before and
+// after the writer switches directories.
 func TestFailoverWriterFlush(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fs := newBlockingFS(errorfs.Wrap(vfs.NewMem(), errorfs.ErrInjected.If(errorfs.PathMatch("sec/*"))))
@@ -816,6 +819,8 @@ func randStr(fill []byte, rng *rand.Rand) {
 	}
 }
 
+// TestFailoverWriterManyRecords tests writing enough records to grow the record
+// queue.
 func TestFailoverWriterManyRecords(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 

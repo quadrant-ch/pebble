@@ -14,6 +14,8 @@ import (
 	"unsafe"
 )
 
+// TestSyncRangeSmokeTest tests which errors indicate that sync_file_range is
+// supported.
 func TestSyncRangeSmokeTest(t *testing.T) {
 	testCases := []struct {
 		err      error
@@ -39,6 +41,7 @@ func TestSyncRangeSmokeTest(t *testing.T) {
 	}
 }
 
+// BenchmarkDirectIOWrite measures the performance of direct IO writes.
 func BenchmarkDirectIOWrite(b *testing.B) {
 	const targetSize = 16 << 20
 	const alignment = 4096

@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestSyncingFile tests that a syncing file tracks the written offset and the
+// synced offset.
 func TestSyncingFile(t *testing.T) {
 	const mb = 1 << 20
 
@@ -51,6 +53,8 @@ func TestSyncingFile(t *testing.T) {
 	}
 }
 
+// TestSyncingFileClose tests the sync operations that a syncing file performs
+// as it is written and closed.
 func TestSyncingFileClose(t *testing.T) {
 	testCases := []struct {
 		canSyncTo bool
@@ -130,6 +134,8 @@ func (f *mockSyncToFile) SyncTo(length int64) (fullSync bool, err error) {
 	return false, nil
 }
 
+// TestSyncingFileNoSyncOnClose tests the synced offset before and after closing
+// a file with NoSyncOnClose.
 func TestSyncingFileNoSyncOnClose(t *testing.T) {
 	testCases := []struct {
 		useSyncTo    bool
@@ -182,6 +188,8 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 	}
 }
 
+// BenchmarkSyncWrite measures the performance of synced writes with various
+// preallocation strategies.
 func BenchmarkSyncWrite(b *testing.B) {
 	const targetSize = 16 << 20
 

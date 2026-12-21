@@ -82,6 +82,8 @@ func TestLock(t *testing.T) {
 	}
 }
 
+// TestLockSameProcess tests that a file cannot be locked twice by the same
+// process.
 func TestLockSameProcess(t *testing.T) {
 	f, err := os.CreateTemp(t.TempDir(), "pebble-testlocksameprocess-")
 	require.NoError(t, err)

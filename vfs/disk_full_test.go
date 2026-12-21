@@ -36,6 +36,8 @@ var filesystemWriteOps = map[string]func(FS) error{
 	"Rename":    func(fs FS) error { return fs.Rename("foo", "bar") },
 }
 
+// TestOnDiskFull_FS tests that the callback is invoked and the operation is
+// retried when a filesystem operation runs out of space.
 func TestOnDiskFull_FS(t *testing.T) {
 	for name, fn := range filesystemWriteOps {
 		t.Run(name, func(t *testing.T) {
@@ -59,6 +61,8 @@ func TestOnDiskFull_FS(t *testing.T) {
 	}
 }
 
+// TestOnDiskFull_File tests that the callback is invoked and the operation is
+// retried when a file write or sync runs out of space.
 func TestOnDiskFull_File(t *testing.T) {
 	t.Run("Write", func(t *testing.T) {
 		innerFS := &enospcMockFS{bytesWritten: 6}
@@ -108,6 +112,8 @@ func TestOnDiskFull_File(t *testing.T) {
 	})
 }
 
+// TestOnDiskFull_Concurrent tests that the callback is invoked once for
+// concurrent writes that run out of space.
 func TestOnDiskFull_Concurrent(t *testing.T) {
 	const concurrentWriters = 10
 	innerFS := &enospcMockFS{}

@@ -21,6 +21,8 @@ var supportedFileTypes = []base.FileType{
 	base.FileTypeBlob,
 }
 
+// TestSharedObjectBacking tests encoding and decoding the backing of shared
+// objects.
 func TestSharedObjectBacking(t *testing.T) {
 	for _, cleanup := range []objstorage.SharedCleanupMethod{objstorage.SharedRefTracking, objstorage.SharedNoCleanup} {
 		name := "ref-tracking"
@@ -107,6 +109,8 @@ func TestSharedObjectBacking(t *testing.T) {
 	}
 }
 
+// TestCreateSharedObjectBacking tests creating the backing for an existing
+// shared object.
 func TestCreateSharedObjectBacking(t *testing.T) {
 	for _, fileType := range supportedFileTypes {
 		t.Run(fileType.String(), func(t *testing.T) {
@@ -134,6 +138,8 @@ func TestCreateSharedObjectBacking(t *testing.T) {
 	}
 }
 
+// TestAttachRemoteObjects tests attaching a shared object using a custom
+// backing.
 func TestAttachRemoteObjects(t *testing.T) {
 	for _, fileType := range supportedFileTypes {
 		t.Run(fileType.String(), func(t *testing.T) {

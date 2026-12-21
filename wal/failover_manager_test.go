@@ -160,6 +160,7 @@ func (t *manualTicker) ch() <-chan time.Time {
 	return t.channel
 }
 
+// TestDirProber runs data-driven tests of the directory prober.
 func TestDirProber(t *testing.T) {
 	memFS := vfs.NewMem()
 	var ts *manualTime
@@ -268,6 +269,8 @@ func TestDirProber(t *testing.T) {
 		})
 }
 
+// TestManagerFailover runs data-driven tests of failover between the primary
+// and secondary directories.
 func TestManagerFailover(t *testing.T) {
 	errorToStr := func(err error) string {
 		if err != nil {
@@ -573,6 +576,8 @@ func recvWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch 
 	}
 }
 
+// TestFailoverManager_Quiesce tests that the failover manager shuts down
+// cleanly under random filesystem latency.
 func TestFailoverManager_Quiesce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		seed := time.Now().UnixNano()
@@ -610,6 +615,8 @@ func TestFailoverManager_Quiesce(t *testing.T) {
 	})
 }
 
+// TestFailoverManager_SecondaryIsWritable tests that initialization returns an
+// error when the secondary directory is not writable.
 func TestFailoverManager_SecondaryIsWritable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
