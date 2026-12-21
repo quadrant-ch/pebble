@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestFindOptimalSplit tests finding the split between passing and failing
+// runs.
 func TestFindOptimalSplit(t *testing.T) {
 	testCases := []struct {
 		passes, fails []int

@@ -75,6 +75,7 @@ func importAllFiles(dir string) (*build.Package, error) {
 	return importPkg, err
 }
 
+// TestLint runs static checks over the source code of the module.
 func TestLint(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("lint checks skipped on Windows")

@@ -94,6 +94,7 @@ func TestNoPointers(t *testing.T) {
 	require.False(t, testutils.AnyPointers(reflect.TypeFor[node]()))
 }
 
+// TestEmpty tests iterators over an empty skiplist.
 func TestEmpty(t *testing.T) {
 	key := makeKey("aaa")
 	l := newTestSkiplist(&testStorage{})
@@ -128,6 +129,7 @@ func TestBasic(t *testing.T) {
 	assertKey(t, "key3", it.SeekGE(makeKey("key3"), base.SeekGEFlagsNone))
 }
 
+// TestSkiplistAdd tests adding keys to a skiplist.
 func TestSkiplistAdd(t *testing.T) {
 	d := &testStorage{}
 	l := newTestSkiplist(d)
@@ -159,6 +161,8 @@ func TestSkiplistAdd(t *testing.T) {
 	require.Equal(t, 6, lengthRev(l))
 }
 
+// TestSkiplistAdd_Overflow tests that adding to a skiplist with a full nodes
+// buffer returns an error.
 func TestSkiplistAdd_Overflow(t *testing.T) {
 	// Regression test for cockroachdb/pebble#1258. The length of the nodes buffer
 	// cannot exceed the maximum allowable size.
@@ -219,6 +223,7 @@ func TestIteratorPrev(t *testing.T) {
 	require.Nil(t, k)
 }
 
+// TestIteratorSeekGE tests SeekGE on a skiplist iterator.
 func TestIteratorSeekGE(t *testing.T) {
 	const n = 1000
 	d := &testStorage{}
@@ -243,6 +248,7 @@ func TestIteratorSeekGE(t *testing.T) {
 	assertKey(t, "", it.SeekGE(makeKey(""), base.SeekGEFlagsNone))
 }
 
+// TestIteratorSeekLT tests SeekLT on a skiplist iterator.
 func TestIteratorSeekLT(t *testing.T) {
 	const n = 100
 	d := &testStorage{}
@@ -362,6 +368,8 @@ func BenchmarkReadWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkOrderedWrite measures the performance of adding keys in increasing
+// order.
 func BenchmarkOrderedWrite(b *testing.B) {
 	var buf [8]byte
 	d := &testStorage{
@@ -377,6 +385,7 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkIterNext measures the performance of Next on a skiplist iterator.
 func BenchmarkIterNext(b *testing.B) {
 	var buf [8]byte
 	d := &testStorage{
@@ -404,6 +413,7 @@ func BenchmarkIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkIterPrev measures the performance of Prev on a skiplist iterator.
 func BenchmarkIterPrev(b *testing.B) {
 	var buf [8]byte
 	d := &testStorage{

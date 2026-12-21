@@ -19,6 +19,8 @@ var (
 	}
 )
 
+// TestParseWrite_FromScratch tests parsing write benchmark data without
+// existing summaries.
 func TestParseWrite_FromScratch(t *testing.T) {
 	maybeSkip(t)
 
@@ -51,6 +53,8 @@ func TestParseWrite_FromScratch(t *testing.T) {
 	}
 }
 
+// TestParseWrite_Existing tests parsing write benchmark data with existing
+// summaries.
 func TestParseWrite_Existing(t *testing.T) {
 	maybeSkip(t)
 

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBytes tests the estimate of Bytes as samples are added.
 func TestBytes(t *testing.T) {
 	const eps = 0.1
 	var b Bytes

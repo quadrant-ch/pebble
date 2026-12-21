@@ -22,6 +22,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestChecker runs data-driven tests of the overlap checker.
 func TestChecker(t *testing.T) {
 	tables := newTestTables()
 	byName := make(map[string]*manifest.TableMetadata)

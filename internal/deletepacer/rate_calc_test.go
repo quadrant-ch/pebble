@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestRateCalculatorDataDriven runs data-driven simulations of the deletion
+// rate calculator.
 func TestRateCalculatorDataDriven(t *testing.T) {
 	datadriven.RunTest(t, "testdata/rate-calc", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -30,7 +32,10 @@ func TestRateCalculatorDataDriven(t *testing.T) {
 	})
 }
 
+// MB is the number of bytes in a mebibyte.
 const MB = 1 << 20
+
+// GB is the number of bytes in a gibibyte.
 const GB = 1 << 30
 
 func runSimulation(t *testing.T, td *datadriven.TestData) string {

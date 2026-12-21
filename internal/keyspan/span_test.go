@@ -18,6 +18,8 @@ import (
 
 // TODO(jackson): Add unit tests for all of the various Span methods.
 
+// TestSpan_ParseRoundtrip tests that formatting a parsed span returns the
+// original string.
 func TestSpan_ParseRoundtrip(t *testing.T) {
 	spans := []string{
 		"a-c:{(#5,RANGEDEL)}",
@@ -32,6 +34,7 @@ func TestSpan_ParseRoundtrip(t *testing.T) {
 	}
 }
 
+// TestSpan_Visible runs data-driven tests of Span.Visible.
 func TestSpan_Visible(t *testing.T) {
 	var s Span
 	datadriven.RunTest(t, "testdata/visible", func(t *testing.T, d *datadriven.TestData) string {
@@ -52,6 +55,7 @@ func TestSpan_Visible(t *testing.T) {
 	})
 }
 
+// TestSpan_VisibleAt runs data-driven tests of Span.VisibleAt.
 func TestSpan_VisibleAt(t *testing.T) {
 	var s Span
 	datadriven.RunTest(t, "testdata/visible_at", func(t *testing.T, d *datadriven.TestData) string {
@@ -72,6 +76,7 @@ func TestSpan_VisibleAt(t *testing.T) {
 	})
 }
 
+// TestSpan_CoversAt runs data-driven tests of Span.CoversAt.
 func TestSpan_CoversAt(t *testing.T) {
 	var s Span
 	datadriven.RunTest(t, "testdata/covers_at", func(t *testing.T, d *datadriven.TestData) string {

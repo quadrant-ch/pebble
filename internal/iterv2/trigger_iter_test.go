@@ -41,6 +41,7 @@ func (tt *testTrigger) drain() string {
 	return s
 }
 
+// TestTriggerIter runs data-driven tests of TriggerIter.
 func TestTriggerIter(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var tree regiontree.T[[]byte, int]

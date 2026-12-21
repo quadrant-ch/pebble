@@ -99,6 +99,7 @@ func formatAlphabeticSpans(spans []Span) string {
 	return buf.String()
 }
 
+// TestFragmenter runs data-driven tests of Fragmenter.
 func TestFragmenter(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey
@@ -166,6 +167,8 @@ func TestFragmenter(t *testing.T) {
 	})
 }
 
+// TestFragmenter_Values runs data-driven tests of fragmenting spans with
+// values.
 func TestFragmenter_Values(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey
@@ -190,6 +193,8 @@ func TestFragmenter_Values(t *testing.T) {
 	})
 }
 
+// TestFragmenter_EmitOrder runs data-driven tests of the order of keys in
+// emitted spans.
 func TestFragmenter_EmitOrder(t *testing.T) {
 	var buf bytes.Buffer
 

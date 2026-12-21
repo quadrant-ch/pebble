@@ -22,10 +22,13 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
+// TestInterleavingIter runs data-driven tests of InterleavingIter.
 func TestInterleavingIter(t *testing.T) {
 	runInterleavingIterTest(t, "testdata/interleaving_iter")
 }
 
+// TestInterleavingIter_Masking runs data-driven tests of InterleavingIter with
+// span masking.
 func TestInterleavingIter_Masking(t *testing.T) {
 	runInterleavingIterTest(t, "testdata/interleaving_iter_masking")
 }

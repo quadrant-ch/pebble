@@ -13,6 +13,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestSingleSpanIterRandom tests random operations on the single span iterator
+// against a reference iterator.
 func TestSingleSpanIterRandom(t *testing.T) {
 	// To reproduce a failure:
 	// runSingleSpanRandomTest(t, <seed>).

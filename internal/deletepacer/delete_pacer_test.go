@@ -25,6 +25,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
+// TestDataDriven runs data-driven tests of DeletePacer.
 func TestDataDriven(t *testing.T) {
 	for _, path := range []string{"backlog", "basic", "free-space"} {
 		t.Run(path, func(t *testing.T) {

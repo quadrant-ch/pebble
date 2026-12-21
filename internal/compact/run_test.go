@@ -16,6 +16,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
+// TestTableSplitLimit runs data-driven tests of the split limit of compaction
+// output tables.
 func TestTableSplitLimit(t *testing.T) {
 	var v *manifest.Version
 	var l0Organizer *manifest.L0Organizer

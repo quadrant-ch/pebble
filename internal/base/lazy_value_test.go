@@ -22,6 +22,8 @@ func (v valueFetcherFunc) FetchHandle(
 	return v(handle, blobFileID, valLen, buf)
 }
 
+// TestLazyValue tests fetching and cloning lazy values, and that the size of
+// the struct is limited.
 func TestLazyValue(t *testing.T) {
 	// Both 40 and 48 bytes makes iteration benchmarks like
 	// BenchmarkIteratorScan/keys=1000,r-amp=1,key-types=points-only 75%

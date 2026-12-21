@@ -18,6 +18,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestExtendBounds runs data-driven tests of extending the bounds of table
+// metadata.
 func TestExtendBounds(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	parseBounds := func(line string) (lower, upper InternalKey) {
@@ -87,6 +89,8 @@ func TestExtendBounds(t *testing.T) {
 	})
 }
 
+// TestTableMetadata_ParseRoundTrip tests that the string form of a parsed
+// TableMetadata matches the input.
 func TestTableMetadata_ParseRoundTrip(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -139,6 +143,8 @@ func TestTableMetadata_ParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestTableMetadata_ScaleStatistic tests scaling the statistics of a backing
+// table to a virtual table.
 func TestTableMetadata_ScaleStatistic(t *testing.T) {
 	var meta TableMetadata
 	meta.TableBacking = &TableBacking{}

@@ -129,6 +129,8 @@ func (t *SegmentTree) sum(nodeIdx int, x1, x2 int) (result int) {
 	return t.sum(2*nodeIdx+1, x1, x2) + t.sum(2*nodeIdx+2, x1, x2)
 }
 
+// TestSegmentTree runs data-driven tests of recording operations on a segment
+// tree.
 func TestSegmentTree(t *testing.T) {
 	if !Enabled {
 		t.Skip("treesteps not available in this build")

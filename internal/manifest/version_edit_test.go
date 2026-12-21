@@ -209,6 +209,8 @@ func TestVERoundTripBackingValueSizeEqualValueSize(t *testing.T) {
 	}
 }
 
+// TestVersionEditRoundTrip tests that encoding and decoding a version edit
+// returns the original.
 func TestVersionEditRoundTrip(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	m1 := (&TableMetadata{
@@ -428,6 +430,8 @@ func TestVersionEditRoundTrip(t *testing.T) {
 	}
 }
 
+// TestVersionEditRoundTripRangeKeysWithoutCustomFields tests encoding and
+// decoding tables with range keys that have no custom fields.
 func TestVersionEditRoundTripRangeKeysWithoutCustomFields(t *testing.T) {
 	makeRangeKeyTable := func(fileNum base.FileNum, creationTime int64) *TableMetadata {
 		m := (&TableMetadata{
@@ -502,6 +506,7 @@ func TestVersionEditRoundTripRangeKeysWithoutCustomFields(t *testing.T) {
 	}
 }
 
+// TestVersionEditDecode runs data-driven tests of decoding version edits.
 func TestVersionEditDecode(t *testing.T) {
 	var inputBuf, outputBuf bytes.Buffer
 	datadriven.RunTest(t, "testdata/version_edit_decode",
@@ -581,6 +586,8 @@ func TestVersionEditDecode(t *testing.T) {
 		})
 }
 
+// TestVersionEditEncodeLastSeqNum tests when the last sequence number is
+// included in an encoded version edit.
 func TestVersionEditEncodeLastSeqNum(t *testing.T) {
 	testCases := []struct {
 		edit    VersionEdit
@@ -635,6 +642,8 @@ func TestVersionEditEncodeLastSeqNum(t *testing.T) {
 	}
 }
 
+// TestVersionEditApply runs data-driven tests of applying version edits to
+// versions.
 func TestVersionEditApply(t *testing.T) {
 	const flushSplitBytes = 10 * 1024 * 1024
 	const readCompactionRate = 32000
@@ -723,6 +732,8 @@ func TestVersionEditApply(t *testing.T) {
 		})
 }
 
+// TestParseVersionEditDebugRoundTrip tests that the debug string of a parsed
+// version edit matches the input.
 func TestParseVersionEditDebugRoundTrip(t *testing.T) {
 	testCases := []struct {
 		input  string

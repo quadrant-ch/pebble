@@ -18,6 +18,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestLevelIterEquivalence tests that merging level iterators returns the same
+// spans as merging file iterators.
 func TestLevelIterEquivalence(t *testing.T) {
 	type level [][]keyspan.Span
 	testCases := []struct {
@@ -355,6 +357,7 @@ func TestLevelIterEquivalence(t *testing.T) {
 	}
 }
 
+// TestLevelIter runs data-driven tests of LevelIter.
 func TestLevelIter(t *testing.T) {
 	var cmp = base.DefaultComparer.Compare
 	type file struct {

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBytesProfile tests recording samples in a profile and formatting it.
 func TestBytesProfile(t *testing.T) {
 	p := NewProfile()
 	for i := range 100 {

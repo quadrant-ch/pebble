@@ -16,6 +16,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestAssertBoundsIter runs data-driven tests of the iterator that asserts that
+// spans are within bounds.
 func TestAssertBoundsIter(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var spans []Span

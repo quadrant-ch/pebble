@@ -16,6 +16,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestPhysicalBlobFile_ParseRoundTrip tests that the string form of a parsed
+// PhysicalBlobFile matches the input.
 func TestPhysicalBlobFile_ParseRoundTrip(t *testing.T) {
 	testCases := []struct {
 		name         string
@@ -60,6 +62,8 @@ func TestPhysicalBlobFile_ParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestBlobFileMetadata_ParseRoundTrip tests that the string form of a parsed
+// BlobFileMetadata matches the input.
 func TestBlobFileMetadata_ParseRoundTrip(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -100,6 +104,7 @@ func TestBlobFileMetadata_ParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestCurrentBlobFileSet runs data-driven tests of CurrentBlobFileSet.
 func TestCurrentBlobFileSet(t *testing.T) {
 	var (
 		buf         bytes.Buffer
@@ -177,6 +182,7 @@ func TestCurrentBlobFileSet(t *testing.T) {
 	})
 }
 
+// TestBlobFileSet_Lookup tests looking up blob files by ID.
 func TestBlobFileSet_Lookup(t *testing.T) {
 	const numBlobFiles = 10000
 	set, files := makeTestBlobFiles(numBlobFiles)
@@ -213,6 +219,8 @@ func makeTestBlobFiles(numBlobFiles int) (BlobFileSet, []PhysicalBlobFile) {
 	return set, files
 }
 
+// BenchmarkBlobFileSet_Lookup measures the performance of looking up blob files
+// by ID.
 func BenchmarkBlobFileSet_Lookup(b *testing.B) {
 	const numBlobFiles = 10000
 	set, _ := makeTestBlobFiles(numBlobFiles)

@@ -16,6 +16,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestSeek runs data-driven tests of seeking to spans.
 func TestSeek(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey

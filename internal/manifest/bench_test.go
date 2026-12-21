@@ -14,6 +14,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// BenchmarkLevelIteratorSeekGE measures the performance of SeekGE on a level
+// iterator with many tables.
 func BenchmarkLevelIteratorSeekGE(b *testing.B) {
 	const countTables = 10_000
 	fileAlloc := make([]manifest.TableMetadata, countTables)

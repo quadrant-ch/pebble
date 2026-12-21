@@ -16,6 +16,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestInterleavingIter runs data-driven tests of InterleavingIter.
 func TestInterleavingIter(t *testing.T) {
 	var points []base.InternalKV
 	var spans []keyspan.Span

@@ -20,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestDefragmentingIter runs data-driven tests of DefragmentingIter.
 func TestDefragmentingIter(t *testing.T) {
 	comparer := testkeys.Comparer
 	cmp := comparer.Compare
@@ -94,6 +95,8 @@ func TestDefragmentingIter(t *testing.T) {
 	})
 }
 
+// TestDefragmentingIter_Randomized tests DefragmentingIter with random spans
+// and operations.
 func TestDefragmentingIter_Randomized(t *testing.T) {
 	seed := time.Now().UnixNano()
 	for i := range int64(100) {
@@ -101,6 +104,8 @@ func TestDefragmentingIter_Randomized(t *testing.T) {
 	}
 }
 
+// TestDefragmentingIter_RandomizedFixedSeed runs the randomized
+// DefragmentingIter test with a fixed seed.
 func TestDefragmentingIter_RandomizedFixedSeed(t *testing.T) {
 	const seed = 1648173101214881000
 	testDefragmentingIteRandomizedOnce(t, seed)

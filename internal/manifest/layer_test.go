@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestLayer tests the string form of layers.
 func TestLayer(t *testing.T) {
 	testCases := []struct {
 		layer    Layer

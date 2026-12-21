@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestUserKeyBoundary tests inclusive and exclusive user key boundaries.
 func TestUserKeyBoundary(t *testing.T) {
 	cmp := DefaultComparer.Compare
 	a := []byte("a")
@@ -46,6 +47,7 @@ func TestUserKeyBoundary(t *testing.T) {
 	}
 }
 
+// TestUserKeyBounds tests the methods of UserKeyBounds.
 func TestUserKeyBounds(t *testing.T) {
 	var ukb UserKeyBounds
 	cmp := DefaultComparer.Compare

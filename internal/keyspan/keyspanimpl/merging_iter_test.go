@@ -22,6 +22,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestMergingIter runs data-driven tests of MergingIter.
 func TestMergingIter(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 
@@ -97,6 +98,8 @@ func TestMergingIter_FragmenterEquivalence(t *testing.T) {
 	}
 }
 
+// TestMergingIter_FragmenterEquivalence_Seed runs the fragmenter equivalence
+// test with a fixed seed.
 func TestMergingIter_FragmenterEquivalence_Seed(t *testing.T) {
 	// This test uses a fixed seed. It's useful to manually edit its seed when
 	// debugging a test failure of the variable-seed test.

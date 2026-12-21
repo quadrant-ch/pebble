@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestIndentTree runs data-driven tests of parsing indented trees.
 func TestIndentTree(t *testing.T) {
 	datadriven.RunTest(t, "testdata", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {

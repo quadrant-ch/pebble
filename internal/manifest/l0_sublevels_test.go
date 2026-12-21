@@ -161,6 +161,8 @@ func visualizeSublevels(
 	return buf.String()
 }
 
+// TestL0Sublevels runs data-driven tests of L0 sublevels and of picking L0
+// compactions.
 func TestL0Sublevels(t *testing.T) {
 	parseMeta := func(s string) (*TableMetadata, error) {
 		parts := strings.Split(s, ":")
@@ -513,6 +515,8 @@ func sortBySeqNum(files []*TableMetadata) {
 	})
 }
 
+// TestAddL0FilesEquivalence tests that adding files to L0 sublevels
+// incrementally is equivalent to initializing them from scratch.
 func TestAddL0FilesEquivalence(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -595,6 +599,8 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 	}
 }
 
+// BenchmarkManifestApplyWithL0Sublevels measures the performance of replaying a
+// manifest, including maintaining L0 sublevels.
 func BenchmarkManifestApplyWithL0Sublevels(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
@@ -604,6 +610,8 @@ func BenchmarkManifestApplyWithL0Sublevels(b *testing.B) {
 	}
 }
 
+// BenchmarkL0SublevelsInit measures the performance of initializing L0
+// sublevels.
 func BenchmarkL0SublevelsInit(b *testing.B) {
 	v, err := readManifest("testdata/MANIFEST_import")
 	if err != nil {
@@ -620,6 +628,8 @@ func BenchmarkL0SublevelsInit(b *testing.B) {
 	}
 }
 
+// BenchmarkL0SublevelsInitAndPick measures the performance of initializing L0
+// sublevels and picking a base compaction.
 func BenchmarkL0SublevelsInitAndPick(b *testing.B) {
 	v, err := readManifest("testdata/MANIFEST_import")
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestTruncate runs data-driven tests of truncating spans to bounds.
 func TestTruncate(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey

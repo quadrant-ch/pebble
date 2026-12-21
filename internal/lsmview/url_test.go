@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestGenerateURL tests the URL that is generated for a small LSM.
 func TestGenerateURL(t *testing.T) {
 	d := Data{
 		Levels: []Level{

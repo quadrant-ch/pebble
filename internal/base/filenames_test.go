@@ -17,6 +17,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestParseFilename tests which filenames are recognized as database files.
 func TestParseFilename(t *testing.T) {
 	// NB: log files are not handled by ParseFilename, so valid log filenames
 	// appear here with a false value. See the wal/ package.
@@ -62,6 +63,8 @@ func TestParseFilename(t *testing.T) {
 	}
 }
 
+// TestFilenameRoundTrip tests that parsing a constructed filename returns the
+// file type and number.
 func TestFilenameRoundTrip(t *testing.T) {
 	testCases := map[FileType]bool{
 		// LOCK files aren't numbered.
@@ -98,6 +101,7 @@ func TestFilenameRoundTrip(t *testing.T) {
 	}
 }
 
+// TestFilenameBlobMeta tests parsing the filename of a blob metadata file.
 func TestFilenameBlobMeta(t *testing.T) {
 	fileNum := DiskFileNum(rand.Uint64())
 	offset := rand.Int64()
@@ -117,6 +121,8 @@ func (b *bufferFataler) Fatalf(msg string, args ...any) {
 	fmt.Fprintf(&b.buf, msg, args...)
 }
 
+// TestMustExist tests the message logged by MustExist when a file does not
+// exist.
 func TestMustExist(t *testing.T) {
 	err := os.ErrNotExist
 	fs := vfs.Default
@@ -132,6 +138,7 @@ Error types: (1) *hintdetail.withDetail (2) *errors.errorString`, filename)
 	require.Equal(t, expected, buf.buf.String())
 }
 
+// TestRedactFileNum tests that file numbers are not redacted.
 func TestRedactFileNum(t *testing.T) {
 	// Ensure that redaction never redacts file numbers.
 	require.Equal(t, redact.RedactableString("000005"), redact.Sprint(TableNum(5)))

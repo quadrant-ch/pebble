@@ -14,6 +14,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestInterleavingIterRandom tests random operations on InterleavingIter
+// against a reference iterator.
 func TestInterleavingIterRandom(t *testing.T) {
 	// To reproduce a failure:
 	// runRandomTest(t, <seed>).

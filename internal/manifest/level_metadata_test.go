@@ -21,6 +21,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestLevelIterator runs data-driven tests of LevelIterator.
 func TestLevelIterator(t *testing.T) {
 	var level LevelSlice
 	datadriven.RunTest(t, "testdata/level_iterator",
@@ -78,6 +79,8 @@ func TestLevelIterator(t *testing.T) {
 		})
 }
 
+// TestLevelIteratorFiltered runs data-driven tests of LevelIterator filtered to
+// tables with point or range keys.
 func TestLevelIteratorFiltered(t *testing.T) {
 	var level LevelSlice
 	datadriven.RunTest(t, "testdata/level_iterator_filtered",
@@ -258,6 +261,7 @@ func TestLevelIteratorSeek(t *testing.T) {
 	})
 }
 
+// TestLevelIteratorFind tests finding tables in a level.
 func TestLevelIteratorFind(t *testing.T) {
 	tables, _ := makeTestTableMetadata()
 	for _, level := range []int{0, 1, 6} {

@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 )
 
+// TestTable tests rendering tables with various fields and options.
 func TestTable(t *testing.T) {
 	type Cat struct {
 		Name     string

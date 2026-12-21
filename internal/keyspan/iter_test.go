@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestIter runs data-driven tests of Iter.
 func TestIter(t *testing.T) {
 	var spans []Span
 	datadriven.RunTest(t, "testdata/iter", func(t *testing.T, d *datadriven.TestData) string {

@@ -15,6 +15,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestBoundedIter runs data-driven tests of BoundedIter.
 func TestBoundedIter(t *testing.T) {
 	getBounds := func(td *datadriven.TestData) (lower, upper []byte) {
 		for _, cmdArg := range td.CmdArgs {

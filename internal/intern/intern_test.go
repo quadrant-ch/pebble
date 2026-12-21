@@ -11,6 +11,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 )
 
+// TestBytes tests that interning the same bytes returns the same string.
 func TestBytes(t *testing.T) {
 	if buildtags.Race {
 		// sync.Pool is a no-op under -race, making this test fail.

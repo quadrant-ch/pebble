@@ -111,6 +111,8 @@ func (r *testReader) setError(err error) {
 	ReadHandle{entry: r.re}.SetReadError(err)
 }
 
+// TestReadShard runs data-driven tests of coordinating concurrent reads of the
+// same block.
 func TestReadShard(t *testing.T) {
 	var c *shard
 	var readers map[string]*testReader
@@ -252,6 +254,7 @@ type testSyncReaders struct {
 	wg sync.WaitGroup
 }
 
+// TestReadShardConcurrent tests many concurrent readers of random blocks.
 func TestReadShardConcurrent(t *testing.T) {
 	cache := New(rand.Int63n(20 << 10))
 	defer cache.Unref()

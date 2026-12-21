@@ -19,6 +19,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestOutputSplitter runs data-driven tests of OutputSplitter.
 func TestOutputSplitter(t *testing.T) {
 	var s *OutputSplitter
 	var grandparents manifest.LevelMetadata
@@ -78,6 +79,7 @@ func TestOutputSplitter(t *testing.T) {
 	})
 }
 
+// TestFrontiers runs data-driven tests of tracking key frontiers.
 func TestFrontiers(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var keySets [][][]byte

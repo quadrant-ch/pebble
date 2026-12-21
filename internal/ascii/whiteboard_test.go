@@ -14,6 +14,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/strparse"
 )
 
+// TestASCIIBoardDatadriven runs data-driven tests of Board.
 func TestASCIIBoardDatadriven(t *testing.T) {
 	var board Board
 	datadriven.RunTest(t, "testdata/ascii_board", func(t *testing.T, td *datadriven.TestData) string {
@@ -38,6 +39,7 @@ func TestASCIIBoardDatadriven(t *testing.T) {
 	})
 }
 
+// TestASCIIBoard tests writing to a Board and resetting it.
 func TestASCIIBoard(t *testing.T) {
 	board := Make(10, 2)
 	board.At(0, 0).Printf("Hello\nworld!")

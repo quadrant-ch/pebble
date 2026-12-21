@@ -52,6 +52,7 @@ func (m *debugMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
 	return m.buf, nil, nil
 }
 
+// TestCompactionIter runs data-driven tests of the compaction iterator.
 func TestCompactionIter(t *testing.T) {
 	var merge base.Merge
 	var kvs []base.InternalKV

@@ -20,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestSet runs data-driven tests of Set.
 func TestSet(t *testing.T) {
 	now := crtime.Mono(0)
 	nowFn := func() crtime.Mono { return now }

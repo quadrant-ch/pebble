@@ -20,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestCache tests the hits and misses for a recorded sequence of accesses.
 func TestCache(t *testing.T) {
 	// Test data was generated from the python code.
 	f, err := os.Open("testdata/cache")
@@ -109,6 +110,7 @@ func TestCachePeek(t *testing.T) {
 	}
 }
 
+// TestCacheDelete tests deleting a block from the cache.
 func TestCacheDelete(t *testing.T) {
 	cache := NewWithShards(100, 1)
 	defer cache.Unref()
@@ -140,6 +142,7 @@ func TestCacheDelete(t *testing.T) {
 	}
 }
 
+// TestEvictFile tests evicting all blocks of a file from the cache.
 func TestEvictFile(t *testing.T) {
 	cache := NewWithShards(100, 1)
 	defer cache.Unref()
@@ -168,6 +171,7 @@ func TestEvictFile(t *testing.T) {
 	}
 }
 
+// TestEvictAll tests that evicting all data from the cache does not panic.
 func TestEvictAll(t *testing.T) {
 	// Verify that it is okay to evict all of the data from a cache. Previously
 	// this would trigger a nil-pointer dereference.
@@ -180,6 +184,7 @@ func TestEvictAll(t *testing.T) {
 	setTestValue(h, 1, 0, "a", 101)
 }
 
+// TestMultipleDBs tests that the blocks of different handles do not collide.
 func TestMultipleDBs(t *testing.T) {
 	cache := NewWithShards(100, 1)
 	defer cache.Unref()
@@ -208,6 +213,7 @@ func TestMultipleDBs(t *testing.T) {
 	v.Release()
 }
 
+// TestZeroSize tests that a cache with size zero does not retain blocks.
 func TestZeroSize(t *testing.T) {
 	c := New(0)
 	defer c.Unref()
@@ -216,6 +222,7 @@ func TestZeroSize(t *testing.T) {
 	setTestValue(h, 0, 0, "a", 5)
 }
 
+// TestReserve tests that reserving space in the cache evicts blocks.
 func TestReserve(t *testing.T) {
 	cache := NewWithShards(4, 2)
 	defer cache.Unref()
@@ -246,6 +253,7 @@ func TestReserve(t *testing.T) {
 	require.EqualValues(t, 4, cache.Size())
 }
 
+// TestReserveDoubleRelease tests that releasing a reservation twice panics.
 func TestReserveDoubleRelease(t *testing.T) {
 	cache := NewWithShards(100, 1)
 	defer cache.Unref()
@@ -268,6 +276,7 @@ func TestReserveDoubleRelease(t *testing.T) {
 	}
 }
 
+// TestCacheStressSetExisting tests concurrently setting the same block.
 func TestCacheStressSetExisting(t *testing.T) {
 	cache := NewWithShards(1, 1)
 	defer cache.Unref()
@@ -286,6 +295,7 @@ func TestCacheStressSetExisting(t *testing.T) {
 	wg.Wait()
 }
 
+// BenchmarkCacheGet measures the performance of concurrent lookups that hit.
 func BenchmarkCacheGet(b *testing.B) {
 	const size = 1_000_000
 

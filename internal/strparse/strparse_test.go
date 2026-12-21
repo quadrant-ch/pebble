@@ -12,6 +12,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestParserOffsets tests the offsets of parsed tokens.
 func TestParserOffsets(t *testing.T) {
 	tests := []struct {
 		sep   string
@@ -54,6 +55,8 @@ func TestParserOffsets(t *testing.T) {
 	}
 }
 
+// TestHashSeqNum tests parsing sequence numbers that start with a hash,
+// including malformed ones.
 func TestHashSeqNum(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		p := MakeParser("[]-", "#42")
@@ -89,6 +92,8 @@ func TestHashSeqNum(t *testing.T) {
 	}
 }
 
+// TestSeqNumRangeMalformed tests that a malformed sequence number range panics
+// with a descriptive error.
 func TestSeqNumRangeMalformed(t *testing.T) {
 	// Malformed range "[#1-]" should produce an Errf-style panic, not an
 	// out-of-bounds panic from ParseSeqNum("").

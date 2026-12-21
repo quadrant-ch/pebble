@@ -91,6 +91,7 @@ func TestNoPointers(t *testing.T) {
 	require.False(t, testutils.AnyPointers(reflect.TypeFor[node]()))
 }
 
+// TestEmpty tests iterators over an empty skiplist.
 func TestEmpty(t *testing.T) {
 	key := makeKey("aaa")
 	l := NewSkiplist(newArena(arenaSize), bytes.Compare)
@@ -100,6 +101,8 @@ func TestEmpty(t *testing.T) {
 	require.Nil(t, it.SeekGE(key, base.SeekGEFlagsNone))
 }
 
+// TestFull tests that adding to a skiplist with a full arena returns
+// ErrArenaFull.
 func TestFull(t *testing.T) {
 	l := NewSkiplist(newArena(1000), bytes.Compare)
 
@@ -289,6 +292,8 @@ func TestConcurrentOneKey(t *testing.T) {
 	}
 }
 
+// TestSkiplistAdd tests adding keys to a skiplist, with and without an
+// Inserter.
 func TestSkiplistAdd(t *testing.T) {
 	for _, inserter := range []bool{false, true} {
 		t.Run(fmt.Sprintf("inserter=%t", inserter), func(t *testing.T) {
@@ -479,6 +484,8 @@ func mustSeekPrefixGEKV(
 	require.Equal(t, v, string(gotV))
 }
 
+// TestIteratorSeekGEAndSeekPrefixGE tests SeekGE and SeekPrefixGE on a skiplist
+// iterator.
 func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	const n = 100
 	l := NewSkiplist(newArena(arenaSize), bytes.Compare)
@@ -663,6 +670,7 @@ func TestIteratorPrefixExhaustedTrySeekUsingNext(t *testing.T) {
 	require.Equal(t, "vb@2", string(kv.V.InPlaceValue()))
 }
 
+// TestIteratorSeekLT tests SeekLT on a skiplist iterator.
 func TestIteratorSeekLT(t *testing.T) {
 	const n = 100
 	l := NewSkiplist(newArena(arenaSize), bytes.Compare)
@@ -813,6 +821,8 @@ func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
 	return l, keys[:n]
 }
 
+// TestSkiplistFindSplice tests finding the splice for keys in a random
+// skiplist.
 func TestSkiplistFindSplice(t *testing.T) {
 	seed := int64(time.Now().UnixNano())
 	t.Logf("seed: %d", seed)
@@ -908,6 +918,8 @@ func BenchmarkReadWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkOrderedWrite measures the performance of adding keys in increasing
+// order.
 func BenchmarkOrderedWrite(b *testing.B) {
 	l := NewSkiplist(newArena(8<<20), bytes.Compare)
 	var ins Inserter
@@ -925,6 +937,7 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkIterNext measures the performance of Next on a skiplist iterator.
 func BenchmarkIterNext(b *testing.B) {
 	l := NewSkiplist(newArena(64<<10), bytes.Compare)
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
@@ -946,6 +959,7 @@ func BenchmarkIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkIterPrev measures the performance of Prev on a skiplist iterator.
 func BenchmarkIterPrev(b *testing.B) {
 	l := NewSkiplist(newArena(64<<10), bytes.Compare)
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))

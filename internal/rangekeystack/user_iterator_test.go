@@ -27,6 +27,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestIter runs data-driven tests of the range key iterator stack.
 func TestIter(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var iter keyspanimpl.MergingIter
@@ -101,6 +102,8 @@ func TestIter(t *testing.T) {
 	})
 }
 
+// TestDefragmenting runs data-driven tests of how the iterator stack
+// defragments spans.
 func TestDefragmenting(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 
@@ -134,6 +137,8 @@ func TestDefragmenting(t *testing.T) {
 	})
 }
 
+// TestDefragmentingIter_Randomized tests defragmentation with random spans and
+// operations.
 func TestDefragmentingIter_Randomized(t *testing.T) {
 	seed := time.Now().UnixNano()
 	for i := range int64(100) {
@@ -141,6 +146,8 @@ func TestDefragmentingIter_Randomized(t *testing.T) {
 	}
 }
 
+// TestDefragmentingIter_RandomizedFixedSeed runs the randomized defragmentation
+// test with a fixed seed.
 func TestDefragmentingIter_RandomizedFixedSeed(t *testing.T) {
 	const seed = 1648173101214881000
 	testDefragmentingIteRandomizedOnce(t, seed)
@@ -340,6 +347,8 @@ func runIterOp(w io.Writer, it keyspan.FragmentIterator, op string) {
 	}
 }
 
+// BenchmarkTransform measures the performance of transforming spans for user
+// iteration.
 func BenchmarkTransform(b *testing.B) {
 	var bufs Buffers
 	var ui UserIteratorConfig

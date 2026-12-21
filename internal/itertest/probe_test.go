@@ -16,6 +16,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestProbes runs data-driven tests of iterators with attached probes.
 func TestProbes(t *testing.T) {
 	var sb strings.Builder
 	parser := NewParser()

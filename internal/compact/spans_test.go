@@ -107,6 +107,8 @@ func maybeParseInUseKeyRanges(td *datadriven.TestData) []base.UserKeyBounds {
 	return keyRanges
 }
 
+// TestSplitAndEncodeSpan runs data-driven tests of splitting a span at a key
+// and encoding the first part.
 func TestSplitAndEncodeSpan(t *testing.T) {
 	var span keyspan.Span
 	datadriven.RunTest(t, "testdata/split_and_encode_span", func(t *testing.T, td *datadriven.TestData) string {

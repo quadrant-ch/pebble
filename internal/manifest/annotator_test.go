@@ -41,6 +41,8 @@ func makeTestVersion(numFiles int) (*Version, []*TableMetadata) {
 	return v, files
 }
 
+// TestNumFilesAnnotator tests that the annotation for the number of files is
+// updated as files are added.
 func TestNumFilesAnnotator(t *testing.T) {
 	const count = 1000
 	v, _ := makeTestVersion(0)
@@ -52,6 +54,8 @@ func TestNumFilesAnnotator(t *testing.T) {
 	}
 }
 
+// BenchmarkNumFilesAnnotator measures the performance of updating the
+// annotation for the number of files as files are added.
 func BenchmarkNumFilesAnnotator(b *testing.B) {
 	v, _ := makeTestVersion(0)
 	for i := 1; i <= b.N; i++ {
@@ -61,6 +65,8 @@ func BenchmarkNumFilesAnnotator(b *testing.B) {
 	}
 }
 
+// TestPickFileAggregator tests that the pick-file annotator picks the expected
+// file as files are added.
 func TestPickFileAggregator(t *testing.T) {
 	const count = 1000
 	a := MakePickFileAnnotator(0 /* idx */, PickFileAnnotatorFuncs{
@@ -100,6 +106,8 @@ func requireMatchOverlaps(t *testing.T, v *Version, bounds base.UserKeyBounds) {
 	require.EqualValues(t, overlaps.length, numFiles)
 }
 
+// TestNumFilesRangeAnnotationEmptyRanges tests range annotations over key
+// ranges that have no files.
 func TestNumFilesRangeAnnotationEmptyRanges(t *testing.T) {
 	const count = 5_000
 	v, files := makeTestVersion(count)
@@ -133,6 +141,8 @@ func TestNumFilesRangeAnnotationEmptyRanges(t *testing.T) {
 	requireMatchOverlaps(t, v, bounds(23_000, 23_000, false))
 }
 
+// TestNumFilesRangeAnnotationRandomized tests range annotations over random key
+// ranges.
 func TestNumFilesRangeAnnotationRandomized(t *testing.T) {
 	const count = 10_000
 	const numIterations = 1_000
@@ -145,6 +155,8 @@ func TestNumFilesRangeAnnotationRandomized(t *testing.T) {
 	}
 }
 
+// BenchmarkNumFilesRangeAnnotation measures the performance of computing range
+// annotations over random key ranges.
 func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 	const count = 100_000
 	v, files := makeTestVersion(count)

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestTrackerBasic tests the reports of Tracker for operations of various ages.
 func TestTrackerBasic(t *testing.T) {
 	tr := NewTracker()
 	require.Empty(t, tr.Report(time.Minute))
@@ -36,6 +37,8 @@ func TestTrackerBasic(t *testing.T) {
 	require.Empty(t, tr.Report(time.Millisecond))
 }
 
+// TestPollingTracker tests that a polling tracker periodically reports old
+// operations.
 func TestPollingTracker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var lastReport atomic.Value

@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestVirtualBackings runs data-driven tests of VirtualBackings.
 func TestVirtualBackings(t *testing.T) {
 	datadriven.Walk(t, "testdata/virtual_backings", func(t *testing.T, path string) {
 		bv := MakeVirtualBackings()

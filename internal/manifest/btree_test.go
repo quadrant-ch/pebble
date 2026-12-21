@@ -281,6 +281,8 @@ func TestBTree(t *testing.T) {
 	}
 }
 
+// TestIterClone tests that a cloned iterator is independent and has the same
+// position.
 func TestIterClone(t *testing.T) {
 	const count = 8192
 
@@ -309,6 +311,8 @@ func TestIterClone(t *testing.T) {
 	}
 }
 
+// TestIterCmpEdgeCases tests comparing iterators over an empty tree and
+// iterators that are exhausted.
 func TestIterCmpEdgeCases(t *testing.T) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
@@ -341,6 +345,7 @@ func TestIterCmpEdgeCases(t *testing.T) {
 	})
 }
 
+// TestIterCmpRand tests comparing iterators at random positions.
 func TestIterCmpRand(t *testing.T) {
 	const itemCount = 8192
 	const iterCount = 200
@@ -418,6 +423,8 @@ func TestBTreeSeek(t *testing.T) {
 	}
 }
 
+// TestBTreeInsertDuplicateError tests that inserting a duplicate item returns
+// an error.
 func TestBTreeInsertDuplicateError(t *testing.T) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
@@ -530,6 +537,8 @@ func TestIterStack(t *testing.T) {
 	}
 }
 
+// TestIterEndSentinel tests that Prev moves an iterator back from the end
+// sentinel.
 func TestIterEndSentinel(t *testing.T) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp

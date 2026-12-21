@@ -52,6 +52,8 @@ func dumpSamples(x []int) {
 	}
 }
 
+// TestSkewedLatest draws values from SkewedLatest and prints their distribution
+// in verbose mode.
 func TestSkewedLatest(t *testing.T) {
 	rng := NewRand()
 	z, err := NewSkewedLatest(0, 99, 0.99)
@@ -67,6 +69,7 @@ func TestSkewedLatest(t *testing.T) {
 	}
 }
 
+// TestSkewedLatestMax tests increasing the maximum of SkewedLatest.
 func TestSkewedLatestMax(t *testing.T) {
 	const min, max uint64 = 10, 99
 	z, err := NewSkewedLatest(min, max, 0.99)

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestWalkDir tests walking a directory that contains symlinks.
 func TestWalkDir(t *testing.T) {
 	maybeSkip(t)
 

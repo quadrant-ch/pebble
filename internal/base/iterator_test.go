@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// TestFlags tests setting and clearing seek flags.
 func TestFlags(t *testing.T) {
 	t.Run("SeekGEFlags", func(t *testing.T) {
 		f := SeekGEFlagsNone

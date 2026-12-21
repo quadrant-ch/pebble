@@ -14,6 +14,7 @@ import (
 	"github.com/cockroachdb/crlib/crtime"
 )
 
+// TestWindow tests the metrics that are kept by Window over time.
 func TestWindow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		startTime := crtime.NowMono()

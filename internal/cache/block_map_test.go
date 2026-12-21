@@ -23,6 +23,7 @@ import (
 // for the number of entries in a shard.
 const benchSize = 32 * 1024
 
+// BenchmarkGoMapInsert measures the performance of inserts into a Go map.
 func BenchmarkGoMapInsert(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -44,6 +45,7 @@ func BenchmarkGoMapInsert(b *testing.B) {
 	}
 }
 
+// BenchmarkSwissMapInsert measures the performance of inserts into a block map.
 func BenchmarkSwissMapInsert(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -71,6 +73,8 @@ func BenchmarkSwissMapInsert(b *testing.B) {
 	runtime.KeepAlive(e)
 }
 
+// BenchmarkGoMapLookupHit measures the performance of successful lookups in a
+// Go map.
 func BenchmarkGoMapLookupHit(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -96,6 +100,8 @@ func BenchmarkGoMapLookupHit(b *testing.B) {
 	}
 }
 
+// BenchmarkSwissMapLookupHit measures the performance of successful lookups in
+// a block map.
 func BenchmarkSwissMapLookupHit(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -124,6 +130,8 @@ func BenchmarkSwissMapLookupHit(b *testing.B) {
 	m.Close()
 }
 
+// BenchmarkGoMapLookupMiss measures the performance of failed lookups in a Go
+// map.
 func BenchmarkGoMapLookupMiss(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -151,6 +159,8 @@ func BenchmarkGoMapLookupMiss(b *testing.B) {
 	}
 }
 
+// BenchmarkSwissMapLookupMiss measures the performance of failed lookups in a
+// block map.
 func BenchmarkSwissMapLookupMiss(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)

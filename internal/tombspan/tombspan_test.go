@@ -18,10 +18,13 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestSet runs data-driven tests of Set.
 func TestSet(t *testing.T) {
 	runSetTest(t, "testdata/set")
 }
 
+// TestPartialPromotion runs data-driven tests of Set where only parts of a
+// tombstone can be promoted.
 func TestPartialPromotion(t *testing.T) {
 	runSetTest(t, "testdata/partial_promotion")
 }

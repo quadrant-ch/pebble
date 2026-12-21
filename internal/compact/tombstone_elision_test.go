@@ -19,6 +19,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestTombstoneElider runs data-driven tests of the elision of tombstones,
+// given the in-use key ranges.
 func TestTombstoneElider(t *testing.T) {
 	var elision TombstoneElision
 	toStr := map[bool]string{true: "elide", false: "don't elide"}
@@ -85,6 +87,8 @@ func TestTombstoneElider(t *testing.T) {
 	})
 }
 
+// TestSetupTombstoneElision runs data-driven tests of setting up tombstone
+// elision for a compaction.
 func TestSetupTombstoneElision(t *testing.T) {
 	var v *manifest.Version
 	var l0Organizer *manifest.L0Organizer
@@ -127,6 +131,8 @@ func TestSetupTombstoneElision(t *testing.T) {
 	})
 }
 
+// TestTombstoneElision runs data-driven tests of which tombstones can be elided
+// by a compaction.
 func TestTombstoneElision(t *testing.T) {
 	var v *manifest.Version
 	var l0Organizer *manifest.L0Organizer

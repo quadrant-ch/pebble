@@ -36,6 +36,8 @@ func (k intKey) Shard(numShards int) int {
 	return int(k) % numShards
 }
 
+// TestBasic tests that values are initialized, reused and released as they are
+// accessed.
 func TestBasic(t *testing.T) {
 	valStr := func(k intKey, opts int) string {
 		return fmt.Sprintf("%d:%d", k, opts)
@@ -72,6 +74,7 @@ func TestBasic(t *testing.T) {
 	c.Close()
 }
 
+// TestClockPro tests the hits and misses for a recorded sequence of accesses.
 func TestClockPro(t *testing.T) {
 	// Reuse the data from the block cache. See
 	// internal/cache/clockpro_test.go:TestCache.
@@ -113,6 +116,7 @@ func TestClockPro(t *testing.T) {
 	}
 }
 
+// TestEvict tests that evicted values are released and initialized again.
 func TestEvict(t *testing.T) {
 	var initialized []int
 	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
@@ -164,6 +168,7 @@ func TestEvict(t *testing.T) {
 	expectReleased(2, 3, 4)
 }
 
+// TestEvictPanic tests that evicting a value that is still referenced panics.
 func TestEvictPanic(t *testing.T) {
 	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
 		*v.Value() = int(k)
@@ -192,6 +197,8 @@ func TestEvictPanic(t *testing.T) {
 	})
 }
 
+// TestErrorHandling tests that initialization errors are returned to concurrent
+// callers and are not cached.
 func TestErrorHandling(t *testing.T) {
 	var fail atomic.Int32
 	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
@@ -231,6 +238,8 @@ func TestErrorHandling(t *testing.T) {
 	v.Unref()
 }
 
+// TestContextCancellation tests that waiting for another goroutine to
+// initialize a value respects context cancellation.
 func TestContextCancellation(t *testing.T) {
 	// Test that findOrCreateValue respects context cancellation when waiting
 	// for another goroutine to initialize a value.

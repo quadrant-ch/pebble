@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestAdaptiveCompressorRand tests that the adaptive compressor uses the fast
+// setting for random data.
 func TestAdaptiveCompressorRand(t *testing.T) {
 	// Test the adaptive compressor with random data and make sure it uses the
 	// fast algorithm.
@@ -33,6 +35,8 @@ func TestAdaptiveCompressorRand(t *testing.T) {
 	}
 }
 
+// TestAdaptiveCompressorCompressible tests that the adaptive compressor uses
+// the slow setting for compressible data.
 func TestAdaptiveCompressorCompressible(t *testing.T) {
 	// Test the adaptive compressor with compressible data and make sure it uses
 	// the slow algorithm.

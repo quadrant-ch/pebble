@@ -30,6 +30,8 @@ func ikey(s string) InternalKey {
 	return base.MakeInternalKey([]byte(s), 0, base.InternalKeyKindSet)
 }
 
+// TestIkeyRange tests computing the smallest and largest internal keys of a set
+// of tables.
 func TestIkeyRange(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	testCases := []struct {
@@ -93,6 +95,8 @@ func TestIkeyRange(t *testing.T) {
 	}
 }
 
+// TestOverlaps runs data-driven tests of finding the tables that overlap with a
+// key range.
 func TestOverlaps(t *testing.T) {
 	var v *Version
 	datadriven.RunTest(t, "testdata/overlaps", func(t *testing.T, d *datadriven.TestData) string {
@@ -126,6 +130,7 @@ func TestOverlaps(t *testing.T) {
 	})
 }
 
+// TestContains tests finding whether a level contains a table.
 func TestContains(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	newFileMeta := func(fileNum base.FileNum, size uint64, smallest, largest base.InternalKey) *TableMetadata {
@@ -277,6 +282,8 @@ func TestContains(t *testing.T) {
 	}
 }
 
+// TestVersionUnref tests that a version is removed from its list when its last
+// reference is released.
 func TestVersionUnref(t *testing.T) {
 	list := &VersionList{}
 	list.Init(&sync.Mutex{})
@@ -289,6 +296,8 @@ func TestVersionUnref(t *testing.T) {
 	}
 }
 
+// TestCheckOrdering runs data-driven tests of checking the ordering of the
+// tables in a version.
 func TestCheckOrdering(t *testing.T) {
 	datadriven.RunTest(t, "testdata/version_check_ordering",
 		func(t *testing.T, d *datadriven.TestData) string {
@@ -317,6 +326,8 @@ func TestCheckOrdering(t *testing.T) {
 		})
 }
 
+// TestCalculateInuseKeyRanges tests computing the key ranges that are in use in
+// a range of levels.
 func TestCalculateInuseKeyRanges(t *testing.T) {
 	newFileMeta := func(fileNum base.FileNum, size uint64, smallest, largest base.InternalKey) *TableMetadata {
 		m := &TableMetadata{
@@ -552,6 +563,8 @@ func TestCalculateInuseKeyRanges(t *testing.T) {
 	}
 }
 
+// TestCalculateInuseKeyRangesRandomized tests the in-use key ranges of random
+// versions.
 func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 	var (
 		fileNum     = base.FileNum(0)
@@ -665,6 +678,8 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 	}
 }
 
+// TestIterAllocs tests that iterating over level slices and level metadata does
+// not allocate.
 func TestIterAllocs(t *testing.T) {
 	t.Run("LevelSlice", func(t *testing.T) {
 		var testLevelSlice = func() LevelSlice {

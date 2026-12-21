@@ -14,6 +14,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestLoggingIter runs data-driven tests of the logging iterator.
 func TestLoggingIter(t *testing.T) {
 	var spans []Span
 	datadriven.RunTest(t, "testdata/logging_iter", func(t *testing.T, d *datadriven.TestData) string {

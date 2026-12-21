@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestHexFmt runs data-driven tests of formatting binary data as hex.
 func TestHexFmt(t *testing.T) {
 	var width, offset, length int
 	datadriven.RunTest(t, "testdata/hexdump", func(t *testing.T, d *datadriven.TestData) string {

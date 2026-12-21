@@ -19,6 +19,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestByLevel runs data-driven tests of ByLevel.
 func TestByLevel(t *testing.T) {
 	const numLevels = 7
 	now := crtime.Mono(0)

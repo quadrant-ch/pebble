@@ -15,6 +15,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 )
 
+// TestTestIter runs data-driven tests of TestIter.
 func TestTestIter(t *testing.T) {
 	var points []base.InternalKV
 	var spans []keyspan.Span

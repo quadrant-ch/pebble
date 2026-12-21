@@ -60,6 +60,7 @@ func TestMeta(t *testing.T) {
 	runTestMeta(t)
 }
 
+// TestMetaTwoInstance runs the metamorphic test with two database instances.
 func TestMetaTwoInstance(t *testing.T) {
 	if !runOnceFlags.NoLeakTest {
 		defer leaktest.AfterTest(t)()
@@ -67,6 +68,8 @@ func TestMetaTwoInstance(t *testing.T) {
 	runTestMeta(t, metamorphic.MultiInstance(2))
 }
 
+// TestMetaCockroachKVs runs the metamorphic test with keys in the cockroachkvs
+// format.
 func TestMetaCockroachKVs(t *testing.T) {
 	if !runOnceFlags.NoLeakTest {
 		defer leaktest.AfterTest(t)()

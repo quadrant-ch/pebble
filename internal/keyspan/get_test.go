@@ -16,6 +16,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestGet runs data-driven tests of Get.
 func TestGet(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var buf bytes.Buffer

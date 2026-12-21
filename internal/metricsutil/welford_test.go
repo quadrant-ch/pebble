@@ -15,6 +15,7 @@ func almostEqual(a, b float64) bool {
 	return math.Abs(a-b) <= eps
 }
 
+// TestWelfordBasic tests the statistics computed by Welford.
 func TestWelfordBasic(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -81,6 +82,7 @@ func TestWelfordBasic(t *testing.T) {
 	}
 }
 
+// TestWeightedWelford tests the statistics computed by WeightedWelford.
 func TestWeightedWelford(t *testing.T) {
 	tests := []struct {
 		name          string
