@@ -23,7 +23,7 @@ func TestFileWrappersHaveFd(t *testing.T) {
 	defer func() { _ = os.Remove(filename) }()
 
 	// File wrapper case 1: Check if diskHealthCheckingFile has Fd().
-	fs2, closer := WithDiskHealthChecks(Default, 10*time.Second, nil, func(info DiskSlowInfo) {})
+	fs2, closer := WithDiskHealthChecks(Default, 10*time.Second, nil, func(_ DiskSlowInfo) {})
 
 	defer func() { _ = closer.Close() }()
 	f2, err := fs2.Open(filename)

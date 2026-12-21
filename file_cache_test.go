@@ -905,7 +905,7 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 
 	sumEvicted, nEvicted := 0, 0
 	sumSafe, nSafe := 0, 0
-	fs.validateAndCloseHandle(t, h, func(i, gotO, gotC int) error {
+	fs.validateAndCloseHandle(t, h, func(i, gotO, _ int) error {
 		if lo <= i && i < hi {
 			sumEvicted += gotO
 			nEvicted++
@@ -1001,7 +1001,7 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 	check := func(fs *fileCacheTestFS, h *fileCacheHandle) (float64, float64, float64) {
 		sumEvicted, nEvicted := 0, 0
 		sumSafe, nSafe := 0, 0
-		fs.validateAndCloseHandle(t, h, func(i, gotO, gotC int) error {
+		fs.validateAndCloseHandle(t, h, func(i, gotO, _ int) error {
 			if lo <= i && i < hi {
 				sumEvicted += gotO
 				nEvicted++
@@ -1478,8 +1478,8 @@ type catchFatalLogger struct {
 
 var _ Logger = (*catchFatalLogger)(nil)
 
-func (tl *catchFatalLogger) Infof(format string, args ...any)  {}
-func (tl *catchFatalLogger) Errorf(format string, args ...any) {}
+func (tl *catchFatalLogger) Infof(_ string, _ ...any)  {}
+func (tl *catchFatalLogger) Errorf(_ string, _ ...any) {}
 
 func (tl *catchFatalLogger) Fatalf(format string, args ...any) {
 	tl.fatalMsgs = append(tl.fatalMsgs, fmt.Sprintf(format, args...))

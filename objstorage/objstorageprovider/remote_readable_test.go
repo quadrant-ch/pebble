@@ -35,7 +35,7 @@ func (r *testObjectReader) init(size int) {
 	}
 }
 
-func (r *testObjectReader) ReadAt(ctx context.Context, p []byte, offset int64) error {
+func (r *testObjectReader) ReadAt(_ context.Context, p []byte, offset int64) error {
 	fmt.Fprintf(&r.b, "ReadAt(len=%d, offset=%d)\n", len(p), offset)
 	limit := int(offset) + len(p)
 	if limit > len(r.buf) {

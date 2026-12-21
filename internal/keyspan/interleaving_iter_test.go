@@ -196,7 +196,7 @@ type pointIterator struct {
 
 var _ base.InternalIterator = &pointIterator{}
 
-func (i *pointIterator) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (i *pointIterator) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 	i.index = sort.Search(len(i.kvs), func(j int) bool {
 		return i.cmp(i.kvs[j].K.UserKey, key) >= 0
 	})
@@ -209,11 +209,11 @@ func (i *pointIterator) SeekGE(key []byte, flags base.SeekGEFlags) *base.Interna
 	return &i.kvs[i.index]
 }
 
-func (i *pointIterator) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (i *pointIterator) SeekPrefixGE(_, key []byte, flags base.SeekGEFlags) *base.InternalKV {
 	return i.SeekGE(key, flags)
 }
 
-func (i *pointIterator) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (i *pointIterator) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	i.index = sort.Search(len(i.kvs), func(j int) bool {
 		return i.cmp(i.kvs[j].K.UserKey, key) >= 0
 	})

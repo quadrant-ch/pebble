@@ -212,7 +212,7 @@ func TestTableRangeDeletionIter(t *testing.T) {
 	cmp := testkeys.Comparer
 	keySchema := colblk.DefaultKeySchema(cmp, 16)
 	fs := vfs.NewMem()
-	datadriven.RunTest(t, "testdata/table_stats_deletion_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/table_stats_deletion_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch cmd := td.Cmd; cmd {
 		case "build":
 			f, err := fs.Create("tmp.sst", vfs.WriteCategoryUnspecified)

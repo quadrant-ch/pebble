@@ -72,7 +72,7 @@ func BenchmarkNumFilesAnnotator(b *testing.B) {
 func TestPickFileAggregator(t *testing.T) {
 	const count = 1000
 	a := MakePickFileAnnotator(0 /* idx */, PickFileAnnotatorFuncs{
-		Filter: func(f *TableMetadata) (eligible bool, cacheOK bool) {
+		Filter: func(_ *TableMetadata) (eligible bool, cacheOK bool) {
 			return true, true
 		},
 		Compare: func(f1 *TableMetadata, f2 *TableMetadata) bool {

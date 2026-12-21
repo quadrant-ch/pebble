@@ -100,7 +100,7 @@ func (p *compactionPickerForTesting) estimatedCompactionDebt() uint64 {
 func (p *compactionPickerForTesting) forceBaseLevel1() {}
 
 func (p *compactionPickerForTesting) pickHighPrioritySpaceCompaction(
-	env compactionEnv,
+	_ compactionEnv,
 ) pickedCompaction {
 	return nil
 }
@@ -126,7 +126,7 @@ func (p *compactionPickerForTesting) pickAutoScore(env compactionEnv) (pc picked
 	return pickAutoLPositive(env, p.opts, p.vers, p.latest.l0Organizer, cInfo, p.baseLevel)
 }
 
-func (p *compactionPickerForTesting) pickAutoNonScore(env compactionEnv) (pc pickedCompaction) {
+func (p *compactionPickerForTesting) pickAutoNonScore(_ compactionEnv) (pc pickedCompaction) {
 	return nil
 }
 
@@ -2243,7 +2243,7 @@ func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 	}
 
 	datadriven.RunTest(t, "testdata/compaction_error_on_user_key_overlap",
-		func(t *testing.T, d *datadriven.TestData) string {
+		func(_ *testing.T, d *datadriven.TestData) string {
 			switch d.Cmd {
 			case "error-on-user-key-overlap":
 				c := &tableCompaction{comparer: DefaultComparer}

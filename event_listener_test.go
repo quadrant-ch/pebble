@@ -42,7 +42,7 @@ func TestEventListener(t *testing.T) {
 	mem := vfs.NewMem()
 	require.NoError(t, mem.MkdirAll("ext", 0755))
 
-	datadriven.RunTest(t, "testdata/event_listener", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/event_listener", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "open":
 			memLog.Reset()
@@ -411,13 +411,13 @@ func (l *mockLogger) Fatalf(format string, args ...any) {
 func newCountingMockLogger(t *testing.T) (*mockLogger, *int, *int) {
 	var infoCount, errorCount int
 	return &mockLogger{
-		infoFunc: func(format string, args ...any) {
+		infoFunc: func(_ string, _ ...any) {
 			infoCount++
 		},
-		errorFunc: func(format string, args ...any) {
+		errorFunc: func(_ string, _ ...any) {
 			errorCount++
 		},
-		fatalFunc: func(format string, args ...any) {
+		fatalFunc: func(_ string, _ ...any) {
 			t.Fatal("Unexpected call to Fatalf")
 		},
 	}, &infoCount, &errorCount

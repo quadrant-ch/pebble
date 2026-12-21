@@ -449,7 +449,7 @@ func writeTestIdentifierToFile(fs vfs.FS, filename, identifier string) error {
 
 type testCleaner struct{}
 
-func (testCleaner) Clean(fs vfs.FS, fileType base.FileType, path string) error {
+func (testCleaner) Clean(_ vfs.FS, _ base.FileType, _ string) error {
 	return nil
 }
 

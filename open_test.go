@@ -415,7 +415,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 	}{
 		{
 			name: "no_pre_acquired_locks",
-			setupLocks: func(opts *Options, _, _, _ string, fs vfs.FS) error {
+			setupLocks: func(_ *Options, _, _, _ string, _ vfs.FS) error {
 				// No pre-acquired locks. Open should acquire them automatically.
 				return nil
 			},
@@ -430,7 +430,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 		},
 		{
 			name: "wal_dir_lock",
-			setupLocks: func(opts *Options, dirname, walDirname, _ string, fs vfs.FS) error {
+			setupLocks: func(opts *Options, _, walDirname, _ string, fs vfs.FS) error {
 				opts.WALDir = walDirname
 				var err error
 				opts.WALDirLock, err = base.LockDirectory(walDirname, fs)
@@ -439,7 +439,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 		},
 		{
 			name: "secondary_wal_lock",
-			setupLocks: func(opts *Options, dirname, _, secondaryWalDirname string, fs vfs.FS) error {
+			setupLocks: func(opts *Options, _, _, secondaryWalDirname string, fs vfs.FS) error {
 				opts.WALFailover = &WALFailoverOptions{
 					Secondary: wal.Dir{FS: fs, Dirname: secondaryWalDirname},
 				}
@@ -947,7 +947,7 @@ func TestOpenReadOnly(t *testing.T) {
 			return err
 		}())
 
-		checkIter := func(iter *Iterator, err error) {
+		checkIter := func(iter *Iterator, _ error) {
 			t.Helper()
 
 			var keys []string
@@ -990,7 +990,7 @@ func TestOpenWALReplay(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	largeValue := []byte(strings.Repeat("a", 100<<10))
 	hugeValue := []byte(strings.Repeat("b", 10<<20))
-	checkIter := func(iter *Iterator, err error) {
+	checkIter := func(iter *Iterator, _ error) {
 		t.Helper()
 
 		var keys []string
@@ -1519,7 +1519,7 @@ func TestPeek(t *testing.T) {
 		t.Skip()
 	}
 
-	datadriven.RunTest(t, "testdata/peek", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/peek", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "peek":
 			desc, err := Peek(td.CmdArgs[0].String(), vfs.Default)
@@ -1700,7 +1700,7 @@ func (fs *closeTrackingFS) Create(name string, category vfs.DiskWriteCategory) (
 	return fs.wrap(fs.FS.Create(name, category))
 }
 
-func (fs *closeTrackingFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, error) {
+func (fs *closeTrackingFS) Open(name string, _ ...vfs.OpenOption) (vfs.File, error) {
 	return fs.wrap(fs.FS.Open(name))
 }
 
@@ -1768,7 +1768,7 @@ func TestCheckConsistency(t *testing.T) {
 	}
 
 	datadriven.RunTest(t, "testdata/version_check_consistency",
-		func(t *testing.T, d *datadriven.TestData) string {
+		func(_ *testing.T, d *datadriven.TestData) string {
 			switch d.Cmd {
 			case "check-consistency":
 				var filesByLevel [manifest.NumLevels][]*manifest.TableMetadata

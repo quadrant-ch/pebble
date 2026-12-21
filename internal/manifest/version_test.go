@@ -301,7 +301,7 @@ func TestVersionUnref(t *testing.T) {
 // tables in a version.
 func TestCheckOrdering(t *testing.T) {
 	datadriven.RunTest(t, "testdata/version_check_ordering",
-		func(t *testing.T, d *datadriven.TestData) string {
+		func(_ *testing.T, d *datadriven.TestData) string {
 			switch d.Cmd {
 			case "check-ordering":
 				l0Organizer := NewL0Organizer(base.DefaultComparer, 10*1024*1024 /* flushSplitBytes */)

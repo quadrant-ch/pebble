@@ -80,7 +80,7 @@ func TestExcise(t *testing.T) {
 			L0CompactionThreshold: 100,
 			L0StopWritesThreshold: 100,
 			DebugCheck:            DebugCheckLevels,
-			EventListener: &EventListener{FlushEnd: func(info FlushInfo) {
+			EventListener: &EventListener{FlushEnd: func(_ FlushInfo) {
 				flushed = true
 			}},
 			FormatMajorVersion: FormatFlushableIngestExcises,
@@ -405,7 +405,7 @@ func TestConcurrentExcise(t *testing.T) {
 
 		var el EventListener
 		el.EnsureDefaults(testutils.Logger{T: t})
-		el.FlushBegin = func(info FlushInfo) {
+		el.FlushBegin = func(_ FlushInfo) {
 			// Don't block flushes.
 		}
 		el.CompactionBegin = func(info CompactionInfo) {
@@ -602,7 +602,7 @@ func TestConcurrentExcise(t *testing.T) {
 						false /* forceObsolete */, base.KVMeta{}))
 					return nil
 				},
-				VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+				VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 					require.NoError(t, w.EncodeSpan(keyspan.Span{
 						Start: start,
 						End:   end,

@@ -48,7 +48,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 		MinimumSize:           512,
 		MaxBlobReferenceDepth: 5,
 	}
-	defaultSpanPolicyFunc := SpanPolicyFunc(func(bounds base.UserKeyBounds) (base.SpanPolicy, error) {
+	defaultSpanPolicyFunc := SpanPolicyFunc(func(_ base.UserKeyBounds) (base.SpanPolicy, error) {
 		return base.SpanPolicy{}, nil
 	})
 
@@ -248,7 +248,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 					}),
 				},
 			},
-			spanPolicyFunc: func(bounds base.UserKeyBounds) (base.SpanPolicy, error) {
+			spanPolicyFunc: func(_ base.UserKeyBounds) (base.SpanPolicy, error) {
 				return base.SpanPolicy{
 					KeyRange: base.KeyRange{Start: []byte("a"), End: []byte("m")},
 				}, nil

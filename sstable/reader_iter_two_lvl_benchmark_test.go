@@ -505,10 +505,10 @@ func BenchmarkTwoLevelLazyLoadingOperations(b *testing.B) {
 		name string
 		fn   func(iter Iterator, keys [][]byte) *base.InternalKV
 	}{
-		{"First", func(iter Iterator, keys [][]byte) *base.InternalKV {
+		{"First", func(iter Iterator, _ [][]byte) *base.InternalKV {
 			return iter.First()
 		}},
-		{"Last", func(iter Iterator, keys [][]byte) *base.InternalKV {
+		{"Last", func(iter Iterator, _ [][]byte) *base.InternalKV {
 			return iter.Last()
 		}},
 		{"SeekGE", func(iter Iterator, keys [][]byte) *base.InternalKV {
@@ -554,10 +554,10 @@ func BenchmarkTwoLevelLazyLoadingMemoryUsage(b *testing.B) {
 		name string
 		fn   func(iter Iterator, keys [][]byte)
 	}{
-		{"construction-only", func(iter Iterator, keys [][]byte) {
+		{"construction-only", func(_ Iterator, _ [][]byte) {
 			// Just construct, don't access.
 		}},
-		{"single-access", func(iter Iterator, keys [][]byte) {
+		{"single-access", func(iter Iterator, _ [][]byte) {
 			iter.First()
 		}},
 		{"multiple-seeks", func(iter Iterator, keys [][]byte) {

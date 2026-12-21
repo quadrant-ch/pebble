@@ -186,7 +186,7 @@ func TestSegmentTreePassthrough(t *testing.T) {
 	if !Enabled {
 		t.Skip("treesteps not available in this build")
 	}
-	datadriven.RunTest(t, "testdata/passthrough", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/passthrough", func(_ *testing.T, _ *datadriven.TestData) string {
 		a := &nodeA{child: &nodeBWrapper{}}
 		r := StartRecording(a, "foo")
 		a.Op()

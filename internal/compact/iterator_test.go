@@ -72,7 +72,7 @@ func TestCompactionIter(t *testing.T) {
 	newIter := func() *Iter {
 		resetSingleDelStats()
 		if merge == nil {
-			merge = func(key, value []byte) (base.ValueMerger, error) {
+			merge = func(_, value []byte) (base.ValueMerger, error) {
 				m := &debugMerger{}
 				m.buf = append(m.buf, value...)
 				return m, nil
@@ -312,7 +312,7 @@ type mockBlobValueFetcher struct{}
 var _ base.ValueFetcher = mockBlobValueFetcher{}
 
 func (mockBlobValueFetcher) FetchHandle(
-	ctx context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, buf []byte,
+	_ context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
 ) (val []byte, callerOwned bool, err error) {
 	s := fmt.Sprintf("<fetched value from blobref(%s, encodedHandle=%x, valLen=%d)>",
 		blobFileID, handle, valLen)

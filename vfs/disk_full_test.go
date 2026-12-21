@@ -187,35 +187,35 @@ func (fs *enospcMockFS) maybeENOSPC() error {
 	return nil
 }
 
-func (fs *enospcMockFS) Create(name string, category DiskWriteCategory) (File, error) {
+func (fs *enospcMockFS) Create(_ string, _ DiskWriteCategory) (File, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
 	}
 	return &enospcMockFile{fs: fs}, nil
 }
 
-func (fs *enospcMockFS) Link(oldname, newname string) error {
+func (fs *enospcMockFS) Link(_, _ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) Remove(name string) error {
+func (fs *enospcMockFS) Remove(_ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) RemoveAll(name string) error {
+func (fs *enospcMockFS) RemoveAll(_ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) Rename(oldname, newname string) error {
+func (fs *enospcMockFS) Rename(_, _ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
@@ -223,7 +223,7 @@ func (fs *enospcMockFS) Rename(oldname, newname string) error {
 }
 
 func (fs *enospcMockFS) ReuseForWrite(
-	oldname, newname string, category DiskWriteCategory,
+	_, _ string, _ DiskWriteCategory,
 ) (File, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
@@ -231,14 +231,14 @@ func (fs *enospcMockFS) ReuseForWrite(
 	return &enospcMockFile{fs: fs}, nil
 }
 
-func (fs *enospcMockFS) MkdirAll(dir string, perm os.FileMode) error {
+func (fs *enospcMockFS) MkdirAll(_ string, _ os.FileMode) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) Lock(name string) (io.Closer, error) {
+func (fs *enospcMockFS) Lock(_ string) (io.Closer, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
 	}

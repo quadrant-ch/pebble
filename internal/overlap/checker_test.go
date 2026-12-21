@@ -122,7 +122,7 @@ func TestChecker(t *testing.T) {
 			levelMeta := manifest.MakeLevelMetadata(bytes.Compare, 1 /* level */, metas)
 			c := MakeChecker(bytes.Compare, tables)
 			if skipProbe {
-				c.SkipProbe = func(m *manifest.TableMetadata) bool { return true }
+				c.SkipProbe = func(_ *manifest.TableMetadata) bool { return true }
 			}
 			var buf strings.Builder
 			for _, l := range lines {
@@ -188,7 +188,7 @@ func (tt *testTables) OpenedIterators() string {
 }
 
 func (tt *testTables) Points(
-	ctx context.Context, m *manifest.TableMetadata,
+	_ context.Context, m *manifest.TableMetadata,
 ) (base.InternalIterator, error) {
 	t := tt.get(m)
 	tt.openedIterators = append(tt.openedIterators, t.name+"/points")
@@ -200,7 +200,7 @@ func (tt *testTables) Points(
 }
 
 func (tt *testTables) RangeDels(
-	ctx context.Context, m *manifest.TableMetadata,
+	_ context.Context, m *manifest.TableMetadata,
 ) (keyspan.FragmentIterator, error) {
 	t := tt.get(m)
 	tt.openedIterators = append(tt.openedIterators, t.name+"/range-del")
@@ -212,7 +212,7 @@ func (tt *testTables) RangeDels(
 }
 
 func (tt *testTables) RangeKeys(
-	ctx context.Context, m *manifest.TableMetadata,
+	_ context.Context, m *manifest.TableMetadata,
 ) (keyspan.FragmentIterator, error) {
 	t := tt.get(m)
 	tt.openedIterators = append(tt.openedIterators, t.name+"/range-key")

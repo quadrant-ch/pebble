@@ -134,7 +134,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 	}
 	defer closeReaderAndWriter()
 
-	datadriven.RunTest(t, file, func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, file, func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "build":
 			closeReaderAndWriter()
@@ -662,7 +662,7 @@ func TestWriterWithTieringHistogram(t *testing.T) {
 				return 0
 			}
 
-			tieringAttributeExtractor := func(key []byte, keyPrefixLen int, value []byte) (base.TieringAttribute, error) {
+			tieringAttributeExtractor := func(_ []byte, _ int, _ []byte) (base.TieringAttribute, error) {
 				// Values with tiering info are provided via KVMeta.TieringSpanID instead.
 				return 0, nil
 			}
@@ -837,7 +837,7 @@ func TestSizeEstimate(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var sizeEstimate sizeEstimate
 	datadriven.RunTest(t, "testdata/size_estimate",
-		func(t *testing.T, td *datadriven.TestData) string {
+		func(_ *testing.T, td *datadriven.TestData) string {
 			switch td.Cmd {
 			case "init":
 				if len(td.CmdArgs) != 1 {
@@ -1071,7 +1071,7 @@ func (c *testBlockPropCollector) FinishTable(_ []byte) ([]byte, error) {
 }
 
 func (c *testBlockPropCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	_ []byte, _, _ []byte,
 ) error {
 	return errors.Errorf("not implemented")
 }

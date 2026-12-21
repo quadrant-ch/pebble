@@ -37,7 +37,7 @@ func TestSpan_ParseRoundtrip(t *testing.T) {
 // TestSpan_Visible runs data-driven tests of Span.Visible.
 func TestSpan_Visible(t *testing.T) {
 	var s Span
-	datadriven.RunTest(t, "testdata/visible", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/visible", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
@@ -58,7 +58,7 @@ func TestSpan_Visible(t *testing.T) {
 // TestSpan_VisibleAt runs data-driven tests of Span.VisibleAt.
 func TestSpan_VisibleAt(t *testing.T) {
 	var s Span
-	datadriven.RunTest(t, "testdata/visible_at", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/visible_at", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
@@ -79,7 +79,7 @@ func TestSpan_VisibleAt(t *testing.T) {
 // TestSpan_CoversAt runs data-driven tests of Span.CoversAt.
 func TestSpan_CoversAt(t *testing.T) {
 	var s Span
-	datadriven.RunTest(t, "testdata/covers_at", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/covers_at", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)

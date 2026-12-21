@@ -50,7 +50,7 @@ func TestHistoryFail(t *testing.T) {
 // TestReorderHistory runs data-driven tests of ordering the lines of a history
 // by operation.
 func TestReorderHistory(t *testing.T) {
-	datadriven.RunTest(t, "testdata/reorder_history", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/reorder_history", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "reorder":
 			lines := difflib.SplitLines(d.Input)

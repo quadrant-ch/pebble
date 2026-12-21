@@ -49,14 +49,14 @@ func (e *testCommitEnv) env() commitEnv {
 	}
 }
 
-func (e *testCommitEnv) apply(b *Batch, mem *memTable) error {
+func (e *testCommitEnv) apply(b *Batch, _ *memTable) error {
 	e.applyBuf.Lock()
 	e.applyBuf.buf = append(e.applyBuf.buf, uint64(b.SeqNum()))
 	e.applyBuf.Unlock()
 	return nil
 }
 
-func (e *testCommitEnv) write(b *Batch, wg *sync.WaitGroup, _ *error) (*memTable, error) {
+func (e *testCommitEnv) write(_ *Batch, wg *sync.WaitGroup, _ *error) (*memTable, error) {
 	e.writeCount.Add(1)
 	if wg != nil {
 		wg.Done()
@@ -256,7 +256,7 @@ func TestCommitPipelineWALClose(t *testing.T) {
 	testEnv := commitEnv{
 		logSeqNum:     new(base.AtomicSeqNum),
 		visibleSeqNum: new(base.AtomicSeqNum),
-		apply: func(b *Batch, mem *memTable) error {
+		apply: func(_ *Batch, _ *memTable) error {
 			// At this point, we've called SyncRecord but the sync is blocked.
 			walDone.Done()
 			return nil
@@ -322,7 +322,7 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 	testEnv = commitEnv{
 		logSeqNum:     new(base.AtomicSeqNum),
 		visibleSeqNum: new(base.AtomicSeqNum),
-		apply: func(b *Batch, mem *memTable) error {
+		apply: func(b *Batch, _ *memTable) error {
 			// Jitter a delay in memtable application to get test coverage of
 			// varying interleavings of which batch completes memtable
 			// application first.
@@ -344,7 +344,7 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 			))
 			return nil
 		},
-		write: func(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*memTable, error) {
+		write: func(_ *Batch, syncWG *sync.WaitGroup, _ *error) (*memTable, error) {
 			if syncWG != nil {
 				syncWG.Done()
 			}

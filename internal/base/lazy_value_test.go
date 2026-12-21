@@ -17,7 +17,7 @@ type valueFetcherFunc func(
 	handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte) (val []byte, callerOwned bool, err error)
 
 func (v valueFetcherFunc) FetchHandle(
-	ctx context.Context, handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte,
+	_ context.Context, handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte,
 ) (val []byte, callerOwned bool, err error) {
 	return v(handle, blobFileID, valLen, buf)
 }
@@ -56,7 +56,7 @@ func TestLazyValue(t *testing.T) {
 			ValueOrHandle: []byte("foo-handle"),
 			Fetcher: &LazyFetcher{
 				Fetcher: valueFetcherFunc(
-					func(handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte) ([]byte, bool, error) {
+					func(handle []byte, blobFileID BlobFileID, valLen uint32, _ []byte) ([]byte, bool, error) {
 						numCalls++
 						require.Equal(t, []byte("foo-handle"), handle)
 						require.Equal(t, uint32(3), valLen)

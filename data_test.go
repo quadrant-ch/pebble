@@ -1962,7 +1962,7 @@ type defineDBValueSeparator struct {
 var _ valsep.ValueSeparation = (*defineDBValueSeparator)(nil)
 
 // SetNextOutputConfig implements the valsep.ValueSeparation interface.
-func (vs *defineDBValueSeparator) SetNextOutputConfig(config valsep.ValueSeparationOutputConfig) {}
+func (vs *defineDBValueSeparator) SetNextOutputConfig(_ valsep.ValueSeparationOutputConfig) {}
 
 // OutputConfig implements the valsep.ValueSeparation interface.
 func (vs *defineDBValueSeparator) OutputConfig() valsep.ValueSeparationOutputConfig {

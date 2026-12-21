@@ -18,7 +18,7 @@ import (
 func TestValueLivenessBlock(t *testing.T) {
 	var decoder ReferenceLivenessBlockDecoder
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/value_liveness_block", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/value_liveness_block", func(_ *testing.T, d *datadriven.TestData) string {
 		buf.Reset()
 		switch d.Cmd {
 		case "build":

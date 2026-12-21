@@ -56,7 +56,7 @@ import (
 func TestSSTableKeyCompare(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/sstable_key_compare", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/sstable_key_compare", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "cmp":
 			buf.Reset()
@@ -1400,7 +1400,7 @@ func testIngestSharedImpl(
 					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{}))
 					return nil
 				},
-				VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+				VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 					require.NoError(t, w.EncodeSpan(keyspan.Span{
 						Start: start,
 						End:   end,
@@ -1721,7 +1721,7 @@ func TestIngestExternal(t *testing.T) {
 			L0CompactionThreshold: 100,
 			L0StopWritesThreshold: 100,
 			DebugCheck:            DebugCheckLevels,
-			EventListener: &EventListener{FlushEnd: func(info FlushInfo) {
+			EventListener: &EventListener{FlushEnd: func(_ FlushInfo) {
 				flushed = true
 			}},
 			FormatMajorVersion: majorVersion,
@@ -1927,7 +1927,7 @@ func TestIngestExternal(t *testing.T) {
 					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{}))
 					return nil
 				},
-				VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+				VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 					require.NoError(t, w.EncodeSpan(keyspan.Span{
 						Start: start,
 						End:   end,
@@ -1978,9 +1978,9 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 	m := make(map[string]*Comparer)
 	for i := range comparers {
 		c := &comparers[i]
-		c.AbbreviatedKey = func(key []byte) uint64 { panic("unimplemented") }
-		c.Successor = func(dst, a []byte) []byte { panic("unimplemented") }
-		c.Separator = func(dst, a, b []byte) []byte { panic("unimplemented") }
+		c.AbbreviatedKey = func(_ []byte) uint64 { panic("unimplemented") }
+		c.Successor = func(_, _ []byte) []byte { panic("unimplemented") }
+		c.Separator = func(_, _, _ []byte) []byte { panic("unimplemented") }
 		m[c.Name] = c
 	}
 
@@ -2014,7 +2014,7 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 				return meta
 			}
 
-			datadriven.RunTest(t, "testdata/ingest_memtable_overlaps", func(t *testing.T, d *datadriven.TestData) string {
+			datadriven.RunTest(t, "testdata/ingest_memtable_overlaps", func(_ *testing.T, d *datadriven.TestData) string {
 				switch d.Cmd {
 				case "define":
 					b := newBatch(nil)
@@ -2261,7 +2261,7 @@ func TestIngest(t *testing.T) {
 			L0CompactionThreshold: 100,
 			L0StopWritesThreshold: 100,
 			DebugCheck:            DebugCheckLevels,
-			EventListener: &EventListener{FlushEnd: func(info FlushInfo) {
+			EventListener: &EventListener{FlushEnd: func(_ FlushInfo) {
 				flushed = true
 			}},
 			FormatMajorVersion: internalFormatNewest,
@@ -3227,7 +3227,7 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 		seqNum base.SeqNum
 		metas  []*manifest.TableMetadata
 	)
-	datadriven.RunTest(t, "testdata/ingest_update_seqnums", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/ingest_update_seqnums", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "starting-seqnum":
 			seqNum = base.ParseSeqNum(td.Input)
@@ -3619,7 +3619,7 @@ func TestIngestValidation(t *testing.T) {
 				FS:                testFS,
 				Logger:            logger,
 				EventListener: &EventListener{
-					TableValidated: func(i TableValidatedInfo) {
+					TableValidated: func(_ TableValidatedInfo) {
 						wg.Done()
 					},
 					BackgroundError: func(err error) {

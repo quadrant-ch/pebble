@@ -185,7 +185,7 @@ func TestValueSeparationPolicy(t *testing.T) {
 }
 
 func errShortAttrExtractor(
-	key []byte, keyPrefixLen int, value []byte,
+	_ []byte, _ int, _ []byte,
 ) (base.ShortAttribute, error) {
 	return 0, errors.New("short attribute extractor error")
 }

@@ -91,7 +91,7 @@ type renameErrorFS struct {
 	err error
 }
 
-func (fs renameErrorFS) Rename(oldname string, newname string) error {
+func (fs renameErrorFS) Rename(_ string, _ string) error {
 	return fs.err
 }
 

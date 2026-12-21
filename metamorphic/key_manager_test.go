@@ -151,7 +151,7 @@ func TestKeyManager(t *testing.T) {
 // TestOpWrittenKeys tests that opWrittenKeys handles every operation.
 func TestOpWrittenKeys(t *testing.T) {
 	for name, info := range methods {
-		t.Run(name, func(t *testing.T) {
+		t.Run(name, func(_ *testing.T) {
 			// Any operations that exist in methods but are not handled in
 			// opWrittenKeys will result in a panic, failing the subtest.
 			opWrittenKeys(info.constructor())

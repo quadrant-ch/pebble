@@ -18,7 +18,7 @@ import (
 // TestParser runs data-driven tests of parsing operations.
 func TestParser(t *testing.T) {
 	kf := TestkeysKeyFormat
-	datadriven.RunTest(t, "testdata/parser", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/parser", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "parse":
 			ops, err := parse([]byte(d.Input), parserOpts{

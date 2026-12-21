@@ -28,7 +28,7 @@ func TestSyncRangeSmokeTest(t *testing.T) {
 	for i, c := range testCases {
 		t.Run("", func(t *testing.T) {
 			ok := syncRangeSmokeTest(uintptr(i),
-				func(fd int, off int64, n int64, flags int) (err error) {
+				func(fd int, _ int64, _ int64, _ int) (err error) {
 					if i != fd {
 						t.Fatalf("expected fd %d, but got %d", i, fd)
 					}

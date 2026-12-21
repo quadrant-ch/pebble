@@ -111,7 +111,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 
 	for format := TableFormatPebblev2; format <= TableFormatMax; format++ {
 		t.Run(format.String(), func(t *testing.T) {
-			datadriven.RunTest(t, "testdata/writer_range_keys", func(t *testing.T, td *datadriven.TestData) string {
+			datadriven.RunTest(t, "testdata/writer_range_keys", func(_ *testing.T, td *datadriven.TestData) string {
 				switch td.Cmd {
 				case "build":
 					if r != nil {

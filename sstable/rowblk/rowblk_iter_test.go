@@ -31,14 +31,14 @@ type blockIterInternalIterator struct {
 }
 
 func (d *blockIterInternalIterator) SeekPrefixGE(
-	prefix, key []byte, flags base.SeekGEFlags,
+	_, _ []byte, _ base.SeekGEFlags,
 ) *base.InternalKV {
 	panic("SeekPrefixGE not supported on data block iterators")
 }
 
-func (d *blockIterInternalIterator) SetBounds(lower, upper []byte) {}
-func (d *blockIterInternalIterator) SetContext(_ context.Context)  {}
-func (d *blockIterInternalIterator) String() string                { return "block-iter" }
+func (d *blockIterInternalIterator) SetBounds(_, _ []byte)        {}
+func (d *blockIterInternalIterator) SetContext(_ context.Context) {}
+func (d *blockIterInternalIterator) String() string               { return "block-iter" }
 
 // TestInvalidInternalKeyDecoding tests that decoding an internal key without a
 // trailer returns an invalid key.

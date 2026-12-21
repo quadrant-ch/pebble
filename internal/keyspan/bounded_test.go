@@ -39,7 +39,7 @@ func TestBoundedIter(t *testing.T) {
 	var iter BoundedIter
 	var hasPrefix bool
 	var prefix []byte
-	datadriven.RunTest(t, "testdata/bounded_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/bounded_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
 			lines := strings.Split(strings.TrimSpace(td.Input), "\n")

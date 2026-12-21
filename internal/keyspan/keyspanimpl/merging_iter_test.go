@@ -28,7 +28,7 @@ func TestMergingIter(t *testing.T) {
 
 	var definedIters []keyspan.FragmentIterator
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/merging_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/merging_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
 			definedIters = definedIters[:0]

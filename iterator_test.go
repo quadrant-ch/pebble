@@ -249,7 +249,7 @@ func (c *minSeqNumPropertyCollector) Name() string {
 	return "minSeqNumPropertyCollector"
 }
 
-func (c *minSeqNumPropertyCollector) AddPointKey(key InternalKey, value []byte) error {
+func (c *minSeqNumPropertyCollector) AddPointKey(key InternalKey, _ []byte) error {
 	if c.minSeqNum == 0 || c.minSeqNum > key.SeqNum() {
 		c.minSeqNum = key.SeqNum()
 	}
@@ -265,13 +265,13 @@ func (c *minSeqNumPropertyCollector) AddRangeKeys(span sstable.Span) error {
 	return nil
 }
 
-func (c *minSeqNumPropertyCollector) FinishDataBlock(buf []byte) ([]byte, error) {
+func (c *minSeqNumPropertyCollector) FinishDataBlock(_ []byte) ([]byte, error) {
 	return nil, nil
 }
 
 func (c *minSeqNumPropertyCollector) AddPrevDataBlockToIndexBlock() {}
 
-func (c *minSeqNumPropertyCollector) FinishIndexBlock(buf []byte) ([]byte, error) {
+func (c *minSeqNumPropertyCollector) FinishIndexBlock(_ []byte) ([]byte, error) {
 	return nil, nil
 }
 
@@ -280,7 +280,7 @@ func (c *minSeqNumPropertyCollector) FinishTable(buf []byte) ([]byte, error) {
 }
 
 func (c *minSeqNumPropertyCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	_ []byte, _, _ []byte,
 ) error {
 	return errors.Errorf("not implemented")
 }
@@ -313,7 +313,7 @@ func (f *minSeqNumFilter) Intersects(prop []byte) (bool, error) {
 	return minSeqNum < f.seqNumUpperBound, nil
 }
 
-func (f *minSeqNumFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (f *minSeqNumFilter) SyntheticSuffixIntersects(_ []byte, _ []byte) (bool, error) {
 	panic("unimplemented")
 }
 
@@ -712,7 +712,7 @@ func TestIteratorSeekOpt(t *testing.T) {
 	}()
 	var seekGEUsingNext, seekPrefixGEUsingNext int
 
-	datadriven.RunTest(t, "testdata/iterator_seek_opt", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/iterator_seek_opt", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
 			if iter != nil {
@@ -889,7 +889,7 @@ func TestIteratorSeekOptErrors(t *testing.T) {
 		}
 	}
 
-	datadriven.RunTest(t, "testdata/iterator_seek_opt_errors", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/iterator_seek_opt_errors", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			kvs = kvs[:0]
@@ -942,7 +942,7 @@ type testBlockIntervalMapper struct {
 var _ sstable.IntervalMapper = (*testBlockIntervalMapper)(nil)
 
 func (bi *testBlockIntervalMapper) MapPointKey(
-	key InternalKey, value []byte,
+	key InternalKey, _ []byte,
 ) (sstable.BlockInterval, error) {
 	k := key.UserKey
 	if len(k) < bi.numLength+bi.offsetFromEnd {
@@ -960,7 +960,7 @@ func (bi *testBlockIntervalMapper) MapPointKey(
 	return sstable.BlockInterval{Lower: uval, Upper: uval + 1}, nil
 }
 
-func (bi *testBlockIntervalMapper) MapRangeKeys(span sstable.Span) (sstable.BlockInterval, error) {
+func (bi *testBlockIntervalMapper) MapRangeKeys(_ sstable.Span) (sstable.BlockInterval, error) {
 	return sstable.BlockInterval{}, nil
 }
 
@@ -1013,7 +1013,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 	}
 
 	datadriven.RunTest(
-		t, "testdata/iterator_block_interval_filter", func(t *testing.T, td *datadriven.TestData) string {
+		t, "testdata/iterator_block_interval_filter", func(_ *testing.T, td *datadriven.TestData) string {
 			switch td.Cmd {
 			case "build":
 				var collectors []collector
@@ -3330,7 +3330,7 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 			},
 		},
 		{
-			name: "iterate", fn: func(iter *Iterator, ks testkeys.Keyspace, rng *rand.Rand) {
+			name: "iterate", fn: func(iter *Iterator, _ testkeys.Keyspace, _ *rand.Rand) {
 				valid := iter.Next()
 				if !valid {
 					iter.First()

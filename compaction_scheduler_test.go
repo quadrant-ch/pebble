@@ -19,7 +19,7 @@ type testTimeSource struct {
 	tt *testTicker
 }
 
-func (tts *testTimeSource) newTicker(duration time.Duration) schedulerTicker {
+func (tts *testTimeSource) newTicker(_ time.Duration) schedulerTicker {
 	tts.tt = &testTicker{
 		channel: make(chan time.Time),
 	}

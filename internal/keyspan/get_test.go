@@ -21,7 +21,7 @@ func TestGet(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var buf bytes.Buffer
 	var spans []Span
-	datadriven.RunTest(t, "testdata/get", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/get", func(_ *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		switch td.Cmd {
 		case "define":

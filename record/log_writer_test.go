@@ -252,7 +252,7 @@ type fakeTimer struct {
 	f func()
 }
 
-func (t *fakeTimer) Reset(d time.Duration) bool {
+func (t *fakeTimer) Reset(_ time.Duration) bool {
 	return false
 }
 
@@ -932,7 +932,7 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 		b.StopTimer()
 		f := vfstest.DiscardFile
 		w := NewLogWriter(f, 0, LogWriterConfig{
-			ExternalSyncQueueCallback: func(doneSync PendingSyncIndex, err error) {},
+			ExternalSyncQueueCallback: func(_ PendingSyncIndex, _ error) {},
 			WriteWALSyncOffsets:       func() bool { return false },
 		})
 

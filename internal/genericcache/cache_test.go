@@ -43,7 +43,7 @@ func TestBasic(t *testing.T) {
 		return fmt.Sprintf("%d:%d", k, opts)
 	}
 	initFn := func(
-		ctx context.Context, k intKey, opts int, v ValueRef[intKey, string, int]) error {
+		_ context.Context, k intKey, opts int, v ValueRef[intKey, string, int]) error {
 		*v.Value() = valStr(k, opts)
 		return nil
 	}
@@ -81,7 +81,7 @@ func TestClockPro(t *testing.T) {
 	f, err := os.Open("../cache/testdata/cache")
 	require.NoError(t, err)
 
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, string, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, string, struct{}]) error {
 		*v.Value() = fmt.Sprint(k)
 		return nil
 	}
@@ -119,7 +119,7 @@ func TestClockPro(t *testing.T) {
 // TestEvict tests that evicted values are released and initialized again.
 func TestEvict(t *testing.T) {
 	var initialized []int
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		initialized = append(initialized, int(k))
 		*v.Value() = int(k)
 		return nil
@@ -170,7 +170,7 @@ func TestEvict(t *testing.T) {
 
 // TestEvictPanic tests that evicting a value that is still referenced panics.
 func TestEvictPanic(t *testing.T) {
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		*v.Value() = int(k)
 		return nil
 	}
@@ -201,7 +201,7 @@ func TestEvictPanic(t *testing.T) {
 // callers and are not cached.
 func TestErrorHandling(t *testing.T) {
 	var fail atomic.Int32
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		if errVal := fail.Load(); errVal != 0 {
 			time.Sleep(10 * time.Millisecond)
 			return errors.Newf("%d", errVal)
@@ -246,7 +246,7 @@ func TestContextCancellation(t *testing.T) {
 	ready := make(chan struct{})
 	proceed := make(chan struct{})
 
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		close(ready)
 		<-proceed
 		*v.Value() = int(k)

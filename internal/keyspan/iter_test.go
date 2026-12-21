@@ -16,7 +16,7 @@ import (
 // TestIter runs data-driven tests of Iter.
 func TestIter(t *testing.T) {
 	var spans []Span
-	datadriven.RunTest(t, "testdata/iter", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/iter", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			spans = nil

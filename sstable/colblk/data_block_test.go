@@ -35,14 +35,14 @@ type dataBlockIterInternalIterator struct {
 }
 
 func (d *dataBlockIterInternalIterator) SeekPrefixGE(
-	prefix, key []byte, flags base.SeekGEFlags,
+	_, _ []byte, _ base.SeekGEFlags,
 ) *base.InternalKV {
 	panic("SeekPrefixGE not supported on data block iterators")
 }
 
-func (d *dataBlockIterInternalIterator) SetBounds(lower, upper []byte) {}
-func (d *dataBlockIterInternalIterator) SetContext(_ context.Context)  {}
-func (d *dataBlockIterInternalIterator) String() string                { return "data-block-iter" }
+func (d *dataBlockIterInternalIterator) SetBounds(_, _ []byte)        {}
+func (d *dataBlockIterInternalIterator) SetContext(_ context.Context) {}
+func (d *dataBlockIterInternalIterator) String() string               { return "data-block-iter" }
 
 // TestDataBlock runs data-driven tests of writing and reading data blocks.
 func TestDataBlock(t *testing.T) {

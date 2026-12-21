@@ -16,7 +16,7 @@ import (
 // TestErrorFS runs data-driven tests of parsing and evaluating error injectors.
 func TestErrorFS(t *testing.T) {
 	var sb strings.Builder
-	datadriven.RunTest(t, "testdata/errorfs", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/errorfs", func(_ *testing.T, td *datadriven.TestData) string {
 		sb.Reset()
 		switch td.Cmd {
 		case "parse-dsl":

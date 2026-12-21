@@ -66,7 +66,7 @@ type failMerger struct {
 	closeCount int
 }
 
-func (f *failMerger) MergeNewer(value []byte) error {
+func (f *failMerger) MergeNewer(_ []byte) error {
 	return nil
 }
 
@@ -79,7 +79,7 @@ func (f *failMerger) MergeOlder(value []byte) error {
 	return nil
 }
 
-func (f *failMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (f *failMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	if string(f.lastBuf) == "fail-finish" {
 		f.lastBuf = nil
 		return nil, nil, errors.New("finish failed")
@@ -137,7 +137,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 	defer require.Equal(t, 0, fm.closeCount)
 
 	failMerger := &Merger{
-		Merge: func(key, value []byte) (ValueMerger, error) {
+		Merge: func(_, value []byte) (ValueMerger, error) {
 			fm.lastBuf = append(fm.lastBuf[:0], value...)
 			return fm, nil
 		},

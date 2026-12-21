@@ -16,7 +16,7 @@ import (
 
 // TestCoalesce runs data-driven tests of coalescing range keys.
 func TestCoalesce(t *testing.T) {
-	datadriven.RunTest(t, "testdata/coalesce", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/coalesce", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "coalesce":
 			span := keyspan.ParseSpan(td.Input)

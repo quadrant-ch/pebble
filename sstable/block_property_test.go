@@ -184,7 +184,7 @@ func TestIntervalUnionIntersects(t *testing.T) {
 type testIntervalMapper struct{}
 
 // MapPointKey is part of the IntervalMapper interface.
-func (testIntervalMapper) MapPointKey(key InternalKey, value []byte) (BlockInterval, error) {
+func (testIntervalMapper) MapPointKey(key InternalKey, _ []byte) (BlockInterval, error) {
 	return stringToInterval(key.UserKey), nil
 }
 
@@ -399,7 +399,7 @@ func (b filterWithTrueForEmptyProp) Intersects(prop []byte) (bool, error) {
 }
 
 func (b filterWithTrueForEmptyProp) SyntheticSuffixIntersects(
-	prop []byte, suffix []byte,
+	_ []byte, _ []byte,
 ) (bool, error) {
 	panic("unimplemented")
 }
@@ -843,7 +843,7 @@ func (c *valueCharIntervalMapper) MapPointKey(_ InternalKey, value []byte) (Bloc
 	return BlockInterval{Lower: uval, Upper: uval + 1}, nil
 }
 
-func (c *valueCharIntervalMapper) MapRangeKeys(span Span) (BlockInterval, error) {
+func (c *valueCharIntervalMapper) MapRangeKeys(_ Span) (BlockInterval, error) {
 	return BlockInterval{}, nil
 }
 
@@ -1192,7 +1192,7 @@ var _ BlockIntervalSuffixReplacer = testingBlockIntervalSuffixReplacer{}
 type testingBlockIntervalSuffixReplacer struct{}
 
 func (sr testingBlockIntervalSuffixReplacer) ApplySuffixReplacement(
-	interval BlockInterval, newSuffix []byte,
+	_ BlockInterval, newSuffix []byte,
 ) (BlockInterval, error) {
 	synthDecoded, _ := binary.Uvarint(newSuffix)
 	return BlockInterval{Lower: synthDecoded, Upper: synthDecoded + 1}, nil
@@ -1443,13 +1443,13 @@ func keyCountCollectorFn(name string) func() BlockPropertyCollector {
 
 func (p *keyCountCollector) Name() string { return p.name }
 
-func (p *keyCountCollector) AddPointKey(k InternalKey, _ []byte) error {
+func (p *keyCountCollector) AddPointKey(_ InternalKey, _ []byte) error {
 	p.block++
 	return nil
 }
 
 func (p *keyCountCollector) AddRangeKeys(span Span) error {
-	return rangekey.Encode(span, func(k base.InternalKey, v []byte) error {
+	return rangekey.Encode(span, func(_ base.InternalKey, _ []byte) error {
 		p.table++
 		return nil
 	})
@@ -1479,7 +1479,7 @@ func (p *keyCountCollector) FinishTable(buf []byte) ([]byte, error) {
 }
 
 func (p *keyCountCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	oldProp []byte, _, _ []byte,
 ) error {
 	n, err := strconv.Atoi(string(oldProp))
 	if err != nil {
@@ -1502,7 +1502,7 @@ var _ BlockIntervalSuffixReplacer = (*testkeySuffixIntervalMapper)(nil)
 
 // MapPointKey is part of the IntervalMapper interface.
 func (i *testkeySuffixIntervalMapper) MapPointKey(
-	key InternalKey, value []byte,
+	key InternalKey, _ []byte,
 ) (BlockInterval, error) {
 	j := testkeys.Comparer.Split(key.UserKey)
 	if len(key.UserKey) == j {
@@ -1517,13 +1517,13 @@ func (i *testkeySuffixIntervalMapper) MapPointKey(
 }
 
 // MapRangeKeys is part of the IntervalMapper interface.
-func (i *testkeySuffixIntervalMapper) MapRangeKeys(span Span) (BlockInterval, error) {
+func (i *testkeySuffixIntervalMapper) MapRangeKeys(_ Span) (BlockInterval, error) {
 	return BlockInterval{}, nil
 }
 
 // ApplySuffixReplacement is part of the BlockIntervalSuffixReplacer interface.
 func (i *testkeySuffixIntervalMapper) ApplySuffixReplacement(
-	interval BlockInterval, newSuffix []byte,
+	_ BlockInterval, newSuffix []byte,
 ) (BlockInterval, error) {
 	if len(newSuffix) == 0 {
 		return BlockInterval{}, nil

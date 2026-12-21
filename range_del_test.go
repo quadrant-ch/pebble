@@ -414,7 +414,7 @@ L3:
 		FormatFlushableIngestExcises,
 	}
 	for _, version := range versions {
-		t.Run(fmt.Sprintf("version-%s", version), func(t *testing.T) {
+		t.Run(fmt.Sprintf("version-%s", version), func(_ *testing.T) {
 			runTest(version)
 		})
 	}

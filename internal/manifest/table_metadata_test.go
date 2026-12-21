@@ -70,7 +70,7 @@ func TestExtendBounds(t *testing.T) {
 		return b.String()
 	}
 	m := &TableMetadata{}
-	datadriven.RunTest(t, "testdata/file_metadata_bounds", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/file_metadata_bounds", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "reset":
 			m = &TableMetadata{}

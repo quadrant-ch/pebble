@@ -55,7 +55,7 @@ func TestTable(t *testing.T) {
 		switch td.Cmd {
 		case "cats-tuple-index":
 			def = Define[Cat](
-				StringWithTupleIndex("idx", 3, AlignLeft, func(tupleIndex int, r Cat) string {
+				StringWithTupleIndex("idx", 3, AlignLeft, func(tupleIndex int, _ Cat) string {
 					return strconv.Itoa(tupleIndex)
 				}),
 				Div(),
@@ -85,7 +85,7 @@ func TestTable(t *testing.T) {
 		}
 		wb.Reset(1)
 		if td.HasArg("odd") {
-			def.FilterFn = func(tupleIndex int, c Cat) bool {
+			def.FilterFn = func(_ int, c Cat) bool {
 				return c.Age%2 == 1
 			}
 		}

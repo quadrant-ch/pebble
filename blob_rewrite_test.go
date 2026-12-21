@@ -455,7 +455,7 @@ type constantFileMapping base.DiskFileNum
 // Assert that (*inputFileMapping) implements base.BlobFileMapping.
 var _ base.BlobFileMapping = constantFileMapping(0)
 
-func (m constantFileMapping) Lookup(fileID base.BlobFileID) (base.ObjectInfo, bool) {
+func (m constantFileMapping) Lookup(_ base.BlobFileID) (base.ObjectInfo, bool) {
 	return base.ObjectInfoLiteral{
 		FileType:    base.FileTypeBlob,
 		DiskFileNum: base.DiskFileNum(m),

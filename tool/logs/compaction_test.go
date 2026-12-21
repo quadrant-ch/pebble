@@ -357,7 +357,7 @@ func TestCompactionLogs(t *testing.T) {
 			logNum = 0
 		}
 		resetFn()
-		datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
+		datadriven.RunTest(t, path, func(_ *testing.T, td *datadriven.TestData) string {
 			switch td.Cmd {
 			case "log":
 				basename := fmt.Sprintf("%d.log", logNum)

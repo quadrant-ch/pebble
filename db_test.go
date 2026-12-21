@@ -1061,7 +1061,7 @@ func (m *closableMerger) MergeOlder(value []byte) error {
 	return nil
 }
 
-func (m *closableMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (m *closableMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	return m.lastBuf, m, nil
 }
 
@@ -1079,7 +1079,7 @@ func TestMergerClosing(t *testing.T) {
 	d, err := Open("", testingRandomized(t, &Options{
 		FS: vfs.NewMem(),
 		Merger: &Merger{
-			Merge: func(key, value []byte) (base.ValueMerger, error) {
+			Merge: func(_, value []byte) (base.ValueMerger, error) {
 				return m, m.MergeNewer(value)
 			},
 		},
@@ -2051,9 +2051,9 @@ type testTracer struct {
 	buf                                strings.Builder
 }
 
-func (t *testTracer) Infof(format string, args ...any)  {}
-func (t *testTracer) Errorf(format string, args ...any) {}
-func (t *testTracer) Fatalf(format string, args ...any) {}
+func (t *testTracer) Infof(_ string, _ ...any)  {}
+func (t *testTracer) Errorf(_ string, _ ...any) {}
+func (t *testTracer) Fatalf(_ string, _ ...any) {}
 
 func (t *testTracer) Eventf(ctx context.Context, format string, args ...any) {
 	if t.enabledOnlyForNonBackgroundContext && ctx == context.Background() {
@@ -2979,7 +2979,7 @@ func TestDeterminism(t *testing.T) {
 					return ""
 				})
 			case "flush":
-				return addStep(td, func(td *datadriven.TestData) string {
+				return addStep(td, func(_ *datadriven.TestData) string {
 					_, err := d.AsyncFlush()
 					if err != nil {
 						return err.Error()
@@ -2994,7 +2994,7 @@ func TestDeterminism(t *testing.T) {
 					return ""
 				})
 			case "maybe-compact":
-				return addStep(td, func(td *datadriven.TestData) string {
+				return addStep(td, func(_ *datadriven.TestData) string {
 					d.mu.Lock()
 					defer d.mu.Unlock()
 					d.opts.DisableAutomaticCompactions = false

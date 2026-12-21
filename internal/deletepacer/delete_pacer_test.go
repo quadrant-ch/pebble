@@ -53,7 +53,7 @@ func TestDataDriven(t *testing.T) {
 
 						diskFreeSpaceFn := func() uint64 { return ts.diskFreeSpace.Load() }
 
-						deleteFn := func(of ObsoleteFile, jobID int) {
+						deleteFn := func(of ObsoleteFile, _ int) {
 							<-ts.deleteSema
 							ts.deleteSema <- struct{}{}
 							ts.dels = append(ts.dels, logEntry{
@@ -187,7 +187,7 @@ func TestCloseWithPacing(t *testing.T) {
 	opts.EnsureDefaults()
 
 	diskFreeSpaceFn := func() uint64 { return 10 * GB }
-	deleteFn := func(of ObsoleteFile, jobID int) {}
+	deleteFn := func(_ ObsoleteFile, _ int) {}
 
 	dp := Open(opts, testutils.Logger{T: t}, diskFreeSpaceFn, deleteFn)
 
@@ -228,7 +228,7 @@ func TestFallingBehind(t *testing.T) {
 	opts.EnsureDefaults()
 
 	diskFreeSpaceFn := func() uint64 { return 100 * GB }
-	deleteFn := func(of ObsoleteFile, jobID int) {}
+	deleteFn := func(_ ObsoleteFile, _ int) {}
 
 	dp := Open(opts, testutils.Logger{T: t}, diskFreeSpaceFn, deleteFn)
 	defer dp.Close()

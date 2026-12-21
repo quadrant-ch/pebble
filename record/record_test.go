@@ -962,7 +962,7 @@ func TestWALSync(t *testing.T) {
 	result := make([]byte, 0)
 	corruptChunkNumbers := make([]int, 0)
 
-	datadriven.RunTest(t, "testdata/walSync", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/walSync", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "init":
 			buffer.Reset()

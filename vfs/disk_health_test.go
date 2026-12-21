@@ -30,11 +30,11 @@ func (m mockFile) Close() error {
 	return nil
 }
 
-func (m mockFile) Read(p []byte) (n int, err error) {
+func (m mockFile) Read(_ []byte) (n int, err error) {
 	panic("unimplemented")
 }
 
-func (m mockFile) ReadAt(p []byte, off int64) (n int, err error) {
+func (m mockFile) ReadAt(_ []byte, _ int64) (n int, err error) {
 	panic("unimplemented")
 }
 
@@ -43,12 +43,12 @@ func (m mockFile) Write(p []byte) (n int, err error) {
 	return len(p), nil
 }
 
-func (m mockFile) WriteAt(p []byte, ofs int64) (n int, err error) {
+func (m mockFile) WriteAt(p []byte, _ int64) (n int, err error) {
 	time.Sleep(m.syncAndWriteDuration)
 	return len(p), nil
 }
 
-func (m mockFile) Prefetch(offset, length int64) error {
+func (m mockFile) Prefetch(_, _ int64) error {
 	panic("unimplemented")
 }
 
@@ -123,7 +123,7 @@ func (m mockFS) Open(name string, opts ...OpenOption) (File, error) {
 }
 
 func (m mockFS) OpenReadWrite(
-	name string, category DiskWriteCategory, opts ...OpenOption,
+	_ string, _ DiskWriteCategory, _ ...OpenOption,
 ) (File, error) {
 	panic("unimplemented")
 }
@@ -262,7 +262,7 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.desc, func(t *testing.T) {
 			statsCollector := NewDiskWriteStatsCollector()
-			mockFS := &mockFS{create: func(name string, category DiskWriteCategory) (File, error) {
+			mockFS := &mockFS{create: func(_ string, _ DiskWriteCategory) (File, error) {
 				return mockFile{syncAndWriteDuration: 0}, nil
 			}}
 			fs, closer := WithDiskHealthChecks(mockFS, time.Millisecond, statsCollector, func(info DiskSlowInfo) {})
@@ -323,7 +323,7 @@ func TestDiskHealthChecking_File(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.op.String(), func(t *testing.T) {
 			diskSlow := make(chan DiskSlowInfo, 3)
-			mockFS := &mockFS{create: func(name string, category DiskWriteCategory) (File, error) {
+			mockFS := &mockFS{create: func(_ string, _ DiskWriteCategory) (File, error) {
 				return mockFile{syncAndWriteDuration: tc.writeDuration}, nil
 			}}
 			fs, closer := WithDiskHealthChecks(mockFS, slowThreshold, nil,
@@ -440,7 +440,7 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 	f := &mockFile{}
 	hcFile := newDiskHealthCheckingFile(f, 1*time.Second, "test-category", nil,
-		func(opType OpType, writeSizeInBytes int, duration time.Duration) {
+		func(_ OpType, _ int, _ time.Duration) {
 			// We expect to panic before sending the event.
 			t.Fatalf("unexpected slow disk event")
 		})
@@ -480,11 +480,11 @@ var (
 // the provided channel on filesystem operations.
 func filesystemOpsMockFS(ch chan struct{}) *mockFS {
 	return &mockFS{
-		create: func(name string, category DiskWriteCategory) (File, error) {
+		create: func(_ string, _ DiskWriteCategory) (File, error) {
 			<-ch
 			return nil, errInjected
 		},
-		link: func(oldname, newname string) error {
+		link: func(_, _ string) error {
 			<-ch
 			return errInjected
 		},
@@ -492,19 +492,19 @@ func filesystemOpsMockFS(ch chan struct{}) *mockFS {
 			<-ch
 			return errInjected
 		},
-		remove: func(name string) error {
+		remove: func(_ string) error {
 			<-ch
 			return errInjected
 		},
-		removeAll: func(name string) error {
+		removeAll: func(_ string) error {
 			<-ch
 			return errInjected
 		},
-		rename: func(oldname, newname string) error {
+		rename: func(_, _ string) error {
 			<-ch
 			return errInjected
 		},
-		reuseForWrite: func(oldname, newname string, category DiskWriteCategory) (File, error) {
+		reuseForWrite: func(_, _ string, _ DiskWriteCategory) (File, error) {
 			<-ch
 			return nil, errInjected
 		},
@@ -601,7 +601,7 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 	const stallThreshold = 10 * time.Millisecond
 	stallChan := make(chan struct{}, 1)
 	mockFS := &mockFS{
-		create: func(name string, category DiskWriteCategory) (File, error) {
+		create: func(_ string, _ DiskWriteCategory) (File, error) {
 			<-stallChan
 			return &mockFile{}, nil
 		},

@@ -84,7 +84,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 	valuerParser.DefineConstant("StartKey", func() valuer { return startKey{} })
 	valuerParser.DefineConstant("SeekKey", func() valuer { return seekKey{} })
 	valuerParser.DefineFunc("Bytes",
-		func(p *dsl.Parser[valuer], s *dsl.Scanner) valuer {
+		func(_ *dsl.Parser[valuer], s *dsl.Scanner) valuer {
 			v := bytesConstant{bytes: []byte(s.ConsumeString())}
 			s.Consume(token.RPAREN)
 			return v
@@ -92,7 +92,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 
 	predicateParser := dsl.NewPredicateParser[*keyspanProbeContext]()
 	predicateParser.DefineFunc("Equal",
-		func(p *dsl.Parser[dsl.Predicate[*keyspanProbeContext]], s *dsl.Scanner) dsl.Predicate[*keyspanProbeContext] {
+		func(_ *dsl.Parser[dsl.Predicate[*keyspanProbeContext]], s *dsl.Scanner) dsl.Predicate[*keyspanProbeContext] {
 			eq := equal{
 				valuerParser.ParseFromPos(s, s.Scan()),
 				valuerParser.ParseFromPos(s, s.Scan()),
@@ -111,7 +111,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 	probeParser.DefineConstant("ErrInjected", func() keyspanProbe { return errInjected })
 	probeParser.DefineConstant("noop", func() keyspanProbe { return noop{} })
 	probeParser.DefineFunc("If",
-		func(p *dsl.Parser[keyspanProbe], s *dsl.Scanner) keyspanProbe {
+		func(_ *dsl.Parser[keyspanProbe], s *dsl.Scanner) keyspanProbe {
 			probe := ifProbe{
 				predicateParser.ParseFromPos(s, s.Scan()),
 				probeParser.ParseFromPos(s, s.Scan()),
@@ -121,7 +121,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 			return probe
 		})
 	probeParser.DefineFunc("Return",
-		func(p *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
+		func(_ *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
 			switch tok := s.Scan(); tok.Kind {
 			case token.STRING:
 				str, err := strconv.Unquote(tok.Lit)
@@ -142,7 +142,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 			return ret
 		})
 	probeParser.DefineFunc("Log",
-		func(p *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
+		func(_ *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
 			ret = loggingProbe{prefix: s.ConsumeString()}
 			s.Consume(token.RPAREN)
 			return ret
@@ -200,8 +200,8 @@ func (p returnSpan) probe(pctx *keyspanProbeContext) {
 
 type noop struct{}
 
-func (noop) String() string                  { return "Noop" }
-func (noop) probe(pctx *keyspanProbeContext) {}
+func (noop) String() string               { return "Noop" }
+func (noop) probe(_ *keyspanProbeContext) {}
 
 type loggingProbe struct {
 	prefix string
@@ -275,8 +275,8 @@ type bytesConstant struct {
 	bytes []byte
 }
 
-func (b bytesConstant) String() string                      { return fmt.Sprintf("%q", string(b.bytes)) }
-func (b bytesConstant) value(pctx *keyspanProbeContext) any { return b.bytes }
+func (b bytesConstant) String() string                   { return fmt.Sprintf("%q", string(b.bytes)) }
+func (b bytesConstant) value(_ *keyspanProbeContext) any { return b.bytes }
 
 type startKey struct{}
 

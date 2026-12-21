@@ -107,7 +107,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 	}
 
 	var seqNum uint64
-	datadriven.RunTest(t, "testdata/ingested_flushable_api", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/ingested_flushable_api", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "reset":
 			reset()

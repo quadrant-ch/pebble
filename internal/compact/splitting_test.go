@@ -85,7 +85,7 @@ func TestOutputSplitter(t *testing.T) {
 func TestFrontiers(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var keySets [][][]byte
-	datadriven.RunTest(t, "testdata/frontiers", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/frontiers", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "init":
 			// Init configures a frontier per line of input. Each line should
@@ -131,7 +131,7 @@ func initTestFrontier(f *Frontiers, keys ...[]byte) *frontier {
 	if len(keys) > 0 {
 		key, keys = keys[0], keys[1:]
 	}
-	reached := func(k []byte) (nextKey []byte) {
+	reached := func(_ []byte) (nextKey []byte) {
 		if len(keys) > 0 {
 			nextKey, keys = keys[0], keys[1:]
 		}

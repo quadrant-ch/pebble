@@ -22,7 +22,7 @@ func TestWalkDir(t *testing.T) {
 	for _, path := range dataDirPaths {
 		t.Run(path, func(t *testing.T) {
 			var paths []string
-			err := walkDir(path, func(_, pathRel string, info os.FileInfo) error {
+			err := walkDir(path, func(_, pathRel string, _ os.FileInfo) error {
 				paths = append(paths, pathRel)
 				return nil
 			})

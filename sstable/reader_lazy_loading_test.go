@@ -114,7 +114,7 @@ type testFilterDecoderImpl struct{}
 
 func (testFilterDecoderImpl) Family() base.TableFilterFamily { return "test.filter" }
 
-func (testFilterDecoderImpl) MayContain(filter, key []byte) bool {
+func (testFilterDecoderImpl) MayContain(_, key []byte) bool {
 	// For the test, return false for keys starting with "nonexistent" to simulate bloom filter miss.
 	prefix := "nonexistent"
 	if len(key) >= len(prefix) && string(key[:len(prefix)]) == prefix {
@@ -133,16 +133,16 @@ func (testFilterPolicyImpl) NewWriter() base.TableFilterWriter {
 
 type testFilterWriter struct{}
 
-func (w *testFilterWriter) AddKey(key []byte) {}
+func (w *testFilterWriter) AddKey(_ []byte) {}
 func (w *testFilterWriter) Finish() ([]byte, base.TableFilterFamily, bool) {
 	return nil, testFilterDecoder.Family(), true
 }
-func (w *testFilterWriter) Reset()                                     {}
-func (w *testFilterWriter) Len() int                                   { return 0 }
-func (w *testFilterWriter) MayContain(key []byte) bool                 { return true }
-func (w *testFilterWriter) NumProbes() int                             { return 1 }
-func (w *testFilterWriter) NumHashFuncs() int                          { return 1 }
-func (w *testFilterWriter) EstimateFinishBytes(additionalKeys int) int { return 10 }
-func (w *testFilterWriter) Fingerprint() uint64                        { return 0 }
-func (w *testFilterWriter) SetTotalKeys(n int)                         {}
-func (w *testFilterWriter) GetFilterData() []byte                      { return nil }
+func (w *testFilterWriter) Reset()                        {}
+func (w *testFilterWriter) Len() int                      { return 0 }
+func (w *testFilterWriter) MayContain(_ []byte) bool      { return true }
+func (w *testFilterWriter) NumProbes() int                { return 1 }
+func (w *testFilterWriter) NumHashFuncs() int             { return 1 }
+func (w *testFilterWriter) EstimateFinishBytes(_ int) int { return 10 }
+func (w *testFilterWriter) Fingerprint() uint64           { return 0 }
+func (w *testFilterWriter) SetTotalKeys(_ int)            {}
+func (w *testFilterWriter) GetFilterData() []byte         { return nil }

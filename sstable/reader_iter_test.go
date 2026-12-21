@@ -738,7 +738,7 @@ func (c *controllableFilterDecoder) Family() base.TableFilterFamily {
 	return c.family
 }
 
-func (c *controllableFilterDecoder) MayContain(filter, key []byte) bool {
+func (c *controllableFilterDecoder) MayContain(_, _ []byte) bool {
 	return c.mayContainResult
 }
 

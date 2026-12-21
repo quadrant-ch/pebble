@@ -567,7 +567,7 @@ func TestBatchReuse(t *testing.T) {
 
 	var buf bytes.Buffer
 	batches := map[string]*Batch{}
-	datadriven.RunTest(t, "testdata/batch_reuse", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/batch_reuse", func(_ *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		switch td.Cmd {
 		case "run":
@@ -1054,7 +1054,7 @@ func TestBatchGet(t *testing.T) {
 			defer func() { _ = d.Close() }()
 			var b *Batch
 
-			datadriven.RunTest(t, "testdata/batch_get", func(t *testing.T, td *datadriven.TestData) string {
+			datadriven.RunTest(t, "testdata/batch_get", func(_ *testing.T, td *datadriven.TestData) string {
 				switch td.Cmd {
 				case "define":
 					switch c.method {
@@ -1292,7 +1292,7 @@ func TestBatchRangeOps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *Batch
 
-	datadriven.RunTest(t, "testdata/batch_range_ops", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/batch_range_ops", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "clear":
 			b = nil

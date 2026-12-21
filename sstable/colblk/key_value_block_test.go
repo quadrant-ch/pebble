@@ -58,7 +58,7 @@ func TestMetaIndexBlock(t *testing.T) {
 func TestPropertiesBlock(t *testing.T) {
 	var decoder KeyValueBlockDecoder
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/properties_block", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/properties_block", func(_ *testing.T, d *datadriven.TestData) string {
 		buf.Reset()
 		switch d.Cmd {
 		case "build":

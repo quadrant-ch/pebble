@@ -237,7 +237,7 @@ func TestBlockPropertiesParse(t *testing.T) {
 	RunOnce(t, runDir, fixedSeed, filepath.Join(runDir, "history"), TestkeysKeyFormat, KeepData{})
 	var foundTableBlockProperty bool
 	require.NoError(t, filepath.Walk(filepath.Join(runDir, "data"),
-		func(path string, info fs.FileInfo, err error) error {
+		func(path string, _ fs.FileInfo, err error) error {
 			if err != nil {
 				return err
 			}

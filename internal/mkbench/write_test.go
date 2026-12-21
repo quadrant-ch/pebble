@@ -83,7 +83,7 @@ func TestParseWrite_Existing(t *testing.T) {
 		// The only per-run *summary.json files are for the days we did not remove
 		// (i.e. 20211028/**-summary.json).
 		var perRunFiles []string
-		err = filepath.Walk(summaryDir, func(path string, info os.FileInfo, err error) error {
+		err = filepath.Walk(summaryDir, func(path string, _ os.FileInfo, _ error) error {
 			basename := filepath.Base(path)
 			if strings.HasSuffix(basename, "-summary.json") {
 				perRunFiles = append(perRunFiles, basename)
