@@ -1477,6 +1477,7 @@ func (i *Iterator) constructPointIter(
 			// For ingested flushables, use newIterInternal to pass the blob
 			// value fetcher so that blob values can be read.
 			if fi, ok := mem.flushable.(*ingestedFlushable); ok {
+				//nolint:contextcheck // Iterators over an ingested flushable take no context.
 				iter = fi.newIterInternal(&i.opts, internalOpts)
 			} else {
 				iter = mem.newIter(&i.opts)
@@ -1616,6 +1617,7 @@ func (i *Iterator) constructPointIterV2(
 
 	if !i.batchOnlyIter {
 		// 2. Memtable iterators (newest to oldest).
+		//nolint:contextcheck // Iterators over an ingested flushable take no context.
 		for _, mem := range slices.Backward(memtables) {
 			if fi, ok := mem.flushable.(*ingestedFlushable); ok {
 				flushableLevelIter, flushableRangeDelIter := fi.newItersV2(&i.opts, internalOpts)
@@ -2033,6 +2035,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 
 	// Determine if any memtable overlaps with the compaction range. We wait for
 	// any such overlap to flush (initiating a flush if necessary).
+	//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 	mem, err := func() (*flushableEntry, error) {
 		// Check to see if any files overlap with any of the memtables. The queue
 		// is ordered from oldest to newest with the mutable memtable being the

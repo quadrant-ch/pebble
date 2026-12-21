@@ -2681,7 +2681,7 @@ func (i *Iterator) SetContext(ctx context.Context) {
 	// If the iterator has an open point iterator that's not currently being
 	// used, propagate the new context to it.
 	if i.pointIter != nil && !i.opts.pointKeys() {
-		i.pointIter.SetContext(i.ctx)
+		i.pointIter.SetContext(ctx)
 	}
 }
 

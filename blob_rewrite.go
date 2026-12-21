@@ -325,6 +325,7 @@ func (d *DB) runBlobFileRewriteLocked(
 	}
 
 	// Create a new file for the rewritten blob file.
+	//nolint:contextcheck // Creating the output object takes no context.
 	writable, objMeta, err := d.newCompactionOutputBlob(jobID, compactionKindBlobFileRewrite, -1, &c.bytesWritten, c.objCreateOpts)
 	if err != nil {
 		return objstorage.ObjectMetadata{}, nil, err

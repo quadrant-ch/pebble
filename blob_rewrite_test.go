@@ -221,7 +221,7 @@ func TestBlobRewrite(t *testing.T) {
 
 				rewriter := newBlobFileRewriter(mockFC, block.ReadEnv{}, fn, outputWritable,
 					blob.FileWriterOptions{}, sstables, inputBlob)
-				stats, err := rewriter.Rewrite(context.Background())
+				stats, err := rewriter.Rewrite(ctx)
 				if err != nil {
 					fmt.Fprintf(&buf, "rewrite error: %v\n", err)
 				} else {

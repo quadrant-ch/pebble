@@ -49,6 +49,7 @@ func (d *DB) ApproximateMidKey(
 		return nil, 0, nil
 	}
 
+	//nolint:contextcheck // The size estimate takes no context.
 	totalSize, err := d.resolveEdgeSizes(ssts, kr, epsilon)
 	if err != nil {
 		return nil, 0, err

@@ -70,6 +70,7 @@ func (fa *FileAnalyzer) SSTable(ctx context.Context, readable objstorage.Readabl
 	defer func() { _ = r.Close() }()
 
 	// Obtain the layout.
+	//nolint:contextcheck // Layout takes no context.
 	layout, err := r.Layout()
 	if err != nil {
 		return err

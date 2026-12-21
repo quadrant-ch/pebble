@@ -411,6 +411,7 @@ func (es *EventuallyFileOnlySnapshot) waitForFlush(ctx context.Context, dur time
 		// Check if the current mutable memtable contains keys less than seqNum.
 		// If so, rotate it.
 		if es.db.mu.mem.mutable.logSeqNum < es.seqNum && dur.Nanoseconds() > 0 {
+			//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 			es.db.maybeScheduleDelayedFlush(es.db.mu.mem.mutable, dur)
 		} else {
 			// Find the last memtable that contains seqNums less than es.seqNum,
@@ -422,6 +423,7 @@ func (es *EventuallyFileOnlySnapshot) waitForFlush(ctx context.Context, dur time
 				}
 			}
 			mem.flushForced = true
+			//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 			es.db.maybeScheduleFlush()
 		}
 		es.db.mu.compact.cond.Wait()

@@ -482,6 +482,7 @@ func (d *DB) loadTableRangeDelStats(
 				}
 			}
 			if meta.SeqNums.Low < maxRangeDeleteSeqNum {
+				//nolint:contextcheck // The size estimate takes no context.
 				size, err := estimateDiskUsageInTableAndBlobReferences(r, s.Start, s.End, env, meta)
 				if err != nil {
 					return nil, 0, err
@@ -741,6 +742,7 @@ func (d *DB) examineTablesBeneathTombstones(
 			}
 			var size uint64
 			err := d.fileCache.withReader(ctx, block.NoReadEnv, tbl,
+				//nolint:contextcheck // The size estimate takes no context.
 				func(r *sstable.Reader, env sstable.ReadEnv) (err error) {
 					size, err = estimateDiskUsageInTableAndBlobReferences(
 						r, tombBounds.Start, tombBounds.End.Key, env, tbl)

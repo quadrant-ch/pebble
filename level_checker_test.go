@@ -115,9 +115,9 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 
 	var tableNum base.TableNum
 	newIters :=
-		func(_ context.Context, file *manifest.TableMetadata, _ *IterOptions, iio internalIterOpts, _ iterKinds) (iterSet, error) {
+		func(ctx context.Context, file *manifest.TableMetadata, _ *IterOptions, iio internalIterOpts, _ iterKinds) (iterSet, error) {
 			r := readers[file.TableNum]
-			rangeDelIter, err := r.NewRawRangeDelIter(context.Background(), sstable.NoFragmentTransforms, iio.readEnv)
+			rangeDelIter, err := r.NewRawRangeDelIter(ctx, sstable.NoFragmentTransforms, iio.readEnv)
 			if err != nil {
 				return iterSet{}, err
 			}

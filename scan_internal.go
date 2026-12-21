@@ -220,6 +220,7 @@ func (d *DB) newInternalIter(
 	if d.opts.private.disableLazyCombinedIteration {
 		dbi.opts.disableLazyCombinedIteration = true
 	}
+	//nolint:contextcheck // Iterators over an ingested flushable take no context.
 	return finishInitializingInternalIter(buf, dbi)
 }
 
@@ -841,6 +842,7 @@ func (d *DB) truncateSharedFile(
 	if len(sst.Smallest.UserKey) == 0 {
 		return nil, true, nil
 	}
+	//nolint:contextcheck // The size estimate takes no context.
 	sst.Size, err = d.fileCache.estimateSize(file, sst.Smallest.UserKey, sst.Largest.UserKey)
 	if err != nil {
 		return nil, false, err

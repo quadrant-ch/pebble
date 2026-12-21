@@ -1820,6 +1820,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 	var asFlushable bool
 	var waitFlushStart crtime.Mono
 	var assignedSeqNum SeqNum
+	//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 	prepare := func(seqNum base.SeqNum) {
 		assignedSeqNum = seqNum
 		// Note that d.commit.mu is held by commitPipeline when calling prepare.
@@ -2001,6 +2002,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 			if mut != nil {
 				if mut.writerUnref() {
 					d.mu.Lock()
+					//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 					d.maybeScheduleFlush()
 					d.mu.Unlock()
 				}
@@ -2030,6 +2032,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 			if mut != nil {
 				if mut.writerUnref() {
 					d.mu.Lock()
+					//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 					d.maybeScheduleFlush()
 					d.mu.Unlock()
 				}
@@ -2316,6 +2319,7 @@ func (d *DB) ingestApply(
 			// inversion. Even though we call maybeScheduleFlush right now, this flush
 			// will apply after our ingestion.
 			if mut.writerUnref() {
+				//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 				d.maybeScheduleFlush()
 			}
 		}

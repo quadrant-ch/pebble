@@ -156,6 +156,7 @@ func (d *DB) exciseTable(
 
 		if leftTable.HasRangeKeys || leftTable.HasPointKeys {
 			leftTable.AttachVirtualBacking(m.TableBacking)
+			//nolint:contextcheck // The size estimate takes no context.
 			if looseBounds {
 				// We don't want to access the object; make up a size.
 				leftTable.Size = (m.Size + 1) / 2
@@ -195,6 +196,7 @@ func (d *DB) exciseTable(
 		}
 		if rightTable.HasRangeKeys || rightTable.HasPointKeys {
 			rightTable.AttachVirtualBacking(m.TableBacking)
+			//nolint:contextcheck // The size estimate takes no context.
 			if looseBounds {
 				// We don't want to access the object; make up a size.
 				rightTable.Size = (m.Size + 1) / 2

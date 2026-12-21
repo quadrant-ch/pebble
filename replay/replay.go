@@ -387,6 +387,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	r.Opts.EnsureDefaults()
 	r.readerOpts = r.Opts.MakeReaderOptions()
 	r.Opts.DisableWAL = true
+	//nolint:contextcheck // Open takes no context.
 	r.d, err = pebble.Open(r.RunDir, r.Opts)
 	if err != nil {
 		return err
@@ -740,6 +741,7 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 			if err := step.flushBatch.Commit(&pebble.WriteOptions{Sync: false}); err != nil {
 				return err
 			}
+			//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 			_, err := r.d.AsyncFlush()
 			if err != nil {
 				return err
@@ -747,12 +749,14 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
 			r.stepsApplied <- step
 		case ingestStepKind:
+			//nolint:contextcheck // Canceling the replay must not interrupt an ingestion.
 			if err := r.d.Ingest(context.Background(), step.tablesToIngest); err != nil {
 				return err
 			}
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
 			r.stepsApplied <- step
 		case ingestAndExciseStepKind:
+			//nolint:contextcheck // Canceling the replay must not interrupt an ingestion.
 			if _, err := r.d.IngestAndExcise(context.Background(), step.tablesToIngest, nil /* shared */, nil /* external */, step.exciseSpan); err != nil {
 				return err
 			}
@@ -942,6 +946,7 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 				case flushStepKind:
 					// Load all of the flushed sstables' keys into a batch.
 					s.flushBatch = r.d.NewBatch()
+					//nolint:contextcheck // Loading flushed keys takes no context.
 					err := loadFlushedSSTableKeys(s.flushBatch, r.WorkloadFS, r.WorkloadPath,
 						newFiles, blobRefMap, blobFileMap, provider, r.readerOpts, &flushBufs)
 					if err != nil {

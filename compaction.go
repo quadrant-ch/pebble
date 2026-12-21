@@ -1578,6 +1578,7 @@ func (d *DB) flush() {
 		idleDuration := flushingWorkStart.Sub(d.mu.compact.noOngoingFlushStartTime)
 		var bytesFlushed uint64
 		var err error
+		//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 		if bytesFlushed, err = d.flush1(); err != nil {
 			// TODO(peter): count consecutive flush errors and backoff.
 			d.opts.EventListener.BackgroundError(err)
@@ -1590,6 +1591,7 @@ func (d *DB) flush() {
 		d.mu.compact.flushWriteThroughput.IdleDuration += idleDuration
 		// More flush work may have arrived while we were flushing, so schedule
 		// another flush if needed.
+		//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 		d.maybeScheduleFlush()
 		// Let the CompactionScheduler know, so that it can react immediately to
 		// an increase in DB.GetAllowedWithoutPermission.
