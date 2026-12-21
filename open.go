@@ -706,43 +706,40 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 		if !ok {
 			continue
 		}
-		if ft == base.FileTypeOptions {
-			// If this file has a higher number than the last options file
-			// processed, reset version. This is because rocksdb often
-			// writes multiple options files without deleting previous ones.
-			// Otherwise, skip parsing this options file.
-			if fn > lastOptionsSeen {
-				version = ""
-				lastOptionsSeen = fn
-			} else {
-				continue
-			}
-			f, err := fs.Open(fs.PathJoin(dir, filename))
-			if err != nil {
-				return "", err
-			}
-			data, err := io.ReadAll(f)
-			_ = f.Close()
+		// If this file has a higher number than the last options file
+		// processed, reset version. This is because rocksdb often writes
+		// multiple options files without deleting previous ones. Otherwise,
+		// skip parsing this options file.
+		if ft != base.FileTypeOptions || fn <= lastOptionsSeen {
+			continue
+		}
+		version = ""
+		lastOptionsSeen = fn
+		f, err := fs.Open(fs.PathJoin(dir, filename))
+		if err != nil {
+			return "", err
+		}
+		data, err := io.ReadAll(f)
+		_ = f.Close()
 
-			if err != nil {
-				return "", err
-			}
-			err = parseOptions(string(data), parseOptionsFuncs{
-				visitKeyValue: func(_, _ int, section, key, value string) error {
-					if section == "Version" {
-						switch key {
-						case "pebble_version":
-							version = value
-						case "rocksdb_version":
-							version = "rocksdb v" + value
-						}
+		if err != nil {
+			return "", err
+		}
+		err = parseOptions(string(data), parseOptionsFuncs{
+			visitKeyValue: func(_, _ int, section, key, value string) error {
+				if section == "Version" {
+					switch key {
+					case "pebble_version":
+						version = value
+					case "rocksdb_version":
+						version = "rocksdb v" + value
 					}
-					return nil
-				},
-			})
-			if err != nil {
-				return "", err
-			}
+				}
+				return nil
+			},
+		})
+		if err != nil {
+			return "", err
 		}
 	}
 	return version, nil

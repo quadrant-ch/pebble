@@ -44,7 +44,7 @@ func newWAL(opts *pebble.Options, comparers sstable.Comparers, defaultComparer s
 	w := &walT{
 		opts: opts,
 	}
-	w.fmtKey.setQuoted()
+	w.fmtKey.mustSetQuoted()
 	w.fmtValue.mustSet("size")
 	w.comparers = comparers
 	w.defaultComparer = defaultComparer

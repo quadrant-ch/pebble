@@ -51,7 +51,7 @@ func newManifest(opts *pebble.Options, comparers sstable.Comparers) *manifestT {
 		comparers:    comparers,
 		summarizeDur: time.Hour,
 	}
-	m.fmtKey.setQuoted()
+	m.fmtKey.mustSetQuoted()
 
 	m.Root = &cobra.Command{
 		Use:   "manifest",

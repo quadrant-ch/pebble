@@ -218,6 +218,8 @@ func TestFailoverWriter(t *testing.T) {
 						return ""
 					case closeSync:
 						closeOffset, closeErr = w.Close()
+					case noneOfTheAbove:
+						// The writer stays open.
 					}
 					var b strings.Builder
 					if closeKind != noneOfTheAbove {

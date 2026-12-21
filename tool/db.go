@@ -108,7 +108,7 @@ func newDB(
 		exciseSpanFn:    exciseSpanFn,
 		remoteStorageFn: remoteStorageFn,
 	}
-	d.fmtKey.setQuoted()
+	d.fmtKey.mustSetQuoted()
 	d.fmtValue.mustSet("[%x]")
 
 	d.Root = &cobra.Command{

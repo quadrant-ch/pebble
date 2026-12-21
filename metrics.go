@@ -824,7 +824,9 @@ var (
 		table.Div(),
 		table.String("cancelled", 10, table.AlignRight, func(i compactionMetricsInfo) string { return i.cancelled }),
 		table.Div(),
-		table.String("failed", 8, table.AlignRight, func(i compactionMetricsInfo) string { return strconv.FormatInt(i.failed, 10) }),
+		table.String("failed", 8, table.AlignRight, func(i compactionMetricsInfo) string {
+			return strconv.FormatInt(i.failed, 10)
+		}),
 		table.Div(),
 		table.String("problem spans", 16, table.AlignRight, func(i compactionMetricsInfo) string { return i.problemSpans }),
 		table.Div(),

@@ -242,6 +242,7 @@ func TestBlockIterReverseDirections(t *testing.T) {
 	}
 	blk := w.Finish()
 
+	//nolint:paralleltest // The subtests are part of the unconverted serial test suite.
 	for targetPos := range w.RestartInterval {
 		t.Run("", func(t *testing.T) {
 			i, err := NewIter(bytes.Compare, nil, nil, blk, blockiter.NoTransforms)

@@ -64,7 +64,7 @@ func newSSTable(
 		comparers: comparers,
 		mergers:   mergers,
 	}
-	s.fmtKey.setQuoted()
+	s.fmtKey.mustSetQuoted()
 	s.fmtValue.mustSet("[%x]")
 
 	s.Root = &cobra.Command{

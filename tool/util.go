@@ -112,8 +112,9 @@ func (f *keyFormatter) Set(spec string) error {
 	return nil
 }
 
-// setQuoted selects the quoted format as the default.
-func (f *keyFormatter) setQuoted() {
+// mustSetQuoted selects the quoted format as the default. It panics if the
+// format cannot be set.
+func (f *keyFormatter) mustSetQuoted() {
 	if err := f.Set("quoted"); err != nil {
 		panic(err)
 	}
