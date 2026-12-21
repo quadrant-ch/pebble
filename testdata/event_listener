@@ -603,6 +603,11 @@ link: db/000022.sst -> checkpoint/000022.sst
 link: db/000017.sst -> checkpoint/000017.sst
 link: db/000010.sst -> checkpoint/000010.sst
 link: db/000018.sst -> checkpoint/000018.sst
+create: checkpoint/000021.log
+open: wal/000021.log (options: *vfs.sequentialReadsOption)
+close: wal/000021.log
+sync-data: checkpoint/000021.log
+close: checkpoint/000021.log
 open: db/MANIFEST-000023 (options: *vfs.sequentialReadsOption)
 create: checkpoint/MANIFEST-000023
 sync-data: checkpoint/MANIFEST-000023
@@ -615,11 +620,6 @@ sync-data: checkpoint/marker.manifest.000001.MANIFEST-000023
 close: checkpoint/marker.manifest.000001.MANIFEST-000023
 sync: checkpoint
 close: checkpoint
-create: checkpoint/000021.log
-open: wal/000021.log (options: *vfs.sequentialReadsOption)
-close: wal/000021.log
-sync-data: checkpoint/000021.log
-close: checkpoint/000021.log
 sync: checkpoint
 close: checkpoint
 
