@@ -535,6 +535,7 @@ func (l *writeLoader) cookSummary() error {
 	b = append(b, '\n')
 
 	outputPath := filepath.Join(l.summaryDir, summaryFilename)
+	//nolint:gosec // The benchmark site publishes this file, so other users must be able to read it.
 	err := os.WriteFile(outputPath, b, 0o644)
 	return errors.Wrap(err, "writing summary")
 }
@@ -575,6 +576,7 @@ func (l *writeLoader) cookWriteRunSummaries() error {
 // outputWriteRunSummary is a helper that generates the summary JSON for the
 // writeRun and writes it to the given output path.
 func outputWriteRunSummary(r *writeRun, outputPath string) error {
+	//nolint:gosec // The benchmark site publishes this file, so other users must be able to read it.
 	f, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
 		return errors.Wrap(err, "creating run summary")

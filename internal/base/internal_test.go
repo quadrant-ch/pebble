@@ -101,10 +101,10 @@ func TestInternalKeyComparer(t *testing.T) {
 		"\xff\xff" + "\x00\x00\x00\x00\x00\x00\x00\x00",
 	}
 	c := DefaultComparer.Compare
-	for i := range keys {
-		for j := range keys {
-			ik := DecodeInternalKey([]byte(keys[i]))
-			jk := DecodeInternalKey([]byte(keys[j]))
+	for i, iKey := range keys {
+		for j, jKey := range keys {
+			ik := DecodeInternalKey([]byte(iKey))
+			jk := DecodeInternalKey([]byte(jKey))
 			got := InternalCompare(c, ik, jk)
 			want := 0
 			if i < j {
@@ -114,7 +114,7 @@ func TestInternalKeyComparer(t *testing.T) {
 			}
 			if got != want {
 				t.Errorf("i=%d, j=%d, keys[i]=%q, keys[j]=%q: got %d, want %d",
-					i, j, keys[i], keys[j], got, want)
+					i, j, iKey, jKey, got, want)
 			}
 		}
 	}

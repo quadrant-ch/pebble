@@ -30,6 +30,7 @@ const (
 )
 
 func dirCmd(t *testing.T, dir, name string, args ...string) stream.Filter {
+	//nolint:gosec // The linters run fixed commands on the repository's own packages.
 	cmd := exec.CommandContext(t.Context(), name, args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
@@ -46,6 +47,7 @@ func ignoreGoMod() stream.Filter {
 }
 
 func installTool(t *testing.T, path string) {
+	//nolint:gosec // The path is one of the tool constants above.
 	cmd := exec.CommandContext(t.Context(), "go", "install", "-C", "../devtools", path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -410,7 +412,7 @@ func TestImportAllFiles(t *testing.T) {
 
 	dir := t.TempDir()
 	write := func(name, contents string) {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(contents), 0o644))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(contents), 0o600))
 	}
 	write("a.go", "package a\n\nimport _ \"strings\"\n")
 	write("b.go", "//go:build pebble_lint_never\n\npackage a\n\nimport _ \"errors\"\n")

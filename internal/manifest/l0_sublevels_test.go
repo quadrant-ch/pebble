@@ -29,6 +29,7 @@ import (
 )
 
 func readManifest(filename string) (*Version, error) {
+	//nolint:gosec // The callers pass the names of fixtures.
 	f, err := os.Open(filename)
 	if err != nil {
 		return nil, err

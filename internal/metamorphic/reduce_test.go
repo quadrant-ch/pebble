@@ -103,6 +103,7 @@ func makeReducer(
 	reduceAttempts int,
 ) *reducer {
 	// All run dirs should have the same parent path.
+	//nolint:gosec // The path is a run directory of the metamorphic test.
 	opsData, err := os.ReadFile(filepath.Join(testRootDir, "ops"))
 	require.NoError(t, err)
 	ops := strings.Split(strings.TrimSpace(string(opsData)), "\n")
@@ -110,6 +111,7 @@ func makeReducer(
 	tc := make([]testConfig, len(runSubdirs))
 	for i := range runSubdirs {
 		// Load options file.
+		//nolint:gosec // The path is a run directory of the metamorphic test.
 		optionsData, err := os.ReadFile(filepath.Join(testRootDir, runSubdirs[i], "OPTIONS"))
 		require.NoError(t, err)
 		tc[i] = testConfig{
@@ -139,14 +141,14 @@ func (r *reducer) setupRunDirs(
 	testRootDir, err := os.MkdirTemp(r.testStateDir, "reduce-"+time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
 	// Write the ops file.
-	require.NoError(t, os.WriteFile(filepath.Join(testRootDir, "ops"), []byte(strings.Join(ops, "\n")), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(testRootDir, "ops"), []byte(strings.Join(ops, "\n")), 0o600))
 
 	for _, c := range r.configs {
 		runDir := filepath.Join(testRootDir, c.name)
-		require.NoError(t, os.MkdirAll(runDir, 0o755))
+		require.NoError(t, os.MkdirAll(runDir, 0o750))
 
 		// Write the OPTIONS file.
-		require.NoError(t, os.WriteFile(filepath.Join(runDir, "OPTIONS"), c.optionsData, 0o644))
+		require.NoError(t, os.WriteFile(filepath.Join(runDir, "OPTIONS"), c.optionsData, 0o600))
 		runSubdirs = append(runSubdirs, c.name)
 	}
 	return testRootDir, runSubdirs
@@ -189,6 +191,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	}
 
 	var output bytes.Buffer
+	//nolint:gosec // The reducer reruns this test binary with its own flags.
 	cmd := exec.CommandContext(context.Background(), os.Args[0], args...)
 	cmd.Stderr = &output
 	cmd.Stdout = &output
@@ -207,7 +210,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	}
 
 	logFile := filepath.Join(testRootDir, "log")
-	require.NoError(t, os.WriteFile(logFile, output.Bytes(), 0o644))
+	require.NoError(t, os.WriteFile(logFile, output.Bytes(), 0o600))
 	t.Logf("Reduced to %d ops.", len(ops))
 	t.Logf("  Log: %v", logFile)
 
@@ -219,7 +222,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	require.NoError(t, err)
 	if diagram != "" {
 		diagramPath := filepath.Join(testRootDir, "diagram")
-		require.NoError(t, os.WriteFile(diagramPath, []byte(diagram+"\n"), 0o644))
+		require.NoError(t, os.WriteFile(diagramPath, []byte(diagram+"\n"), 0o600))
 		t.Logf("  Diagram: %s", diagramPath)
 	}
 

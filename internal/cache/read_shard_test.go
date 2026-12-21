@@ -279,7 +279,7 @@ func TestReadShardConcurrent(t *testing.T) {
 	for range 50 {
 		valLen := rand.Intn(100) + 1
 		val := make([]byte, valLen)
-		crand.Read(val)
+		_, _ = crand.Read(val)
 		readers := &testSyncReaders{
 			handle:             handles[rand.Intn(len(handles))],
 			fileNum:            base.DiskFileNum(rand.Uint64()),

@@ -17,6 +17,7 @@ import (
 // we were built with the "invariants" or "race" build tags). Otherwise, always
 // returns false.
 func Sometimes(percent int) bool {
+	//nolint:gosec // The random choice only varies which checks run.
 	return rand.Uint32N(100) < uint32(percent)
 }
 
@@ -113,6 +114,7 @@ func (bm *BufMangler) MaybeMangleLater(buf []byte) []byte {
 		}
 		bm.lastReturnedBuf = nil
 	}
+	//nolint:gosec // The random choice only varies which buffers are mangled.
 	if rand.Uint32N(2) == 0 {
 		bm.lastReturnedBuf = slices.Clone(buf)
 		return bm.lastReturnedBuf

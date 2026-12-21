@@ -1148,25 +1148,25 @@ type versionEditEncoder struct {
 
 func (e versionEditEncoder) writeBytes(p []byte) {
 	e.writeUvarint(uint64(len(p)))
-	e.Write(p)
+	_, _ = e.Write(p)
 }
 
 func (e versionEditEncoder) writeKey(k InternalKey) {
 	e.writeUvarint(uint64(k.Size()))
-	e.Write(k.UserKey)
+	_, _ = e.Write(k.UserKey)
 	buf := k.EncodeTrailer()
-	e.Write(buf[:])
+	_, _ = e.Write(buf[:])
 }
 
 func (e versionEditEncoder) writeString(s string) {
 	e.writeUvarint(uint64(len(s)))
-	e.WriteString(s)
+	_, _ = e.WriteString(s)
 }
 
 func (e versionEditEncoder) writeUvarint(u uint64) {
 	var buf [binary.MaxVarintLen64]byte
 	n := binary.PutUvarint(buf[:], u)
-	e.Write(buf[:n])
+	_, _ = e.Write(buf[:n])
 }
 
 // BulkVersionEdit summarizes the files added and deleted from a set of version

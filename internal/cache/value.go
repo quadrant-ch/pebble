@@ -47,6 +47,7 @@ type Value struct {
 // code blocks.
 const valueEntryCanBeGoAllocated = !buildtags.Cgo || invariants.UseFinalizers
 
+//nolint:gosec // The random choice only varies the allocator in invariant builds.
 var valueEntryGoAllocated = !buildtags.Cgo || (invariants.UseFinalizers && rand.IntN(2) == 0)
 
 // Alloc allocates a byte slice of the specified size, possibly reusing

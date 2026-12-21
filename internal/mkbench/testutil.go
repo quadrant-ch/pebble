@@ -62,7 +62,7 @@ func copyDir(fromPath, toPath string) error {
 		}
 		defer func() { _ = fIn.Close() }()
 
-		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0o700)
+		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			return errors.Wrap(err, "creating destination file")
 		}

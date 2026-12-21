@@ -221,6 +221,7 @@ func (l *ycsbLoader) cook(path string) {
 	out := []byte("data = ")
 	out = append(out, prettyJSON(m)...)
 	out = append(out, []byte(";\n")...)
+	//nolint:gosec // The benchmark site publishes this file, so other users must be able to read it.
 	if err := os.WriteFile(path, out, 0o644); err != nil {
 		log.Fatal(err)
 	}

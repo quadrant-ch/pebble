@@ -18,6 +18,7 @@ func TestHexFmt(t *testing.T) {
 		switch d.Cmd {
 		case "read-file":
 			path := d.CmdArgs[0].String()
+			//nolint:gosec // The path comes from the test's own testdata.
 			data, err := os.ReadFile(path)
 			require.NoError(t, err)
 			return HexDump(data[offset:offset+length], width, d.HasArg("include-offsets"))

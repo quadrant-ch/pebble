@@ -150,7 +150,7 @@ func runCrossVersion(
 	}
 
 	rootDir := filepath.Join(tempDir, strconv.FormatInt(seed, 10))
-	if err := os.MkdirAll(rootDir, os.ModePerm); err != nil {
+	if err := os.MkdirAll(rootDir, 0o750); err != nil {
 		return err
 	}
 
@@ -294,7 +294,7 @@ func runVersion(
 				desc = "no-initial-state"
 			}
 			t.Run(desc, func(t *testing.T) {
-				require.NoError(t, os.MkdirAll(r.dir, os.ModePerm))
+				require.NoError(t, os.MkdirAll(r.dir, 0o750))
 
 				var buf bytes.Buffer
 				var out io.Writer = &buf
@@ -459,6 +459,7 @@ func (r *metamorphicTestRun) run(ctx context.Context, t *testing.T, output io.Wr
 		add("--initial-state", r.initialState.path)
 		add("--previous-ops", strings.Join(r.initialState.opsPaths, ","))
 	}
+	//nolint:gosec // Running the given test binaries is the purpose of the test.
 	cmd := exec.CommandContext(ctx, r.testBinaryPath, args...)
 	cmd.Dir = r.dir
 	cmd.Stderr = output

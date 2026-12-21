@@ -164,6 +164,7 @@ func (s *Skiplist) Init(storage *[]byte, cmp base.Compare, abbreviatedKey base.A
 		nodes:          s.nodes[:0],
 		height:         1,
 	}
+	//nolint:gosec // Tower heights need a fast generator, not an unpredictable one.
 	s.rand.Seed(0, rand.Uint64())
 
 	const initBufSize = 256

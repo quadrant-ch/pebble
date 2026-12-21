@@ -347,6 +347,7 @@ func (s *Skiplist) newNode(
 }
 
 func (s *Skiplist) randomHeight() uint32 {
+	//nolint:gosec // Tower heights need a fast generator, not an unpredictable one.
 	rnd := rand.Uint32()
 	h := uint32(1)
 	for h < maxHeight && rnd <= probabilities[h] {

@@ -523,6 +523,7 @@ func CheckComparer(c *Comparer, prefixes, suffixes [][]byte) error {
 	// Removing leading bytes from prefixes must yield valid prefixes.
 	for _, p := range prefixes {
 		if len(p) > 1 {
+			//nolint:gosec // The random choice only varies the checked prefixes.
 			prefixes = append(prefixes, p[1+rand.IntN(len(p)-1):])
 		}
 	}

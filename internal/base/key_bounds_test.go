@@ -33,16 +33,15 @@ func TestUserKeyBoundary(t *testing.T) {
 	require.True(t, bInclusive.IsUpperBoundFor(cmp, b))
 
 	ordered := []UserKeyBoundary{aExclusive, aInclusive, bExclusive, bInclusive}
-	for i := range ordered {
-		for j := range ordered {
+	for i, left := range ordered {
+		for j, right := range ordered {
 			expected := 0
 			if i < j {
 				expected = -1
 			} else if i > j {
 				expected = 1
 			}
-			require.Equalf(t, expected, ordered[i].CompareUpperBounds(cmp, ordered[j]),
-				"%v, %v", ordered[i], ordered[j])
+			require.Equalf(t, expected, left.CompareUpperBounds(cmp, right), "%v, %v", left, right)
 		}
 	}
 }
