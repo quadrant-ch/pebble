@@ -383,7 +383,7 @@ func DecodeBlockHandleFromIndex(
 	b := vbiBlock[off : off+w]
 	n := int(indexHandle.BlockNumByteLength)
 	bn := littleEndianGet(b, n)
-	if uint32(bn) != blockNum {
+	if bn != uint64(blockNum) {
 		return block.Handle{},
 			errors.Errorf("expected block num %d but found %d", blockNum, bn)
 	}

@@ -930,7 +930,7 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 		// First check the suffix at index, because querying for the latest value is
 		// the most common case.
 		if latestWallTime := ks.mvccWallTimes.At(index); latestWallTime < seekWallTime ||
-			(latestWallTime == seekWallTime && uint32(ks.mvccLogical.At(index)) <= seekLogicalTime) {
+			(latestWallTime == seekWallTime && ks.mvccLogical.At(index) <= uint64(seekLogicalTime)) {
 			return index, true
 		}
 
@@ -947,7 +947,7 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 			// l ≤ m < u.
 			mWallTime := ks.mvccWallTimes.At(m)
 			if mWallTime < seekWallTime ||
-				(mWallTime == seekWallTime && uint32(ks.mvccLogical.At(m)) <= seekLogicalTime) {
+				(mWallTime == seekWallTime && ks.mvccLogical.At(m) <= uint64(seekLogicalTime)) {
 				u = m // preserves f(u) = true.
 			} else {
 				l = m + 1 // preserves f(l-1) = false.
