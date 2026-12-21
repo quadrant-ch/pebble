@@ -253,7 +253,7 @@ func wrapOSFile(f *os.File) File {
 func (defaultFS) Create(name string, _ DiskWriteCategory) (File, error) {
 	const openFlags = os.O_RDWR | os.O_CREATE | os.O_EXCL | syscall.O_CLOEXEC
 
-	osFile, err := os.OpenFile(name, openFlags, 0666)
+	osFile, err := os.OpenFile(name, openFlags, 0o666)
 	// If the file already exists, remove it and try again.
 	//
 	// NB: We choose to remove the file instead of truncating it, despite the
@@ -266,7 +266,7 @@ func (defaultFS) Create(name string, _ DiskWriteCategory) (File, error) {
 		if removeErr := os.Remove(name); removeErr != nil && !oserror.IsNotExist(removeErr) {
 			return wrapOSFile(osFile), errors.WithStack(removeErr)
 		}
-		osFile, err = os.OpenFile(name, openFlags, 0666)
+		osFile, err = os.OpenFile(name, openFlags, 0o666)
 	}
 	return wrapOSFile(osFile), errors.WithStack(err)
 }
@@ -290,7 +290,7 @@ func (defaultFS) Open(name string, opts ...OpenOption) (File, error) {
 func (defaultFS) OpenReadWrite(
 	name string, _ DiskWriteCategory, opts ...OpenOption,
 ) (File, error) {
-	osFile, err := os.OpenFile(name, os.O_RDWR|syscall.O_CLOEXEC|os.O_CREATE, 0666)
+	osFile, err := os.OpenFile(name, os.O_RDWR|syscall.O_CLOEXEC|os.O_CREATE, 0o666)
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}
@@ -319,7 +319,7 @@ func (fs defaultFS) ReuseForWrite(
 	if err := fs.Rename(oldname, newname); err != nil {
 		return nil, errors.WithStack(err)
 	}
-	f, err := os.OpenFile(newname, os.O_RDWR|os.O_CREATE|syscall.O_CLOEXEC, 0666)
+	f, err := os.OpenFile(newname, os.O_RDWR|os.O_CREATE|syscall.O_CLOEXEC, 0o666)
 	return wrapOSFile(f), errors.WithStack(err)
 }
 

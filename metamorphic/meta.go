@@ -162,7 +162,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	//nolint:usetesting // The directory of a failed run must outlive the test.
 	metaDir, err := os.MkdirTemp(rootDir, time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
-	require.NoError(t, os.MkdirAll(metaDir, 0755))
+	require.NoError(t, os.MkdirAll(metaDir, 0o755))
 	defer func() {
 		if !t.Failed() && !runOpts.keep {
 			_ = os.RemoveAll(metaDir)
@@ -206,7 +206,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	ops := g.generate(opCount)
 	opsPath := filepath.Join(metaDir, "ops")
 	formattedOps := formatOps(km.kf, ops)
-	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0644))
+	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o644))
 
 	// runOptions performs a particular test run with the specified options. The
 	// options are written to <run-dir>/OPTIONS and a child process is created to
@@ -219,11 +219,11 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 			fn(opts)
 		}
 		runDir := filepath.Join(metaDir, path.Base(t.Name()))
-		require.NoError(t, os.MkdirAll(runDir, 0755))
+		require.NoError(t, os.MkdirAll(runDir, 0o755))
 
 		optionsPath := filepath.Join(runDir, "OPTIONS")
 		optionsStr := optionsToString(opts)
-		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0644))
+		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o644))
 
 		args := []string{
 			"-keep=" + strconv.FormatBool(runOpts.keep),

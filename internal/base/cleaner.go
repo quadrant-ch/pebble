@@ -44,7 +44,7 @@ func (ArchiveCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
 	case FileTypeLog, FileTypeManifest, FileTypeTable, FileTypeBlob:
 		destDir := fs.PathJoin(fs.PathDir(path), "archive")
 
-		if err := fs.MkdirAll(destDir, 0755); err != nil {
+		if err := fs.MkdirAll(destDir, 0o755); err != nil {
 			return err
 		}
 

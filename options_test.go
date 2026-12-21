@@ -391,7 +391,7 @@ func TestWALRecoveryDirValidation(t *testing.T) {
 	// (i.e., it's an old secondary we're recovering from), we should NOT
 	// validate its identifier, even if it has one.
 	oldSecondaryDir := "/mnt/old-secondary"
-	err := mem.MkdirAll(oldSecondaryDir, 0755)
+	err := mem.MkdirAll(oldSecondaryDir, 0o755)
 	require.NoError(t, err)
 
 	// Create stable_identifier file in the old secondary with its own ID.
@@ -400,7 +400,7 @@ func TestWALRecoveryDirValidation(t *testing.T) {
 	require.NoError(t, err)
 
 	currentSecondaryDir := "/mnt/current-secondary"
-	err = mem.MkdirAll(currentSecondaryDir, 0755)
+	err = mem.MkdirAll(currentSecondaryDir, 0o755)
 	require.NoError(t, err)
 
 	opts := &Options{

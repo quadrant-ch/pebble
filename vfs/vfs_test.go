@@ -241,7 +241,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 					if len(parts) != 2 {
 						return "mkdir <dir>"
 					}
-					_ = fs.MkdirAll(fs.PathJoin(dir, parts[1]), 0755)
+					_ = fs.MkdirAll(fs.PathJoin(dir, parts[1]), 0o755)
 
 				case "remove":
 					if len(parts) != 2 {
@@ -307,7 +307,7 @@ func TestVFSCreateLinkSemantics(t *testing.T) {
 				require.NoError(t, f.Close())
 				return string(b)
 			}
-			require.NoError(t, fs.MkdirAll(dir, 0755))
+			require.NoError(t, fs.MkdirAll(dir, 0o755))
 
 			// Write a file 'foo' and create a hardlink at 'bar'.
 			writeFile("foo", "foo")

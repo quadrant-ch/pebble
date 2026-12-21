@@ -33,7 +33,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{
 			FS:                    mem,
 			L0CompactionThreshold: 100,

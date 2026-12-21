@@ -48,7 +48,7 @@ func copyDir(fromPath, toPath string) error {
 	walkFn := func(path, pathRel string, info os.FileInfo) error {
 		// Preserve the directory structure.
 		if info.IsDir() {
-			err := os.Mkdir(filepath.Join(toPath, pathRel), 0700)
+			err := os.Mkdir(filepath.Join(toPath, pathRel), 0o700)
 			if err != nil && !oserror.IsNotExist(err) {
 				return err
 			}
@@ -62,7 +62,7 @@ func copyDir(fromPath, toPath string) error {
 		}
 		defer func() { _ = fIn.Close() }()
 
-		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0700)
+		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0o700)
 		if err != nil {
 			return err
 		}

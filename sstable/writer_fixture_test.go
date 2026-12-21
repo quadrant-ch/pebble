@@ -61,7 +61,7 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 		rewrite = rewrite || arg == "--rewrite"
 	}
 	if rewrite {
-		return os.WriteFile(filepath.Join("testdata", fixture.Filename), got, 0644)
+		return os.WriteFile(filepath.Join("testdata", fixture.Filename), got, 0o644)
 	}
 
 	if !bytes.Equal(got, want) {

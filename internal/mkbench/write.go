@@ -528,7 +528,7 @@ func (l *writeLoader) cookSummary() error {
 	b = append(b, '\n')
 
 	outputPath := filepath.Join(l.summaryDir, summaryFilename)
-	err := os.WriteFile(outputPath, b, 0644)
+	err := os.WriteFile(outputPath, b, 0o644)
 	if err != nil {
 		return err
 	}
@@ -572,7 +572,7 @@ func (l *writeLoader) cookWriteRunSummaries() error {
 // outputWriteRunSummary is a helper that generates the summary JSON for the
 // writeRun and writes it to the given output path.
 func outputWriteRunSummary(r *writeRun, outputPath string) error {
-	f, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}

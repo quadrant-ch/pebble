@@ -28,7 +28,7 @@ func TestParseWrite_FromScratch(t *testing.T) {
 		// Set up the output directory for the test.
 		testDir := t.TempDir()
 		summaryDir := filepath.Join(testDir, "write-throughput")
-		err := os.Mkdir(summaryDir, 0700)
+		err := os.Mkdir(summaryDir, 0o700)
 		require.NoError(t, err)
 
 		// Write out the new summary file.
@@ -62,7 +62,7 @@ func TestParseWrite_Existing(t *testing.T) {
 		// Set up the output directory for the test.
 		testDir := t.TempDir()
 		summaryDir := filepath.Join(testDir, "write-throughput")
-		err := os.Mkdir(summaryDir, 0700)
+		err := os.Mkdir(summaryDir, 0o700)
 		require.NoError(t, err)
 
 		// Copy all files into the test dir excluding one day.

@@ -109,7 +109,7 @@ func mkdirAllAndSyncParents(fs vfs.FS, destDir string) (vfs.File, error) {
 		}
 	}
 	// Create destDir and any of its missing parents.
-	if err := fs.MkdirAll(destDir, 0755); err != nil {
+	if err := fs.MkdirAll(destDir, 0o755); err != nil {
 		return nil, err
 	}
 	// Sync all the parent directories up to the closest existing ancestor,

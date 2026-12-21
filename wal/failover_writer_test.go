@@ -52,7 +52,7 @@ func TestFailoverWriter(t *testing.T) {
 		}
 		var testDirs [numDirIndices]dirAndFileHandle
 		for i, dir := range dirs {
-			require.NoError(t, memFS.MkdirAll(dir.Dirname, 0755))
+			require.NoError(t, memFS.MkdirAll(dir.Dirname, 0o755))
 			f, err := memFS.OpenDir("")
 			require.NoError(t, err)
 			require.NoError(t, f.Sync())
@@ -605,7 +605,7 @@ func TestFailoverWriterFlush(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fs := newBlockingFS(errorfs.Wrap(vfs.NewMem(), errorfs.ErrInjected.If(errorfs.PathMatch("sec/*"))))
 		openDir := func(name string) dirAndFileHandle {
-			require.NoError(t, fs.MkdirAll(name, 0755))
+			require.NoError(t, fs.MkdirAll(name, 0o755))
 			handle, err := fs.OpenDir(name)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, handle.Close()) })
@@ -695,7 +695,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 	memFS := vfs.NewCrashableMem()
 	dirs := [numDirIndices]dirAndFileHandle{{Dir: Dir{Dirname: "pri"}}, {Dir: Dir{Dirname: "sec"}}}
 	for _, dir := range dirs {
-		require.NoError(t, memFS.MkdirAll(dir.Dirname, 0755))
+		require.NoError(t, memFS.MkdirAll(dir.Dirname, 0o755))
 		f, err := memFS.OpenDir("")
 		require.NoError(t, err)
 		require.NoError(t, f.Sync())

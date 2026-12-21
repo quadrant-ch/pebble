@@ -269,7 +269,7 @@ func TestVersionSet(t *testing.T) {
 func TestVersionSetCheckpoint(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
-	require.NoError(t, mem.MkdirAll("ext", 0755))
+	require.NoError(t, mem.MkdirAll("ext", 0o755))
 
 	opts := &Options{
 		FS:                  mem,
@@ -319,7 +319,7 @@ func TestVersionSetSeqNums(t *testing.T) {
 			t.Logf("fs log:\n%s", buf.String())
 		}
 	}()
-	require.NoError(t, fs.MkdirAll("ext", 0755))
+	require.NoError(t, fs.MkdirAll("ext", 0o755))
 
 	opts := &Options{
 		FS:                  fs,

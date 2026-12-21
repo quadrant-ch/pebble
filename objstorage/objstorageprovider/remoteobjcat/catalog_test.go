@@ -77,7 +77,7 @@ func TestCatalog(t *testing.T) {
 				td.Fatalf(t, "open <dir>")
 			}
 			dirname := td.CmdArgs[0].String()
-			err := mem.MkdirAll(dirname, 0755)
+			err := mem.MkdirAll(dirname, 0o755)
 			if err != nil {
 				td.Fatalf(t, "%v", err)
 			}

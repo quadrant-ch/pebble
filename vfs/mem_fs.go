@@ -956,9 +956,9 @@ func (f *memFileInfo) Size() int64 {
 
 func (f *memFileInfo) Mode() os.FileMode {
 	if f.isDir {
-		return os.ModeDir | 0755
+		return os.ModeDir | 0o755
 	}
-	return 0755
+	return 0o755
 }
 
 func (f *memFileInfo) ModTime() time.Time {

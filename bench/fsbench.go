@@ -212,7 +212,7 @@ func (e *fsEnv) openDir(filepath string) vfs.File {
 }
 
 func (e *fsEnv) mkDir(filepath string) {
-	if err := e.fs.MkdirAll(filepath, 0755); err != nil {
+	if err := e.fs.MkdirAll(filepath, 0o755); err != nil {
 		log.Fatalln(err)
 	}
 }

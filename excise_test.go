@@ -69,7 +69,7 @@ func TestExcise(t *testing.T) {
 		efos = make(map[string]*EventuallyFileOnlySnapshot)
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		remoteStorage = remote.NewInMem()
 		opts = &Options{
 			BlockPropertyCollectors: []func() BlockPropertyCollector{
@@ -441,8 +441,8 @@ func TestConcurrentExcise(t *testing.T) {
 		sstorage := remote.NewInMem()
 		mem1 := vfs.NewMem()
 		mem2 := vfs.NewMem()
-		require.NoError(t, mem1.MkdirAll("ext", 0755))
-		require.NoError(t, mem2.MkdirAll("ext", 0755))
+		require.NoError(t, mem1.MkdirAll("ext", 0o755))
+		require.NoError(t, mem2.MkdirAll("ext", 0o755))
 		opts1 := &Options{
 			Comparer:              testkeys.Comparer,
 			FS:                    mem1,

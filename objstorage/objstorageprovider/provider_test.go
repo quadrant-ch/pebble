@@ -93,12 +93,12 @@ func TestProvider(t *testing.T) {
 				var creatorID objstorage.CreatorID
 				d.MaybeScanArgs(t, "creator-id", &creatorID)
 
-				require.NoError(t, fs.MkdirAll(fsDir, 0755))
+				require.NoError(t, fs.MkdirAll(fsDir, 0o755))
 				st := DefaultSettings(fs, fsDir)
 				if coldDir != "" {
 					st.Local.ColdTier.FS = fs
 					st.Local.ColdTier.FSDirName = coldDir
-					require.NoError(t, fs.MkdirAll(coldDir, 0755))
+					require.NoError(t, fs.MkdirAll(coldDir, 0o755))
 				}
 				if creatorID != 0 {
 					st.Remote.StorageFactory = sharedFactory

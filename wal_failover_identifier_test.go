@@ -103,7 +103,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 	t.Run("identifier_mismatch_error", func(t *testing.T) {
 		mem := vfs.NewMem()
 		secondaryDir := "secondary"
-		err := mem.MkdirAll(secondaryDir, 0755)
+		err := mem.MkdirAll(secondaryDir, 0o755)
 		require.NoError(t, err)
 
 		// Create a secondary directory with a different identifier.
@@ -134,7 +134,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		// The system should adopt the existing identifier from the secondary directory.
 		mem := vfs.NewMem()
 		identifierFile := mem.PathJoin("secondary", wal.StableIdentifierFilename)
-		err := mem.MkdirAll("secondary", 0755)
+		err := mem.MkdirAll("secondary", 0o755)
 		require.NoError(t, err)
 
 		// Write an existing identifier to the secondary directory.

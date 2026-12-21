@@ -1027,7 +1027,7 @@ func TestOverlappingIngestedSSTs(t *testing.T) {
 			mem = vfs.NewMem()
 		}
 
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts = &Options{
 			FS: vfs.WithLogging(mem, func(format string, args ...any) {
 				fsLog.Lock()
@@ -1226,8 +1226,8 @@ func testIngestSharedImpl(
 		sstorage := remote.NewInMem()
 		mem1 := vfs.NewMem()
 		mem2 := vfs.NewMem()
-		require.NoError(t, mem1.MkdirAll("ext", 0755))
-		require.NoError(t, mem2.MkdirAll("ext", 0755))
+		require.NoError(t, mem1.MkdirAll("ext", 0o755))
+		require.NoError(t, mem2.MkdirAll("ext", 0o755))
 		opts1 = &Options{
 			Comparer:              testkeys.Comparer,
 			FS:                    mem1,
@@ -1605,7 +1605,7 @@ func TestSimpleIngestShared(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{
 			FormatMajorVersion:    FormatVirtualSSTables,
 			FS:                    mem,
@@ -1713,7 +1713,7 @@ func TestIngestExternal(t *testing.T) {
 	}
 	reset := func(t *testing.T, majorVersion FormatMajorVersion) {
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		remoteStorage = remote.NewInMem()
 		opts = &Options{
 			Comparer:              testkeys.Comparer,
@@ -2255,7 +2255,7 @@ func TestIngest(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{
 			FS:                    mem,
 			L0CompactionThreshold: 100,

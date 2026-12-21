@@ -596,7 +596,7 @@ func TestCheckpointManyFiles(t *testing.T) {
 //	pebble: error when opening flushable ingest files: file does not exist
 func TestCheckpointFlushableIngest(t *testing.T) {
 	mem := vfs.NewMem()
-	require.NoError(t, mem.MkdirAll("ext", 0755))
+	require.NoError(t, mem.MkdirAll("ext", 0o755))
 
 	opts := &Options{
 		FS:                          mem,

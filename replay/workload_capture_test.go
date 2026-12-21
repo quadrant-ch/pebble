@@ -27,8 +27,8 @@ func TestWorkloadCollector(t *testing.T) {
 	const destDir = `dst`
 	datadriven.Walk(t, "testdata/collect", func(t *testing.T, path string) {
 		fs := vfs.NewMem()
-		require.NoError(t, fs.MkdirAll(srcDir, 0755))
-		require.NoError(t, fs.MkdirAll(destDir, 0755))
+		require.NoError(t, fs.MkdirAll(srcDir, 0o755))
+		require.NoError(t, fs.MkdirAll(destDir, 0o755))
 		c := NewWorkloadCollector(srcDir)
 		o := &pebble.Options{FS: fs}
 		c.Attach(o)

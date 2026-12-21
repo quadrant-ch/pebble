@@ -280,7 +280,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 					if init {
 						init = false
 
-						t, err := os.OpenFile(filename, os.O_RDWR, 0755)
+						t, err := os.OpenFile(filename, os.O_RDWR, 0o755)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -295,7 +295,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 						}
 					}
 
-					t, err := os.OpenFile(filename, os.O_RDWR, 0755)
+					t, err := os.OpenFile(filename, os.O_RDWR, 0o755)
 					if err != nil {
 						b.Fatal(err)
 					}

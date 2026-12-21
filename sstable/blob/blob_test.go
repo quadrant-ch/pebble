@@ -33,7 +33,7 @@ func TestBlobWriter(t *testing.T) {
 		case "build":
 			opts := scanFileWriterOptions(t, td)
 			obj = &objstorage.MemObj{}
-			w := NewFileWriter(000001, obj, opts)
+			w := NewFileWriter(1, obj, opts)
 			for l := range crstrings.LinesSeq(td.Input) {
 				h := w.AddValue([]byte(l), false /* isLikelyMVCCGarbage */)
 				fmt.Fprintf(&buf, "%-25s: %q\n", h, l)
@@ -48,7 +48,7 @@ func TestBlobWriter(t *testing.T) {
 			opts := scanFileWriterOptions(t, td)
 			opts.FlushGovernor = block.MakeFlushGovernor(math.MaxInt, 100, 0, nil)
 			obj = &objstorage.MemObj{}
-			w := NewFileWriter(000001, obj, opts)
+			w := NewFileWriter(1, obj, opts)
 			vBlockID := 0
 			for l := range crstrings.LinesSeq(td.Input) {
 				switch l {

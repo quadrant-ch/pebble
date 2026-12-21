@@ -363,8 +363,8 @@ func TestManagerFailover(t *testing.T) {
 					FailoverWriteAndSyncLatency: prometheus.NewHistogram(prometheus.HistogramOpts{}),
 					WriteWALSyncOffsets:         func() bool { return false },
 				}
-				require.NoError(t, memFS.MkdirAll(dirs[primaryDirIndex], 0755))
-				require.NoError(t, memFS.MkdirAll(dirs[secondaryDirIndex], 0755))
+				require.NoError(t, memFS.MkdirAll(dirs[primaryDirIndex], 0o755))
+				require.NoError(t, memFS.MkdirAll(dirs[secondaryDirIndex], 0o755))
 				// All thresholds are 50ms.
 				o.FailoverOptions = FailoverOptions{
 					PrimaryDirProbeInterval:      100 * time.Millisecond,

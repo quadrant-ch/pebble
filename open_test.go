@@ -575,7 +575,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 				tmpDirs := [4]string{"dir/0", "dir/1", "dir/2", "dir/3"}
 				mem := vfs.NewMem()
 				for i := range tmpDirs {
-					require.NoError(t, mem.MkdirAll(tmpDirs[i], 0755),
+					require.NoError(t, mem.MkdirAll(tmpDirs[i], 0o755),
 						"Failed to create temp dir %s", tmpDirs[i])
 				}
 				runTest(t, tmpDirs, tc.setupLocks, mem)
@@ -607,7 +607,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 					var tmpDirs [4]string
 					for i := range tmpDirs {
 						tmpDirs[i] = filepath.Join(tempRoot, fmt.Sprintf("dir%d", i))
-						require.NoError(t, os.Mkdir(tmpDirs[i], 0755), "Failed to create temp dir %s", tmpDirs[i])
+						require.NoError(t, os.Mkdir(tmpDirs[i], 0o755), "Failed to create temp dir %s", tmpDirs[i])
 						rel, err := filepath.Rel(tempRoot, tmpDirs[i])
 						require.NoError(t, err)
 						tmpDirs[i] = rel

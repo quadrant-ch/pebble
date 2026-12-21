@@ -200,7 +200,7 @@ func (t *Test) init(
 			// during Open() can fail to create shared objects (leading to background
 			// errors which fail the metamorphic test).
 			if t.testOpts.sharedStorageEnabled {
-				if err := t.opts.FS.MkdirAll(dir, 0755); err != nil {
+				if err := t.opts.FS.MkdirAll(dir, 0o755); err != nil {
 					return err
 				}
 				providerSettings := opts.MakeObjStorageProviderSettings(dir)
@@ -228,7 +228,7 @@ func (t *Test) init(
 
 	var err error
 	t.tmpDir = t.opts.FS.PathJoin(t.dir, "tmp")
-	if err = t.opts.FS.MkdirAll(t.tmpDir, 0755); err != nil {
+	if err = t.opts.FS.MkdirAll(t.tmpDir, 0o755); err != nil {
 		return err
 	}
 	if t.testOpts.strictFS {
@@ -276,7 +276,7 @@ func (t *Test) finalizeOptions() pebble.Options {
 	// Set up external/shared storage. These directories are created inside the
 	// test's data dir and can be shared among multiple dbs.
 	externalDir := o.FS.PathJoin(t.dir, "external")
-	if err := o.FS.MkdirAll(externalDir, 0755); err != nil {
+	if err := o.FS.MkdirAll(externalDir, 0o755); err != nil {
 		panic(errors.AssertionFailedf("failed to create directory %q: %s", externalDir, err))
 	}
 	// Even if externalStorageEnabled is false, the test uses externalStorage to
@@ -289,7 +289,7 @@ func (t *Test) finalizeOptions() pebble.Options {
 	// unconditionally.
 	if t.testOpts.sharedStorageEnabled || t.testOpts.initialStatePath != "" {
 		sharedDir := o.FS.PathJoin(t.dir, "shared")
-		if err := o.FS.MkdirAll(sharedDir, 0755); err != nil {
+		if err := o.FS.MkdirAll(sharedDir, 0o755); err != nil {
 			panic(errors.AssertionFailedf("failed to create directory %q: %s", sharedDir, err))
 		}
 		m[remote.MakeLocator("")] = remote.NewLocalFS(sharedDir, o.FS)

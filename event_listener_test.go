@@ -40,7 +40,7 @@ func TestEventListener(t *testing.T) {
 	var d *DB
 	var memLog base.InMemLogger
 	mem := vfs.NewMem()
-	require.NoError(t, mem.MkdirAll("ext", 0755))
+	require.NoError(t, mem.MkdirAll("ext", 0o755))
 
 	datadriven.RunTest(t, "testdata/event_listener", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {

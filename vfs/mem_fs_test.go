@@ -38,7 +38,7 @@ func runMemFSDataDriven(t *testing.T, path string, fs *MemFS) {
 		case "open-read-write":
 			f, err = fs.OpenReadWrite(td.CmdArgs[0].String(), WriteCategoryUnspecified)
 		case "mkdirall":
-			err = fs.MkdirAll(td.CmdArgs[0].String(), 0755)
+			err = fs.MkdirAll(td.CmdArgs[0].String(), 0o755)
 		case "remove":
 			err = fs.Remove(td.CmdArgs[0].String())
 		case "rename":
@@ -159,7 +159,7 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 
 	fs := NewCrashableMem()
 	// Pre-create a directory and seed files for ReuseForWrite and Link.
-	require.NoError(t, fs.MkdirAll("/d", 0755))
+	require.NoError(t, fs.MkdirAll("/d", 0o755))
 	for i := range workers {
 		name := fmt.Sprintf("/d/src-%d", i)
 		f, err := fs.Create(name, WriteCategoryUnspecified)
@@ -292,7 +292,7 @@ func TestMemFSLock(t *testing.T) {
 			if fs == nil {
 				return fmt.Sprintf("filesystem %q doesn't exist", filesystemName)
 			}
-			err := fs.MkdirAll(path, 0755)
+			err := fs.MkdirAll(path, 0o755)
 			if err != nil {
 				return err.Error()
 			}

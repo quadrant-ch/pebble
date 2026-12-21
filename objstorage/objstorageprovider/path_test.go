@@ -33,8 +33,8 @@ func TestLocalObjectPath(t *testing.T) {
 	t.Run("created", func(t *testing.T) {
 		mem := vfs.NewMem()
 		fs := &pathJoinCountingFS{FS: mem}
-		require.NoError(t, fs.MkdirAll("hot", 0755))
-		require.NoError(t, fs.MkdirAll("cold", 0755))
+		require.NoError(t, fs.MkdirAll("hot", 0o755))
+		require.NoError(t, fs.MkdirAll("cold", 0o755))
 
 		settings := DefaultSettings(fs, "hot")
 		settings.Local.ColdTier.FS = fs
@@ -71,7 +71,7 @@ func TestLocalObjectPath(t *testing.T) {
 
 	t.Run("discovered", func(t *testing.T) {
 		mem := vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("db", 0755))
+		require.NoError(t, mem.MkdirAll("db", 0o755))
 		path := base.MakeFilepath(mem, "db", base.FileTypeTable, 1)
 		file, err := mem.Create(path, vfs.WriteCategoryUnspecified)
 		require.NoError(t, err)
@@ -100,7 +100,7 @@ func TestLocalObjectPath(t *testing.T) {
 	t.Run("fallback", func(t *testing.T) {
 		mem := vfs.NewMem()
 		fs := &pathJoinCountingFS{FS: mem}
-		require.NoError(t, fs.MkdirAll("db", 0755))
+		require.NoError(t, fs.MkdirAll("db", 0o755))
 		p, err := Open(DefaultSettings(fs, "db"))
 		require.NoError(t, err)
 		defer func() { require.NoError(t, p.Close()) }()

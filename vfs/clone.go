@@ -64,7 +64,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 	}
 
 	if stat.IsDir() {
-		if err := dstFS.MkdirAll(dstPath, 0755); err != nil {
+		if err := dstFS.MkdirAll(dstPath, 0o755); err != nil {
 			return false, err
 		}
 		list, err := srcFS.List(srcPath)

@@ -139,14 +139,14 @@ func (r *reducer) setupRunDirs(
 	testRootDir, err := os.MkdirTemp(r.testStateDir, "reduce-"+time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
 	// Write the ops file.
-	require.NoError(t, os.WriteFile(filepath.Join(testRootDir, "ops"), []byte(strings.Join(ops, "\n")), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(testRootDir, "ops"), []byte(strings.Join(ops, "\n")), 0o644))
 
 	for _, c := range r.configs {
 		runDir := filepath.Join(testRootDir, c.name)
-		require.NoError(t, os.MkdirAll(runDir, 0755))
+		require.NoError(t, os.MkdirAll(runDir, 0o755))
 
 		// Write the OPTIONS file.
-		require.NoError(t, os.WriteFile(filepath.Join(runDir, "OPTIONS"), c.optionsData, 0644))
+		require.NoError(t, os.WriteFile(filepath.Join(runDir, "OPTIONS"), c.optionsData, 0o644))
 		runSubdirs = append(runSubdirs, c.name)
 	}
 	return testRootDir, runSubdirs
@@ -207,7 +207,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	}
 
 	logFile := filepath.Join(testRootDir, "log")
-	require.NoError(t, os.WriteFile(logFile, output.Bytes(), 0644))
+	require.NoError(t, os.WriteFile(logFile, output.Bytes(), 0o644))
 	t.Logf("Reduced to %d ops.", len(ops))
 	t.Logf("  Log: %v", logFile)
 
@@ -219,7 +219,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	require.NoError(t, err)
 	if diagram != "" {
 		diagramPath := filepath.Join(testRootDir, "diagram")
-		require.NoError(t, os.WriteFile(diagramPath, []byte(diagram+"\n"), 0644))
+		require.NoError(t, os.WriteFile(diagramPath, []byte(diagram+"\n"), 0o644))
 		t.Logf("  Diagram: %s", diagramPath)
 	}
 
