@@ -132,7 +132,7 @@ mkdir -p "${CROSSVERSION_DIR}/smoke-test-artifacts"
 set +e
 echo "::group::Phase 1: Crossversion test WITHOUT bug"
 go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
-    ./internal/metamorphic/crossversion \
+    ./internal/metamorphic/crossversion -args \
     --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
     --version 'HEAD,HEAD,head.test' \
     --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase1" \
@@ -184,7 +184,7 @@ log ""
 set +e
 echo "::group::Phase 1.5: Buggy version by itself"
 go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
-    ./internal/metamorphic/crossversion \
+    ./internal/metamorphic/crossversion -args \
     --version 'HEAD-buggy-only,HEAD,head-buggy.test' \
     --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase1.5" \
     --seed 42 \
@@ -232,7 +232,7 @@ for i in $(seq 1 ${MAX_ATTEMPTS}); do
     set +e
     echo "::group::Phase 2 Attempt $i: Crossversion test WITH bug (seed ${SEED})"
     go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
-        ./internal/metamorphic/crossversion \
+        ./internal/metamorphic/crossversion -args \
         --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
         --version 'HEAD-buggy,HEAD,head-buggy.test' \
         --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase2-attempt${i}" \
