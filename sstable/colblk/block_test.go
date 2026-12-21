@@ -73,6 +73,7 @@ var interestingIntRanges = []intRange{
 	{Min: math.MaxUint64 - math.MaxUint32 - 1, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(8, false)},
 }
 
+// TestBlockWriter runs data-driven tests of writing columnar blocks.
 func TestBlockWriter(t *testing.T) {
 	panicIfErr := func(dataType DataType, stringValue string, err error) {
 		if err != nil {
@@ -306,6 +307,7 @@ func testRandomBlock(t *testing.T, rng *rand.Rand, rows int, schema []testColumn
 	})
 }
 
+// TestBlockWriterRandomized tests writing and decoding random columnar blocks.
 func TestBlockWriterRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)

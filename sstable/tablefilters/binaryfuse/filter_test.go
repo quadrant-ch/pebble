@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBuildFilter tests building filters of random sizes.
 func TestBuildFilter(t *testing.T) {
 	for range 20 {
 		var sizeRange int

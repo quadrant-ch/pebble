@@ -15,6 +15,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// BenchmarkDataBlockIter measures the performance of iterating over a data
+// block.
 func BenchmarkDataBlockIter(b *testing.B) {
 	const targetBlockSize = 32 << 10
 	const versionsPerPrefix = 10

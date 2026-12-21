@@ -24,6 +24,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// TestIndexBlock runs data-driven tests of writing and reading index blocks.
 func TestIndexBlock(t *testing.T) {
 	var decoder IndexBlockDecoder
 	var buf bytes.Buffer

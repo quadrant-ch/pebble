@@ -77,6 +77,8 @@ func createBenchBlock(
 	return readKeys, syntheticPrefix, syntheticSuffix
 }
 
+// BenchmarkBlockIterSeekGE measures the performance of SeekGE on a block
+// iterator.
 func BenchmarkBlockIterSeekGE(b *testing.B) {
 	const blockSize = 32 << 10
 	for _, withSyntheticPrefix := range []bool{false, true} {
@@ -119,6 +121,8 @@ func BenchmarkBlockIterSeekGE(b *testing.B) {
 	}
 }
 
+// BenchmarkBlockIterSeekLT measures the performance of SeekLT on a block
+// iterator.
 func BenchmarkBlockIterSeekLT(b *testing.B) {
 	const blockSize = 32 << 10
 	for _, withSyntheticPrefix := range []bool{false, true} {
@@ -168,6 +172,7 @@ func BenchmarkBlockIterSeekLT(b *testing.B) {
 	}
 }
 
+// BenchmarkBlockIterNext measures the performance of Next on a block iterator.
 func BenchmarkBlockIterNext(b *testing.B) {
 	const blockSize = 32 << 10
 	for _, withSyntheticPrefix := range []bool{false, true} {
@@ -205,6 +210,7 @@ func BenchmarkBlockIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkBlockIterPrev measures the performance of Prev on a block iterator.
 func BenchmarkBlockIterPrev(b *testing.B) {
 	const blockSize = 32 << 10
 	for _, withSyntheticPrefix := range []bool{false, true} {

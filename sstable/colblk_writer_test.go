@@ -19,6 +19,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
+// TestColumnarWriter runs data-driven tests of the writer of columnar sstables.
 func TestColumnarWriter(t *testing.T) {
 	var meta *WriterMetadata
 	var obj *objstorage.MemObj

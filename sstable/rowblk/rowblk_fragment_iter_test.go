@@ -24,6 +24,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// TestBlockFragmentIterator runs data-driven tests of the fragment iterator
+// over a row-based block.
 func TestBlockFragmentIterator(t *testing.T) {
 	comparer := testkeys.Comparer
 	var cacheVal *cache.Value

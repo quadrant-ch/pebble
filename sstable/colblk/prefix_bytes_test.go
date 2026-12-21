@@ -25,6 +25,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestPrefixBytes runs data-driven tests of building and reading PrefixBytes.
 func TestPrefixBytes(t *testing.T) {
 	var out bytes.Buffer
 	var pb PrefixBytes
@@ -117,6 +118,8 @@ func TestPrefixBytes(t *testing.T) {
 	})
 }
 
+// TestPrefixBytesRandomized tests building and reading PrefixBytes with random
+// keys.
 func TestPrefixBytesRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)
@@ -224,6 +227,8 @@ func TestPrefixBytesRandomized(t *testing.T) {
 	}
 }
 
+// TestPrefixBytesBuilder_UnsafeGet tests reading back the most recent keys that
+// were added to a builder.
 func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)
@@ -253,6 +258,8 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 	}
 }
 
+// BenchmarkPrefixBytes measures the performance of building and searching
+// PrefixBytes.
 func BenchmarkPrefixBytes(b *testing.B) {
 	runBenchmark := func(b *testing.B, alphaLen int) {
 		seed := uint64(205295296)

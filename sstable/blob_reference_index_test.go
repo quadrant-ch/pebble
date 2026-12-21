@@ -86,6 +86,8 @@ func TestBlobRefValueLivenessWriter(t *testing.T) {
 	})
 }
 
+// TestBlobRefLivenessEncoding_Randomized tests encoding and decoding the
+// liveness of random values.
 func TestBlobRefLivenessEncoding_Randomized(t *testing.T) {
 	const valueSize = uint64(10)
 	prng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0))

@@ -17,6 +17,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
+// TestRunLengthBitmap runs data-driven tests of encoding and decoding
+// run-length encoded bitmaps.
 func TestRunLengthBitmap(t *testing.T) {
 	var enc BitmapRunLengthEncoder
 	var encodedBuf []byte
@@ -59,6 +61,7 @@ func TestRunLengthBitmap(t *testing.T) {
 	})
 }
 
+// TestRunLengthBitmap_Randomized tests encoding and decoding random bitmaps.
 func TestRunLengthBitmap_Randomized(t *testing.T) {
 	prng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0))
 

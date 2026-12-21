@@ -6,6 +6,7 @@ package block
 
 import "testing"
 
+// TestFindClosestClass tests finding the closest size class to a size.
 func TestFindClosestClass(t *testing.T) {
 	vals := []int{10, 20, 30, 50}
 	testCases := [][2]int{

@@ -22,6 +22,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestByteWidth tests the number of bytes needed to encode various values.
 func TestByteWidth(t *testing.T) {
 	for _, tc := range []struct {
 		val      uint64
@@ -50,6 +51,8 @@ func TestByteWidth(t *testing.T) {
 	}
 }
 
+// BenchmarkByteWidth measures the performance of computing the byte width of a
+// value.
 func BenchmarkByteWidth(b *testing.B) {
 	for _, n := range []int{1, 2, 4, 8} {
 		b.Run(fmt.Sprintf("n=%d", n), func(b *testing.B) {
@@ -69,6 +72,8 @@ func BenchmarkByteWidth(b *testing.B) {
 	}
 }
 
+// TestUintEncoding tests the encoding that is chosen for various ranges of
+// values.
 func TestUintEncoding(t *testing.T) {
 	for _, r := range interestingIntRanges {
 		actual := DetermineUintEncoding(r.Min, r.Max, UintEncodingRowThreshold)
@@ -118,6 +123,7 @@ func TestUintEncoding(t *testing.T) {
 	}
 }
 
+// TestUints runs data-driven tests of building and reading uint columns.
 func TestUints(t *testing.T) {
 	var b UintBuilder
 	var out bytes.Buffer
@@ -192,6 +198,8 @@ func TestUints(t *testing.T) {
 	})
 }
 
+// TestUintsRandomized tests building and reading uint columns with random
+// values.
 func TestUintsRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)

@@ -23,6 +23,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestPropertiesLoad tests loading the properties of an existing sstable.
 func TestPropertiesLoad(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	expected := Properties{
@@ -95,6 +96,7 @@ var testProps = Properties{
 	},
 }
 
+// TestPropertiesSave tests that loading saved properties returns the originals.
 func TestPropertiesSave(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	expected := &Properties{}
@@ -130,6 +132,7 @@ func TestPropertiesSave(t *testing.T) {
 	}
 }
 
+// BenchmarkPropertiesLoad measures the performance of loading properties.
 func BenchmarkPropertiesLoad(b *testing.B) {
 	var w rowblk.Writer
 	w.RestartInterval = propertiesBlockRestartInterval

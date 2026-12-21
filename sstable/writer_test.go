@@ -43,6 +43,8 @@ type tableFormatFile struct {
 	File        string
 }
 
+// TestWriter runs data-driven tests of writing sstables, for various table
+// formats.
 func TestWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	formatFiles := []tableFormatFile{
@@ -60,6 +62,8 @@ func TestWriter(t *testing.T) {
 	}
 }
 
+// TestRewriter runs data-driven tests of rewriting sstables, for various table
+// formats.
 func TestRewriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	formatFiles := []tableFormatFile{
@@ -357,6 +361,8 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 	})
 }
 
+// TestWriterWithValueBlocks runs data-driven tests of writing sstables with
+// value blocks.
 func TestWriterWithValueBlocks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -535,6 +541,8 @@ func TestWriterWithValueBlocks(t *testing.T) {
 	})
 }
 
+// TestWriterWithBlobValueHandles runs data-driven tests of writing sstables
+// with blob value handles.
 func TestWriterWithBlobValueHandles(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -596,6 +604,8 @@ func TestWriterWithBlobValueHandles(t *testing.T) {
 	})
 }
 
+// TestWriterWithTieringHistogram runs data-driven tests of writing sstables
+// with tiering histograms.
 func TestWriterWithTieringHistogram(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -716,6 +726,7 @@ func testBlockBufClear(t *testing.T, b1, b2 *blockBuf) {
 	require.Equal(t, b1.tmp, b2.tmp)
 }
 
+// TestBlockBufClear tests clearing a block buffer.
 func TestBlockBufClear(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	b1 := &blockBuf{}
@@ -725,6 +736,7 @@ func TestBlockBufClear(t *testing.T) {
 	testBlockBufClear(t, b1, &blockBuf{})
 }
 
+// TestClearIndexBlockBuf tests clearing an index block buffer.
 func TestClearIndexBlockBuf(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	i := newIndexBlockBuf()
@@ -742,6 +754,7 @@ func ikey(s string) base.InternalKey {
 	return base.InternalKey{UserKey: []byte(s)}
 }
 
+// TestClearWriteTask tests clearing a write task.
 func TestClearWriteTask(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	w := writeTaskPool.Get().(*writeTask)
@@ -770,6 +783,8 @@ func TestClearWriteTask(t *testing.T) {
 	writeTaskPool.Put(w)
 }
 
+// TestDoubleClose tests that closing a writer twice returns an error the second
+// time and does not panic.
 func TestDoubleClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -793,6 +808,8 @@ func TestDoubleClose(t *testing.T) {
 	}
 }
 
+// TestParallelWriterErrorProp tests that errors from the write queue are
+// returned by the writer.
 func TestParallelWriterErrorProp(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -812,6 +829,7 @@ func TestParallelWriterErrorProp(t *testing.T) {
 	require.Equal(t, "write queue write error", err.Error())
 }
 
+// TestSizeEstimate runs data-driven tests of the block size estimate.
 func TestSizeEstimate(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var sizeEstimate sizeEstimate
@@ -869,6 +887,8 @@ func TestSizeEstimate(t *testing.T) {
 		})
 }
 
+// TestWriterClearCache tests that the writer evicts stale blocks from the block
+// cache at the locations that it writes.
 func TestWriterClearCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that Writer clears the cache of blocks that it writes.
@@ -1057,6 +1077,8 @@ func (c *testBlockPropCollector) SupportsSuffixReplacement() bool {
 	return false
 }
 
+// TestWriterBlockPropertiesErrors tests that errors from block property
+// collectors are returned by the writer.
 func TestWriterBlockPropertiesErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	blockPropErr := errors.Newf("block property collector failed")
@@ -1139,6 +1161,8 @@ func TestWriterBlockPropertiesErrors(t *testing.T) {
 	}
 }
 
+// TestWriter_TableFormatCompatibility tests that features require a minimum
+// table format.
 func TestWriter_TableFormatCompatibility(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -1255,6 +1279,8 @@ func TestWriterRace(t *testing.T) {
 	wg.Wait()
 }
 
+// TestObsoleteBlockPropertyCollectorFilter tests the block property collector
+// and filter for obsolete points.
 func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var c obsoleteKeyBlockPropertyCollector
@@ -1320,6 +1346,7 @@ func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 	finishAndCheck(c.FinishTable, false)
 }
 
+// BenchmarkWriter measures the performance of writing sstables.
 func BenchmarkWriter(b *testing.B) {
 	keys := make([][]byte, 1e6)
 	const keyLen = 24
@@ -1338,6 +1365,8 @@ func BenchmarkWriter(b *testing.B) {
 	}
 }
 
+// BenchmarkWriterWithVersions measures the performance of writing sstables with
+// multiple versions of each key.
 func BenchmarkWriterWithVersions(b *testing.B) {
 	for _, valsPerKey := range []int{1, 10, 10000} {
 		keys := make([][]byte, 1e6)

@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestValuePrefix tests encoding and decoding value prefixes.
 func TestValuePrefix(t *testing.T) {
 	testCases := []struct {
 		isValueBlockHandle bool

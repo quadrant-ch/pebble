@@ -21,6 +21,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestBitmapFixed runs data-driven tests of bitmaps.
 func TestBitmapFixed(t *testing.T) {
 	var bitmap Bitmap
 	datadriven.RunTest(t, "testdata/bitmap", func(t *testing.T, td *datadriven.TestData) string {
@@ -102,6 +103,7 @@ func TestBitmapFixed(t *testing.T) {
 	})
 }
 
+// TestNextPrevBitInWord tests finding the next and previous set bits in a word.
 func TestNextPrevBitInWord(t *testing.T) {
 	words := []uint64{0, math.MaxUint64}
 	for range 1000 {
@@ -144,6 +146,7 @@ func dumpBitmap(w io.Writer, b Bitmap) {
 	}
 }
 
+// TestBitmapRandom tests the operations of random bitmaps.
 func TestBitmapRandom(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed: %d", seed)
@@ -258,6 +261,7 @@ func TestBitmapRandom(t *testing.T) {
 	}
 }
 
+// BenchmarkBitmapBuilder measures the performance of building bitmaps.
 func BenchmarkBitmapBuilder(b *testing.B) {
 	seed := uint64(10024282523)
 	rng := rand.New(rand.NewPCG(0, seed))

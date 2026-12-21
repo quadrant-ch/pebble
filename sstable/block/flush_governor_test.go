@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestFlushGovernor runs data-driven tests of FlushGovernor.
 func TestFlushGovernor(t *testing.T) {
 	var fg block.FlushGovernor
 	datadriven.RunTest(t, "testdata/flush_governor", func(t *testing.T, td *datadriven.TestData) string {

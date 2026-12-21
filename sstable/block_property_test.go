@@ -32,6 +32,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestIntervalEncodeDecode tests encoding and decoding block intervals.
 func TestIntervalEncodeDecode(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -95,6 +96,8 @@ func decodeAndCheck(t *testing.T, buf []byte, expected BlockInterval) {
 	require.Equal(t, expected, i2)
 }
 
+// TestIntervalUnionIntersects tests the union and intersection of block
+// intervals.
 func TestIntervalUnionIntersects(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -224,6 +227,8 @@ func addTestRangeKeys(t *testing.T, bic BlockPropertyCollector, suffixes ...int)
 	require.NoError(t, bic.AddRangeKeys(s))
 }
 
+// TestBlockIntervalCollector tests the intervals that are collected for data
+// blocks, index blocks and the table.
 func TestBlockIntervalCollector(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	bic := NewBlockIntervalCollector("foo", testIntervalMapper{}, nil /* suffixReplacer */)
@@ -278,6 +283,7 @@ func TestBlockIntervalCollector(t *testing.T) {
 	decodeAndCheck(t, encodedTable, BlockInterval{5, 150})
 }
 
+// TestBlockIntervalFilter tests whether filters intersect with block intervals.
 func TestBlockIntervalFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -320,6 +326,8 @@ func TestBlockIntervalFilter(t *testing.T) {
 	}
 }
 
+// TestBlockPropertiesEncoderDecoder tests encoding and decoding block
+// properties.
 func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var encoder blockPropertiesEncoder
@@ -394,6 +402,8 @@ func (b filterWithTrueForEmptyProp) SyntheticSuffixIntersects(
 	panic("unimplemented")
 }
 
+// TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit tests filtering
+// tables using their user properties.
 func TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// props with id=0, interval [10, 20); id=10, interval [110, 120).
@@ -538,6 +548,8 @@ func TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit(t *testing.T) 
 	}
 }
 
+// TestBlockPropertiesFilterer_Intersects tests filtering blocks using their
+// encoded properties.
 func TestBlockPropertiesFilterer_Intersects(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Setup two different properties values to filter against.
@@ -833,6 +845,8 @@ func (c *valueCharIntervalMapper) MapRangeKeys(span Span) (BlockInterval, error)
 	return BlockInterval{}, nil
 }
 
+// TestBlockProperties runs data-driven tests of collecting and filtering block
+// properties.
 func TestBlockProperties(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1009,6 +1023,8 @@ func TestBlockProperties(t *testing.T) {
 	})
 }
 
+// TestBlockProperties_BoundLimited runs data-driven tests of bound-limited
+// block property filters.
 func TestBlockProperties_BoundLimited(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader

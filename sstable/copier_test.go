@@ -26,6 +26,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestCopySpan runs data-driven tests of copying a span of an sstable into a
+// new sstable.
 func TestCopySpan(t *testing.T) {
 	fs := vfs.NewMem()
 	blockCache := cache.New(2 << 20 /* 1 MB */)

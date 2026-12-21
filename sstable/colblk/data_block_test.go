@@ -44,6 +44,7 @@ func (d *dataBlockIterInternalIterator) SetBounds(lower, upper []byte) {}
 func (d *dataBlockIterInternalIterator) SetContext(_ context.Context)  {}
 func (d *dataBlockIterInternalIterator) String() string                { return "data-block-iter" }
 
+// TestDataBlock runs data-driven tests of writing and reading data blocks.
 func TestDataBlock(t *testing.T) {
 	var buf bytes.Buffer
 	var w DataBlockEncoder
@@ -170,6 +171,7 @@ func TestDataBlock(t *testing.T) {
 	})
 }
 
+// BenchmarkDataBlockWriter measures the performance of writing data blocks.
 func BenchmarkDataBlockWriter(b *testing.B) {
 	for _, prefixSize := range []int{8, 32, 128} {
 		for _, valueSize := range []int{8, 128, 1024} {
@@ -530,6 +532,8 @@ func randSyntheticPrefix(rng *rand.Rand) blockiter.SyntheticPrefix {
 	return blockiter.SyntheticPrefix(buf)
 }
 
+// BenchmarkDataBlockDecoderInit measures the performance of initializing a data
+// block decoder.
 func BenchmarkDataBlockDecoderInit(b *testing.B) {
 	const targetBlockSize = 32 << 10
 	seed := uint64(20250919)

@@ -75,6 +75,7 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 	return nil
 }
 
+// TestFixtureOutput tests that the writer reproduces the sstable fixtures.
 func TestFixtureOutput(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fixture := range TestFixtures {

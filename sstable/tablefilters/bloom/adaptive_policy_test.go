@@ -14,6 +14,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestFilterSize tests that FilterSize matches the size of the filters that are
+// built.
 func TestFilterSize(t *testing.T) {
 	// Test edge cases.
 	require.Equal(t, uint64(0), FilterSize(0, 10))
@@ -38,6 +40,8 @@ func TestFilterSize(t *testing.T) {
 	}
 }
 
+// TestMaxBitsPerKey tests that MaxBitsPerKey returns the largest number of bits
+// per key that fits in a given size.
 func TestMaxBitsPerKey(t *testing.T) {
 	// Test edge cases.
 	require.Equal(t, uint32(0), MaxBitsPerKey(0, 1000))
@@ -78,6 +82,8 @@ func TestMaxBitsPerKey(t *testing.T) {
 	}
 }
 
+// TestAdaptivePolicy tests that adaptive filters do not exceed the maximum
+// size.
 func TestAdaptivePolicy(t *testing.T) {
 	key := func(i int) []byte {
 		return binary.LittleEndian.AppendUint32(nil, uint32(i))
@@ -188,6 +194,7 @@ func TestAdaptivePolicy(t *testing.T) {
 	})
 }
 
+// TestAdaptivePolicyFromName tests parsing the names of adaptive policies.
 func TestAdaptivePolicyFromName(t *testing.T) {
 	// Test that PolicyFromName correctly parses adaptive_bloom names.
 	testCases := []struct {

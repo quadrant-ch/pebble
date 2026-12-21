@@ -15,6 +15,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
+// TestBufferRandomized tests appending random data to a TempBuffer and making
+// physical blocks from it.
 func TestBufferRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed %d", seed)

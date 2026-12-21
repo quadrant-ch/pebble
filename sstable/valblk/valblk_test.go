@@ -17,6 +17,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestHandleEncodeDecode tests that decoding an encoded value handle returns
+// the original.
 func TestHandleEncodeDecode(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []Handle{
@@ -33,6 +35,8 @@ func TestHandleEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestValueBlocksIndexHandleEncodeDecode tests that decoding an encoded index
+// handle returns the original.
 func TestValueBlocksIndexHandleEncodeDecode(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []IndexHandle{
@@ -58,6 +62,8 @@ func TestValueBlocksIndexHandleEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestLittleEndianGetPut tests encoding and decoding integers with the minimal
+// number of bytes.
 func TestLittleEndianGetPut(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []uint64{

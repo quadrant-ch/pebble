@@ -14,6 +14,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestBlockWriterClear tests that resetting a writer clears its contents and
+// retains its buffer.
 func TestBlockWriterClear(t *testing.T) {
 	w := Writer{RestartInterval: 16}
 	require.NoError(t, w.Add(ikey("apple"), nil))
@@ -42,6 +44,7 @@ func TestBlockWriterClear(t *testing.T) {
 	require.Positive(t, cap(w.curValue))
 }
 
+// TestBlockWriter tests the encoding of a small block.
 func TestBlockWriter(t *testing.T) {
 	w := &Writer{RestartInterval: 16}
 	require.NoError(t, w.AddRawString("apple", nil))
@@ -59,6 +62,8 @@ func TestBlockWriter(t *testing.T) {
 	}
 }
 
+// TestBlockWriterWithPrefix tests the encoding of a block with optional value
+// prefixes.
 func TestBlockWriterWithPrefix(t *testing.T) {
 	w := &Writer{RestartInterval: 2}
 	curKey := func() string {

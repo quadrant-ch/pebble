@@ -18,6 +18,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestFileAnalyzer runs data-driven tests of FileAnalyzer.
 func TestFileAnalyzer(t *testing.T) {
 	datadriven.RunTest(t, "testdata/file_analyzer", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {

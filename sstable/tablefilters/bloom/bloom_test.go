@@ -49,6 +49,7 @@ func newTableFilter(bitsPerKey uint32, keys ...[]byte) []byte {
 	return data
 }
 
+// TestSmallBloomFilter tests the bits and lookups of a small filter.
 func TestSmallBloomFilter(t *testing.T) {
 	f := newTableFilter(10, []byte("hello"), []byte("world"))
 
@@ -78,6 +79,8 @@ func TestSmallBloomFilter(t *testing.T) {
 	}
 }
 
+// TestBloomFilter tests the size and false positive rate of filters with
+// various numbers of keys.
 func TestBloomFilter(t *testing.T) {
 	nextLength := func(x int) int {
 		if x < 10 {
@@ -149,6 +152,7 @@ loop:
 	}
 }
 
+// TestHash tests the hash function against known values.
 func TestHash(t *testing.T) {
 	testCases := []struct {
 		s        string
@@ -204,6 +208,7 @@ func TestHash(t *testing.T) {
 	}
 }
 
+// TestEndToEnd tests the filters built with various numbers of bits per key.
 func TestEndToEnd(t *testing.T) {
 	filtertestutils.RunEndToEndTest(t, FilterPolicy(5), Decoder, 0.5)
 	filtertestutils.RunEndToEndTest(t, FilterPolicy(10), Decoder, 0.2)

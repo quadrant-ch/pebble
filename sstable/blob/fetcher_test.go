@@ -72,6 +72,7 @@ func (rp *mockReaderProvider) Close() {
 	}
 }
 
+// TestValueFetcher runs data-driven tests of ValueFetcher.
 func TestValueFetcher(t *testing.T) {
 	ctx := context.Background()
 	var buf bytes.Buffer
@@ -178,6 +179,8 @@ func writeValueFetcherState(w *bytes.Buffer, f *ValueFetcher) {
 	fmt.Fprintf(w, "}\n")
 }
 
+// TestValueFetcherRetrieveRandomized tests retrieving random values from a blob
+// file.
 func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := uint64(time.Now().UnixNano())
@@ -233,6 +236,8 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	})
 }
 
+// BenchmarkValueFetcherRetrieve measures the performance of retrieving values,
+// with and without a cache.
 func BenchmarkValueFetcherRetrieve(b *testing.B) {
 	defer leaktest.AfterTest(b)()
 	b.Run("uncached", func(b *testing.B) {

@@ -248,21 +248,26 @@ func testReader(t *testing.T, filename string, comparer *Comparer, fp base.Table
 	}
 }
 
+// TestReaderDefaultCompression tests reading an sstable with the default
+// compression.
 func TestReaderDefaultCompression(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testReader(t, "hamlet-sst/000002.sst", nil, nil)
 }
 
+// TestReaderNoCompression tests reading an sstable without compression.
 func TestReaderNoCompression(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testReader(t, "h-no-compression-sst/000012.sst", nil, nil)
 }
 
+// TestReaderTableBloom tests reading an sstable with a table bloom filter.
 func TestReaderTableBloom(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testReader(t, "h-table-bloom-no-compression-sst/000011.sst", nil, nil)
 }
 
+// TestReaderBloomUsed tests that lookups use the bloom filter.
 func TestReaderBloomUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	wordCount := hamletWordCount()
@@ -322,6 +327,8 @@ func TestReaderBloomUsed(t *testing.T) {
 	}
 }
 
+// TestBloomFilterFalsePositiveRate tests the false positive rate of the bloom
+// filter of an sstable.
 func TestBloomFilterFalsePositiveRate(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	f, err := vfs.Default.Open(filepath.FromSlash("testdata/h-table-bloom-no-compression-sst/000011.sst"))
@@ -407,6 +414,8 @@ func (c *countingFilterDecoder) MayContain(filter, key []byte) bool {
 	return got
 }
 
+// TestWriterRoundTrip tests that sstables written with various options can be
+// read back.
 func TestWriterRoundTrip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	blockSizes := []int{100, 1000, 2048, 4096, math.MaxInt32}
@@ -431,6 +440,8 @@ func TestWriterRoundTrip(t *testing.T) {
 	}
 }
 
+// TestFinalBlockIsWritten tests that the final data block is written, for
+// various block sizes and value lengths.
 func TestFinalBlockIsWritten(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	keys := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
@@ -497,6 +508,8 @@ func TestFinalBlockIsWritten(t *testing.T) {
 	}
 }
 
+// TestReaderSymtheticSeqNum tests reading an sstable with a synthetic sequence
+// number.
 func TestReaderSymtheticSeqNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	f, err := vfs.Default.Open(filepath.FromSlash("testdata/hamlet-sst/000002.sst"))
@@ -519,6 +532,8 @@ func TestReaderSymtheticSeqNum(t *testing.T) {
 	require.NoError(t, r.Close())
 }
 
+// TestMetaIndexEntriesSorted tests that the entries of the metaindex block are
+// sorted.
 func TestMetaIndexEntriesSorted(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -550,6 +565,8 @@ func TestMetaIndexEntriesSorted(t *testing.T) {
 	require.NoError(t, r.Close())
 }
 
+// TestFooterRoundTrip tests that reading an encoded footer returns the
+// original, for each table format.
 func TestFooterRoundTrip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	buf := make([]byte, 100+maxFooterLen)
@@ -606,6 +623,7 @@ func TestFooterRoundTrip(t *testing.T) {
 	}
 }
 
+// TestReadFooter tests the errors returned when reading malformed footers.
 func TestReadFooter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	encode := func(format TableFormat, checksum block.ChecksumType) string {

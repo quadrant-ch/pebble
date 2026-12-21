@@ -40,6 +40,8 @@ func (d *blockIterInternalIterator) SetBounds(lower, upper []byte) {}
 func (d *blockIterInternalIterator) SetContext(_ context.Context)  {}
 func (d *blockIterInternalIterator) String() string                { return "block-iter" }
 
+// TestInvalidInternalKeyDecoding tests that decoding an internal key without a
+// trailer returns an invalid key.
 func TestInvalidInternalKeyDecoding(t *testing.T) {
 	// Invalid keys since they don't have an 8 byte trailer.
 	testCases := []string{
@@ -55,6 +57,8 @@ func TestInvalidInternalKeyDecoding(t *testing.T) {
 	}
 }
 
+// TestBlockIter tests iterating over and seeking in a small, hand-encoded
+// block.
 func TestBlockIter(t *testing.T) {
 	// k is a block that maps three keys "apple", "apricot", "banana" to empty strings.
 	k := []byte(
@@ -124,6 +128,8 @@ func TestBlockIter(t *testing.T) {
 	}
 }
 
+// TestBlockIter2 runs data-driven tests of block iterators with various restart
+// intervals.
 func TestBlockIter2(t *testing.T) {
 	makeIkey := func(s string) base.InternalKey {
 		j := strings.Index(s, ":")
@@ -164,6 +170,8 @@ func TestBlockIter2(t *testing.T) {
 	}
 }
 
+// TestBlockIterKeyStability tests that the returned keys point into the block
+// when every key is a restart point.
 func TestBlockIterKeyStability(t *testing.T) {
 	w := &Writer{RestartInterval: 1}
 	expected := [][]byte{
@@ -290,6 +298,8 @@ func (c *checker) check(eKV *base.InternalKV) func(*base.InternalKV) {
 	}
 }
 
+// TestBlockSyntheticPrefix tests that a block read with a synthetic prefix
+// matches a block that includes the prefix.
 func TestBlockSyntheticPrefix(t *testing.T) {
 	for _, prefix := range []string{"_", "", "~", "fruits/"} {
 		for _, restarts := range []int{1, 2, 3, 4, 10} {
@@ -358,6 +368,8 @@ func TestBlockSyntheticPrefix(t *testing.T) {
 	}
 }
 
+// TestBlockSyntheticSuffix tests that a block read with a synthetic suffix
+// matches a block that includes the suffix.
 func TestBlockSyntheticSuffix(t *testing.T) {
 	expectedSuffix := "15"
 	synthSuffix := []byte("@" + expectedSuffix)
@@ -485,6 +497,7 @@ func ikey(s string) base.InternalKey {
 	return base.InternalKey{UserKey: []byte(s)}
 }
 
+// TestIsLowerBoundRand tests Iter.IsLowerBound with random keys and transforms.
 func TestIsLowerBoundRand(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	suffixCmp := testkeys.Comparer.ComparePointSuffixes

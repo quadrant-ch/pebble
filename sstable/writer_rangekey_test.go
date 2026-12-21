@@ -20,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestWriter_RangeKeys runs data-driven tests of writing range keys.
 func TestWriter_RangeKeys(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader

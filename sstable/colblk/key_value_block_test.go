@@ -18,6 +18,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestMetaIndexBlock runs data-driven tests of writing and reading metaindex
+// blocks.
 func TestMetaIndexBlock(t *testing.T) {
 	var decoder KeyValueBlockDecoder
 	var buf bytes.Buffer
@@ -51,6 +53,8 @@ func TestMetaIndexBlock(t *testing.T) {
 	})
 }
 
+// TestPropertiesBlock runs data-driven tests of writing and reading properties
+// blocks.
 func TestPropertiesBlock(t *testing.T) {
 	var decoder KeyValueBlockDecoder
 	var buf bytes.Buffer

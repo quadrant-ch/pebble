@@ -31,6 +31,7 @@ func writeBufferPool(w io.Writer, bp *BufferPool) {
 	}
 }
 
+// TestBufferPool runs data-driven tests of BufferPool.
 func TestBufferPool(t *testing.T) {
 	var bp BufferPool
 	var buf bytes.Buffer

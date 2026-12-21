@@ -18,6 +18,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
+// TestBuckets runs data-driven tests of assigning blocks to buckets and
+// formatting the results.
 func TestBuckets(t *testing.T) {
 	datadriven.RunTest(t, "testdata/buckets", func(t *testing.T, td *datadriven.TestData) string {
 		var buf strings.Builder

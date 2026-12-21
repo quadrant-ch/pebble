@@ -99,6 +99,7 @@ func (r *Reader) get(key []byte) (value []byte, err error) {
 	return newValue, nil
 }
 
+// TestVirtualReader runs data-driven tests of reading virtual sstables.
 func TestVirtualReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	t.Run("props", func(t *testing.T) {
@@ -382,6 +383,8 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 	})
 }
 
+// TestReader runs data-driven tests of reading sstables that are written with
+// various options.
 func TestReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	writerOpts := map[string]WriterOptions{
@@ -443,6 +446,8 @@ func TestReader(t *testing.T) {
 	}
 }
 
+// TestReaderHideObsolete runs data-driven tests of iterators that hide obsolete
+// points.
 func TestReaderHideObsolete(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	blockSizes := map[string]int{
@@ -478,6 +483,7 @@ func TestReaderHideObsolete(t *testing.T) {
 	}
 }
 
+// TestHamletReader runs data-driven tests of reading the sstable fixtures.
 func TestHamletReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fixture := range TestFixtures {
@@ -507,6 +513,8 @@ func forEveryTableFormat[I any](
 	}
 }
 
+// TestReaderStats runs data-driven tests of iterator statistics for each table
+// format.
 func TestReaderStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	forEveryTableFormat[string](t,
@@ -532,6 +540,8 @@ func TestReaderStats(t *testing.T) {
 		})
 }
 
+// TestReaderWithBlockPropertyFilter runs data-driven tests of reading sstables
+// with a block property filter.
 func TestReaderWithBlockPropertyFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Some of these tests examine internal iterator state, so they require
@@ -564,6 +574,7 @@ func TestReaderWithBlockPropertyFilter(t *testing.T) {
 		})
 }
 
+// TestReaderAttributes runs data-driven tests of the attributes of sstables.
 func TestReaderAttributes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := WriterOptions{
@@ -581,6 +592,8 @@ func TestReaderAttributes(t *testing.T) {
 	}
 }
 
+// TestInjectedErrors tests that errors injected at any read operation are
+// returned.
 func TestInjectedErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fixture := range TestFixtures {
@@ -634,6 +647,8 @@ func TestInjectedErrors(t *testing.T) {
 	}
 }
 
+// TestInvalidReader tests that creating a reader for an invalid file returns an
+// error.
 func TestInvalidReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	invalid, err := objstorage.NewSimpleReadable(vfs.NewMemFile([]byte("invalid sst bytes")))
@@ -823,6 +838,8 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 	})
 }
 
+// TestReaderCheckComparerMerger tests that a reader must know the comparer and
+// merger of the sstable.
 func TestReaderCheckComparerMerger(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const testTable = "test"
@@ -926,6 +943,8 @@ func checkValidPrefix(prefix, key []byte) bool {
 	return prefix == nil || bytes.HasPrefix(key, prefix)
 }
 
+// TestCompactionIteratorSetupForCompaction tests that compaction iterators set
+// up their read handles for compactions.
 func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	tmpDir := path.Join(t.TempDir())
@@ -969,6 +988,8 @@ func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 	}
 }
 
+// TestReadaheadSetupForV3TablesWithMultipleVersions tests the setup of
+// readahead for compaction and regular iterators over tables with value blocks.
 func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	tmpDir := path.Join(t.TempDir())
@@ -1024,12 +1045,19 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 type readCallType int
 
 const (
+	// SeekGE is a call to SeekGE.
 	SeekGE readCallType = iota
+	// SeekPrefixGE is a call to SeekPrefixGE.
 	SeekPrefixGE
+	// Next is a call to Next.
 	Next
+	// Prev is a call to Prev.
 	Prev
+	// SeekLT is a call to SeekLT.
 	SeekLT
+	// First is a call to First.
 	First
+	// Last is a call to Last.
 	Last
 )
 
@@ -1454,6 +1482,8 @@ func (c *checker) check(eKV *base.InternalKV) func(*base.InternalKV) {
 	}
 }
 
+// TestReaderChecksumErrors tests that iterators return an error when any block
+// has an invalid checksum.
 func TestReaderChecksumErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, checksumType := range []block.ChecksumType{block.ChecksumTypeCRC32c, block.ChecksumTypeXXHash64} {
@@ -1594,6 +1624,8 @@ func TestReaderChecksumErrors(t *testing.T) {
 	}
 }
 
+// TestValidateBlockChecksums tests that validating the checksums of an sstable
+// detects corrupt blocks.
 func TestValidateBlockChecksums(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := uint64(time.Now().UnixNano())
@@ -1784,6 +1816,8 @@ func TestValidateBlockChecksums(t *testing.T) {
 	}
 }
 
+// TestReader_TableFormat tests that the reader returns the format that the
+// table was written with.
 func TestReader_TableFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	test := func(t *testing.T, want TableFormat) {
@@ -1939,6 +1973,8 @@ var basicBenchmarks = []struct {
 	},
 }
 
+// BenchmarkTableIterSeekGE measures the performance of SeekGE on an sstable
+// iterator.
 func BenchmarkTableIterSeekGE(b *testing.B) {
 	for _, bm := range basicBenchmarks {
 		b.Run(bm.name,
@@ -1964,6 +2000,8 @@ func BenchmarkTableIterSeekGE(b *testing.B) {
 	}
 }
 
+// BenchmarkTableIterSeekLT measures the performance of SeekLT on an sstable
+// iterator.
 func BenchmarkTableIterSeekLT(b *testing.B) {
 	for _, bm := range basicBenchmarks {
 		b.Run(bm.name,
@@ -1989,6 +2027,8 @@ func BenchmarkTableIterSeekLT(b *testing.B) {
 	}
 }
 
+// BenchmarkTableIterNext measures the performance of Next on an sstable
+// iterator.
 func BenchmarkTableIterNext(b *testing.B) {
 	for _, bm := range basicBenchmarks {
 		b.Run(bm.name,
@@ -2022,6 +2062,8 @@ func BenchmarkTableIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkTableIterPrev measures the performance of Prev on an sstable
+// iterator.
 func BenchmarkTableIterPrev(b *testing.B) {
 	for _, bm := range basicBenchmarks {
 		b.Run(bm.name,
@@ -2055,6 +2097,7 @@ func BenchmarkTableIterPrev(b *testing.B) {
 	}
 }
 
+// BenchmarkLayout measures the performance of reading the layout of an sstable.
 func BenchmarkLayout(b *testing.B) {
 	c := cache.New(128 << 20)
 	ch := c.NewHandle()
@@ -2069,6 +2112,8 @@ func BenchmarkLayout(b *testing.B) {
 	c.Unref()
 }
 
+// BenchmarkSeqSeekGEExhausted measures the performance of seeks to increasing
+// keys past the end of the sstable or the bounds.
 func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 	// Snappy with no bloom filter.
 	options := basicBenchmarks[0].options
@@ -2155,6 +2200,8 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanManyVersions measures the performance of scanning an
+// sstable that has many versions of each key.
 func BenchmarkIteratorScanManyVersions(b *testing.B) {
 	options := WriterOptions{
 		BlockSize:            32 << 10,
@@ -2316,6 +2363,8 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanNextPrefix measures the performance of scanning an
+// sstable with NextPrefix.
 func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	options := WriterOptions{
 		BlockSize:            32 << 10,
@@ -2489,6 +2538,8 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanObsolete measures the performance of scanning an sstable
+// in which all or most points are obsolete.
 func BenchmarkIteratorScanObsolete(b *testing.B) {
 	options := WriterOptions{
 		BlockSize:            32 << 10,

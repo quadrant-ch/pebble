@@ -16,6 +16,8 @@ import (
 	"github.com/cockroachdb/crlib/crbytes"
 )
 
+// TestUnsafeUints tests reading random values from uint columns with each
+// encoding.
 func TestUnsafeUints(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	for _, r := range interestingIntRanges {
@@ -61,6 +63,8 @@ func TestUnsafeUints(t *testing.T) {
 	}
 }
 
+// BenchmarkUnsafeUints measures the performance of reading values from a uint
+// column.
 func BenchmarkUnsafeUints(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	intRanges := []intRange{
@@ -118,6 +122,8 @@ func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRa
 	})
 }
 
+// BenchmarkUnsafeUintOffsets measures the performance of reading pairs of
+// offsets from a uint column.
 func BenchmarkUnsafeUintOffsets(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	intRanges := []intRange{

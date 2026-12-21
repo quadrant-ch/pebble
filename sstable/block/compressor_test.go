@@ -14,6 +14,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
+// TestCompressor tests that blocks are compressed with the setting for their
+// kind.
 func TestCompressor(t *testing.T) {
 	settings := []compression.Setting{
 		compression.NoCompression,

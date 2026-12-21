@@ -12,6 +12,7 @@ import (
 	"unsafe"
 )
 
+// TestReverseBytes16 tests ReverseBytes16 on random slices.
 func TestReverseBytes16(t *testing.T) {
 	for range 100 {
 		n := rand.IntN(100)
@@ -38,6 +39,7 @@ func TestReverseBytes16(t *testing.T) {
 	}
 }
 
+// TestReverseBytes32 tests ReverseBytes32 on random slices.
 func TestReverseBytes32(t *testing.T) {
 	for range 100 {
 		n := rand.IntN(100)
@@ -64,6 +66,7 @@ func TestReverseBytes32(t *testing.T) {
 	}
 }
 
+// TestReverseBytes64 tests ReverseBytes64 on random slices.
 func TestReverseBytes64(t *testing.T) {
 	for range 100 {
 		n := rand.IntN(100)

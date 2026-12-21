@@ -11,6 +11,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtertestutils"
 )
 
+// TestEndToEnd tests the filters built with various fingerprint sizes.
 func TestEndToEnd(t *testing.T) {
 	filtertestutils.RunEndToEndTest(t, FilterPolicy(4), Decoder, 0.5)
 	filtertestutils.RunEndToEndTest(t, FilterPolicy(8), Decoder, 0.2)

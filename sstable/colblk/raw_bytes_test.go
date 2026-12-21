@@ -20,6 +20,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestRawBytes runs data-driven tests of building and reading RawBytes.
 func TestRawBytes(t *testing.T) {
 	var out bytes.Buffer
 	var builder RawBytesBuilder
@@ -77,6 +78,7 @@ func TestRawBytes(t *testing.T) {
 	})
 }
 
+// BenchmarkRawBytes measures the performance of building and reading RawBytes.
 func BenchmarkRawBytes(b *testing.B) {
 	seed := uint64(205295296)
 	generateRandomSlices := func(sliceSize, totalByteSize int) [][]byte {

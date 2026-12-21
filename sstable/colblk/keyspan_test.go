@@ -26,6 +26,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// TestKeyspanBlock runs data-driven tests of writing and reading keyspan
+// blocks.
 func TestKeyspanBlock(t *testing.T) {
 	var buf bytes.Buffer
 	var kr KeyspanDecoder
@@ -124,6 +126,8 @@ func TestKeyspanBlockPooling(t *testing.T) {
 	wg.Wait()
 }
 
+// BenchmarkKeyspanBlock_RangeDeletions measures the performance of writing and
+// iterating over range deletion blocks.
 func BenchmarkKeyspanBlock_RangeDeletions(b *testing.B) {
 	for _, numSpans := range []int{1, 10, 100} {
 		for _, keysPerSpan := range []int{1, 2, 5} {

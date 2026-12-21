@@ -20,6 +20,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 )
 
+// TestRewriteSuffixProps tests the properties of sstables with rewritten
+// suffixes.
 func TestRewriteSuffixProps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -222,6 +224,8 @@ func makeTestkeySSTable(
 	return f.Data()
 }
 
+// BenchmarkRewriteSST measures the performance of rewriting the suffixes of an
+// sstable.
 func BenchmarkRewriteSST(b *testing.B) {
 	from, to := []byte("@123"), []byte("@456")
 	writerOpts := WriterOptions{

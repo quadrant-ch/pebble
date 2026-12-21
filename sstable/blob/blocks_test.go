@@ -18,6 +18,8 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestIndexBlockEncoding runs data-driven tests of encoding and decoding index
+// blocks.
 func TestIndexBlockEncoding(t *testing.T) {
 	var decoder indexBlockDecoder
 	var buf bytes.Buffer

@@ -13,6 +13,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/compression"
 )
 
+// TestCompressionStatsString tests the string form of compression stats.
 func TestCompressionStatsString(t *testing.T) {
 	var stats CompressionStats
 
@@ -43,6 +44,8 @@ func TestCompressionStatsString(t *testing.T) {
 	require.Equal(t, "Snappy:1000/4000", stats.String())
 }
 
+// TestCompressionStatsRoundtrip tests that parsing the string form of
+// compression stats returns the original.
 func TestCompressionStatsRoundtrip(t *testing.T) {
 	settings := []compression.Setting{compression.NoCompression, compression.SnappySetting, compression.MinLZFastest, compression.ZstdLevel1, compression.ZstdLevel3}
 	for range 1000 {
@@ -63,6 +66,8 @@ func TestCompressionStatsRoundtrip(t *testing.T) {
 	}
 }
 
+// TestParseCompressionStatsUnknown tests that unknown settings are aggregated
+// when parsing compression stats.
 func TestParseCompressionStatsUnknown(t *testing.T) {
 	stats, err := ParseCompressionStats("MinLZ1:100/200,ZSTD9:100/500,MiddleOut10:13/150000,Magic:15/10000000")
 	require.NoError(t, err)

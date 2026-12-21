@@ -22,6 +22,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestBlobWriter runs data-driven tests of writing blob files.
 func TestBlobWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf bytes.Buffer
@@ -131,6 +132,8 @@ func printFileWriterStats(
 	}
 }
 
+// TestHandleRoundtrip tests that decoding an encoded inline handle returns the
+// original.
 func TestHandleRoundtrip(t *testing.T) {
 	handles := []InlineHandle{
 		{
