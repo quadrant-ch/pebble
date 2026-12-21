@@ -298,7 +298,6 @@ func (it *Iterator) decodeKey() {
 func (it *Iterator) seekForBaseSplice(key []byte) (prev, next *node) {
 	prev = it.list.head
 	for level := int(it.list.Height() - 1); level >= 0; level-- {
-
 		// Search this level for the key.
 		prevLevelNext := next
 		for {

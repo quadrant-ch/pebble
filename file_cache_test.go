@@ -314,7 +314,6 @@ func TestFileCacheRefs(t *testing.T) {
 		}()
 		fc.Unref()
 	}()
-
 }
 
 // Basic test to determine if reads through the file cache are wired correctly.

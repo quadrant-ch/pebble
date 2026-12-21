@@ -459,5 +459,4 @@ func (d *BlockDecoder) ColumnToBinFormatter(
 			panic(errors.AssertionFailedf("unimplemented"))
 		}
 	})
-
 }

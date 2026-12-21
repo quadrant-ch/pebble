@@ -1161,7 +1161,6 @@ func (a *aggregator) aggregate() []windowSummary {
 			} else {
 				curWindow.compactionTime[ft] += e.timeEnd.Sub(e.timeStart)
 			}
-
 		}
 		// Add "long-running" events. Those that start in this window
 		// that have duration longer than a.longRunningLimit (configurable via

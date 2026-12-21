@@ -456,7 +456,6 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 						return
 					}
 					formatKeyValue(stdout, s.fmtKey, s.fmtValue, &kv.K, v)
-
 				}
 				if base.InternalCompare(r.Comparer.Compare, lastKey, kv.K) >= 0 {
 					fmt.Fprintf(stdout, "%s    WARNING: OUT OF ORDER KEYS!\n", prefix)

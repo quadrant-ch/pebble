@@ -296,7 +296,6 @@ func (k *keyManager) InRangeKeysForObj(o objID, lower, upper []byte) []keyMeta {
 		}
 	}
 	return inRangeKeys
-
 }
 
 // KeysForExternalIngest returns the keys that will be ingested with an external

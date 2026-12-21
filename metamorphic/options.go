@@ -58,7 +58,6 @@ func parseOptions(
 				}
 			}
 			return nil, errors.Newf("unknown comparer %q", name)
-
 		},
 		NewFilterPolicy: filterPolicyFromName,
 		NewKeySchema: func(name string) (pebble.KeySchema, error) {

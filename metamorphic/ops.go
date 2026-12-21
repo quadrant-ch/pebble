@@ -2299,7 +2299,6 @@ func (o *estimateDiskUsageOp) run(t *Test, h historyRecorder) {
 	} else {
 		h.Recordf("%s // <OK>", o.formattedString(t.testOpts.KeyFormat))
 	}
-
 }
 
 func (o *estimateDiskUsageOp) formattedString(kf KeyFormat) string {

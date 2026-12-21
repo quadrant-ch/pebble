@@ -293,7 +293,6 @@ func TestBlockSyntheticPrefix(t *testing.T) {
 	for _, prefix := range []string{"_", "", "~", "fruits/"} {
 		for _, restarts := range []int{1, 2, 3, 4, 10} {
 			t.Run(fmt.Sprintf("prefix=%s/restarts=%d", prefix, restarts), func(t *testing.T) {
-
 				elidedPrefixWriter, includedPrefixWriter := &Writer{RestartInterval: restarts}, &Writer{RestartInterval: restarts}
 				keys := []string{
 					"apple", "apricot", "banana",
@@ -370,9 +369,7 @@ func TestBlockSyntheticSuffix(t *testing.T) {
 
 	for _, restarts := range []int{1, 2, 3, 4, 10} {
 		for _, replacePrefix := range []bool{false, true} {
-
 			t.Run(fmt.Sprintf("restarts=%d;replacePrefix=%t", restarts, replacePrefix), func(t *testing.T) {
-
 				suffixWriter, expectedSuffixWriter := &Writer{RestartInterval: restarts}, &Writer{RestartInterval: restarts}
 				keys := []string{
 					"apple@2", "apricot@2", "banana@13", "cantaloupe",

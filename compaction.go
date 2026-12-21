@@ -1870,7 +1870,6 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 				ValueSize:       b.Stats.UncompressedValueBytes,
 				MVCCGarbageSize: b.Stats.MVCCGarbageBytes,
 			})
-
 		}
 
 		// The flush succeeded or it produced an empty sstable. In either case we

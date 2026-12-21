@@ -227,7 +227,6 @@ func TestReadShard(t *testing.T) {
 
 				default:
 					return fmt.Sprintf("unknown command: %s", td.Cmd)
-
 				}
 			})
 	})

@@ -1263,7 +1263,6 @@ func (b *BulkVersionEdit) Accumulate(ve *VersionEdit) error {
 			b.BlobFiles.Deleted = make(map[base.BlobFileID]*PhysicalBlobFile)
 		}
 		b.BlobFiles.Deleted[entry.FileID] = physicalBlobFile
-
 	}
 
 	for df, m := range ve.DeletedTables {

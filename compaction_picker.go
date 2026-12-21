@@ -358,7 +358,6 @@ func (pc *pickedTableCompaction) String() string {
 
 // Clone creates a deep copy of the pickedCompaction.
 func (pc *pickedTableCompaction) clone() *pickedTableCompaction {
-
 	// Quickly copy over fields that do not require special deep copy care, and
 	// set all fields that will require a deep copy to nil.
 	newPC := &pickedTableCompaction{
@@ -1573,7 +1572,6 @@ func (p *compactionPickerByScore) pickAutoNonScore(env compactionEnv) (pc picked
 func (p *compactionPickerByScore) addScoresToPickedCompactionMetrics(
 	pc *pickedTableCompaction, candInfo [numLevels]candidateLevelInfo,
 ) {
-
 	// candInfo is sorted by score, not by compaction level.
 	infoByLevel := [numLevels]candidateLevelInfo{}
 	for i := range candInfo {
@@ -1722,7 +1720,6 @@ func (p *compactionPickerByScore) pickRewriteCompaction(
 func (p *compactionPickerByScore) pickVirtualRewriteCompaction(
 	env compactionEnv,
 ) *pickedTableCompaction {
-
 	for _, c := range env.inProgressCompactions {
 		// Allow only one virtual rewrite compaction at a time.
 		if c.kind == compactionKindVirtualRewrite {

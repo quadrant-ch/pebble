@@ -848,7 +848,6 @@ func (vs *versionSet) incrementCompactions(
 		if invariants.Enabled {
 			panic(errors.AssertionFailedf("unhandled compaction kind"))
 		}
-
 	}
 	if len(extraLevels) > 0 {
 		vs.metrics.Compact.MultiLevelCount++

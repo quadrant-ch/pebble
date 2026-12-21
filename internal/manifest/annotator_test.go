@@ -180,5 +180,4 @@ func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 			v.Levels[6].tree.Insert(files[toDelete])
 		}
 	})
-
 }

@@ -520,7 +520,6 @@ func TestWriterWithValueBlocks(t *testing.T) {
 					require.NoError(t, err)
 					require.True(t, callerOwned)
 					require.Equal(t, &v[0], &v2[0])
-
 				} else {
 					require.False(t, callerOwned)
 					if values[i].Len() > 0 {

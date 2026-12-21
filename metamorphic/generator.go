@@ -377,7 +377,6 @@ func (g *generator) batchCommit() {
 		batchID: batchID,
 	})
 	g.add(&closeOp{objID: batchID})
-
 }
 
 func (g *generator) dbClose() {

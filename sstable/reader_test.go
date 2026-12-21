@@ -1131,7 +1131,6 @@ func (rw *readerWorkload) setCallAfterInvalid() {
 	}
 
 	rw.t.Logf("Handle Invalid: Seek with %s", rw.seekKeyAfterInvalid)
-
 }
 
 func (rw *readerWorkload) handleInvalid(callType readCallType, iter Iterator) *base.InternalKV {
@@ -1325,7 +1324,6 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 	}
 
 	for _, twoLevelIndex := range []bool{false, true} {
-
 		testCaseName := "single-level"
 		if twoLevelIndex == true {
 			testCaseName = "two-level"
@@ -1502,7 +1500,6 @@ func TestReaderChecksumErrors(t *testing.T) {
 							}
 
 							for _, bh := range layout.Data {
-
 								// Read the sstable and corrupt the first byte or a random bit in
 								// the target data block.
 								orig, err := mem.Open("test")
@@ -2478,7 +2475,6 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 											b.Fatalf("unexpected callerOwned: %t", callerOwned)
 										}
 									}
-
 								}
 								if kv != nil {
 									j++

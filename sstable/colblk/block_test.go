@@ -212,7 +212,6 @@ func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []any
 			// PrefixBytes are required to be lexicographically sorted.
 			slices.SortFunc(v, bytes.Compare)
 			data[col] = v
-
 		}
 	}
 	buf := buildBlock(schema, rows, data)

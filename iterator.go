@@ -957,7 +957,6 @@ func (i *Iterator) sampleRead() {
 	if numOverlappingLevels >= 2 {
 		allowedSeeks := topFile.AllowedSeeks.Add(-1)
 		if allowedSeeks == 0 {
-
 			// Since the compaction queue can handle duplicates, we can keep
 			// adding to the queue even once allowedSeeks hits 0.
 			// In fact, we NEED to keep adding to the queue, because the queue

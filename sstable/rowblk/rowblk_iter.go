@@ -308,7 +308,6 @@ func (i *Iter) SetHasValuePrefix(hasValuePrefix bool) {
 // lazy values when the value encodes a value prefix.
 func (i *Iter) SetGetLazyValuer(g block.GetInternalValueForPrefixAndValueHandler) {
 	i.lazyValueHandling.getValue = g
-
 }
 
 // Handle returns the underlying block buffer handle, if the iterator was

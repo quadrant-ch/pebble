@@ -939,7 +939,6 @@ func scanInternalImpl(
 						return err
 					}
 				}
-
 			}
 		}
 	}

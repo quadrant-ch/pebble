@@ -42,7 +42,6 @@ func TestByLevel(t *testing.T) {
 
 		var out bytes.Buffer
 		switch td.Cmd {
-
 		case "add":
 			for line := range crstrings.LinesSeq(td.Input) {
 				parts := strings.SplitN(line, " ", 2)

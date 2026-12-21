@@ -41,7 +41,6 @@ func chooseOrigSuffix(rng *rand.Rand) []byte {
 func createBenchBlock(
 	blockSize int, w *Writer, rng *rand.Rand, withSyntheticPrefix, withSyntheticSuffix bool,
 ) ([][]byte, []byte, []byte) {
-
 	origSuffix := chooseOrigSuffix(rng)
 	var ikey base.InternalKey
 	var readKeys [][]byte

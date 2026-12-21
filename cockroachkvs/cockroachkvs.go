@@ -168,7 +168,6 @@ func AppendTimestamp(key []byte, walltime uint64, logical uint32) []byte {
 	binary.BigEndian.PutUint32(key[len(key)-5:], logical)
 	key[len(key)-1] = 13 // Version length byte.
 	return key
-
 }
 
 // EncodeTimestamp encodes a MVCC timestamp into a key, returning the new key.

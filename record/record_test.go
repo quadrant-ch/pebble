@@ -1083,7 +1083,6 @@ func describeWALSyncBlocks(
 				if i%blockSize == 0 {
 					break
 				}
-
 			}
 		}
 	}

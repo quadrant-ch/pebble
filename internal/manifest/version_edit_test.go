@@ -557,7 +557,6 @@ func TestVersionEditDecode(t *testing.T) {
 					var bve BulkVersionEdit
 					// Init backing tables for virtual ssts.
 					require.NoError(t, bve.Accumulate(&ve))
-
 				} else {
 					// Ensure the version edit roundtrips.
 					// This is skipped for version edits with virtual sstables

@@ -577,7 +577,6 @@ func TestMetrics(t *testing.T) {
 			return fmt.Sprintf("unknown command: %s", td.Cmd)
 		}
 	})
-
 }
 
 // TestRemoteTablesTotalWithVirtualSSTables is a regression test for a bug

@@ -245,7 +245,6 @@ type enospcMockFile struct {
 }
 
 func (f *enospcMockFile) Write(b []byte) (int, error) {
-
 	if err := f.fs.maybeENOSPC(); err != nil {
 		n := min(f.fs.bytesWritten, len(b))
 		return n, err

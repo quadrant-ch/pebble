@@ -2353,7 +2353,6 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 		if err := openedDB.Close(); err != nil {
 			t.Errorf("failed to close openedDB: %v", err)
 		}
-
 	}
 	t.Log("using crashed filesystem for recovery")
 	// Create WAL failover options for the crashed filesystem recovery.

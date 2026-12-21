@@ -372,7 +372,6 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 		case "ingest":
 			if len(td.CmdArgs) == 0 {
 				return "no sst files provided for ingestion"
-
 			}
 			// Each argument key is an SST file path, and its values are the associated
 			// blob file paths, if any.
@@ -1688,7 +1687,6 @@ func TestIngestExternal(t *testing.T) {
 		d = d1
 	}
 	reset := func(t *testing.T, majorVersion FormatMajorVersion) {
-
 		mem = vfs.NewMem()
 		require.NoError(t, mem.MkdirAll("ext", 0755))
 		remoteStorage = remote.NewInMem()

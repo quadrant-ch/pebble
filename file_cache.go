@@ -395,7 +395,6 @@ func (h *fileCacheHandle) withReader(
 	}
 
 	return fn(r, env)
-
 }
 
 func (h *fileCacheHandle) IterCount() int64 {

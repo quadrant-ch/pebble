@@ -560,7 +560,6 @@ func TestPickCompaction(t *testing.T) {
 			if tc.wantMulti != observedMulti {
 				t.Fatalf("Expected Multi %t; Observed Multi %t, for %s", tc.wantMulti, observedMulti, got)
 			}
-
 		}
 		if got != tc.want {
 			t.Fatalf("%s:\ngot  %q\nwant %q", tc.desc, got, tc.want)

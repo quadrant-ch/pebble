@@ -482,5 +482,4 @@ func (o Offset) SafeFormat(w redact.SafePrinter, _ rune) {
 		return
 	}
 	w.Printf("(%s: %d)", o.PhysicalFile, o.Physical)
-
 }

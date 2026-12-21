@@ -101,7 +101,6 @@ func BenchmarkRandSeekInSST(b *testing.B) {
 		b.Run(cfg.name, func(b *testing.B) {
 			benchmarkRandSeekInSST(b, rng, cfg.numKeys, keyCfg, cfg.valueLen, o)
 		})
-
 	}
 }
 

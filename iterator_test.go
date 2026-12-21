@@ -2681,7 +2681,6 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 					b1, e1, b2, e2,
 				)
 			}
-
 		}
 
 		// Confirm that the returned point key wasn't hidden.

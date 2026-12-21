@@ -1416,7 +1416,6 @@ func (w *RawRowWriter) IsLikelyMVCCGarbage(k []byte, keyKind base.InternalKeyKin
 	return w.dataBlockBuf.dataBlock.CurKey().Kind().IsSet() &&
 		keyKind.IsSet() &&
 		bytes.Equal(w.split.Prefix(k), w.split.Prefix(w.dataBlockBuf.dataBlock.CurUserKey()))
-
 }
 
 // EncodeSpan encodes the keys in the given span. The span can contain either
