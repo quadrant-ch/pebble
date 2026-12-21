@@ -97,7 +97,7 @@ report_push() {
   if compare=$(gh api "repos/$upstream/compare/$old...$new" 2>/dev/null); then
     status=$(jq -r .status <<<"$compare")
     total=$(jq -r .total_commits <<<"$compare")
-    lines=$(jq '.commits | reverse' <<<"$compare" | commit_lines | head -n "$max_commits")
+    lines=$(jq --argjson limit "$max_commits" '.commits | reverse | .[:$limit]' <<<"$compare" | commit_lines)
     if [[ $status != ahead ]]; then
       note="
 The new head is not a descendant of the last reported head (comparison status: $status), so upstream rewrote the branch history."
