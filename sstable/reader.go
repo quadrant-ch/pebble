@@ -577,7 +577,7 @@ func (r *Reader) initMetaindexBlocks(
 	} else if _, ok := meta[metaRangeDelV1Name]; ok {
 		// This version of Pebble requires a format major version at least as
 		// high as FormatFlushableIngest (see pebble.FormatMinSupported). In
-		// this format major verison, we have a guarantee that we've compacted
+		// this format major version, we have a guarantee that we've compacted
 		// away all RocksDB sstables. It should not be possible to encounter an
 		// sstable with a v1 range deletion block but not a v2 range deletion
 		// block.

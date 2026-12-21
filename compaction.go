@@ -501,7 +501,7 @@ func (c *tableCompaction) UsesBurstConcurrency() bool { return false }
 
 func (c *tableCompaction) VersionEditApplied() bool { return c.versionEditApplied }
 
-// compactionMetrics contians metrics surrounding a compaction.
+// compactionMetrics contains metrics surrounding a compaction.
 type compactionMetrics struct {
 	// beganAt is the time when the compaction began.
 	beganAt time.Time

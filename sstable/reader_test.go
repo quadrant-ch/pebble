@@ -1155,7 +1155,7 @@ func (rw *readerWorkload) handleInvalid(callType readCallType, iter Iterator) *b
 		}
 		return iter.SeekGE(rw.seekKeyAfterInvalid, base.SeekGEFlagsNone)
 	default:
-		rw.t.Fatalf("unkown call")
+		rw.t.Fatalf("unknown call")
 		return nil
 	}
 }
@@ -1186,7 +1186,7 @@ func (rw *readerWorkload) read(call readCall, iter Iterator) *base.InternalKV {
 	case Last:
 		return iter.Last()
 	default:
-		rw.t.Fatalf("unkown call")
+		rw.t.Fatalf("unknown call")
 		return nil
 	}
 }

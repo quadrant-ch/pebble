@@ -1424,7 +1424,7 @@ func (p *compactionPickerByScore) logCompactionForTesting(
 }
 
 // pickHighPrioritySpaceCompaction checks for a high-priority space reclamation
-// compaction. Under some circumstances, we want to persue a compaction for the
+// compaction. Under some circumstances, we want to pursue a compaction for the
 // purpose of reclaiming disk space even when there are eligible default
 // compactions.
 func (p *compactionPickerByScore) pickHighPrioritySpaceCompaction(

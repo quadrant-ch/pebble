@@ -1084,7 +1084,7 @@ type DataBlockDecoder struct {
 	// maximumKeyLength is the maximum length of a user key in the block.
 	// Iterators may use it to allocate a sufficiently large buffer up front,
 	// and elide size checks during iteration. Note that iterators should add +1
-	// to the key length to ensure pointer arithmetric that computes a pointer
+	// to the key length to ensure pointer arithmetic that computes a pointer
 	// to the tail of the key does not point to memory beyond the allocation
 	// (prohibited by Go pointer rules).
 	maximumKeyLength uint32
@@ -1111,7 +1111,7 @@ func (d *DataBlockDecoder) Init(schema *KeySchema, data []byte) BlockDecoder {
 	return bd
 }
 
-// Describe descirbes the binary format of the data block, assuming f.Offset()
+// Describe describes the binary format of the data block, assuming f.Offset()
 // is positioned at the beginning of the same data block described by d.
 func (d *DataBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node, bd BlockDecoder) {
 	// Set the relative offset. When loaded into memory, the beginning of blocks

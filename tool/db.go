@@ -70,7 +70,7 @@ type dbT struct {
 	start        key
 	end          key
 	count        int64
-	// TOOD(radu): move flags specific to a single command to substructs.
+	// TODO(radu): move flags specific to a single command to substructs.
 	allLevels     bool
 	ioCount       int
 	ioParallelism int

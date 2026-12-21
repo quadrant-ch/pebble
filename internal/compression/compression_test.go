@@ -47,7 +47,7 @@ func TestDecompressionError(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, 1 /* fixed seed */))
 
 	// Create a buffer to represent a faux zstd compressed block. It's prefixed
-	// with a uvarint of the appropriate length, followed by garabge.
+	// with a uvarint of the appropriate length, followed by garbage.
 	fauxCompressed := make([]byte, rng.IntN(10<<10 /* 10 KiB */))
 	compressedPayloadLen := len(fauxCompressed) - binary.MaxVarintLen64
 	n := binary.PutUvarint(fauxCompressed, uint64(compressedPayloadLen))

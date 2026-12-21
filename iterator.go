@@ -50,7 +50,7 @@ import (
 // positions at the beginning and end of iteration. The underlying
 // internalIterator contains 7 valid positions and 2 exhausted positions.
 //
-// Iterator positioning methods must set iterPos to iterPosCur{Foward,Backward}
+// Iterator positioning methods must set iterPos to iterPosCur{Forward,Backward}
 // iff the user key at the current internalIterator position equals the
 // Iterator.Key returned to the user. This guarantees that a call to nextUserKey
 // or prevUserKey will advance to the next or previous iterator position.

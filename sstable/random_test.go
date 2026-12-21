@@ -99,7 +99,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		}, nil, nil)
 	}
 
-	// TOOD(jackson): NewPointIter returns an
+	// TODO(jackson): NewPointIter returns an
 	// iterator over point keys only. Should we add variants of this test that run
 	// random operations on the range deletion and range key iterators?
 	var stats base.InternalIteratorStats

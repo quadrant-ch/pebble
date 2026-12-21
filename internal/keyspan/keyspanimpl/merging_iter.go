@@ -184,7 +184,7 @@ type MergingIter struct {
 	// within the span.
 	transformer keyspan.Transformer
 	// span holds the iterator's current span. This span is used as the
-	// destination for transforms. Every tranformed span overwrites the
+	// destination for transforms. Every transformed span overwrites the
 	// previous.
 	span keyspan.Span
 	dir  int8

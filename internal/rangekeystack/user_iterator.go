@@ -28,7 +28,7 @@ import (
 // outside the iterator bounds (or the current prefix's bounds, during prefix
 // iteration mode).
 //
-// To provide determinisim during iteration, the BoundedIter is wrapped by a
+// To provide determinism during iteration, the BoundedIter is wrapped by a
 // DefragmentingIter that defragments abutting spans with identical
 // user-observable state.
 //

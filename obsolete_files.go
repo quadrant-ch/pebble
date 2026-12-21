@@ -243,7 +243,7 @@ type fileInfo = base.FileInfo
 
 // deleteObsoleteFiles enqueues a cleanup job to the cleanup manager, if necessary.
 //
-// d.mu must be held when calling this. The function will release and re-aquire the mutex.
+// d.mu must be held when calling this. The function will release and re-acquire the mutex.
 //
 // Does nothing if file deletions are disabled (see disableFileDeletions). A
 // cleanup job will be scheduled when file deletions are re-enabled.

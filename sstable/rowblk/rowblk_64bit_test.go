@@ -23,7 +23,7 @@ import (
 
 // TestSingularKVBlockRestartsOverflow tests a scenario where a large key-value
 // pair is written to a block, such that the total block size exceeds 4GiB. This
-// works becasue the restart table never needs to encode a restart offset beyond
+// works because the restart table never needs to encode a restart offset beyond
 // the 1st key-value pair. The offset of the restarts table itself may exceed
 // 2^32-1 but the iterator takes care to support this.
 func TestSingularKVBlockRestartsOverflow(t *testing.T) {

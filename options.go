@@ -92,7 +92,7 @@ type UserKeyPrefixBound = sstable.UserKeyPrefixBound
 type IterKeyType int8
 
 // DirLock represents a file lock on a directory. It may be passed to Open through
-// Options.Lock to elide lock aquisition during Open.
+// Options.Lock to elide lock acquisition during Open.
 type DirLock = base.DirLock
 
 // LockDirectory acquires the directory lock in the named directory, preventing
@@ -1251,7 +1251,7 @@ type Options struct {
 	// for facilitating upgrade paths of unconfigurable functionality.
 	private struct {
 		// disableDeleteOnlyCompactions prevents the scheduling of delete-only
-		// compactions that drop sstables wholy covered by range tombstones or
+		// compactions that drop sstables wholly covered by range tombstones or
 		// range key tombstones.
 		disableDeleteOnlyCompactions bool
 

@@ -2686,7 +2686,7 @@ func (d *DB) validateSSTables() {
 			}
 		}
 
-		// TOOD(radu): plumb a ReadEnv with a CategoryIngest stats collector through
+		// TODO(radu): plumb a ReadEnv with a CategoryIngest stats collector through
 		// to ValidateBlockChecksums.
 		err := d.fileCache.withReader(d.bgCtx, block.NoReadEnv,
 			f.Meta, func(r *sstable.Reader, _ sstable.ReadEnv) error {

@@ -3463,7 +3463,7 @@ func TestIngestValidation(t *testing.T) {
 	// The errReportLocation type defines an enum to allow tests to enforce
 	// expectations about how an error surfaced during ingestion or validation
 	// is reported. Asynchronous validation that uncovers corruption should call
-	// Fatalf on the Logger. Asychronous validation that encounters
+	// Fatalf on the Logger. Asynchronous validation that encounters
 	// non-corruption errors should surface it through the
 	// EventListener.BackgroundError func.
 	type errReportLocation int

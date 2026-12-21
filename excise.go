@@ -246,7 +246,7 @@ func exciseOverlapBounds(
 			}
 			// Our excise conflicts with this EFOS. We need to add its protected
 			// ranges to our extended overlap bounds. Grow extended in one
-			// allocation if necesary.
+			// allocation if necessary.
 			extended = slices.Grow(extended, len(s.efos.protectedRanges))
 			for i := range s.efos.protectedRanges {
 				extended = append(extended, &s.efos.protectedRanges[i])

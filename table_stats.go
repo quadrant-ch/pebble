@@ -641,7 +641,7 @@ func (d *DB) estimateSizesBeneath(
 	return avgValueLogicalSize, compressionRatio, nil
 }
 
-// examineTablesBeneathTombstones descends the LSM, visting sstables within the
+// examineTablesBeneathTombstones descends the LSM, visiting sstables within the
 // bounds of a set of tombstones. It does two things: determine the number of
 // tables that are eligible for delete-only compactions, and estimates the
 // amount of data that can be reclaimed.

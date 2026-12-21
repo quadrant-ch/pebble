@@ -117,7 +117,7 @@ type Metrics struct {
 		BytesIntoL0 uint64
 		// BytesWeightedByLevel is calculated as the number of bytes ingested
 		// into a level multiplied by the level's distance from the bottommost
-		// level (L6), summed across all levels. It can be used to guage how
+		// level (L6), summed across all levels. It can be used to gauge how
 		// effective heuristics are at ingesting files into lower levels, saving
 		// write amplification.
 		BytesWeightedByLevel uint64

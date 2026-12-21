@@ -649,7 +649,7 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 	var index int32
 
 	{
-		// NB: manually inlined sort.Seach is ~5% faster.
+		// NB: manually inlined sort.Search is ~5% faster.
 		//
 		// Define f(-1) == false and f(n) == true.
 		// Invariant: f(index-1) == false, f(upper) == true.
@@ -964,7 +964,7 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 			// incorrectly return a@4. To correct for this, if the original returned
 			// index is less than the search key, shift our forward iteration to begin
 			// at index instead of index -1. With suffix replacement the key at index
-			// is guaranteed to be the highest restart point less than the seach key
+			// is guaranteed to be the highest restart point less than the search key
 			// (i.e. the same property of index-1 for a block without suffix
 			// replacement). This property holds because of the invariant that a block
 			// with suffix replacement will not have two keys that share the same

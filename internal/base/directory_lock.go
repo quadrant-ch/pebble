@@ -95,7 +95,7 @@ func LockDirectory(dirname string, fs vfs.FS) (*DirLock, error) {
 }
 
 // DirLock represents a file lock on a directory. It may be passed to Open through
-// Options.Lock to elide lock aquisition during Open.
+// Options.Lock to elide lock acquisition during Open.
 type DirLock struct {
 	dirname  string
 	fileLock io.Closer

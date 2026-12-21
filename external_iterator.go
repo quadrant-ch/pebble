@@ -159,7 +159,7 @@ func createExternalPointIter(
 	if len(it.externalIter.readers) > cap(mlevels) {
 		mlevels = make([]mergingIterLevel, 0, len(it.externalIter.readers))
 	}
-	// We set a synthetic sequence number, with lower levels having higer numbers.
+	// We set a synthetic sequence number, with lower levels having higher numbers.
 	seqNum := 0
 	for _, readers := range it.externalIter.readers {
 		seqNum += len(readers)
@@ -250,7 +250,7 @@ func finishInitializingExternal(ctx context.Context, it *Iterator) error {
 			// TODO(bilal): Explore adding a simpleRangeKeyLevelIter that does not
 			// operate on TableMetadatas (similar to simpleLevelIter), and implements
 			// this optimization.
-			// We set a synthetic sequence number, with lower levels having higer numbers.
+			// We set a synthetic sequence number, with lower levels having higher numbers.
 			seqNum := 0
 			for _, readers := range it.externalIter.readers {
 				seqNum += len(readers)

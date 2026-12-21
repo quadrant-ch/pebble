@@ -210,7 +210,7 @@ func containsAnyRangeKeys(iter manifest.LevelIterator) bool {
 // positioned within the range key. During forward iteration, this guarantees
 // that any block that a sstable reader might attempt to load contains only keys
 // greater than or equal to the range key's lower bound. During backward
-// iteration, it provides the analagous guarantee on the range key's upper
+// iteration, it provides the analogous guarantee on the range key's upper
 // bound.
 //
 // The above ensures that an sstable reader only needs to verify that a block

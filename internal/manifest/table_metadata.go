@@ -89,7 +89,7 @@ type TableMetadata struct {
 	// sstables.
 	TableBacking *TableBacking
 
-	// InitAllowedSeeks is the inital value of allowed seeks. This is used
+	// InitAllowedSeeks is the initial value of allowed seeks. This is used
 	// to re-set allowed seeks on a file once it hits 0.
 	InitAllowedSeeks int64
 	// TableNum is the table number, unique across the lifetime of a DB.
@@ -1036,7 +1036,7 @@ func ParseTableMetadataDebug(s string) (_ *TableMetadata, err error) {
 	}
 
 	// By default, when the parser sees just the overall bounds, we set the point
-	// keys. This preserves backwards compatability with existing test cases that
+	// keys. This preserves backwards compatibility with existing test cases that
 	// specify only the overall bounds.
 	if !m.HasPointKeys && !m.HasRangeKeys {
 		m.PointKeyBounds.SetInternalKeyBounds(smallest, largest)
