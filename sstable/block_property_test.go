@@ -79,7 +79,7 @@ func TestIntervalEncodeDecode(t *testing.T) {
 			b2 := encodeBlockInterval(i1, buf[:0])
 			require.True(t, bytes.Equal(b1, b2), "%x != %x", b1, b2)
 			expectedInterval := i1
-			require.Equal(t, tc.len, len(b1))
+			require.Len(t, b1, tc.len)
 			if expectedInterval.Lower >= expectedInterval.Upper {
 				expectedInterval = BlockInterval{}
 			}
@@ -340,7 +340,7 @@ func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 		id, prop, err := decoder.Next()
 		require.NoError(t, err)
 		require.Equal(t, expectedID, id)
-		require.Equal(t, string(prop), expectedVal)
+		require.Equal(t, expectedVal, string(prop))
 	}
 
 	decodeProps1 := func() {

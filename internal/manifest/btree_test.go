@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -429,9 +428,7 @@ func TestBTreeInsertDuplicateError(t *testing.T) {
 	require.NoError(t, tr.Insert(newItem(key(1))))
 	require.NoError(t, tr.Insert(newItem(key(2))))
 	require.NoError(t, tr.Insert(newItem(key(3))))
-	wantErr := errors.Errorf("files %s and %s collided on sort keys",
-		errors.Safe(base.FileNum(000000)), errors.Safe(base.FileNum(000000)))
-	require.Error(t, wantErr, tr.Insert(newItem(key(2))))
+	require.ErrorContains(t, tr.Insert(newItem(key(2))), "collided on sort keys")
 }
 
 // TestBTreeCloneConcurrentOperations tests that cloning a btree returns a new
@@ -631,7 +628,7 @@ func TestRandomizedBTree(t *testing.T) {
 					}
 					count++
 				}
-				require.Equal(t, count, len(ref))
+				require.Len(t, ref, count)
 			},
 			weight: 1,
 		},

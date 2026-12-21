@@ -180,7 +180,7 @@ func TestMarker_StrictSync(t *testing.T) {
 	syncDir("")
 	m, v, err := LocateMarker(mem, "foo", "bar")
 	require.NoError(t, err)
-	require.Equal(t, "", v)
+	require.Empty(t, v)
 	require.NoError(t, m.Move("hello"))
 	require.NoError(t, m.Close())
 

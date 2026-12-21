@@ -31,7 +31,7 @@ func TestAssertBoundsIter(t *testing.T) {
 
 		case "assert-bounds", "assert-userkey-bounds":
 			lines := strings.Split(td.Input, "\n")
-			require.Equal(t, 2, len(lines))
+			require.Len(t, lines, 2)
 			upper := []byte(lines[1])
 			innerIter := NewIter(cmp, spans)
 			var iter FragmentIterator

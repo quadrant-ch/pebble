@@ -5,7 +5,6 @@
 package strparse
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -99,7 +98,7 @@ func TestSeqNumRangeMalformed(t *testing.T) {
 		require.NotNil(t, r, "expected panic")
 		err, ok := r.(error)
 		require.True(t, ok, "expected error panic, got %T", r)
-		require.True(t, strings.Contains(err.Error(), "error parsing"),
+		require.Contains(t, err.Error(), "error parsing",
 			"expected Errf-formatted error, got %q", err.Error())
 	}()
 	_ = p.SeqNumRange()

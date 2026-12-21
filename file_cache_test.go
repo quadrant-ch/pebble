@@ -1391,8 +1391,8 @@ func TestFileCacheNoSuchFileError(t *testing.T) {
 	require.NoError(t, mem.Remove(path.Join(dirname, sst)))
 
 	_, _, _ = d.Get([]byte("a"))
-	require.NotZero(t, len(logger.fatalMsgs), "no fatal message emitted")
-	require.Equal(t, 1, len(logger.fatalMsgs), "expected one fatal message; got: %v", logger.fatalMsgs)
+	require.NotEmpty(t, logger.fatalMsgs, "no fatal message emitted")
+	require.Len(t, logger.fatalMsgs, 1, "expected one fatal message; got: %v", logger.fatalMsgs)
 	require.Contains(t, logger.fatalMsgs[0], "directory contains 7 files, 2 unknown, 0 tables, 2 logs, 1 manifests")
 }
 

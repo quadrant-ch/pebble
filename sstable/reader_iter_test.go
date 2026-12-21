@@ -259,7 +259,7 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		kv := iter.SeekLT(keys[i], base.SeekLTFlagsNone)
 		require.NotNil(t, kv, "SeekLT should find key before existing key")
 		require.NoError(t, iter.Error())
-		require.True(t, base.DefaultComparer.Compare(kv.K.UserKey, keys[i]) < 0)
+		require.Negative(t, base.DefaultComparer.Compare(kv.K.UserKey, keys[i]))
 	}
 
 	// Test SeekGE with non-existent keys.
@@ -274,7 +274,7 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 
 		if kv != nil {
 			// If we found something, it should be >= our search key.
-			require.True(t, base.DefaultComparer.Compare(kv.K.UserKey, key) >= 0)
+			require.GreaterOrEqual(t, base.DefaultComparer.Compare(kv.K.UserKey, key), 0)
 		}
 	}
 }

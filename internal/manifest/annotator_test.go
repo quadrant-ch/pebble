@@ -57,7 +57,7 @@ func BenchmarkNumFilesAnnotator(b *testing.B) {
 	for i := 1; i <= b.N; i++ {
 		v.Levels[6].tree.Insert(newItem(key(i)))
 		numFiles := NumFilesAnnotator.LevelAnnotation(v.Levels[6])
-		require.EqualValues(b, uint64(i), numFiles)
+		require.Equal(b, uint64(i), numFiles)
 	}
 }
 

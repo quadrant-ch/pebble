@@ -200,7 +200,7 @@ func TestBlockIterKeyStability(t *testing.T) {
 			check(kv.K.UserKey)
 			keys = append(keys, kv.K.UserKey)
 		}
-		require.EqualValues(t, expected[j:], keys)
+		require.Equal(t, expected[j:], keys)
 	}
 
 	for j := range expected {
@@ -212,7 +212,7 @@ func TestBlockIterKeyStability(t *testing.T) {
 		for i, j := 0, len(keys)-1; i < j; i, j = i+1, j-1 {
 			keys[i], keys[j] = keys[j], keys[i]
 		}
-		require.EqualValues(t, expected[:j], keys)
+		require.Equal(t, expected[:j], keys)
 	}
 }
 

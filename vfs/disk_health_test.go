@@ -443,7 +443,7 @@ func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 
 		// Assert that the time since tCreate (in milliseconds) is indeed greater
 		// than the max delta that can fit.
-		require.True(t, tCreate.Elapsed().Milliseconds() > 1<<deltaBits-1)
+		require.Greater(t, tCreate.Elapsed().Milliseconds(), int64(1<<deltaBits-1))
 
 		// Attempting to start the clock for a new operation on the file should
 		// trigger a panic, as the calculated delta from the file creation time would
@@ -456,7 +456,7 @@ func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 		tCreate := crtime.NowMono() - crtime.Mono(34*time.Hour*24*365)
 		hcFile.createTime = tCreate
 
-		require.True(t, tCreate.Elapsed().Milliseconds() < 1<<deltaBits-1)
+		require.Less(t, tCreate.Elapsed().Milliseconds(), int64(1<<deltaBits-1))
 		require.NotPanics(t, func() { _, _ = hcFile.Write([]byte("should be fine")) })
 	})
 }
@@ -573,7 +573,7 @@ func TestDiskHealthChecking_Filesystem(t *testing.T) {
 			// and sends to the `unstall` channel.
 			o.f()
 			after := stallCount.Load()
-			require.Greater(t, int(after-before), 0)
+			require.Positive(t, int(after-before))
 		})
 	}
 }

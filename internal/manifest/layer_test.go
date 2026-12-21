@@ -33,7 +33,7 @@ func TestLayer(t *testing.T) {
 	for _, c := range testCases {
 		t.Run(c.expected, func(t *testing.T) {
 			s := c.layer.String()
-			require.EqualValues(t, c.expected, s)
+			require.Equal(t, c.expected, s)
 		})
 	}
 }

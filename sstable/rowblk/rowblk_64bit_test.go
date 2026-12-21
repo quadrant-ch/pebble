@@ -116,7 +116,7 @@ func TestExceedingMaximumRestartOffset(t *testing.T) {
 	// Check that an error is returned after the final write after the 2GiB
 	// threshold has been crossed.
 	err := writer.Add(base.InternalKey{UserKey: []byte("arbitrary-last-key")}, []byte("arbitrary-last-value"))
-	require.NotNil(t, err)
+	require.Error(t, err)
 	require.True(t, errors.Is(err, ErrBlockTooBig))
 }
 

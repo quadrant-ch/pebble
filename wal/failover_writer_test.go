@@ -761,7 +761,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
-		require.Equal(t, 0, len(queueSemChan))
+		require.Empty(t, queueSemChan)
 	}()
 	stopper.stop()
 	type indexInterval struct {

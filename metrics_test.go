@@ -628,7 +628,7 @@ func TestRemoteTablesTotalWithVirtualSSTables(t *testing.T) {
 	// Verify virtual tables were created (the excise should have split the
 	// original sstable).
 	m := d.Metrics()
-	require.Greater(t, m.NumVirtual(), uint64(0), "expected virtual sstables after excise")
+	require.Positive(t, m.NumVirtual(), "expected virtual sstables after excise")
 
 	// Remote tables should be zero on a local-only DB, regardless of virtual
 	// sstables.
@@ -751,7 +751,7 @@ func TestCumulativeFlushableMemBytes(t *testing.T) {
 		// Write some data and check metrics before flush.
 		writeData("a", "b", "c")
 		m := d.Metrics()
-		require.Greater(t, m.MemTable.CumulativeFlushableMemBytes, uint64(0))
+		require.Positive(t, m.MemTable.CumulativeFlushableMemBytes)
 		require.Equal(t, uint64(0), m.Flush.FlushableMemBytesIn)
 		cumBytesBeforeFlush := m.MemTable.CumulativeFlushableMemBytes
 

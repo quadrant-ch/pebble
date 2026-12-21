@@ -227,7 +227,7 @@ func TestErrorHandling(t *testing.T) {
 	// A new attempt should succeed.
 	v, err := c.FindOrCreate(ctx, 1, struct{}{})
 	require.NoError(t, err)
-	require.Equal(t, *v.Value(), 1)
+	require.Equal(t, 1, *v.Value())
 	v.Unref()
 }
 

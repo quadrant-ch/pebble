@@ -216,7 +216,7 @@ func TestSyncRecordWithSignalChan(t *testing.T) {
 		QueueSemChan:        semChan,
 		WriteWALSyncOffsets: func() bool { return false },
 	})
-	require.Equal(t, cap(semChan), len(semChan))
+	require.Len(t, semChan, cap(semChan))
 	var syncErr error
 	for i := range 5 {
 		var syncWG sync.WaitGroup
@@ -432,7 +432,7 @@ func TestMetricsWithoutSync(t *testing.T) {
 	// Mean is >= 4 filled blocks.
 	require.LessOrEqual(t, float64(4), m.PendingBufferLen.Mean())
 	// None of these writes asked to be synced.
-	require.EqualValues(t, 0, int(m.SyncQueueLen.Mean()))
+	require.Equal(t, 0, int(m.SyncQueueLen.Mean()))
 	require.Less(t, int64(numRecords*recordSize), m.WriteThroughput.Bytes)
 }
 

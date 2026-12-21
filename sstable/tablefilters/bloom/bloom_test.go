@@ -65,7 +65,7 @@ func TestSmallBloomFilter(t *testing.T) {
 .....11.  .......1  ........  ........  ........
 `
 	want = strings.TrimLeft(want, "\n")
-	require.EqualValues(t, want, filterStr(f))
+	require.Equal(t, want, filterStr(f))
 
 	m := map[string]bool{
 		"hello": true,
@@ -74,7 +74,7 @@ func TestSmallBloomFilter(t *testing.T) {
 		"foo":   false,
 	}
 	for k, want := range m {
-		require.EqualValues(t, want, mayContain(f, hash([]byte(k))))
+		require.Equal(t, want, mayContain(f, hash([]byte(k))))
 	}
 }
 
@@ -199,7 +199,7 @@ func TestHash(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run("", func(t *testing.T) {
-			require.EqualValues(t, tc.expected, hash([]byte(tc.s)))
+			require.Equal(t, tc.expected, hash([]byte(tc.s)))
 		})
 	}
 }

@@ -32,7 +32,7 @@ func TestFilterSize(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, Family, family)
 		expectedSize := FilterSize(numKeys, bitsPerKey)
-		require.Equal(t, int(expectedSize), len(filterData),
+		require.Len(t, filterData, int(expectedSize),
 			"FilterSize(%d, %d) = %d, but actual filter size = %d",
 			numKeys, bitsPerKey, expectedSize, len(filterData))
 	}
@@ -136,7 +136,7 @@ func TestAdaptivePolicy(t *testing.T) {
 
 		// Calculate what size a non-adaptive filter would be.
 		fullSize := FilterSize(numKeys, targetBitsPerKey)
-		require.Greater(t, int(fullSize), 0)
+		require.Positive(t, int(fullSize))
 
 		filter := mustBuild(t, numKeys, targetBitsPerKey, fullSize)
 		require.Equal(t, len(filter), int(fullSize))

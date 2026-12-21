@@ -58,7 +58,7 @@ func TestOpenFiles(t *testing.T) {
 				buf.Reset()
 				dumpOpenFiles(&buf)
 				t.Log(buf.String())
-				require.Greater(t, buf.Len(), 0)
+				require.Positive(t, buf.Len())
 				require.NoError(t, f.Close())
 				buf.Reset()
 				dumpOpenFiles(&buf)

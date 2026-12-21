@@ -118,7 +118,7 @@ func TestLint(t *testing.T) {
 		}); err != nil {
 		require.NoError(t, err)
 	}
-	require.Equal(t, len(pkgs), len(pkgDirs))
+	require.Len(t, pkgDirs, len(pkgs))
 
 	// TestGoVet is the fastest check that verifies that all files build, so we
 	// want to run it first (and not in parallel).

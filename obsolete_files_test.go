@@ -81,7 +81,7 @@ func TestScanObsoleteFilesUsesFullPath(t *testing.T) {
 	d.TestOnlyWaitForCleaning()
 
 	// Verify we actually observed some Stat calls (the test is meaningful).
-	require.True(t, tracker.statCount > 0, "expected at least one Stat call")
+	require.Positive(t, tracker.statCount, "expected at least one Stat call")
 	require.NoError(t, d.Close())
 }
 

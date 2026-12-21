@@ -45,7 +45,7 @@ func TestByLevel(t *testing.T) {
 		case "add":
 			for line := range crstrings.LinesSeq(td.Input) {
 				parts := strings.SplitN(line, " ", 2)
-				require.Equalf(t, 2, len(parts), "%s", line)
+				require.Lenf(t, parts, 2, "%s", line)
 				var level int
 				_, err := fmt.Sscanf(parts[0], "L%d", &level)
 				require.NoError(t, err)
@@ -63,7 +63,7 @@ func TestByLevel(t *testing.T) {
 		case "overlap":
 			for line := range crstrings.LinesSeq(td.Input) {
 				parts := strings.SplitN(line, " ", 2)
-				require.Equal(t, 2, len(parts))
+				require.Len(t, parts, 2)
 				var level int
 				_, err := fmt.Sscanf(parts[0], "L%d", &level)
 				require.NoError(t, err)

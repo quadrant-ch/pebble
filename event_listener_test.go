@@ -612,7 +612,7 @@ func TestSSTCorruptionEvent(t *testing.T) {
 			require.True(t, IsCorruptionError(err))
 			infoInError := ExtractDataCorruptionInfo(err)
 			require.NotNil(t, infoInError)
-			require.Greater(t, len(events), 0)
+			require.NotEmpty(t, events)
 			info := events[0]
 			require.Equal(t, info.Path, sstFileName)
 			require.False(t, info.IsRemote)
@@ -675,7 +675,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 			blobFiles := slices.DeleteFunc(files, func(name string) bool {
 				return !strings.HasSuffix(name, ".blob")
 			})
-			require.Greaterf(t, len(blobFiles), 0, "expected at least one blob file, got %v", files)
+			require.NotEmptyf(t, blobFiles, "expected at least one blob file, got %v", files)
 			for _, blobFileName := range blobFiles {
 				switch test {
 				case "missing-file":
@@ -691,7 +691,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 			require.True(t, IsCorruptionError(err))
 			infoInError := ExtractDataCorruptionInfo(err)
 			require.NotNil(t, infoInError)
-			require.Greater(t, len(events), 0)
+			require.NotEmpty(t, events)
 			info := events[0]
 			require.False(t, info.IsRemote)
 			// Note: Blob files don't currently have user key bounds, so they're empty.

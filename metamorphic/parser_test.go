@@ -69,7 +69,7 @@ func TestParserNilBounds(t *testing.T) {
 		parseFormattedUserKeySuffix: kf.ParseFormattedKeySuffix,
 	})
 	require.NoError(t, err)
-	require.Equal(t, 1, len(parsedOps))
+	require.Len(t, parsedOps, 1)
 	v := parsedOps[0].(*newIterOp)
 	require.Nil(t, v.lower)
 	require.Nil(t, v.upper)

@@ -324,7 +324,7 @@ func (mockBlobValueFetcher) FetchHandle(
 func decodeBlobReference(t testing.TB, ref string) base.InternalValue {
 	fields := strings.FieldsFunc(strings.TrimSuffix(strings.TrimPrefix(ref, "blobref("), ")"),
 		func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
-	require.Equal(t, 4, len(fields))
+	require.Len(t, fields, 4)
 	fileNum, err := strconv.ParseUint(fields[0], 10, 64)
 	require.NoError(t, err)
 	blockNum, err := strconv.ParseUint(strings.TrimPrefix(fields[1], "blk"), 10, 32)

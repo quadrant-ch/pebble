@@ -253,8 +253,8 @@ func TestRandomPrefixInRange(t *testing.T) {
 			keys := make(map[string]struct{})
 			for i := 1; i < 100; i++ {
 				key := RandomPrefixInRange([]byte(tc.a), []byte(tc.b), rng)
-				require.True(t, compare([]byte(tc.a), key) <= 0)
-				require.True(t, compare(key, []byte(tc.b)) < 0)
+				require.LessOrEqual(t, compare([]byte(tc.a), key), 0)
+				require.Negative(t, compare(key, []byte(tc.b)))
 				keys[string(key)] = struct{}{}
 			}
 			if tc.maxPossibleKeys != 0 {

@@ -200,7 +200,7 @@ func TestVERoundTripBackingValueSizeEqualValueSize(t *testing.T) {
 	require.NoError(t, bve.Accumulate(&ve2))
 
 	// Verify BackingValueSize is preserved after round-trip.
-	require.Equal(t, len(ve1.NewTables), len(ve2.NewTables))
+	require.Len(t, ve2.NewTables, len(ve1.NewTables))
 	for i, nt := range ve2.NewTables {
 		for j, ref := range nt.Meta.BlobReferences {
 			orig := ve1.NewTables[i].Meta.BlobReferences[j]

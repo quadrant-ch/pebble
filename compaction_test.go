@@ -2516,7 +2516,7 @@ func TestCompactFlushQueuedMemTableAndFlushMetrics(t *testing.T) {
 
 		require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("a\x00"), false))
 		d.mu.Lock()
-		require.Equal(t, 1, len(d.mu.mem.queue))
+		require.Len(t, d.mu.mem.queue, 1)
 		d.mu.Unlock()
 		// Flush metrics are updated after and non-atomically with the memtable
 		// being removed from the queue.
@@ -2562,7 +2562,7 @@ func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 	// queued but not automatically flushed.
 	d.mu.Lock()
 	d.largeBatchThreshold = d.opts.MemTableSize / 8
-	require.Equal(t, 1, len(d.mu.mem.queue))
+	require.Len(t, d.mu.mem.queue, 1)
 	d.mu.Unlock()
 
 	// Set a record with a large value. This will be transformed into a large
@@ -2574,7 +2574,7 @@ func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 
 	require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("a\x00"), false))
 	d.mu.Lock()
-	require.Equal(t, 1, len(d.mu.mem.queue))
+	require.Len(t, d.mu.mem.queue, 1)
 	d.mu.Unlock()
 
 	require.NoError(t, d.Close())

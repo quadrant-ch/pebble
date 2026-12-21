@@ -288,7 +288,7 @@ func TestVFSGetDiskUsage(t *testing.T) {
 		_ = os.RemoveAll(dir)
 	}()
 	_, err = Default.GetDiskUsage(dir)
-	require.Nil(t, err)
+	require.NoError(t, err)
 }
 
 func TestVFSCreateLinkSemantics(t *testing.T) {

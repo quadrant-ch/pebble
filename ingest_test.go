@@ -507,7 +507,7 @@ func TestFlushableIngestWithBlobs(t *testing.T) {
 	require.NoError(t, err)
 	// ApproxIngestedIntoL0Bytes > 0 indicates the file went through the
 	// flushable ingest path (overlapped with memtable).
-	require.Greater(t, stats.ApproxIngestedIntoL0Bytes, uint64(0),
+	require.Positive(t, stats.ApproxIngestedIntoL0Bytes,
 		"expected ingest to go through flushable path due to memtable overlap")
 
 	// Verify we can read back the ingested blob values before flushing.
@@ -658,7 +658,7 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	require.NoError(t, err)
 	// ApproxIngestedIntoL0Bytes > 0 indicates the file went through the
 	// flushable ingest path (overlapped with memtable).
-	require.Greater(t, stats.ApproxIngestedIntoL0Bytes, uint64(0),
+	require.Positive(t, stats.ApproxIngestedIntoL0Bytes,
 		"expected ingest to go through flushable path due to memtable overlap")
 
 	// Verify we can read the blob values before closing.
@@ -2745,7 +2745,7 @@ func TestIngestFlushQueuedMemTable(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, stats.ApproxIngestedIntoL0Bytes, stats.Bytes)
 		require.Equal(t, 1, stats.MemtableOverlappingFiles)
-		require.Less(t, uint64(0), stats.Bytes)
+		require.Positive(t, stats.Bytes)
 	}
 
 	ingest("a")
@@ -2778,7 +2778,7 @@ func TestIngestStats(t *testing.T) {
 		} else {
 			require.EqualValues(t, 0, stats.ApproxIngestedIntoL0Bytes)
 		}
-		require.Less(t, uint64(0), stats.Bytes)
+		require.Positive(t, stats.Bytes)
 	}
 	ingest(6, "a")
 	ingest(0, "a")
@@ -3012,7 +3012,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	dbDesc, err := Peek("", mem)
 	require.NoError(t, err)
 	require.True(t, dbDesc.Exists)
-	require.Greater(t, len(dbDesc.OptionsFilename), 0)
+	require.NotEmpty(t, dbDesc.OptionsFilename)
 	f, err = mem.Open(dbDesc.ManifestFilename)
 	require.NoError(t, err)
 	defer f.Close()

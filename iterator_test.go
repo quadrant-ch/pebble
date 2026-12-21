@@ -1166,7 +1166,7 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		}
 	}
 	t.Logf("generated %d keys: %d matching, %d found", n, matchingCount, found)
-	require.Equal(t, 0, len(matchingKeyValues))
+	require.Empty(t, matchingKeyValues)
 }
 
 func TestIteratorGuaranteedDurable(t *testing.T) {

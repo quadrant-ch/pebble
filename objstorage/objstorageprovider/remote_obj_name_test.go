@@ -40,7 +40,7 @@ func TestSharedObjectNames(t *testing.T) {
 			refCreatorID := objstorage.CreatorID(rand.Int64())
 			refObj := sharedObjectRefName(meta, refCreatorID, meta.DiskFileNum)
 			expRefObj := fmt.Sprintf("%s.ref.%s.%s", expObj, refCreatorID, meta.DiskFileNum)
-			require.Equal(t, refObj, expRefObj)
+			require.Equal(t, expRefObj, refObj)
 		}
 	})
 
@@ -50,13 +50,12 @@ func TestSharedObjectNames(t *testing.T) {
 		meta.FileType = base.FileTypeTable
 		meta.Remote.CreatorID = objstorage.CreatorID(456)
 		meta.Remote.CreatorFileNum = base.DiskFileNum(789)
-		require.Equal(t, remoteObjectName(meta), "0e17-456-000789.sst")
-		require.Equal(t, sharedObjectRefPrefix(meta), "0e17-456-000789.sst.ref.")
+		require.Equal(t, "0e17-456-000789.sst", remoteObjectName(meta))
+		require.Equal(t, "0e17-456-000789.sst.ref.", sharedObjectRefPrefix(meta))
 
 		refCreatorID := objstorage.CreatorID(101112)
 		require.Equal(
-			t, sharedObjectRefName(meta, refCreatorID, meta.DiskFileNum),
-			"0e17-456-000789.sst.ref.101112.000123",
+			t, "0e17-456-000789.sst.ref.101112.000123", sharedObjectRefName(meta, refCreatorID, meta.DiskFileNum),
 		)
 	})
 	t.Run("example-blobfile", func(t *testing.T) {
@@ -65,13 +64,12 @@ func TestSharedObjectNames(t *testing.T) {
 		meta.FileType = base.FileTypeBlob
 		meta.Remote.CreatorID = objstorage.CreatorID(456)
 		meta.Remote.CreatorFileNum = base.DiskFileNum(789)
-		require.Equal(t, remoteObjectName(meta), "0e17-456-000789.blob")
-		require.Equal(t, sharedObjectRefPrefix(meta), "0e17-456-000789.blob.ref.")
+		require.Equal(t, "0e17-456-000789.blob", remoteObjectName(meta))
+		require.Equal(t, "0e17-456-000789.blob.ref.", sharedObjectRefPrefix(meta))
 
 		refCreatorID := objstorage.CreatorID(101112)
 		require.Equal(
-			t, sharedObjectRefName(meta, refCreatorID, meta.DiskFileNum),
-			"0e17-456-000789.blob.ref.101112.000123",
+			t, "0e17-456-000789.blob.ref.101112.000123", sharedObjectRefName(meta, refCreatorID, meta.DiskFileNum),
 		)
 	})
 }

@@ -106,7 +106,7 @@ func TestEmpty(t *testing.T) {
 
 func assertKey(t *testing.T, key string, ik *base.InternalKey) {
 	require.NotNil(t, ik)
-	require.EqualValues(t, key, string(ik.UserKey))
+	require.Equal(t, key, string(ik.UserKey))
 }
 
 // TestBasic tests seeks and adds.
@@ -116,9 +116,9 @@ func TestBasic(t *testing.T) {
 	it := l.NewIter(nil, nil)
 
 	// Try adding values.
-	require.Nil(t, l.Add(d.add("key1")))
-	require.Nil(t, l.Add(d.add("key2")))
-	require.Nil(t, l.Add(d.add("key3")))
+	require.NoError(t, l.Add(d.add("key1")))
+	require.NoError(t, l.Add(d.add("key2")))
+	require.NoError(t, l.Add(d.add("key3")))
 
 	assertKey(t, "key1", it.SeekGE(makeKey("key"), base.SeekGEFlagsNone))
 	assertKey(t, "key1", it.SeekGE(makeKey("key1"), base.SeekGEFlagsNone))
@@ -134,27 +134,27 @@ func TestSkiplistAdd(t *testing.T) {
 	it := l.NewIter(nil, nil)
 
 	// Add empty key.
-	require.Nil(t, l.Add(d.add("")))
+	require.NoError(t, l.Add(d.add("")))
 	assertKey(t, "", it.First())
 
 	// Add to empty list.
-	require.Nil(t, l.Add(d.add("00002")))
+	require.NoError(t, l.Add(d.add("00002")))
 	assertKey(t, "00002", it.SeekGE(makeKey("00002"), base.SeekGEFlagsNone))
 
 	// Add first element in non-empty list.
-	require.Nil(t, l.Add(d.add("00001")))
+	require.NoError(t, l.Add(d.add("00001")))
 	assertKey(t, "00001", it.SeekGE(makeKey("00001"), base.SeekGEFlagsNone))
 
 	// Add last element in non-empty list.
-	require.Nil(t, l.Add(d.add("00004")))
+	require.NoError(t, l.Add(d.add("00004")))
 	assertKey(t, "00004", it.SeekGE(makeKey("00004"), base.SeekGEFlagsNone))
 
 	// Add element in middle of list.
-	require.Nil(t, l.Add(d.add("00003")))
+	require.NoError(t, l.Add(d.add("00003")))
 	assertKey(t, "00003", it.SeekGE(makeKey("00003"), base.SeekGEFlagsNone))
 
 	// Try to add element that already exists.
-	require.Nil(t, l.Add(d.add("00002")))
+	require.NoError(t, l.Add(d.add("00002")))
 	require.Equal(t, 6, length(l))
 	require.Equal(t, 6, lengthRev(l))
 }
@@ -186,13 +186,13 @@ func TestIteratorNext(t *testing.T) {
 	require.Nil(t, it.First())
 
 	for i := n - 1; i >= 0; i-- {
-		require.Nil(t, l.Add(d.add(fmt.Sprintf("%05d", i))))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i))))
 	}
 
 	k := it.First()
 	for i := range n {
 		require.NotNil(t, k)
-		require.EqualValues(t, fmt.Sprintf("%05d", i), string(k.UserKey))
+		require.Equal(t, fmt.Sprintf("%05d", i), string(k.UserKey))
 		k = it.Next()
 	}
 	require.Nil(t, k)
@@ -213,7 +213,7 @@ func TestIteratorPrev(t *testing.T) {
 	k := it.Last()
 	for i := n - 1; i >= 0; i-- {
 		require.NotNil(t, k)
-		require.EqualValues(t, fmt.Sprintf("%05d", i), string(k.UserKey))
+		require.Equal(t, fmt.Sprintf("%05d", i), string(k.UserKey))
 		k = it.Prev()
 	}
 	require.Nil(t, k)
@@ -228,7 +228,7 @@ func TestIteratorSeekGE(t *testing.T) {
 
 	// 1000, 1010, 1020, ..., 1990.
 	for i := n - 1; i >= 0; i-- {
-		require.Nil(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
 	}
 
 	assertKey(t, "01000", it.SeekGE(makeKey("01000"), base.SeekGEFlagsNone))
@@ -238,7 +238,7 @@ func TestIteratorSeekGE(t *testing.T) {
 	require.Nil(t, it.SeekGE(makeKey("99999"), base.SeekGEFlagsNone))
 
 	// Test seek for empty key.
-	require.Nil(t, l.Add(d.add("")))
+	require.NoError(t, l.Add(d.add("")))
 	assertKey(t, "", it.SeekGE([]byte{}, base.SeekGEFlagsNone))
 	assertKey(t, "", it.SeekGE(makeKey(""), base.SeekGEFlagsNone))
 }
@@ -252,7 +252,7 @@ func TestIteratorSeekLT(t *testing.T) {
 
 	// 1000, 1010, 1020, ..., 1990.
 	for i := n - 1; i >= 0; i-- {
-		require.Nil(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
 	}
 
 	require.Nil(t, it.SeekLT(makeKey("")))
@@ -263,7 +263,7 @@ func TestIteratorSeekLT(t *testing.T) {
 	assertKey(t, "01990", it.SeekLT(makeKey("99999")))
 
 	// Test seek for empty key.
-	require.Nil(t, l.Add(d.add("")))
+	require.NoError(t, l.Add(d.add("")))
 	require.Nil(t, it.SeekLT([]byte{}))
 	assertKey(t, "", it.SeekLT(makeKey("\x01")))
 }

@@ -911,17 +911,17 @@ func TestOpenReadOnly(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify various write operations fail in read-only mode.
-		require.EqualValues(t, ErrReadOnly, d.Compact(
+		require.Equal(t, ErrReadOnly, d.Compact(
 			context.Background(), nil, []byte("\xff"), false))
-		require.EqualValues(t, ErrReadOnly, d.Flush())
-		require.EqualValues(t, ErrReadOnly, func() error { _, err := d.AsyncFlush(); return err }())
+		require.Equal(t, ErrReadOnly, d.Flush())
+		require.Equal(t, ErrReadOnly, func() error { _, err := d.AsyncFlush(); return err }())
 
-		require.EqualValues(t, ErrReadOnly, d.Delete(nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.DeleteRange(nil, nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.Ingest(context.Background(), nil))
-		require.EqualValues(t, ErrReadOnly, d.LogData(nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.Merge(nil, nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.Set(nil, nil, nil))
+		require.Equal(t, ErrReadOnly, d.Delete(nil, nil))
+		require.Equal(t, ErrReadOnly, d.DeleteRange(nil, nil, nil))
+		require.Equal(t, ErrReadOnly, d.Ingest(context.Background(), nil))
+		require.Equal(t, ErrReadOnly, d.LogData(nil, nil))
+		require.Equal(t, ErrReadOnly, d.Merge(nil, nil, nil))
+		require.Equal(t, ErrReadOnly, d.Set(nil, nil, nil))
 
 		// Verify we can still read in read-only mode.
 		require.NoError(t, func() error {
@@ -950,8 +950,8 @@ func TestOpenReadOnly(t *testing.T) {
 
 		b := d.NewIndexedBatch()
 		checkIter(b.NewIter(nil))
-		require.EqualValues(t, ErrReadOnly, b.Commit(nil))
-		require.EqualValues(t, ErrReadOnly, d.Apply(b, nil))
+		require.Equal(t, ErrReadOnly, b.Commit(nil))
+		require.Equal(t, ErrReadOnly, d.Apply(b, nil))
 
 		s := d.NewSnapshot()
 		checkIter(s.NewIter(nil))
@@ -1079,7 +1079,7 @@ func TestWALReplaySequenceNumBug(t *testing.T) {
 	d.mu.Unlock()
 
 	// Make sure none of the flushables have been flushed.
-	require.Equal(t, 3, len(d.mu.mem.queue))
+	require.Len(t, d.mu.mem.queue, 3)
 
 	// Close the db. This doesn't cause a flush of the memtables, so they'll
 	// have to be replayed when the db is reopened.

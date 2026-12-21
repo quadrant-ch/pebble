@@ -990,7 +990,7 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 			args := d.CmdArgs
 
 			if len(args) > 0 && args[0].Key == "avail-bytes" {
-				require.Equal(t, 1, len(args[0].Vals))
+				require.Len(t, args[0].Vals, 1)
 				var err error
 				availBytes, err = strconv.ParseUint(args[0].Vals[0], 10, 64)
 				require.NoError(t, err)

@@ -957,7 +957,7 @@ func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 					// sstable version.
 					require.Nil(t, i.secondLevel.vbRH)
 				default:
-					require.Failf(t, fmt.Sprintf("unknown compaction iterator type: %T", citer), "")
+					require.Fail(t, fmt.Sprintf("unknown compaction iterator type: %T", citer))
 				}
 				require.NoError(t, citer.Close())
 				require.NoError(t, r.Close())
@@ -1399,8 +1399,8 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 			workloadChecker := checker{
 				t: t,
 				alsoCheck: func() {
-					require.Nil(t, eIter.Error())
-					require.Nil(t, iter.Error())
+					require.NoError(t, eIter.Error())
+					require.NoError(t, iter.Error())
 				},
 			}
 			for _, call := range w.calls {
@@ -1414,7 +1414,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 						// invalid. This may occur if the Seek key exhausted the iterator.
 						workloadChecker.check(w.handleInvalid(call.callType.Opposite(), eIter))(w.handleInvalid(call.callType.Opposite(), iter))
 					}
-					require.Equal(t, false, workloadChecker.notValid)
+					require.False(t, workloadChecker.notValid)
 				}
 			}
 		})
@@ -1495,7 +1495,7 @@ func TestReaderChecksumErrors(t *testing.T) {
 								require.NoError(t, err)
 								layout, err = r.Layout()
 								require.NoError(t, err)
-								require.EqualValues(t, len(layout.Data), 3)
+								require.EqualValues(t, 3, len(layout.Data))
 								require.NoError(t, r.Close())
 							}
 

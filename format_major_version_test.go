@@ -250,7 +250,7 @@ func TestFormatMajorVersions_TableFormat(t *testing.T) {
 	for fmv := FormatMinSupported; fmv <= internalFormatNewest; fmv++ {
 		got := [2]sstable.TableFormat{fmv.MinTableFormat(), fmv.MaxTableFormat()}
 		require.Equalf(t, m[fmv], got, "got %s; want %s", got, m[fmv])
-		require.True(t, got[0] <= got[1] /* min <= max */)
+		require.LessOrEqual(t, got[0], got[1] /* min <= max */)
 	}
 
 	// Invalid versions.

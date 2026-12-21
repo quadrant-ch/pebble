@@ -26,7 +26,7 @@ func TestWalkDir(t *testing.T) {
 				return nil
 			})
 			require.NoError(t, err)
-			require.Equal(t, wantCount, len(paths))
+			require.Len(t, paths, wantCount)
 		})
 	}
 }

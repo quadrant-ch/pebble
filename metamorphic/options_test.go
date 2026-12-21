@@ -141,7 +141,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 		require.Equal(t, expUpper, parsedUpper)
 
 		require.Equal(t, o.Opts.MaxConcurrentDownloads(), parsed.Opts.MaxConcurrentDownloads())
-		require.Equal(t, len(o.Opts.BlockPropertyCollectors), len(parsed.Opts.BlockPropertyCollectors))
+		require.Len(t, parsed.Opts.BlockPropertyCollectors, len(o.Opts.BlockPropertyCollectors))
 
 		diff := pretty.Diff(o.Opts, parsed.Opts)
 		cleaned := diff[:0]
@@ -277,7 +277,7 @@ func TestCustomOptionParser(t *testing.T) {
 	require.NoError(t, parseOptions(o2, optionsToString(o1), customOptionParsers))
 
 	for _, o := range []*TestOptions{o1, o2} {
-		require.Equal(t, 1, len(o.CustomOpts))
+		require.Len(t, o.CustomOpts, 1)
 		require.Equal(t, "foo", o.CustomOpts[0].Name())
 		require.Equal(t, "bar", o.CustomOpts[0].Value())
 	}

@@ -24,22 +24,22 @@ func TestBlockWriterClear(t *testing.T) {
 
 	// Once a block is cleared, we expect its fields to be cleared, but we expect
 	// it to keep its allocated byte slices.
-	require.Equal(t, w.RestartInterval, 0)
-	require.Equal(t, w.nEntries, 0)
-	require.Equal(t, w.nextRestart, 0)
-	require.Equal(t, len(w.buf), 0)
-	require.Equal(t, len(w.restarts), 0)
-	require.Equal(t, len(w.curKey), 0)
-	require.Equal(t, len(w.prevKey), 0)
-	require.Equal(t, len(w.curValue), 0)
-	require.Equal(t, w.tmp, [4]byte{})
+	require.Equal(t, 0, w.RestartInterval)
+	require.Equal(t, 0, w.nEntries)
+	require.Equal(t, 0, w.nextRestart)
+	require.Empty(t, w.buf)
+	require.Empty(t, w.restarts)
+	require.Empty(t, w.curKey)
+	require.Empty(t, w.prevKey)
+	require.Empty(t, w.curValue)
+	require.Equal(t, [4]byte{}, w.tmp)
 
 	// Make sure that we didn't lose the allocated byte slices.
-	require.True(t, cap(w.buf) > 0)
-	require.True(t, cap(w.restarts) > 0)
-	require.True(t, cap(w.curKey) > 0)
-	require.True(t, cap(w.prevKey) > 0)
-	require.True(t, cap(w.curValue) > 0)
+	require.Positive(t, cap(w.buf))
+	require.Positive(t, cap(w.restarts))
+	require.Positive(t, cap(w.curKey))
+	require.Positive(t, cap(w.prevKey))
+	require.Positive(t, cap(w.curValue))
 }
 
 func TestBlockWriter(t *testing.T) {

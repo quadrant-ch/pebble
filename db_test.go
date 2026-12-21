@@ -1594,7 +1594,7 @@ func TestRollManifest(t *testing.T) {
 			fmt.Sprintf("MANIFEST-%s", manifestNums[i]),
 		)
 	}
-	require.EqualValues(t, expected, manifests)
+	require.Equal(t, expected, manifests)
 
 	// Test the logic that uses the future snapshot size to rollover.
 	// Reminder: we have a snapshot with 8 files and the manifest has 1 edit
@@ -1891,7 +1891,7 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 	}
 
 	// with filter second sstable should not be returned.
-	require.EqualValues(t, 1, totalTables)
+	require.Equal(t, 1, totalTables)
 
 	tableInfos, err = d.SSTables()
 	require.NoError(t, err)
@@ -1902,7 +1902,7 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 	}
 
 	// without filter.
-	require.EqualValues(t, 2, totalTables)
+	require.Equal(t, 2, totalTables)
 }
 
 func TestSSTables(t *testing.T) {
@@ -2656,17 +2656,17 @@ func TestRecycleLogs(t *testing.T) {
 	recycler := d.mu.log.manager.RecyclerForTesting()
 	// Flush the memtable a few times, forcing rotation of the WAL. We should see
 	// the recycled logs change as expected.
-	require.EqualValues(t, []base.DiskFileNum(nil), recycler.LogNumsForTesting())
+	require.Equal(t, []base.DiskFileNum(nil), recycler.LogNumsForTesting())
 	curLog := logNum()
 
 	require.NoError(t, d.Flush())
 
-	require.EqualValues(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
+	require.Equal(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
 	curLog = logNum()
 
 	require.NoError(t, d.Flush())
 
-	require.EqualValues(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
+	require.Equal(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
 
 	require.NoError(t, d.Close())
 
@@ -3185,7 +3185,7 @@ func TestLoadBlockSema(t *testing.T) {
 			wg.Wait()
 			// Verify the maximum read count did not exceed the limit.
 			maxReadCount := fs.maxReadCount.Load()
-			require.Greater(t, maxReadCount, int32(0))
+			require.Positive(t, maxReadCount)
 			require.LessOrEqual(t, maxReadCount, int32(n))
 		})
 	}

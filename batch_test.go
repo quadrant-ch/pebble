@@ -230,11 +230,11 @@ func TestBatchIngestSST(t *testing.T) {
 	// size.
 	var b Batch
 	b.ingestSST(1, nil /* blob file ids */)
-	require.Equal(t, int(b.Count()), 1)
+	require.Equal(t, 1, int(b.Count()))
 	b.ingestSST(2, nil /* blob file ids */)
-	require.Equal(t, int(b.Count()), 2)
-	require.Equal(t, int(b.memTableSize), 0)
-	require.Equal(t, b.ingestedSSTBatch, true)
+	require.Equal(t, 2, int(b.Count()))
+	require.Equal(t, 0, int(b.memTableSize))
+	require.True(t, b.ingestedSSTBatch)
 }
 
 func TestBatchIngestSSTWithBlobs(t *testing.T) {
@@ -261,7 +261,7 @@ func TestBatchIngestSSTWithBlobs(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, InternalKeyKindIngestSSTWithBlobs, kind)
 		tableNum, n := binary.Uvarint(key)
-		require.Greater(t, n, 0)
+		require.Positive(t, n)
 		require.Equal(t, uint64(1), tableNum)
 		blobIDs, ok := batchrepr.DecodeBlobFileIDs(value)
 		require.True(t, ok)
@@ -349,7 +349,7 @@ func TestBatchLen(t *testing.T) {
 
 	requireLenAndReprEq := func(size int) {
 		require.Equal(t, size, b.Len())
-		require.Equal(t, size, len(b.Repr()))
+		require.Len(t, b.Repr(), size)
 	}
 
 	requireLenAndReprEq(batchrepr.HeaderLen)
@@ -425,7 +425,7 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 	require.NoError(t, err)
 	require.NoError(t, iter.Close())
 	_, err = iter.Clone(CloneOptions{})
-	require.True(t, err != nil)
+	require.NotEqual(t, err, nil)
 	require.False(t, iter2.First())
 	require.NoError(t, iter2.Close())
 	iter3, err := ib.NewBatchOnlyIter(context.Background(), nil)
@@ -491,10 +491,10 @@ func TestBatchReset(t *testing.T) {
 	require.Equal(t, uint32(3), b.Count())
 	require.Equal(t, uint64(1), b.countRangeDels)
 	require.Equal(t, uint64(1), b.countRangeKeys)
-	require.True(t, len(b.data) > 0)
-	require.True(t, b.SeqNum() > 0)
-	require.True(t, b.memTableSize > 0)
-	require.NotEqual(t, b.deferredOp, DeferredBatchOp{})
+	require.Positive(t, len(b.data))
+	require.Positive(t, b.SeqNum())
+	require.Positive(t, b.memTableSize)
+	require.NotEqual(t, DeferredBatchOp{}, b.deferredOp)
 	// At this point b.data has not been modified since the db.NewBatch() and is
 	// either nil or contains a byte slice of length batchHeaderLen, with a 0
 	// seqnum encoded in data[0:8] and an arbitrary count encoded in data[8:12].
@@ -509,16 +509,16 @@ func TestBatchReset(t *testing.T) {
 
 	b.Reset()
 	require.Equal(t, db, b.db)
-	require.Equal(t, false, b.applied.Load())
-	require.Nil(t, b.commitErr)
+	require.False(t, b.applied.Load())
+	require.NoError(t, b.commitErr)
 	require.Equal(t, uint32(0), b.Count())
 	require.Equal(t, uint64(0), b.countRangeDels)
 	require.Equal(t, uint64(0), b.countRangeKeys)
-	require.Equal(t, batchrepr.HeaderLen, len(b.data))
+	require.Len(t, b.data, batchrepr.HeaderLen)
 	require.Equal(t, base.SeqNumZero, b.SeqNum())
 	require.Equal(t, uint64(0), b.memTableSize)
 	require.Equal(t, FormatMajorVersion(0x00), b.minimumFormatMajorVersion)
-	require.Equal(t, b.deferredOp, DeferredBatchOp{})
+	require.Equal(t, DeferredBatchOp{}, b.deferredOp)
 	_ = b.Repr()
 
 	var expected Batch

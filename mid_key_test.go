@@ -134,8 +134,8 @@ func TestApproximateMidKey(t *testing.T) {
 			}
 
 			require.NotNil(t, midKey, "expected a mid key")
-			require.True(t, d.cmp(midKey, tc.kr.Start) > 0, "mid key %s <= start", midKey)
-			require.True(t, d.cmp(midKey, tc.kr.End) < 0, "mid key %s >= end", midKey)
+			require.Positive(t, d.cmp(midKey, tc.kr.Start), "mid key %s <= start", midKey)
+			require.Negative(t, d.cmp(midKey, tc.kr.End), "mid key %s >= end", midKey)
 
 			leftSize, err := d.EstimateDiskUsage(tc.kr.Start, midKey)
 			require.NoError(t, err)

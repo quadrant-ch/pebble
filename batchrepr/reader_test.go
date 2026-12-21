@@ -101,7 +101,7 @@ func TestDecodeStr(t *testing.T) {
 		// Single-byte varint, len(data) <= 128.
 		payload := bytes.Repeat([]byte("x"), 127)
 		data := append([]byte{0x7f}, payload...)
-		require.Equal(t, 128, len(data))
+		require.Len(t, data, 128)
 		odata, s, ok := DecodeStr(data)
 		require.True(t, ok)
 		require.Equal(t, payload, s)

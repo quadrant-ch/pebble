@@ -379,7 +379,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 	attributeExtractor := func(
 		key []byte, keyPrefixLen int, value []byte) (base.ShortAttribute, error) {
 		require.NotNil(t, key)
-		require.Less(t, 0, keyPrefixLen)
+		require.Positive(t, keyPrefixLen)
 		attribute := base.ShortAttribute(len(value) & '\x07')
 		return attribute, nil
 	}
@@ -553,7 +553,7 @@ func TestWriterWithBlobValueHandles(t *testing.T) {
 	attributeExtractor := func(
 		key []byte, keyPrefixLen int, value []byte) (base.ShortAttribute, error) {
 		require.NotNil(t, key)
-		require.Less(t, 0, keyPrefixLen)
+		require.Positive(t, keyPrefixLen)
 		attribute := base.ShortAttribute(len(value) & '\x07')
 		return attribute, nil
 	}
@@ -735,7 +735,7 @@ func TestClearIndexBlockBuf(t *testing.T) {
 	i.clear()
 
 	require.Equal(
-		t, i.size.estimate, sizeEstimate{emptySize: rowblk.EmptySize},
+		t, sizeEstimate{emptySize: rowblk.EmptySize}, i.size.estimate,
 	)
 	indexBlockBufPool.Put(i)
 }
@@ -766,7 +766,7 @@ func TestClearWriteTask(t *testing.T) {
 	require.Equal(t, w.flushableIndexBlock, nilIndexBlockBuf)
 	require.Equal(t, w.currIndexBlock, nilIndexBlockBuf)
 	require.Equal(t, w.indexEntrySep, base.InvalidInternalKey)
-	require.Equal(t, w.indexInflightSize, 0)
+	require.Equal(t, 0, w.indexInflightSize)
 	require.Equal(t, w.finishedIndexProps, []byte(nil))
 
 	writeTaskPool.Put(w)
@@ -811,7 +811,7 @@ func TestParallelWriterErrorProp(t *testing.T) {
 	w.Set(ikey("a").UserKey, nil)
 	w.Set(ikey("b").UserKey, nil)
 	err = w.Close()
-	require.Equal(t, err.Error(), "write queue write error")
+	require.Equal(t, "write queue write error", err.Error())
 }
 
 func TestSizeEstimate(t *testing.T) {
@@ -1274,7 +1274,7 @@ func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 			// The common case is encoded in 0 bytes.
 			expectedLength = 0
 		}
-		require.Equal(t, expectedLength, len(prop))
+		require.Len(t, prop, expectedLength)
 		// Confirm that the collector used the slice.
 		require.Equal(t, unsafe.Pointer(&buf[0]), unsafe.Pointer(&prop[:1][0]))
 		intersects, err := f.Intersects(prop)

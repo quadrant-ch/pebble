@@ -66,7 +66,7 @@ func TestTracing(t *testing.T) {
 				if len(data) == 0 {
 					continue
 				}
-				require.Equal(t, len(data)%eventSize, 0)
+				require.Equal(t, 0, len(data)%eventSize)
 				p := unsafe.Pointer(&data[0])
 				asEvents := unsafe.Slice((*Event)(p), len(data)/eventSize)
 				events = append(events, asEvents...)
@@ -96,16 +96,16 @@ func TestTracing(t *testing.T) {
 	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp }), 5)
 
 	// We should see writes at L0 and L7.
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 1 }), 0)
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 7 }), 0)
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 1 }))
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 7 }))
 
 	// Check that we saw writes for flushing and for compaction.
-	require.Greater(t, num(func(e Event) bool { return e.Reason == objiotracing.ForFlush }), 0)
-	require.Greater(t, num(func(e Event) bool { return e.Reason == objiotracing.ForCompaction }), 0)
+	require.Positive(t, num(func(e Event) bool { return e.Reason == objiotracing.ForFlush }))
+	require.Positive(t, num(func(e Event) bool { return e.Reason == objiotracing.ForCompaction }))
 
 	// Check that offset is set on reads & writes as expected.
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.ReadOp && e.Offset > 0 }), 0)
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.Offset > 0 }), 0)
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.ReadOp && e.Offset > 0 }))
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.Offset > 0 }))
 
 	// Check that the FileNums are set and that we see at least two different files.
 	fileNums := make(map[base.DiskFileNum]int)
@@ -129,7 +129,7 @@ func TestTracing(t *testing.T) {
 	require.NoError(t, d.Close())
 	events = collectEvents()
 	// Expect L6 data block reads.
-	require.Greater(t, num(func(e Event) bool {
+	require.Positive(t, num(func(e Event) bool {
 		return e.Op == objiotracing.ReadOp && e.BlockKind == blockkind.SSTableData && e.LevelPlusOne == 7
-	}), 0)
+	}))
 }
