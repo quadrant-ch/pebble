@@ -1120,6 +1120,7 @@ func (fs *checkpointCrashFS) Create(name string, category vfs.DiskWriteCategory)
 	return fs.MemFS.Create(name, category)
 }
 
+// TestInterruptedCheckpointBeforeWAL checks that only a completed backup can be restored.
 func TestInterruptedCheckpointBeforeWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := new(checkpointCrashFS)

@@ -251,10 +251,11 @@ func TestSnapshotBetweenApplyAndPublish(t *testing.T) {
 			go func() { written <- d.Set([]byte("k"), []byte("new"), Sync) }()
 			release := sync.OnceFunc(blocker.unblock)
 			defer release()
-			timeout := time.After(30 * time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
 			select {
 			case <-blocker.entered:
-			case <-timeout:
+			case <-ctx.Done():
 				t.Fatal("writer never reached publication")
 			}
 			flushed, err := d.AsyncFlush()
@@ -267,12 +268,12 @@ func TestSnapshotBetweenApplyAndPublish(t *testing.T) {
 			select {
 			case err := <-written:
 				require.NoError(t, err)
-			case <-timeout:
+			case <-ctx.Done():
 				t.Fatal("writer did not finish")
 			}
 			select {
 			case <-flushed:
-			case <-timeout:
+			case <-ctx.Done():
 				t.Fatal("flush did not finish")
 			}
 

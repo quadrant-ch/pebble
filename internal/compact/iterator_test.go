@@ -550,6 +550,7 @@ func (i *nextErrorIter) Error() error {
 	return i.InternalIterator.Error()
 }
 
+// TestSingleDeleteElisionInputError checks both advances around a deleted SET.
 func TestSingleDeleteElisionInputError(t *testing.T) {
 	t.Parallel()
 	cfg := inputErrorTestConfig()
