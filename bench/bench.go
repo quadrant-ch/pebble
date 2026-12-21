@@ -116,12 +116,21 @@ func RunTest(dir string, common *CommonConfig, t Test) {
 	}()
 
 	if common.MaxSize > 0 {
+		stopSizeCheck := make(chan struct{})
+		defer close(stopSizeCheck)
 		go func() {
+			sizeTicker := time.NewTicker(10 * time.Second)
+			defer sizeTicker.Stop()
 			for {
-				time.Sleep(10 * time.Second)
+				select {
+				case <-stopSizeCheck:
+					return
+				case <-sizeTicker.C:
+				}
 				if db.Metrics().DiskSpaceUsage() > common.MaxSize*1e6 {
 					fmt.Println("max size reached")
 					done <- syscall.Signal(0)
+					return
 				}
 			}
 		}()
