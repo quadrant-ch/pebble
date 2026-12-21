@@ -1050,11 +1050,11 @@ func runCompactionTest(
 			}
 			s := describeLSM(d, verbose)
 			if td.HasArg("hide-file-num") {
-				re := regexp.MustCompile(`([0-9]*):\[`)
+				re := regexp.MustCompile(`(\d*):\[`)
 				s = re.ReplaceAllString(s, "[")
 			}
 			if td.HasArg("hide-size") {
-				re := regexp.MustCompile(` size:([0-9]*)`)
+				re := regexp.MustCompile(` size:(\d*)`)
 				s = re.ReplaceAllString(s, "")
 			}
 			return s
@@ -1078,7 +1078,7 @@ func runCompactionTest(
 				s = d.mu.versions.currentVersion().DebugString()
 			}
 			if td.HasArg("hide-size") {
-				re := regexp.MustCompile(` size:([0-9]*)`)
+				re := regexp.MustCompile(` size:(\d*)`)
 				s = re.ReplaceAllString(s, "")
 			}
 			return s
@@ -2115,7 +2115,7 @@ func TestCompactionAllowZeroSeqNum(t *testing.T) {
 		}
 	}()
 
-	metaRE := regexp.MustCompile(`^L([0-9]+):([^-]+)-(.+)$`)
+	metaRE := regexp.MustCompile(`^L(\d+):([^-]+)-(.+)$`)
 	var tableNum base.TableNum
 	parseMeta := func(s string) (level int, meta *manifest.TableMetadata) {
 		match := metaRE.FindStringSubmatch(s)

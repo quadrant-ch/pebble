@@ -22,7 +22,7 @@ func TestHistoryLogger(t *testing.T) {
 	h.Infof("hello\nworld\n")
 	h.Fatalf("hello\n\nworld")
 
-	re := regexp.MustCompile(`[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9][0-9][0-9]`)
+	re := regexp.MustCompile(`\d{2}:\d{2}:\d{2}\.\d{3}`)
 	actual := re.ReplaceAllString(buf.String(), "00:00:00.000")
 
 	expected := `// 00:00:00.000 INFO: hello

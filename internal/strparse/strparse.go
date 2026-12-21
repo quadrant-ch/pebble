@@ -159,7 +159,7 @@ func (p *Parser) Expect(tokens ...string) {
 // the token is consumed.
 func (p *Parser) TryLevel() (level int, ok bool) {
 	t := p.Peek()
-	if regexp.MustCompile(`^L[0-9](|\.[0-9]+)$`).MatchString(t) {
+	if regexp.MustCompile(`^L\d(\.\d+)?$`).MatchString(t) {
 		p.Next()
 		return int(t[1] - '0'), true
 	}

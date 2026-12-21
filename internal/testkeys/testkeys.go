@@ -572,4 +572,4 @@ func ExtractKVMeta(value []byte) base.KVMeta {
 	return res
 }
 
-var tieringRe = regexp.MustCompile(`;tiering:span=([0-9]+),attr=([0-9]+)$`)
+var tieringRe = regexp.MustCompile(`;tiering:span=(\d+),attr=(\d+)$`)

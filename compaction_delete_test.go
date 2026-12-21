@@ -250,7 +250,7 @@ func TestCompactionDeleteOnlyHints(t *testing.T) {
 			case "describe-lsm":
 				// File numbers are nondeterministic in this test, so replace
 				// them with XXXXXX.
-				fileNumRegexp := regexp.MustCompile(`(?m)(^\s*)([0-9]*):`)
+				fileNumRegexp := regexp.MustCompile(`(?m)(^\s*)(\d*):`)
 				d.mu.Lock()
 				s := d.mu.versions.currentVersion().String()
 				d.mu.Unlock()
