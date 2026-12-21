@@ -157,6 +157,21 @@ linters:
       # cgo's line mapping makes godot report lines here that have no comment.
       - path: ^internal/manual/manual_cgo\.go$
         linters: [godot]
+      # Engine integer conversions are bounded by the format design (block
+      # sizes, offsets, counts). A prototype that checked them cost 5-69% on
+      # hot paths (batch Set +34%, block decoder init +69%). Tools and test
+      # harnesses keep the check.
+      - linters: [gosec]
+        text: G115
+        path-except: ^(tool|bench|cmd|replay|metamorphic|internal/(pacertoy|mkbench))/
+      - path: _test\.go$
+        linters: [gosec]
+        text: G115
+      # Passing large values by pointer moves them to the heap when the callee
+      # is reached through a function value; a prototype added an allocation
+      # per iterator construction. Outside per-key loops a copy is cheaper.
+      - linters: [gocritic]
+        text: "^(hugeParam|rangeValCopy):"
       # Command-line programs write their output to stdout.
       - path: ^(bench|cmd|tool|internal/pacertoy)/
         linters: [forbidigo]
