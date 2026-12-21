@@ -425,7 +425,6 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 	require.True(t, b.Empty())
 	b.Reset()
 	require.True(t, b.Empty())
-	b = &Batch{}
 
 	d, err := Open("", &Options{
 		FS:     vfs.NewMem(),

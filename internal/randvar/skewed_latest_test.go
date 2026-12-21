@@ -32,9 +32,8 @@ func dumpSamples(x []int) {
 		step = 1
 	}
 	index := 0
-	count := 0
 	for i := 0; i <= maxValue; i += step {
-		count = 0
+		count := 0
 		for index < len(x) {
 			if x[index] >= i+step {
 				break

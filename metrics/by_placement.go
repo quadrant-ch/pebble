@@ -208,7 +208,6 @@ func (cs FileCountsAndSizes) SafeFormat(w redact.SafePrinter, verb rune) {
 		if !first {
 			w.Printf("; ")
 		}
-		first = false
 		w.Printf("other: %s", cs.Other)
 	}
 }

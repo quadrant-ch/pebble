@@ -399,10 +399,9 @@ func buildRandomSSTable(f vfs.File, cfg randomTableConfig) (*WriterMetadata, err
 		return base.InternalCompare(testkeys.Comparer.Compare, a, b)
 	})
 
-	// Release keyMap and alloc; we don't need them and this function can be
-	// memory intensive.
+	// Release keyMap; we don't need it and this function can be memory
+	// intensive.
 	keyMap = nil
-	alloc = nil
 
 	valueBuf := make([]byte, cfg.maxValLen)
 	w := NewRawWriter(objstorageprovider.NewFileWritable(f), *cfg.wopts)

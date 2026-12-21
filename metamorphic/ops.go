@@ -820,7 +820,6 @@ func (o *ingestOp) collapseBatch(
 			return nil, err
 		}
 		rangeDelIter.Close()
-		rangeDelIter = nil
 	}
 
 	if pointIter != nil {
@@ -873,7 +872,6 @@ func (o *ingestOp) collapseBatch(
 		if err := pointIter.Close(); err != nil {
 			return nil, err
 		}
-		pointIter = nil
 	}
 
 	// There's no equivalent of a MERGE operator for range keys, so there's no
@@ -904,7 +902,6 @@ func (o *ingestOp) collapseBatch(
 			}
 		}
 		rangeKeyIter.Close()
-		rangeKeyIter = nil
 	}
 
 	return collapsed, nil

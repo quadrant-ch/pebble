@@ -208,7 +208,6 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		} else {
 			value.ref.trace("skip-cold")
 			e.free()
-			e = nil
 		}
 
 	case e.val != nil:
@@ -257,7 +256,6 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		} else {
 			value.ref.trace("skip-hot")
 			e.free()
-			e = nil
 		}
 	}
 
@@ -346,8 +344,8 @@ func (c *shard) evictFileRun(fkey key) (moreRemaining bool) {
 	}
 
 	// b is the current head of the doubly linked list, and n is the entry after b.
-	for b, n := blocks, (*entry)(nil); len(obsoleteValues) < cap(obsoleteValues); b = n {
-		n = b.fileLink.next
+	for b := blocks; len(obsoleteValues) < cap(obsoleteValues); {
+		n := b.fileLink.next
 		obsoleteValues = append(obsoleteValues, c.metaEvict(b))
 		if b == n {
 			// b == n represents the case where b was the last entry remaining
@@ -356,6 +354,7 @@ func (c *shard) evictFileRun(fkey key) (moreRemaining bool) {
 			c.checkConsistency()
 			return false
 		}
+		b = n
 	}
 	// Exhausted blocksPerMutexAcquisition.
 	return true

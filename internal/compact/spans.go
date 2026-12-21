@@ -150,7 +150,6 @@ func (c *RangeKeySpanCompactor) Compact(span, output *keyspan.Span) {
 		keysDst := output.Keys[usedLen:cap(output.Keys)]
 		rangekey.Coalesce(c.suffixCmp, span.Keys[y:], &keysDst)
 		keysDst = c.elideInLastStripe(span.Start, span.End, keysDst)
-		usedLen += len(keysDst)
 		output.Keys = append(output.Keys, keysDst...)
 	}
 	if len(output.Keys) > 0 {

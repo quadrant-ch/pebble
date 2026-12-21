@@ -54,11 +54,12 @@ func BenchmarkDecodeVarint(b *testing.B) {
 
 	b.ResetTimer()
 	var ptr unsafe.Pointer
-	for i, n := 0, 0; i < b.N; i += n {
-		n = min(len(vals), b.N-i)
+	for i := 0; i < b.N; {
+		n := min(len(vals), b.N-i)
 		for j := range n {
 			_, ptr = decodeVarint(vals[j])
 		}
+		i += n
 	}
 	if testing.Verbose() {
 		_, _ = fmt.Fprint(io.Discard, ptr)

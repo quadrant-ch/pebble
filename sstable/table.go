@@ -437,7 +437,7 @@ func (f footer) encode(buf []byte) []byte {
 		}
 		n := 1
 		n += f.metaindexBH.EncodeVarints(buf[n:])
-		n += f.indexBH.EncodeVarints(buf[n:])
+		f.indexBH.EncodeVarints(buf[n:])
 
 		binary.LittleEndian.PutUint32(buf[len(buf)-magicLen-versionLen:], version)
 		copy(buf[len(buf)-magicLen:], magic)

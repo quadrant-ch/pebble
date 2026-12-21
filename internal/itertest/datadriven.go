@@ -122,7 +122,6 @@ func RunInternalIterCmdWriter(
 		opt(&o)
 	}
 
-	var prefix []byte
 	var prevKey []byte
 	getKV := func(kv *base.InternalKV) (*base.InternalKey, []byte) {
 		if kv == nil {
@@ -151,7 +150,6 @@ func RunInternalIterCmdWriter(
 			if !(len(parts) == 2 || (len(parts) == 3 && parts[2] == "try-seek-using-next")) {
 				t.Fatalf("seek-ge <key> [<try-seek-using-next>]")
 			}
-			prefix = nil
 			var flags base.SeekGEFlags
 			if len(parts) == 3 {
 				flags = flags.EnableTrySeekUsingNext()
@@ -162,7 +160,7 @@ func RunInternalIterCmdWriter(
 				t.Fatalf("seek-prefix-ge <key> [<try-seek-using-next>]")
 			}
 			k := []byte(strings.TrimSpace(parts[1]))
-			prefix = testkeys.Comparer.Split.Prefix(k)
+			prefix := testkeys.Comparer.Split.Prefix(k)
 			var flags base.SeekGEFlags
 			if len(parts) == 3 {
 				flags = flags.EnableTrySeekUsingNext()
@@ -172,13 +170,10 @@ func RunInternalIterCmdWriter(
 			if len(parts) != 2 {
 				t.Fatalf("seek-lt <key>")
 			}
-			prefix = nil
 			key, value = getKV(iter.SeekLT([]byte(strings.TrimSpace(parts[1])), base.SeekLTFlagsNone))
 		case "first":
-			prefix = nil
 			key, value = getKV(iter.First())
 		case "last":
-			prefix = nil
 			key, value = getKV(iter.Last())
 		case "next":
 			key, value = getKV(iter.Next())

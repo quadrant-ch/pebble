@@ -157,12 +157,13 @@ func (db *DB) drainCompaction() {
 		l0Table := db.L0[0]
 		db.compactionMu.Unlock()
 
-		for i, size := int64(0), int64(0); i < *l0Table; i += size {
-			size = 10000 + rng.Int64N(500)
+		for i := int64(0); i < *l0Table; {
+			size := 10000 + rng.Int64N(500)
 			if size > (*l0Table - i) {
 				size = *l0Table - i
 			}
 			db.compactionPacer.drain(size)
+			i += size
 		}
 
 		db.compactionMu.Lock()
@@ -187,12 +188,13 @@ func (db *DB) drainCompaction() {
 		db.compactionPacer.fill(totalCompactionBytes)
 
 		for range tablesToCompact {
-			for i, size := int64(0), int64(0); i < memtableSize; i += size {
-				size = 10000 + rng.Int64N(500)
+			for i := int64(0); i < memtableSize; {
+				size := 10000 + rng.Int64N(500)
 				if size > (totalCompactionBytes - i) {
 					size = totalCompactionBytes - i
 				}
 				db.compactionPacer.drain(size)
+				i += size
 			}
 
 			db.delayUserWrites()
@@ -229,8 +231,8 @@ func (db *DB) drainMemtable() {
 		memtable := db.memtables[0]
 		db.mu.Unlock()
 
-		for i, size := int64(0), int64(0); i < *memtable; i += size {
-			size = 1000 + rng.Int64N(50)
+		for i := int64(0); i < *memtable; {
+			size := 1000 + rng.Int64N(50)
 			if size > (*memtable - i) {
 				size = *memtable - i
 			}
@@ -238,6 +240,7 @@ func (db *DB) drainMemtable() {
 			db.drain.Add(size)
 
 			db.fillCompaction(size)
+			i += size
 		}
 
 		db.delayUserWrites()

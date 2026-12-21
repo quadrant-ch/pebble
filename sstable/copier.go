@@ -178,7 +178,6 @@ func CopySpan(
 		if err := w.copyDataBlocks(ctx, blocksNotInCache, rh); err != nil {
 			return 0, err
 		}
-		blocksNotInCache = nil
 	}
 
 	// TODO(dt): Copy range keys (the fact there are none is checked above).

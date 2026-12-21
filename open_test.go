@@ -1316,7 +1316,6 @@ func TestCrashOpenCrashAfterWALCreation(t *testing.T) {
 	// filesystem with an errorfs that will turn off syncs after a new .log
 	// file is created and after a subsequent directory sync occurs. This
 	// simulates a crash after the new log file is created and synced.
-	crashFS = nil
 	instrumentedFS := &crashAfterLogCreationFS{MemFS: fs}
 	{
 		d, err := Open("", &Options{
@@ -2146,11 +2145,10 @@ func TestWALHardCrashRandomized(t *testing.T) {
 			t.Logf("seed %d", seed)
 			prng := rand.New(rand.NewPCG(0, uint64(seed)))
 			makeOptions := func(mem *vfs.MemFS) *Options {
-				var fs vfs.FS = mem
 				mean := time.Duration(rand.ExpFloat64() * float64(time.Microsecond))
 				p := rand.Float64()
 				t.Logf("Injecting mean %s of latency with p=%.3f", mean, p)
-				fs = errorfs.Wrap(mem, errorfs.RandomLatency(errorfs.Randomly(p, seed), mean, seed, time.Second))
+				fs := errorfs.Wrap(mem, errorfs.RandomLatency(errorfs.Randomly(p, seed), mean, seed, time.Second))
 				opts := &Options{
 					FS:                          fs,
 					FormatMajorVersion:          internalFormatNewest,
