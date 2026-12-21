@@ -6,7 +6,7 @@
 
 package treesteps
 
-import _ "github.com/cockroachdb/errors"
+import _ "github.com/cockroachdb/errors" // Keeps the package dependencies the same in all builds.
 
 // Enabled is false because treesteps recordings are not supported in this build.
 const Enabled = false

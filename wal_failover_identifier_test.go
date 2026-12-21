@@ -57,13 +57,13 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		// Check that identifier file exists in secondary directory.
 		identifierFile := mem.PathJoin("secondary", wal.StableIdentifierFilename)
-		failoverId, err := mem.Open(identifierFile)
+		failoverID, err := mem.Open(identifierFile)
 		require.NoError(t, err)
 
 		// Read the identifier from the file.
-		defer func() { _ = failoverId.Close() }()
+		defer func() { _ = failoverID.Close() }()
 		data := make([]byte, 100)
-		n, err := failoverId.Read(data)
+		n, err := failoverID.Read(data)
 		if err != nil && !errors.Is(err, io.EOF) {
 			t.Fatalf("failed to read identifier file: %v", err)
 		}

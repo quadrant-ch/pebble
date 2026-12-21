@@ -95,6 +95,8 @@ type FileWriterOptions struct {
 	ChecksumType        block.ChecksumType
 	FlushGovernor       block.FlushGovernor
 	// Only CPUMeasurer.MeasureCPUBlobFileSecondary is used.
+	//
+	//nolint:revive // var-naming: renaming the field would break the exported API.
 	CpuMeasurer base.CPUMeasurer
 }
 

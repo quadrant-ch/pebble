@@ -6,7 +6,7 @@
 
 package invariants
 
-import _ "github.com/cockroachdb/errors"
+import _ "github.com/cockroachdb/errors" // Keeps the package dependencies the same in all builds.
 
 // Sometimes returns true percent% of the time if invariants are Enabled (i.e.
 // we were built with the "invariants" or "race" build tags). Otherwise, always

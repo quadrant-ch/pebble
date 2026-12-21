@@ -720,12 +720,13 @@ func (d *dbT) getExciseSpan() (pebble.KeyRange, error) {
 		if span.Valid() {
 			if d.start != nil || d.end != nil {
 				return pebble.KeyRange{}, errors.Errorf(
-					"--start/--end cannot be used when span is specified by other methods.")
+					"--start/--end cannot be used when span is specified by other methods")
 			}
 			return span, nil
 		}
 	}
 	if d.start == nil || d.end == nil {
+		//nolint:revive // error-strings: the command output is part of the test fixtures.
 		return pebble.KeyRange{}, errors.Errorf("excise range not specified.")
 	}
 	return pebble.KeyRange{
