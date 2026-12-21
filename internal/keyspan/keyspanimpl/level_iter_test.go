@@ -26,6 +26,7 @@ func TestLevelIterEquivalence(t *testing.T) {
 		name   string
 		levels []level
 	}{
+		//nolint:dupl // Spelled-out spans keep each table entry readable on its own.
 		{
 			"single level, no gaps, no overlaps",
 			[]level{
@@ -170,6 +171,7 @@ func TestLevelIterEquivalence(t *testing.T) {
 				},
 			},
 		},
+		//nolint:dupl // Spelled-out spans keep each table entry readable on its own.
 		{
 			"single level, gaps between files and range keys",
 			[]level{

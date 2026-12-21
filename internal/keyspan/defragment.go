@@ -472,6 +472,8 @@ func (i *DefragmentingIter) checkEqual(left, right *Span) bool {
 // defragmentForward defragments spans in the forward direction, starting from
 // i.iter's current position. The span at the current position must be non-nil,
 // but may be Empty().
+//
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (i *DefragmentingIter) defragmentForward() (*Span, error) {
 	if i.iterSpan.Empty() {
 		// An empty span will never be equal to another span; see checkEqual for
@@ -510,6 +512,8 @@ func (i *DefragmentingIter) defragmentForward() (*Span, error) {
 // defragmentBackward defragments spans in the backward direction, starting from
 // i.iter's current position. The span at the current position must be non-nil,
 // but may be Empty().
+//
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (i *DefragmentingIter) defragmentBackward() (*Span, error) {
 	if i.iterSpan.Empty() {
 		// An empty span will never be equal to another span; see checkEqual for

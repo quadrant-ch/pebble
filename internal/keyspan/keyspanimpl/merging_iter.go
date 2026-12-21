@@ -344,6 +344,8 @@ func (m *MergingIter) AddLevel(iter keyspan.FragmentIterator) {
 // SeekGE moves the iterator to the first span covering a key greater than
 // or equal to the given key. This is equivalent to seeking to the first
 // span with an end key greater than the given key.
+//
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (m *MergingIter) SeekGE(key []byte) (*keyspan.Span, error) {
 	// SeekGE(k) seeks to the first span with an end key greater than the given
 	// key. The merged span M that we're searching for might straddle the seek
@@ -481,6 +483,8 @@ func (m *MergingIter) SeekGE(key []byte) (*keyspan.Span, error) {
 // SeekLT moves the iterator to the last span covering a key less than the
 // given key. This is equivalent to seeking to the last span with a start
 // key less than the given key.
+//
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (m *MergingIter) SeekLT(key []byte) (*keyspan.Span, error) {
 	// SeekLT(k) seeks to the last span with a start key less than the given
 	// key. The merged span M that we're searching for might straddle the seek
@@ -839,6 +843,7 @@ func (m *MergingIter) switchToMaxHeap() error {
 	return nil
 }
 
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (m *MergingIter) findNextFragmentSet() (*keyspan.Span, error) {
 	// Each iteration of this loop considers a new merged span between unique
 	// user keys. An iteration may find that there exists no overlap for a given
@@ -923,6 +928,7 @@ func (m *MergingIter) findNextFragmentSet() (*keyspan.Span, error) {
 	return nil, nil
 }
 
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (m *MergingIter) findPrevFragmentSet() (*keyspan.Span, error) {
 	// Each iteration of this loop considers a new merged span between unique
 	// user keys. An iteration may find that there exists no overlap for a given
