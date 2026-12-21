@@ -232,7 +232,7 @@ type fmtFormatter struct {
 }
 
 func (f fmtFormatter) Format(s fmt.State, _ rune) {
-	_, _ = fmt.Fprintf(s, f.fmt, f.v)
+	fmt.Fprintf(s, f.fmt, f.v)
 }
 
 type nullFormatter struct{}
@@ -259,7 +259,7 @@ func formatValueQuoted(_, v []byte) fmt.Formatter {
 type sizeFormatter []byte
 
 func (v sizeFormatter) Format(s fmt.State, _ rune) {
-	_, _ = fmt.Fprintf(s, "<%d>", len(v))
+	fmt.Fprintf(s, "<%d>", len(v))
 }
 
 func formatKeySize(v []byte) fmt.Formatter {

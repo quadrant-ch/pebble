@@ -192,7 +192,7 @@ func (r *rawWriteRun) writeAmp() float64 {
 func (r *rawWriteRun) formatCSV() string {
 	var b bytes.Buffer
 	for _, p := range r.points {
-		_, _ = fmt.Fprintf(&b, "%s\n", p.formatCSV())
+		fmt.Fprintf(&b, "%s\n", p.formatCSV())
 	}
 	return b.String()
 }

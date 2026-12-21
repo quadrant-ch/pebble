@@ -442,7 +442,7 @@ type prettySpan struct {
 
 func (s prettySpan) Format(fs fmt.State, _ rune) {
 	if s.Start == nil && s.End == nil {
-		_, _ = fmt.Fprintf(fs, "<invalid>")
+		fmt.Fprintf(fs, "<invalid>")
 		return
 	}
 	fmtBound := func(b []byte) string {
@@ -451,14 +451,14 @@ func (s prettySpan) Format(fs fmt.State, _ rune) {
 		}
 		return fmt.Sprint(s.formatKey(b))
 	}
-	_, _ = fmt.Fprintf(fs, "%s-%s:{", fmtBound(s.Start), fmtBound(s.End))
+	fmt.Fprintf(fs, "%s-%s:{", fmtBound(s.Start), fmtBound(s.End))
 	for i, k := range s.Keys {
 		if i > 0 {
-			_, _ = fmt.Fprint(fs, " ")
+			fmt.Fprint(fs, " ")
 		}
-		_, _ = fmt.Fprint(fs, k.String())
+		fmt.Fprint(fs, k.String())
 	}
-	_, _ = fmt.Fprintf(fs, "}")
+	fmt.Fprintf(fs, "}")
 }
 
 // SortKeysByTrailer sorts a Keys slice by trailer.

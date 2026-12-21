@@ -1118,16 +1118,16 @@ type formatKey []byte
 
 func (fk formatKey) Format(f fmt.State, c rune) {
 	if len(fk) == 0 {
-		_, _ = fmt.Fprint(f, "<empty>")
+		fmt.Fprint(f, "<empty>")
 		return
 	}
 	i := Split(fk)
-	_, _ = fmt.Fprintf(f, "%s", []byte(fk)[:i-1])
+	fmt.Fprintf(f, "%s", []byte(fk)[:i-1])
 	if i == len(fk) {
 		// Suffix-less.
 		return
 	}
-	_, _ = fmt.Fprint(f, "@")
+	fmt.Fprint(f, "@")
 	formatKeySuffix(fk[i:]).Format(f, c)
 }
 
@@ -1143,7 +1143,7 @@ func (fk formatKeySuffix) Format(f fmt.State, _ rune) {
 	case suffixLenWithLockTable:
 		// Format as a UUID.
 		s := []byte(fk)
-		_, _ = fmt.Fprintf(f, "%02x,%x-%x-%x-%x-%x", s[0], s[1:5], s[5:7], s[7:9], s[9:11], s[11:17])
+		fmt.Fprintf(f, "%02x,%x-%x-%x-%x-%x", s[0], s[1:5], s[5:7], s[7:9], s[9:11], s[11:17])
 	case suffixLenWithSynthetic, suffixLenWithWall, suffixLenWithLogical:
 		// Format as a timestamp.
 		wallTime := binary.BigEndian.Uint64(fk)
@@ -1152,9 +1152,9 @@ func (fk formatKeySuffix) Format(f fmt.State, _ rune) {
 			logical = int(binary.BigEndian.Uint32(fk[8:]))
 		}
 		if wallTime%1e9 == 0 {
-			_, _ = fmt.Fprintf(f, "%d,%d", wallTime/1e9, logical)
+			fmt.Fprintf(f, "%d,%d", wallTime/1e9, logical)
 		} else {
-			_, _ = fmt.Fprintf(f, "%d.%09d,%d", wallTime/1e9, wallTime%1e9, logical)
+			fmt.Fprintf(f, "%d.%09d,%d", wallTime/1e9, wallTime%1e9, logical)
 		}
 	default:
 		panic(errors.AssertionFailedf("invalid suffix length: %d", errors.Safe(len(fk))))

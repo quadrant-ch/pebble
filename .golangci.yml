@@ -55,6 +55,12 @@ linters:
     #   registries that must live at package level.
     - gochecknoglobals
   settings:
+    errcheck:
+      exclude-functions:
+        # fmt.Formatter.Format has no way to return an error.
+        - fmt.Fprint(fmt.State)
+        - fmt.Fprintf(fmt.State)
+        - fmt.Fprintln(fmt.State)
     exhaustive:
       # A default branch states how the remaining values are handled. Enums
       # such as InternalKeyKind also hold masks and sentinels that never occur.
