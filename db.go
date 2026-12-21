@@ -2854,7 +2854,7 @@ func (d *DB) makeRoomForWrite(b *Batch) error {
 		// b == nil
 		//
 		// This is a manual forced flush.
-		logSeqNum = base.SeqNum(d.mu.versions.logSeqNum.Load())
+		logSeqNum = d.mu.versions.logSeqNum.Load()
 		imm.flushForced = true
 		// If we are manually flushing and we used less than half of the bytes in
 		// the memtable, don't increase the size for the next memtable. This

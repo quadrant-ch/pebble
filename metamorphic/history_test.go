@@ -53,7 +53,7 @@ func TestReorderHistory(t *testing.T) {
 	datadriven.RunTest(t, "testdata/reorder_history", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "reorder":
-			lines := difflib.SplitLines(string(d.Input))
+			lines := difflib.SplitLines(d.Input)
 			lines = reorderHistory(lines)
 			return strings.Join(lines, "")
 		default:

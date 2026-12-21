@@ -71,7 +71,7 @@ func TestSharedCache(t *testing.T) {
 				// With invariants on, Write will modify its input buffer.
 				objData = make([]byte, size)
 				wrote := make([]byte, size)
-				for i := range int(size) {
+				for i := range size {
 					objData[i] = byte(i)
 					wrote[i] = byte(i)
 				}
@@ -99,7 +99,7 @@ func TestSharedCache(t *testing.T) {
 				require.NoError(t, err)
 				// It is easier to assert this condition programmatically, rather than returning
 				// got, which may be very large.
-				require.True(t, bytes.Equal(objData[int(offset):int(offset)+size], got), "incorrect data returned")
+				require.True(t, bytes.Equal(objData[offset:offset+size], got), "incorrect data returned")
 
 				// In order to ensure we get a hit on the next read, we must wait for writing to
 				// the cache to complete.

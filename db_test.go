@@ -159,7 +159,7 @@ func TestBasicReads(t *testing.T) {
 				if err != nil && err != ErrNotFound {
 					t.Fatalf("%s: Get(%q) failed: %v", tc.dirname, key, err)
 				}
-				if string(got) != string(want) {
+				if string(got) != want {
 					t.Fatalf("%s: Get(%q): got %q, want %q", tc.dirname, key, got, want)
 				}
 				if closer != nil {

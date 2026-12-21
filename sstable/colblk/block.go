@@ -196,8 +196,8 @@ func HeaderSize(cols int, customHeaderSize uint32) uint32 {
 func DecodeHeader(data []byte) Header {
 	return Header{
 		Version: Version(data[0]),
-		Columns: uint16(binary.LittleEndian.Uint16(data[1:])),
-		Rows:    uint32(binary.LittleEndian.Uint32(data[1+align16:])),
+		Columns: binary.LittleEndian.Uint16(data[1:]),
+		Rows:    binary.LittleEndian.Uint32(data[1+align16:]),
 	}
 }
 
@@ -227,7 +227,7 @@ func (e *BlockEncoder) Init(size int, h Header, customHeaderSize uint32) {
 	} else {
 		e.buf = e.buf[:size]
 	}
-	e.headerOffset = uint32(customHeaderSize) + blockHeaderBaseSize
+	e.headerOffset = customHeaderSize + blockHeaderBaseSize
 	e.pageOffset = HeaderSize(int(h.Columns), customHeaderSize)
 	h.Encode(e.buf[customHeaderSize:])
 }

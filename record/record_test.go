@@ -989,7 +989,7 @@ func TestWALSync(t *testing.T) {
 					binary.LittleEndian.PutUint32(chunk[7:11], logNum)
 					binary.LittleEndian.PutUint64(chunk[11:19], offset)
 
-					checksum := uint32(crc.New(chunk[6:]).Value())
+					checksum := crc.New(chunk[6:]).Value()
 					binary.LittleEndian.PutUint32(chunk[0:4], checksum)
 
 					if corrupt {

@@ -1454,7 +1454,7 @@ func (p *keyCountCollector) AddRangeKeys(span Span) error {
 }
 
 func (p *keyCountCollector) FinishDataBlock(buf []byte) ([]byte, error) {
-	buf = append(buf, []byte(strconv.Itoa(int(p.block)))...)
+	buf = append(buf, []byte(strconv.Itoa(p.block))...)
 	p.table += p.block
 	return buf, nil
 }
@@ -1465,13 +1465,13 @@ func (p *keyCountCollector) AddPrevDataBlockToIndexBlock() {
 }
 
 func (p *keyCountCollector) FinishIndexBlock(buf []byte) ([]byte, error) {
-	buf = append(buf, []byte(strconv.Itoa(int(p.index)))...)
+	buf = append(buf, []byte(strconv.Itoa(p.index))...)
 	p.index = 0
 	return buf, nil
 }
 
 func (p *keyCountCollector) FinishTable(buf []byte) ([]byte, error) {
-	buf = append(buf, []byte(strconv.Itoa(int(p.table)))...)
+	buf = append(buf, []byte(strconv.Itoa(p.table))...)
 	p.table = 0
 	return buf, nil
 }

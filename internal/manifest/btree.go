@@ -444,7 +444,7 @@ func (n *node[M]) split(i int16) (M, *node[M]) {
 		n.adjustSubtreeCount(-int(next.count) - 1)
 		next.adjustSubtreeCount(int(next.count))
 	}
-	n.count = int16(i)
+	n.count = i
 	return out, next
 }
 
@@ -826,7 +826,7 @@ func (t *btree[M]) String() string {
 
 func (n *node[M]) writeString(b *strings.Builder) {
 	if n.isLeaf() {
-		for i := range int16(n.count) {
+		for i := range n.count {
 			if i != 0 {
 				b.WriteString(",")
 			}
@@ -978,7 +978,7 @@ func (i *iterator[M]) countLeft() int {
 		count += int(f.pos)
 		// Any subtrees that fall before the stack frame's position are entirely
 		// to the left of the iterator's current position.
-		for j := range int16(f.pos) {
+		for j := range f.pos {
 			count += f.n.child(j).subtreeCount()
 		}
 		f, ok = i.s.nth(fi + 1)
@@ -1145,7 +1145,7 @@ func (i *iterator[M]) find(m M) bool {
 	i.n = i.r
 	for {
 		j, found := i.n.find(i.cmp, m)
-		i.pos = int16(j)
+		i.pos = j
 		if found {
 			return true
 		} else if i.n.isLeaf() {

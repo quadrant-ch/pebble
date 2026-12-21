@@ -1537,7 +1537,7 @@ func (w *RawRowWriter) Close() (err error) {
 		// NB: RocksDB includes the block trailer length in the index size
 		// property, though it doesn't include the trailer in the filter size
 		// property.
-		w.props.IndexSize = uint64(w.indexBlock.estimatedSize()) + block.TrailerLen
+		w.props.IndexSize = w.indexBlock.estimatedSize() + block.TrailerLen
 		w.props.NumDataBlocks = uint64(w.indexBlock.block.EntryCount())
 		// Write the single level index block.
 		if _, err = w.layout.WriteIndexBlock(w.indexBlock.finish()); err != nil {
@@ -1930,7 +1930,7 @@ func (w *RawRowWriter) copyDataBlocks(
 		if err := w.addIndexEntrySep(sepKey, blocks[i].bh, w.dataBlockBuf.tmp[:]); err != nil {
 			return err
 		}
-		w.layout.offset += uint64(blocks[i].bh.Length) + block.TrailerLen
+		w.layout.offset += blocks[i].bh.Length + block.TrailerLen
 	}
 	return nil
 }
@@ -1951,7 +1951,7 @@ func (w *RawRowWriter) addDataBlock(b, sep []byte, bhp block.HandleWithPropertie
 	if err := w.addIndexEntrySep(sepKey, bhp, w.dataBlockBuf.tmp[:]); err != nil {
 		return err
 	}
-	w.meta.Size += uint64(bh.Length) + block.TrailerLen
+	w.meta.Size += bh.Length + block.TrailerLen
 	return nil
 }
 

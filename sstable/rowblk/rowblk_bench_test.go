@@ -72,7 +72,7 @@ func createBenchBlock(
 		syntheticSuffix = benchSynthSuffix
 	}
 	if withSyntheticPrefix {
-		syntheticPrefix = []byte(benchPrefix)
+		syntheticPrefix = benchPrefix
 	}
 	return readKeys, syntheticPrefix, syntheticSuffix
 }

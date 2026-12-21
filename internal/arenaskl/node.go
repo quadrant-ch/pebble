@@ -119,7 +119,7 @@ func (n *node) getKeyBytes(arena *Arena) []byte {
 }
 
 func (n *node) getValue(arena *Arena) []byte {
-	return arena.getBytes(n.keyOffset+n.keySize, uint32(n.valueSize))
+	return arena.getBytes(n.keyOffset+n.keySize, n.valueSize)
 }
 
 func (n *node) nextOffset(h int) uint32 {

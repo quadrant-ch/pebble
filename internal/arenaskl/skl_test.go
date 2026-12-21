@@ -829,7 +829,7 @@ func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
 // TestSkiplistFindSplice tests finding the splice for keys in a random
 // skiplist.
 func TestSkiplistFindSplice(t *testing.T) {
-	seed := int64(time.Now().UnixNano())
+	seed := time.Now().UnixNano()
 	t.Logf("seed: %d", seed)
 	rng := rand.New(rand.NewPCG(0, uint64(seed)))
 	skl, keys := randomTestkeysSkiplist(rng, 4<<20)

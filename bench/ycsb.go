@@ -387,7 +387,7 @@ func (y *ycsb) hashKey(key uint64) uint64 {
 	h := uint64(offset64)
 	for range 8 {
 		h *= prime64
-		h ^= uint64(key & 0xff)
+		h ^= key & 0xff
 		key >>= 8
 	}
 	return h

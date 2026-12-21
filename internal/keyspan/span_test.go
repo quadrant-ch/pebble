@@ -90,7 +90,7 @@ func TestSpan_CoversAt(t *testing.T) {
 				fields := strings.Fields(line)
 				snapshot := base.ParseSeqNum(fields[0])
 				seqNum := base.ParseSeqNum(fields[1])
-				fmt.Fprintf(&buf, "%d %d : %t\n", snapshot, seqNum, s.CoversAt(base.SeqNum(snapshot), base.SeqNum(seqNum)))
+				fmt.Fprintf(&buf, "%d %d : %t\n", snapshot, seqNum, s.CoversAt(snapshot, seqNum))
 			}
 			return buf.String()
 		default:

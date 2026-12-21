@@ -185,7 +185,7 @@ func encode10bpv(input []uint16, output []byte) {
 		bitOff := uint(bitPos % 8)
 		// Write 10 bits starting at bitPos (may span 2 bytes).
 		out2 := (*[2]byte)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(output)), bytePos))
-		w := uint16(val&0x3FF) << bitOff
+		w := (val & 0x3FF) << bitOff
 		out2[0] |= byte(w)
 		out2[1] |= byte(w >> 8)
 		bitPos += 10
@@ -287,7 +287,7 @@ func Decode(data []byte, i uint, bpv int) uint16 {
 		_ = data[base+1]
 		w := unsafeGet16(data, base)
 		shift := (i & 3) * 2
-		return uint16((w >> shift) & 0x3FF)
+		return (w >> shift) & 0x3FF
 	case 12:
 		base := (i >> 1) * 3
 		_ = data[base+3]
@@ -329,9 +329,9 @@ func Decode3(data []byte, i1, i2, i3 uint, bpv int) (uint16, uint16, uint16) {
 		shift1 := (i1 & 3) * 2
 		shift2 := (i2 & 3) * 2
 		shift3 := (i3 & 3) * 2
-		return uint16((w1 >> shift1) & 0x3FF),
-			uint16((w2 >> shift2) & 0x3FF),
-			uint16((w3 >> shift3) & 0x3FF)
+		return (w1 >> shift1) & 0x3FF,
+			(w2 >> shift2) & 0x3FF,
+			(w3 >> shift3) & 0x3FF
 	case 12:
 		_ = data[(maxIdx>>1)*3+3]
 		base1 := (i1 >> 1) * 3

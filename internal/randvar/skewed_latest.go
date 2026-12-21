@@ -55,7 +55,7 @@ func NewSkewedLatest(min, max uint64, theta float64) (*SkewedLatest, error) {
 func (z *SkewedLatest) IncMax(delta uint64) {
 	z.mu.Lock()
 	z.mu.zipf.IncMax(delta)
-	z.mu.max += uint64(delta)
+	z.mu.max += delta
 	z.mu.Unlock()
 }
 

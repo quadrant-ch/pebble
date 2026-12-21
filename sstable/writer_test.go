@@ -1438,7 +1438,7 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 								if err := w.Close(); err != nil {
 									b.Fatal(err)
 								}
-								b.SetBytes(int64(f.wrote))
+								b.SetBytes(f.wrote)
 							}
 						})
 					}

@@ -55,7 +55,7 @@ func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDe
 	for k, v := range wordCount {
 		words = append(words, k)
 		// Check using Get.
-		if v1, err := r.get([]byte(k)); string(v1) != string(v) || err != nil {
+		if v1, err := r.get([]byte(k)); string(v1) != v || err != nil {
 			return errors.Errorf("Get %q: got (%q, %v), want (%q, %v)", k, v1, err, v, error(nil))
 		} else if len(v1) != cap(v1) {
 			return errors.Errorf("Get %q: len(v1)=%d, cap(v1)=%d", k, len(v1), cap(v1))

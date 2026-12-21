@@ -2761,7 +2761,7 @@ func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 	for valid := iter.First(); valid; valid = iter.Next() {
 		prefix := string(d.opts.Comparer.Split.Prefix(iter.Key()))
 		if _, ok := m[prefix]; !ok {
-			m[string(prefix)] = string(iter.Key())
+			m[prefix] = string(iter.Key())
 		}
 	}
 	// Perform a few seeks for random prefixes and ensure that result matches
@@ -3255,7 +3255,7 @@ func BenchmarkSeekPrefixTombstones(b *testing.B) {
 	defer func() { _ = d.NewSnapshot().Close() }()
 
 	ks := testkeys.Alpha(2)
-	for i := range uint64(ks.Count() - 1) {
+	for i := range ks.Count() - 1 {
 		func() {
 			filename := fmt.Sprintf("ext%2d", i)
 			f, err := o.FS.Create(filename, vfs.WriteCategoryUnspecified)
@@ -3409,7 +3409,7 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 					if batch.Len() >= 10<<10 /* 10 kib */ {
 						count := batch.Count()
 						require.NoError(t, batch.Commit(NoSync))
-						if newTotal := progress.Add(uint64(count)); (newTotal / (uint64(ks.Count()) / 100)) != (newTotal-uint64(count))/uint64(ks.Count()/100) {
+						if newTotal := progress.Add(uint64(count)); (newTotal / (ks.Count() / 100)) != (newTotal-uint64(count))/(ks.Count()/100) {
 							t.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
 						}
 						batch = d.NewBatch()

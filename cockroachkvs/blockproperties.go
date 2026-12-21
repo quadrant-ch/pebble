@@ -32,8 +32,8 @@ var BlockPropertyCollectors = []func() sstable.BlockPropertyCollector{
 // interval [minWallTime,maxWallTime].
 func NewMVCCTimeIntervalFilter(minWallTime, maxWallTime uint64) sstable.BlockPropertyFilter {
 	return sstable.NewBlockIntervalFilter(mvccWallTimeIntervalCollector,
-		uint64(minWallTime),
-		uint64(maxWallTime)+1,
+		minWallTime,
+		maxWallTime+1,
 		MVCCBlockIntervalSuffixReplacer{},
 	)
 }

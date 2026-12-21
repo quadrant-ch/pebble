@@ -762,7 +762,7 @@ func (w *DataBlockEncoder) internalAdd(
 		// Only dual-tier blobs populate this column with the secondary handle.
 		w.secondaryBlobHandles.Put(secondaryHandle)
 	}
-	if len(ikey.UserKey) > int(w.maximumKeyLength) {
+	if len(ikey.UserKey) > w.maximumKeyLength {
 		w.maximumKeyLength = len(ikey.UserKey)
 	}
 	w.rows++

@@ -592,7 +592,7 @@ func (r *Reader) Offset() int64 {
 	if r.blockNum < 0 {
 		return 0
 	}
-	return int64(r.blockNum)*blockSize + int64(r.end)
+	return r.blockNum*blockSize + int64(r.end)
 }
 
 // seekRecord seeks in the underlying [io.Reader] such that calling r.Next

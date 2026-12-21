@@ -31,7 +31,7 @@ func setupTwoLevelBenchmarkData(b *testing.B, blockSize int) (*Reader, [][]byte)
 	ks := testkeys.Alpha(5) // Use larger alphabet to support more keys.
 	for i := range numKeys {
 		key := testkeys.Key(ks, uint64(i))
-		keys[i] = []byte(key)
+		keys[i] = key
 	}
 
 	// Create SSTable with small block size to force two-level index.
@@ -466,7 +466,7 @@ func BenchmarkTwoLevelLazyLoadingConcurrentAccess(b *testing.B) {
 	defer func() { _ = reader.Close() }()
 
 	opts := IterOptions{}
-	seekKey := []byte(keys[len(keys)/4])
+	seekKey := keys[len(keys)/4]
 
 	b.ResetTimer()
 	b.ReportAllocs()

@@ -119,7 +119,7 @@ type blobFileRewriteCompaction struct {
 
 func (c *blobFileRewriteCompaction) String() string {
 	s := fmt.Sprintf("blob file (ID: %s) %s (%s) being rewritten",
-		c.input.FileID, c.input.Physical.FileNum, humanizeBytes(uint64(c.input.Physical.Size)))
+		c.input.FileID, c.input.Physical.FileNum, humanizeBytes(c.input.Physical.Size))
 	if c.highPriority {
 		s += " (high priority)"
 	}

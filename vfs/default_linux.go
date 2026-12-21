@@ -54,7 +54,7 @@ type linuxFile struct {
 }
 
 func (f *linuxFile) Prefetch(offset int64, length int64) error {
-	_, _, err := unix.Syscall(unix.SYS_READAHEAD, uintptr(f.fd), uintptr(offset), uintptr(length))
+	_, _, err := unix.Syscall(unix.SYS_READAHEAD, f.fd, uintptr(offset), uintptr(length))
 	return err
 }
 
@@ -142,7 +142,9 @@ func isSyncRangeSupported(fd uintptr) bool {
 func deviceIDFromFileInfo(finfo fs.FileInfo) DeviceID {
 	statInfo := finfo.Sys().(*syscall.Stat_t)
 	return DeviceID{
+		//nolint:unconvert // Stat_t.Dev is a uint32 on some architectures.
 		major: unix.Major(uint64(statInfo.Dev)),
+		//nolint:unconvert // Stat_t.Dev is a uint32 on some architectures.
 		minor: unix.Minor(uint64(statInfo.Dev)),
 	}
 }

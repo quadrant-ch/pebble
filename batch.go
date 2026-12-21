@@ -2041,7 +2041,7 @@ func newFlushableBatch(batch *Batch, comparer *Comparer) (*flushableBatch, error
 			}
 			entry := flushableBatchEntry{
 				offset: uint32(offset),
-				index:  uint32(index),
+				index:  index,
 			}
 			if keySize := uint32(len(key)); keySize == 0 {
 				// Must add 2 to the offset. One byte encodes `kind` and the next

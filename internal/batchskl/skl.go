@@ -222,7 +222,7 @@ func (s *Skiplist) Add(keyOffset uint32) error {
 		abbreviatedKey > prevNode.abbreviatedKey ||
 		(abbreviatedKey == prevNode.abbreviatedKey &&
 			s.cmp(key, (*s.storage)[prevNode.keyStart:prevNode.keyEnd]) > 0) {
-		for level := range uint32(s.height) {
+		for level := range s.height {
 			spl[level].prev = s.getPrev(s.tail, level)
 			spl[level].next = s.tail
 		}
@@ -302,10 +302,10 @@ func (s *Skiplist) alloc(size uint32) (uint32, error) {
 			// The new record may still not fit within the allocation, in which case
 			// we return early with an error. This avoids the panic below when we
 			// resize the slice. It also avoids the allocation and copy.
-			if uint64(offset)+uint64(size) > maxNodesSize {
+			if offset+uint64(size) > maxNodesSize {
 				return 0, errors.Wrapf(ErrTooManyRecords,
 					"alloc of new record (size=%d) would overflow uint32 (current size=%d)",
-					uint64(offset)+uint64(size), offset,
+					offset+uint64(size), offset,
 				)
 			}
 			allocSize = maxNodesSize
@@ -418,7 +418,7 @@ func (s *Skiplist) getPrev(nd, h uint32) uint32 {
 
 func (s *Skiplist) debug() string {
 	var buf bytes.Buffer
-	for level := range uint32(s.height) {
+	for level := range s.height {
 		var count int
 		for nd := s.head; nd != s.tail; nd = s.getNext(nd, level) {
 			count++

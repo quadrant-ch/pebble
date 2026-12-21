@@ -730,7 +730,7 @@ func (ww *failoverWriter) switchToNewDir(dir dirAndFileHandle) error {
 					segments: []segmentWithSizeEtc{
 						{
 							segment: segment{
-								logNameIndex: LogNameIndex(writerIndex),
+								logNameIndex: writerIndex,
 								dir:          dir.Dir,
 							},
 							approxFileSize:      initialFileSize,

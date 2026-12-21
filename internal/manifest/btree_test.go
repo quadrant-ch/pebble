@@ -117,7 +117,7 @@ func (n *node[M]) isSorted(t *testing.T, cmp func(M, M) int) {
 		require.LessOrEqual(t, cmp(n.items[i-1], n.items[i]), 0)
 	}
 	if !n.isLeaf() {
-		for i := range int16(n.count) {
+		for i := range n.count {
 			prev := n.child(i)
 			next := n.child(i + 1)
 

@@ -406,7 +406,7 @@ func RunIterCmd(tdInput string, iter FragmentIterator, w io.Writer) {
 		i := strings.IndexByte(line, '#')
 		iterCmd := line
 		if i > 0 {
-			iterCmd = string(line[:i])
+			iterCmd = line[:i]
 		}
 		runIterOp(w, iter, iterCmd)
 	}

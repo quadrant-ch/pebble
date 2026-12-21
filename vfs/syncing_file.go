@@ -46,7 +46,7 @@ func NewSyncingFile(f File, opts SyncingFileOptions) File {
 	s := &syncingFile{
 		File:            f,
 		fd:              f.Fd(),
-		noSyncOnClose:   bool(opts.NoSyncOnClose),
+		noSyncOnClose:   opts.NoSyncOnClose,
 		bytesPerSync:    int64(opts.BytesPerSync),
 		preallocateSize: int64(opts.PreallocateSize),
 	}

@@ -204,7 +204,7 @@ func (d *indexBlockDecoder) RemapVirtualBlockID(
 
 // BlockCount returns the number of physical blocks encoded in the index block.
 func (d *indexBlockDecoder) BlockCount() int {
-	return int(d.bd.Rows())
+	return d.bd.Rows()
 }
 
 // DebugString prints a human-readable explanation of the index block's binary

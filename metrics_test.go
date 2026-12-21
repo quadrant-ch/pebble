@@ -107,8 +107,8 @@ func exampleMetrics() Metrics {
 		l := &m.Levels[i]
 		base := uint64((i + 1) * 100)
 		l.Sublevels = int32(i + 1)
-		l.Tables = cs(uint64(base) + 1)
-		l.VirtualTables = cs(uint64(base) + 2)
+		l.Tables = cs(base + 1)
+		l.VirtualTables = cs(base + 2)
 		l.EstimatedReferencesSize = base + 14
 		if i < numLevels-1 {
 			l.Score = 1.0 + float64(i+1)*0.1

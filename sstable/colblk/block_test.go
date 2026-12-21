@@ -154,7 +154,7 @@ func TestBlockWriter(t *testing.T) {
 			}
 			return ""
 		case "finish":
-			block := FinishBlock(int(rows), colWriters)
+			block := FinishBlock(rows, colWriters)
 			d := DecodeBlock(block, 0)
 			return d.FormattedString()
 		default:

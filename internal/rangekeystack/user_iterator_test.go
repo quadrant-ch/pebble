@@ -69,7 +69,7 @@ func TestIter(t *testing.T) {
 				i := strings.IndexByte(line, ' ')
 				iterCmd := line
 				if i > 0 {
-					iterCmd = string(line[:i])
+					iterCmd = line[:i]
 				}
 				var s *keyspan.Span
 				var err error

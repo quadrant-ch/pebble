@@ -603,7 +603,7 @@ func (p *parser) parseExternalObjsWithBounds(list []listElem) []externalObjWithB
 		if len(syntheticPrefix) > 0 {
 			if !bytes.HasPrefix(objs[i].bounds.Start, []byte(syntheticPrefix)) {
 				panic(errors.AssertionFailedf("invalid synthetic prefix %q [%x] %s [%x]",
-					objs[i].bounds.Start, []byte(objs[i].bounds.Start), syntheticPrefix, []byte(syntheticPrefix)))
+					objs[i].bounds.Start, objs[i].bounds.Start, syntheticPrefix, []byte(syntheticPrefix)))
 			}
 			if !bytes.HasPrefix(objs[i].bounds.End, []byte(syntheticPrefix)) {
 				panic(errors.AssertionFailedf("invalid synthetic prefix %q %s", objs[i].bounds.End, syntheticPrefix))

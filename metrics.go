@@ -662,7 +662,7 @@ var (
 				}
 				return fmt.Sprintf("L%d", tupleIndex)
 			}),
-			table.Bytes("size", 10, table.AlignRight, func(m *LevelMetrics) uint64 { return uint64(m.Tables.Bytes) + m.EstimatedReferencesSize }),
+			table.Bytes("size", 10, table.AlignRight, func(m *LevelMetrics) uint64 { return m.Tables.Bytes + m.EstimatedReferencesSize }),
 			table.Div(),
 			table.Count("tables", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.Tables.Count }),
 			table.Bytes("size", 5, table.AlignRight, func(m *LevelMetrics) uint64 { return m.Tables.Bytes }),

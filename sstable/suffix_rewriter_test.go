@@ -56,7 +56,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 			// Pick a random subset of available test collectors.
 			var originalCollectors []string
 			originalCollectors, wOpts.BlockPropertyCollectors = randomTestCollectors(rng)
-			sst := makeTestkeySSTable(t, wOpts, []byte(from), keyCount, rangeKeyCount)
+			sst := makeTestkeySSTable(t, wOpts, from, keyCount, rangeKeyCount)
 
 			// Create the rewrite options.
 			rwOpts := wOpts

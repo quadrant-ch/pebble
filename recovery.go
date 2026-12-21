@@ -617,7 +617,7 @@ func (d *DB) replayWAL(
 			}
 		}
 
-		if b.memTableSize >= uint64(d.largeBatchThreshold) {
+		if b.memTableSize >= d.largeBatchThreshold {
 			flushMem()
 			// Make a copy of the data slice since it is currently owned by buf and will
 			// be reused in the next iteration.

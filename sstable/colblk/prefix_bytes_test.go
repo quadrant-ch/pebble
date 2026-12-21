@@ -54,7 +54,7 @@ func TestPrefixBytes(t *testing.T) {
 				if builder.nKeys > 0 {
 					keyPrefixLenSharedWithPrev = crbytes.CommonPrefix(builder.UnsafeGet(builder.nKeys-1), k)
 				}
-				p := []byte(k)
+				p := k
 				builder.Put(p, keyPrefixLenSharedWithPrev)
 				keys++
 				sizeAtRowCount = append(sizeAtRowCount, builder.Size(keys, 0))
@@ -181,7 +181,7 @@ func TestPrefixBytesRandomized(t *testing.T) {
 		size := pbb.Size(n, 0)
 		buf := make([]byte, size+1 /* +1 to avoid checkptr issues */)
 		offset := pbb.Finish(0, n, 0, buf)
-		if uint32(size) != offset {
+		if size != offset {
 			t.Fatalf("bb.Size(...) computed %d, but bb.Finish(...) produced slice of len %d",
 				size, offset)
 		}

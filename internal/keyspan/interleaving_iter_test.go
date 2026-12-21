@@ -137,7 +137,7 @@ func runInterleavingIterTest(t *testing.T, filename string) {
 				i := strings.IndexByte(line, ' ')
 				iterCmd := line
 				if i > 0 {
-					iterCmd = string(line[:i])
+					iterCmd = line[:i]
 				}
 				switch iterCmd {
 				case "first":
