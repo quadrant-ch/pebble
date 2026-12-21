@@ -150,6 +150,7 @@ func parseOr[E any](p *Parser[Predicate[E]], s *Scanner) Predicate[E] {
 	return Or[E](parseVariadicPredicate[E](p, s)...)
 }
 
+//nolint:unparam // The parser fixes the signature.
 func parseOnIndex[E any](p *Parser[Predicate[E]], s *Scanner) Predicate[E] {
 	i, err := strconv.ParseInt(s.Consume(token.INT).Lit, 10, 32)
 	if err != nil {
@@ -169,6 +170,7 @@ func parseVariadicPredicate[E any](p *Parser[Predicate[E]], s *Scanner) (ret []P
 	return ret
 }
 
+//nolint:unparam // The parser fixes the signature.
 func parseCallStackIncludes[E any](p *Parser[Predicate[E]], s *Scanner) Predicate[E] {
 	funcName := s.ConsumeString()
 	s.Consume(token.RPAREN)

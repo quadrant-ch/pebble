@@ -107,23 +107,23 @@ func FsBenchmarks(fs vfs.FS) map[string]FsBenchmark {
 		),
 		"delete_large_dir_256MiB": env.deleteBench(
 			"delete_large_dir_256MiB", "Prepopulate directory with 100k 1MiB files, measure delete peformance of 256MiB files",
-			1e5, 1<<20, 256<<20,
+			1e5, 256<<20,
 		),
 		"delete_large_dir_2MiB": env.deleteBench(
 			"delete_large_dir_2MiB", "Prepopulate directory with 100k 1MiB files, measure delete peformance of 2MiB files",
-			1e5, 1<<20, 2<<20,
+			1e5, 2<<20,
 		),
 		"delete_small_dir_2GiB": env.deleteBench(
 			"delete_small_dir_2GiB", "Prepopulate directory with 1k 1MiB files, measure delete peformance of 2GiB files",
-			1e3, 1<<20, 2<<30,
+			1e3, 2<<30,
 		),
 		"delete_small_dir_256MiB": env.deleteBench(
 			"delete_small_dir_256MiB", "Prepopulate directory with 1k 1MiB files, measure delete peformance of 256MiB files",
-			1e3, 1<<20, 256<<20,
+			1e3, 256<<20,
 		),
 		"delete_small_dir_2MiB": env.deleteBench(
 			"delete_small_dir_2MiB", "Prepopulate directory with 1k 1MiB files, measure delete peformance of 2MiB files",
-			1e3, 1<<20, 2<<20,
+			1e3, 2<<20,
 		),
 	}
 }
@@ -281,8 +281,9 @@ func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchma
 }
 
 func (e *fsEnv) deleteBench(
-	benchName string, benchDescription string, preNumFiles int, preFileSize int64, fileSize int64,
+	benchName string, benchDescription string, preNumFiles int, fileSize int64,
 ) FsBenchmark {
+	const preFileSize = 1 << 20
 	createBench := func(dirpath string) *fsBench {
 		bench := &fsBench{env: e}
 		e.mkDir(dirpath)

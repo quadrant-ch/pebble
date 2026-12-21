@@ -1295,7 +1295,7 @@ func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
 	return "(not found)"
 }
 
-func runTableFileSizesCmd(td *datadriven.TestData, d *DB) string {
+func runTableFileSizesCmd(d *DB) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return runVersionFileSizes(d.mu.versions.currentVersion())
@@ -1589,9 +1589,11 @@ func runIngestCmd(td *datadriven.TestData, d *DB) error {
 }
 
 func runIngestExternalCmd(
-	tb testing.TB, td *datadriven.TestData, d *DB, st remote.Storage, locator string,
+	tb testing.TB, td *datadriven.TestData, d *DB, st remote.Storage,
 ) error {
 	tb.Helper()
+
+	const locator = "external-locator"
 
 	var external []ExternalFile
 	for line := range crstrings.LinesSeq(td.Input) {

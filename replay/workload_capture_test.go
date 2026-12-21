@@ -138,7 +138,7 @@ func TestWorkloadCollector(t *testing.T) {
 				return buf.String()
 
 			case "ls":
-				return runListFiles(t, fs, td)
+				return runListFiles(fs, td)
 			case "start":
 				c.Start(fs, destDir)
 				return ""
@@ -165,7 +165,7 @@ func TestWorkloadCollector(t *testing.T) {
 					c.mu.copyCond.Wait()
 				}
 				c.mu.Unlock()
-				listFiles(t, fs, &buf, destDir)
+				listFiles(fs, &buf, destDir)
 				return buf.String()
 			default:
 				return fmt.Sprintf("unrecognized command %q", td.Cmd)

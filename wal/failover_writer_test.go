@@ -265,7 +265,6 @@ func TestFailoverWriter(t *testing.T) {
 				createWriter := func(noWaitForLogWriterCreation bool, firstCallInitialFileSize int) {
 					wn := nextWALNum
 					nextWALNum++
-					var err error
 					stopper = newStopper()
 					numCreateCalls := 0
 					testLogCreator := simpleLogCreator
@@ -282,7 +281,7 @@ func TestFailoverWriter(t *testing.T) {
 						}
 					}
 					logWriterCreated = make(chan struct{}, 100)
-					w, err = newFailoverWriter(failoverWriterOpts{
+					w = newFailoverWriter(failoverWriterOpts{
 						wn:                          wn,
 						primaryDir:                  testDirs[primaryDirIndex].Dir,
 						secondaryDir:                testDirs[secondaryDirIndex].Dir,
@@ -297,7 +296,6 @@ func TestFailoverWriter(t *testing.T) {
 						writerCreatedForTest:        logWriterCreated,
 						writeWALSyncOffsets:         func() bool { return false },
 					}, testDirs[dirIndex])
-					require.NoError(t, err)
 					if !noWaitForLogWriterCreation {
 						<-logWriterCreated
 					}
@@ -615,7 +613,7 @@ func TestFailoverWriterFlush(t *testing.T) {
 		}
 		primary, secondary := openDir("pri"), openDir("sec")
 		stopper := newStopper()
-		writer, err := newFailoverWriter(failoverWriterOpts{
+		writer := newFailoverWriter(failoverWriterOpts{
 			primaryDir:                  primary.Dir,
 			secondaryDir:                secondary.Dir,
 			timeSource:                  defaultTime{},
@@ -626,7 +624,6 @@ func TestFailoverWriterFlush(t *testing.T) {
 			writerClosed:                func(logicalLogWithSizesEtc) {},
 			writeWALSyncOffsets:         func() bool { return false },
 		}, primary)
-		require.NoError(t, err)
 		synctest.Wait()
 		startFlush := func() <-chan error {
 			t.Helper()
@@ -639,7 +636,7 @@ func TestFailoverWriterFlush(t *testing.T) {
 
 		primaryLog, secondaryLog := makeLogFilename(0, 0), makeLogFilename(0, 1)
 		fs.setConf(primaryLog, blockingWrite)
-		_, err = writer.WriteRecord([]byte("first"), SyncOptions{}, nil)
+		_, err := writer.WriteRecord([]byte("first"), SyncOptions{}, nil)
 		require.NoError(t, err)
 		beforeSwitch := startFlush()
 		fs.setConf(secondaryLog, blockingCreate)
@@ -718,7 +715,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 	logWriterCreated := make(chan struct{}, 100)
 	queueSemChan := make(chan struct{}, len(records))
 	dirIndex := 0
-	ww, err := newFailoverWriter(failoverWriterOpts{
+	ww := newFailoverWriter(failoverWriterOpts{
 		wn:                          0,
 		primaryDir:                  dirs[primaryDirIndex].Dir,
 		secondaryDir:                dirs[secondaryDirIndex].Dir,
@@ -733,7 +730,6 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 		writerCreatedForTest:        logWriterCreated,
 		writeWALSyncOffsets:         func() bool { return false },
 	}, dirs[dirIndex])
-	require.NoError(t, err)
 	<-logWriterCreated // Wait for initial writer to be created.
 	wg := &sync.WaitGroup{}
 	switchInterval := len(records) / 4
@@ -755,7 +751,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 	for i := range numLogWriters {
 		bFS.setConf(makeLogFilename(0, LogNameIndex(i)), 0)
 	}
-	_, err = ww.Close()
+	_, err := ww.Close()
 	require.NoError(t, err)
 	wg.Wait()
 	func() {
@@ -832,7 +828,7 @@ func TestFailoverWriterManyRecords(t *testing.T) {
 		Dir:  Dir{FS: memFS, Dirname: ""},
 		File: f,
 	}
-	w, err := newFailoverWriter(failoverWriterOpts{
+	w := newFailoverWriter(failoverWriterOpts{
 		wn:                          1,
 		primaryDir:                  dir.Dir,
 		timeSource:                  defaultTime{},
@@ -844,7 +840,6 @@ func TestFailoverWriterManyRecords(t *testing.T) {
 		segmentClosed:               func(_ logicalLogWithSizesEtc) {},
 		writeWALSyncOffsets:         func() bool { return false },
 	}, dir)
-	require.NoError(t, err)
 	var buf [1]byte
 	const count = 4 * initialBufferLen
 	wg := &sync.WaitGroup{}

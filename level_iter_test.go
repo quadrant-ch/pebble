@@ -524,9 +524,11 @@ func TestLevelIterSeek(t *testing.T) {
 }
 
 func buildLevelIterTables(
-	b *testing.B, blockSize, restartInterval, count int,
+	b *testing.B, restartInterval, count int,
 ) ([]*sstable.Reader, manifest.LevelSlice, [][]byte, func()) {
 	b.Helper()
+
+	const blockSize = 32 << 10
 
 	mem := vfs.NewMem()
 	files := make([]vfs.File, count)
@@ -607,15 +609,13 @@ func buildLevelIterTables(
 // BenchmarkLevelIterSeekGE measures the performance of SeekGE on a level
 // iterator.
 func BenchmarkLevelIterSeekGE(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
 				for _, count := range []int{5} {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
-							readers, metas, keys, cleanup := buildLevelIterTables(b, blockSize, restartInterval, count)
+							readers, metas, keys, cleanup := buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
@@ -647,8 +647,6 @@ func BenchmarkLevelIterSeekGE(b *testing.B) {
 // have good locality of access. This results in the successive bounds being
 // in the same file.
 func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
@@ -656,7 +654,7 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
 							readers, metas, keys, cleanup :=
-								buildLevelIterTables(b, blockSize, restartInterval, count)
+								buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							// This newIters is cheaper than in practice since it does not do
 							// fileCacheShard.findNode.
@@ -701,10 +699,9 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 // monotonically increasing manner. This resembles key-value lookups done by
 // CockroachDB when evaluating Put operations.
 func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	readers, metas, keys, cleanup :=
-		buildLevelIterTables(b, blockSize, restartInterval, 5)
+		buildLevelIterTables(b, restartInterval, 5)
 	defer cleanup()
 	// This newIters is cheaper than in practice since it does not do
 	// fileCacheShard.findNode.
@@ -756,15 +753,13 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 
 // BenchmarkLevelIterNext measures the performance of Next on a level iterator.
 func BenchmarkLevelIterNext(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
 				for _, count := range []int{5} {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
-							readers, metas, _, cleanup := buildLevelIterTables(b, blockSize, restartInterval, count)
+							readers, metas, _, cleanup := buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
@@ -794,15 +789,13 @@ func BenchmarkLevelIterNext(b *testing.B) {
 
 // BenchmarkLevelIterPrev measures the performance of Prev on a level iterator.
 func BenchmarkLevelIterPrev(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
 				for _, count := range []int{5} {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
-							readers, metas, _, cleanup := buildLevelIterTables(b, blockSize, restartInterval, count)
+							readers, metas, _, cleanup := buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,

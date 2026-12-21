@@ -75,15 +75,15 @@ func ResetGenerateStableIdentifierForTesting() {
 }
 
 // generateStableIdentifier generates a random hex string from 16 bytes.
-func generateStableIdentifier() (string, error) {
+func generateStableIdentifier() string {
 	// For testing, use the override function if set.
 	if generateStableIdentifierForTesting != nil {
-		return generateStableIdentifierForTesting(), nil
+		return generateStableIdentifierForTesting()
 	}
 
 	var id [16]byte
 	crand.Read(id[:])
-	return hex.EncodeToString(id[:]), nil
+	return hex.EncodeToString(id[:])
 }
 
 // readSecondaryIdentifier reads the identifier from the secondary directory.
@@ -652,10 +652,7 @@ func ValidateOrInitWALDir(walDir Dir) (Dir, error) {
 	// is updated, the next open will find the identifier in the directory but
 	// not in OPTIONS. In that case, we'll adopt the existing identifier (see
 	// the existingIdentifier != "" branch above), which is safe.
-	identifier, err := generateStableIdentifier()
-	if err != nil {
-		return Dir{}, errors.Newf("failed to generate ID: %v", err)
-	}
+	identifier := generateStableIdentifier()
 	if err := writeSecondaryIdentifier(walDir.FS, identifierFile, identifier); err != nil {
 		return Dir{}, errors.Newf("failed to write secondary identifier: %v", err)
 	}
@@ -770,13 +767,9 @@ func (wm *failoverManager) Create(wn NumWAL, jobID int) (Writer, error) {
 		writerCreatedForTest:        wm.opts.logWriterCreatedForTesting,
 		writeWALSyncOffsets:         wm.opts.WriteWALSyncOffsets,
 	}
-	var err error
 	var ww *failoverWriter
 	writerCreateFunc := func(dir dirAndFileHandle) switchableWriter {
-		ww, err = newFailoverWriter(fwOpts, dir)
-		if err != nil {
-			return nil
-		}
+		ww = newFailoverWriter(fwOpts, dir)
 		return ww
 	}
 	wm.monitor.newWriter(writerCreateFunc)
@@ -785,7 +778,7 @@ func (wm *failoverManager) Create(wn NumWAL, jobID int) (Writer, error) {
 		defer wm.mu.Unlock()
 		wm.mu.ww = ww
 	}
-	return ww, err
+	return ww, nil
 }
 
 // ElevateWriteStallThresholdForFailover implements Manager.

@@ -306,12 +306,12 @@ func TestL0Sublevels(t *testing.T) {
 					} else {
 						sublevels = sublevels.addL0Files(files, int64(flushSplitMaxBytes), &levelMetadata)
 						// Check if the output matches a full initialization.
-						sublevels2, _ := newL0Sublevels(&levelMetadata, base.DefaultComparer.Compare, base.DefaultFormatter, int64(flushSplitMaxBytes))
+						sublevels2 := newL0Sublevels(&levelMetadata, base.DefaultComparer.Compare, base.DefaultFormatter, int64(flushSplitMaxBytes))
 						require.Equal(t, sublevels.flushSplitUserKeys, sublevels2.flushSplitUserKeys)
 						require.Equal(t, sublevels.levelFiles, sublevels2.levelFiles)
 					}
 				} else {
-					sublevels, err = newL0Sublevels(
+					sublevels = newL0Sublevels(
 						&levelMetadata,
 						base.DefaultComparer.Compare,
 						base.DefaultFormatter,
@@ -574,11 +574,8 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 		}
 
 		levelMetadata := MakeLevelMetadata(testkeys.Comparer.Compare, 0, fileMetas)
-		var err error
-
 		if s2 == nil {
-			s2, err = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
-			require.NoError(t, err)
+			s2 = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
 		} else {
 			// addL0Files relies on the indices in TableMetadatas pointing to
 			// that of the previous L0Sublevels. So it must be called before
@@ -589,8 +586,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 			s2 = s2.addL0Files(files, flushSplitMaxBytes, &levelMetadata)
 		}
 
-		s, err = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
-		require.NoError(t, err)
+		s = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
 
 		// Check for equivalence.
 		require.Equal(t, s.flushSplitUserKeys, s2.flushSplitUserKeys)
@@ -619,9 +615,8 @@ func BenchmarkL0SublevelsInit(b *testing.B) {
 	}
 	b.ResetTimer()
 	for range b.N {
-		sl, err := newL0Sublevels(&v.Levels[0],
+		sl := newL0Sublevels(&v.Levels[0],
 			base.DefaultComparer.Compare, base.DefaultFormatter, 5<<20)
-		require.NoError(b, err)
 		if sl == nil {
 			b.Fatal("expected non-nil L0Sublevels to be generated")
 		}
@@ -637,9 +632,8 @@ func BenchmarkL0SublevelsInitAndPick(b *testing.B) {
 	}
 	b.ResetTimer()
 	for range b.N {
-		sl, err := newL0Sublevels(&v.Levels[0],
+		sl := newL0Sublevels(&v.Levels[0],
 			base.DefaultComparer.Compare, base.DefaultFormatter, 5<<20)
-		require.NoError(b, err)
 		if sl == nil {
 			b.Fatal("expected non-nil L0Sublevels to be generated")
 		}

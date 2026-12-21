@@ -398,8 +398,8 @@ func TestConcurrentAdd(t *testing.T) {
 				end[i].Add(2)
 			}
 
-			for f := range 2 {
-				go func(f int) {
+			for range 2 {
+				go func() {
 					it := l.NewIter(base.DefaultSplit, nil, nil)
 					add := l.Add
 					if inserter {
@@ -417,7 +417,7 @@ func TestConcurrentAdd(t *testing.T) {
 
 						end[i].Done()
 					}
-				}(f)
+				}()
 			}
 
 			for i := range n {

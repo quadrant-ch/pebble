@@ -685,7 +685,7 @@ func ingestLoad(
 		for i := range p.BlobPaths {
 			blobFileNums[i] = getNextFileNum()
 		}
-		blobReadables, err := createBlobReadables(ctx, opts, p.BlobPaths)
+		blobReadables, err := createBlobReadables(opts, p.BlobPaths)
 		if err != nil {
 			return ingestLoadResult{}, err
 		}
@@ -1138,7 +1138,6 @@ func ingestUpdateSeqNum(
 // its target level calculation, and if a split candidate is found, that file
 // is returned as the splitFile.
 func ingestTargetLevel(
-	ctx context.Context,
 	cmp base.Compare,
 	lsmOverlap overlap.WithLSM,
 	baseLevel int,
@@ -2402,7 +2401,7 @@ func (d *DB) ingestApply(
 					}()
 					if err == nil {
 						f.Level, splitTable, err = ingestTargetLevel(
-							ctx, d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, m, shouldIngestSplit,
+							d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, m, shouldIngestSplit,
 						)
 					}
 				}

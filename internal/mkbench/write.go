@@ -284,7 +284,7 @@ type cookedWriteRun struct {
 //	    "raw": ...,
 //	  },
 //	}
-func (r writeRun) formatSummaryJSON() ([]byte, error) {
+func (r writeRun) formatSummaryJSON() []byte {
 	m := make(map[string]cookedWriteRun)
 	for name, data := range r.rawRuns {
 		m[name] = cookedWriteRun{
@@ -292,7 +292,7 @@ func (r writeRun) formatSummaryJSON() ([]byte, error) {
 			Raw:    data.formatCSV(),
 		}
 	}
-	return prettyJSON(&m), nil
+	return prettyJSON(&m)
 }
 
 // write workload is a map from "day" to corresponding writeRun, for a given
@@ -578,11 +578,7 @@ func outputWriteRunSummary(r *writeRun, outputPath string) error {
 	}
 	defer func() { _ = f.Close() }()
 
-	b, err := r.formatSummaryJSON()
-	if err != nil {
-		return err
-	}
-	b = append(b, '\n')
+	b := append(r.formatSummaryJSON(), '\n')
 
 	_, err = f.Write(b)
 	return err

@@ -466,7 +466,7 @@ func TestDBCompactionCrash(t *testing.T) {
 
 	// run opens the store and performs some random writes, simulating a crash
 	// at the k-th write operation.
-	run := func(t *testing.T, fs vfs.FS, k int32, seed int64) (i int64, err error) {
+	run := func(t *testing.T, fs vfs.FS, k int32, seed int64) error {
 		// On windows, time.Sleep usually takes at least 15ms, which makes this test
 		// really slow. See https://github.com/golang/go/issues/61042,
 		// https://github.com/golang/go/issues/44343.
@@ -493,7 +493,7 @@ func TestDBCompactionCrash(t *testing.T) {
 		}
 		d, err := Open("", opts)
 		if err != nil || triggered() {
-			return 0, err
+			return err
 		}
 
 		// Set index to k so that the k-th write operation decrements it to zero
@@ -537,7 +537,7 @@ func TestDBCompactionCrash(t *testing.T) {
 			err = firstError(err, d.Apply(b, nil))
 		}
 		err = firstError(err, d.Close())
-		return i, err
+		return err
 	}
 
 	// Run the test with increasing values of k until a subtest runs to
@@ -549,7 +549,7 @@ func TestDBCompactionCrash(t *testing.T) {
 			// Run, simulating a crash by ignoring syncs after the k-th write
 			// operation after Open.
 			crashIndex.Store(math.MaxInt32)
-			i, err := run(t, mkFS(), k, seed)
+			err := run(t, mkFS(), k, seed)
 			if !triggered() {
 				// Stop when we reach a value of k greater than the number of
 				// write operations performed during `run`.
@@ -560,13 +560,13 @@ func TestDBCompactionCrash(t *testing.T) {
 				done = true
 				return
 			}
-			t.Logf("Simulated crash at write operation % 2d after writing %d keys, error: %v\n", k, i, err)
+			t.Logf("Simulated crash at write operation % 2d, error: %v\n", k, err)
 
 			// Reset the filesystem to its state right before the simulated
 			// "crash", restore syncs and run again without crashing. No errors
 			// should be encountered.
 			crashIndex.Store(math.MaxInt32)
-			_, err = run(t, crashFS, math.MaxInt32, seed)
+			err = run(t, crashFS, math.MaxInt32, seed)
 			require.False(t, triggered())
 			// TODO(jackson): Add assertions on the database keys.
 			require.NoError(t, err)

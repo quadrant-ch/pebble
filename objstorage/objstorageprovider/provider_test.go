@@ -157,7 +157,7 @@ func TestProvider(t *testing.T) {
 					return err.Error()
 				}
 				data := make([]byte, size)
-				genData(byte(salt), 0, data)
+				genData(byte(salt), data)
 				if metaOffset >= 0 {
 					if metaOffset > size {
 						d.Fatalf(t, "meta-offset (%d) must be <= size (%d)", metaOffset, size)
@@ -196,7 +196,7 @@ func TestProvider(t *testing.T) {
 				f, err := fs.Create(tmpFilename, vfs.WriteCategoryUnspecified)
 				require.NoError(t, err)
 				data := make([]byte, size)
-				genData(byte(salt), 0, data)
+				genData(byte(salt), data)
 				n, err := f.Write(data)
 				require.Equal(t, len(data), n)
 				require.NoError(t, err)
@@ -380,7 +380,7 @@ func TestSharedMultipleLocators(t *testing.T) {
 		})
 		require.NoError(t, err)
 		data := make([]byte, 100)
-		genData(byte(i), 0, data)
+		genData(byte(i), data)
 		require.NoError(t, w.Write(data))
 		require.NoError(t, w.Finish())
 	}
@@ -473,7 +473,7 @@ func TestAttachExternalObject(t *testing.T) {
 	w, err := storage.CreateObject("some-obj-name")
 	require.NoError(t, err)
 	data := make([]byte, 100)
-	genData(123, 0, data)
+	genData(123, data)
 	_, err = w.Write(data)
 	require.NoError(t, err)
 	require.NoError(t, w.Close())
@@ -589,10 +589,11 @@ func TestNotExistError(t *testing.T) {
 	}
 }
 
-// genData generates object data that can be checked later with checkData.
-func genData(salt byte, offset int, p []byte) {
+// genData generates object data from offset 0 that can be checked later with
+// checkData.
+func genData(salt byte, p []byte) {
 	for i := range p {
-		p[i] = salt ^ xor(offset+i)
+		p[i] = salt ^ xor(i)
 	}
 }
 

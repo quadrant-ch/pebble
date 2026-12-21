@@ -68,7 +68,7 @@ func TestManualFlush(t *testing.T) {
 				return err.Error()
 			}
 
-			err := try(100*time.Microsecond, 20*time.Second, func() error {
+			err := try(func() error {
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				if cur == d.mu.versions.currentVersion() {

@@ -24,7 +24,7 @@ func ReadMarker(fs vfs.FS, dir, markerName string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	state, err := scanForMarker(fs, ls, markerName)
+	state, err := scanForMarker(ls, markerName)
 	if err != nil {
 		return "", err
 	}
@@ -48,7 +48,7 @@ func LocateMarker(fs vfs.FS, dir, markerName string) (*Marker, string, error) {
 func LocateMarkerInListing(
 	fs vfs.FS, dir, markerName string, ls []string,
 ) (*Marker, string, error) {
-	state, err := scanForMarker(fs, ls, markerName)
+	state, err := scanForMarker(ls, markerName)
 	if err != nil {
 		return nil, "", err
 	}
@@ -76,7 +76,7 @@ type scannedState struct {
 	obsolete []string
 }
 
-func scanForMarker(fs vfs.FS, ls []string, markerName string) (scannedState, error) {
+func scanForMarker(ls []string, markerName string) (scannedState, error) {
 	var state scannedState
 	for _, filename := range ls {
 		if !strings.HasPrefix(filename, `marker.`) {

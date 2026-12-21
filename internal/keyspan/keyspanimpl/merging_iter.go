@@ -1179,13 +1179,11 @@ func (h *mergingIterHeap) fix(i int) {
 	}
 }
 
-func (h *mergingIterHeap) pop() *mergingIterItem {
+func (h *mergingIterHeap) pop() {
 	n := h.len() - 1
 	h.swap(0, n)
 	h.down(0, n)
-	item := &h.items[n]
 	h.items = h.items[:n]
-	return item
 }
 
 func (h *mergingIterHeap) up(j int) {

@@ -230,12 +230,12 @@ func (y *MemFS) Create(fullname string, category DiskWriteCategory) (File, error
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()
 	}
-	return y.create(fullname, category)
+	return y.create(fullname)
 }
 
 // create is the lock-free internal implementation of Create. The caller must
 // hold cloneMu when crashable is true.
-func (y *MemFS) create(fullname string, category DiskWriteCategory) (File, error) {
+func (y *MemFS) create(fullname string) (File, error) {
 	var ret *memFile
 	err := y.walk(fullname, func(dir *memNode, frag string, final bool) error {
 		if final {
@@ -549,7 +549,7 @@ func (y *MemFS) Lock(fullname string) (io.Closer, error) {
 	// directory. Create the path so that we have the normal detection of
 	// non-existent directory paths, and make the lock visible when listing
 	// directory entries.
-	f, err := y.create(fullname, WriteCategoryUnspecified)
+	f, err := y.create(fullname)
 	if err != nil {
 		// "Release" the lock since we failed.
 		y.lockedFiles.Delete(fullname)

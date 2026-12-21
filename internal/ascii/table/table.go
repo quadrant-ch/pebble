@@ -259,11 +259,12 @@ type Align uint8
 
 // pad writes the given string to the cursor, padding it to the given width
 // (according to the alignment).
-func pad(cur ascii.Cursor, toWidth int, align Align, s string) ascii.Cursor {
+func pad(cur ascii.Cursor, toWidth int, align Align, s string) {
 	// Use rune count for proper handling of multi-byte UTF-8 characters.
 	runeLen := len([]rune(s))
 	if runeLen >= toWidth {
-		return cur.WriteString(s)
+		cur.WriteString(s)
+		return
 	}
 	padding := 0
 	switch align {
@@ -273,7 +274,6 @@ func pad(cur ascii.Cursor, toWidth int, align Align, s string) ascii.Cursor {
 		padding = (toWidth - runeLen) / 2
 	}
 	cur.Right(padding).WriteString(s)
-	return cur.Right(toWidth)
 }
 
 // String returns a field that renders the string returned by fn for each tuple.

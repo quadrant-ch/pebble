@@ -45,7 +45,9 @@ import (
 // try repeatedly calls f, sleeping between calls with exponential back-off,
 // until f returns a nil error or the total sleep time is greater than or equal
 // to maxTotalSleep. It always calls f at least once.
-func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
+func try(f func() error) error {
+	initialSleep := 100 * time.Microsecond
+	const maxTotalSleep = 20 * time.Second
 	totalSleep := time.Duration(0)
 	for d := initialSleep; ; d *= 2 {
 		time.Sleep(d)
@@ -68,7 +70,7 @@ func TestTry(t *testing.T) {
 	attemptsMu := sync.Mutex{}
 	attempts := 0
 
-	err := try(100*time.Microsecond, 20*time.Second, func() error {
+	err := try(func() error {
 		attemptsMu.Lock()
 		attempts++
 		attemptsMu.Unlock()
@@ -442,14 +444,12 @@ func TestLargeBatch(t *testing.T) {
 	}
 
 	// Verify this results in one L0 table being created.
-	require.NoError(t, try(100*time.Microsecond, 20*time.Second,
-		verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n")))
+	require.NoError(t, try(verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n")))
 
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("b"), 512), nil))
 
 	// Verify this results in a second L0 table being created.
-	require.NoError(t, try(100*time.Microsecond, 20*time.Second,
-		verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n  \\d+:\\[b#11,SET-b#11,SET\\]\n")))
+	require.NoError(t, try(verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n  \\d+:\\[b#11,SET-b#11,SET\\]\n")))
 
 	// Allocate a bunch of batches to exhaust the batchPool. None of these
 	// batches should have a non-zero count.

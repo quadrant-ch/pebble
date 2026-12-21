@@ -306,7 +306,7 @@ func TestLazyLoadingConcurrentAccess(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	keys := generateConcurrentTestKeys(1000)
-	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
+	reader := createConcurrentTestSSTable(t, keys)
 	defer func() { _ = reader.Close() }()
 
 	const numGoroutines = 10
@@ -337,7 +337,7 @@ func TestLazyLoadingResourceCleanup(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	keys := generateConcurrentTestKeys(200)
-	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
+	reader := createConcurrentTestSSTable(t, keys)
 	defer func() { _ = reader.Close() }()
 
 	// Test early termination cleanup.
@@ -355,7 +355,7 @@ func TestLazyLoadingErrorHandling(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	keys := generateConcurrentTestKeys(100)
-	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
+	reader := createConcurrentTestSSTable(t, keys)
 	defer func() { _ = reader.Close() }()
 
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
@@ -417,7 +417,7 @@ func TestLazyLoadingBoundaryConditions(t *testing.T) {
 			if len(bc.keys) == 0 {
 				testEmptyTable(t)
 			} else {
-				reader := createConcurrentTestSSTable(t, bc.keys, TableFormatPebblev5)
+				reader := createConcurrentTestSSTable(t, bc.keys)
 				defer func() { _ = reader.Close() }()
 				testBoundaryConditions(t, reader, bc.keys)
 			}
@@ -430,7 +430,7 @@ func TestLazyLoadingStressOperations(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	keys := generateConcurrentTestKeys(500)
-	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
+	reader := createConcurrentTestSSTable(t, keys)
 	defer func() { _ = reader.Close() }()
 
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
@@ -477,7 +477,8 @@ func generateConcurrentTestKeys(count int) [][]byte {
 	return keys
 }
 
-func createConcurrentTestSSTable(t *testing.T, keys [][]byte, format TableFormat) *Reader {
+func createConcurrentTestSSTable(t *testing.T, keys [][]byte) *Reader {
+	const format = TableFormatPebblev5
 	mem := vfs.NewMem()
 	f, err := mem.Create("concurrent_test.sst", vfs.WriteCategoryUnspecified)
 	require.NoError(t, err)
@@ -714,14 +715,13 @@ func testBoundaryConditions(t *testing.T, reader *Reader, keys [][]byte) {
 // the return values of MayContain to simulate different bloom filter behaviors.
 type controllableFilterDecoder struct {
 	mayContainResult bool
-	mayContainError  error
 	family           base.TableFilterFamily
 }
 
 var _ base.TableFilterDecoder = (*controllableFilterDecoder)(nil)
 
 func newControllableFilterPolicy(
-	family base.TableFilterFamily, mayContain bool, err error,
+	family base.TableFilterFamily, mayContain bool,
 ) (*testingBloomFilterPolicy, *controllableFilterDecoder) {
 	policy := &testingBloomFilterPolicy{
 		bloom:  bloom.FilterPolicy(10),
@@ -729,7 +729,6 @@ func newControllableFilterPolicy(
 	}
 	decoder := &controllableFilterDecoder{
 		mayContainResult: mayContain,
-		mayContainError:  err,
 		family:           family,
 	}
 	return policy, decoder
@@ -813,7 +812,7 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 
 	t.Run("bloom_miss_no_invalidation", func(t *testing.T) {
 		// Create a filter policy that always returns false (bloom miss).
-		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-miss", false, nil)
+		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-miss", false)
 
 		// Create test SST with some keys.
 		keys := []string{"aa", "bb", "cc", "dd"}
@@ -857,7 +856,7 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 
 	t.Run("bloom_hit_no_invalidation", func(t *testing.T) {
 		// Create a filter policy that always returns true (bloom hit).
-		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-hit", true, nil)
+		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-hit", true)
 
 		// Create test SST with some keys.
 		keys := []string{"aa", "bb", "cc", "dd"}
@@ -908,7 +907,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 
 	t.Run("bloom_miss_no_invalidation", func(t *testing.T) {
 		// Create a filter policy that always returns false (bloom miss).
-		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-2lvl-miss", false, nil)
+		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-2lvl-miss", false)
 
 		// Create test SST with enough keys to force two-level structure.
 		keys := make([]string, 100)
@@ -959,7 +958,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 
 	t.Run("bloom_hit_no_invalidation", func(t *testing.T) {
 		// Create a filter policy that always returns true (bloom hit).
-		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-2lvl-hit", true, nil)
+		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-2lvl-hit", true)
 
 		// Create test SST with enough keys to force two-level structure.
 		keys := make([]string, 100)
@@ -1016,7 +1015,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 
 	// Test case: SeekPrefixGE on iterator with no pre-loaded data block.
 	t.Run("no_preloaded_block_single_level", func(t *testing.T) {
-		filterPolicy, filterDecoder := newControllableFilterPolicy("test-no-preload", false, nil)
+		filterPolicy, filterDecoder := newControllableFilterPolicy("test-no-preload", false)
 		keys := []string{"aa", "bb", "cc"}
 		reader, cleanup := createTestSST(t, keys, filterPolicy, filterDecoder)
 		defer cleanup()
@@ -1052,7 +1051,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 
 	// Test case: Multiple SeekPrefixGE calls with bloom misses.
 	t.Run("multiple_seeks_bloom_miss", func(t *testing.T) {
-		filterPolicy, filterDecoder := newControllableFilterPolicy("test-multiple-seeks", false, nil)
+		filterPolicy, filterDecoder := newControllableFilterPolicy("test-multiple-seeks", false)
 		keys := []string{"aa", "bb", "cc"}
 		reader, cleanup := createTestSST(t, keys, filterPolicy, filterDecoder)
 		defer cleanup()

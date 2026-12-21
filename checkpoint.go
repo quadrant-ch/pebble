@@ -458,7 +458,7 @@ func (d *DB) Checkpoint(
 	}
 
 	ckErr = d.writeCheckpointManifest(
-		fs, formatVers, destDir, dir, manifestFileNum, manifestSize,
+		fs, destDir, manifestFileNum, manifestSize,
 		excludedTables, removeBackingTables, excludedBlobFiles,
 	)
 	if ckErr != nil {
@@ -563,9 +563,7 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 
 func (d *DB) writeCheckpointManifest(
 	fs vfs.FS,
-	formatVers FormatMajorVersion,
 	destDirPath string,
-	destDir vfs.File,
 	manifestFileNum base.DiskFileNum,
 	manifestSize int64,
 	excludedTables map[manifest.DeletedTableEntry]*manifest.TableMetadata,

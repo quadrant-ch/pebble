@@ -510,7 +510,7 @@ type logCreator func(
 
 func newFailoverWriter(
 	opts failoverWriterOpts, initialDir dirAndFileHandle,
-) (*failoverWriter, error) {
+) *failoverWriter {
 	ww := &failoverWriter{
 		opts: opts,
 	}
@@ -523,7 +523,7 @@ func newFailoverWriter(
 		// Switching limit cannot be exceeded when creating.
 		panic(err)
 	}
-	return ww, nil
+	return ww
 }
 
 // WriteRecord implements Writer.

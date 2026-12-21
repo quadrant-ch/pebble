@@ -423,7 +423,7 @@ func (t *Test) step(h *history, optionalRecordf func(string, ...any)) bool {
 	if t.idx >= len(t.ops) {
 		return false
 	}
-	t.runOp(t.idx, h.recorder(-1 /* thread */, t.idx, optionalRecordf))
+	t.runOp(t.idx, h.recorder(t.idx, optionalRecordf))
 	t.idx++
 	return true
 }

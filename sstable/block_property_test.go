@@ -872,10 +872,10 @@ func TestBlockProperties(t *testing.T) {
 			return output
 
 		case "collectors":
-			return runCollectorsCmd(r, td)
+			return runCollectorsCmd(r)
 
 		case "table-props":
-			return runTablePropsCmd(r, td)
+			return runTablePropsCmd(r)
 
 		case "block-props":
 			return runBlockPropsCmd(r)
@@ -1048,9 +1048,9 @@ func TestBlockProperties_BoundLimited(t *testing.T) {
 			r, output = runBlockPropertiesBuildCmd(td)
 			return output
 		case "collectors":
-			return runCollectorsCmd(r, td)
+			return runCollectorsCmd(r)
 		case "table-props":
-			return runTablePropsCmd(r, td)
+			return runTablePropsCmd(r)
 		case "block-props":
 			return runBlockPropsCmd(r)
 		case "iter":
@@ -1212,7 +1212,7 @@ func parseIntervalFilter(cmd datadriven.CmdArg) (BlockPropertyFilter, error) {
 	return NewBlockIntervalFilter(name, minValue, maxValue, testingBlockIntervalSuffixReplacer{}), nil
 }
 
-func runCollectorsCmd(r *Reader, td *datadriven.TestData) string {
+func runCollectorsCmd(r *Reader) string {
 	lines := make([]string, 0, len(r.UserProperties))
 	for k, v := range r.UserProperties {
 		lines = append(lines, fmt.Sprintf("%d: %s", v[0], k))
@@ -1222,7 +1222,7 @@ func runCollectorsCmd(r *Reader, td *datadriven.TestData) string {
 	return strings.Join(lines, "\n")
 }
 
-func runTablePropsCmd(r *Reader, td *datadriven.TestData) string {
+func runTablePropsCmd(r *Reader) string {
 	var lines []string
 	for _, val := range r.UserProperties {
 		id := shortID(val[0])

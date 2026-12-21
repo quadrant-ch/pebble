@@ -100,7 +100,7 @@ func newFind(
 		comparers: comparers,
 		mergers:   mergers,
 	}
-	f.fmtKey.mustSet("quoted")
+	f.fmtKey.setQuoted()
 	f.fmtValue.mustSet("[%x]")
 
 	f.Root = &cobra.Command{

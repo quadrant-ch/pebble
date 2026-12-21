@@ -135,7 +135,7 @@ func offsetFromMetaPath(filename string) (startOffset int64, ok bool) {
 }
 
 func (p *provider) localOpenForReading(
-	ctx context.Context, meta objstorage.ObjectMetadata, opts objstorage.OpenOptions,
+	meta objstorage.ObjectMetadata, opts objstorage.OpenOptions,
 ) (objstorage.Readable, error) {
 	fs := p.localFS(meta.Local.Tier)
 	filename := meta.Local.Path

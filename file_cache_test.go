@@ -111,7 +111,7 @@ func (fs *fileCacheTestFS) setOpenError(enabled bool) {
 // the number still open is no greater than fileCacheTestCacheSize.
 func (fs *fileCacheTestFS) validateOpenFiles(f func(i, gotO, gotC int) error) error {
 	// try backs off to let any clean-up goroutines do their work.
-	return try(100*time.Microsecond, 20*time.Second, func() error {
+	return try(func() error {
 		fs.mu.Lock()
 		defer fs.mu.Unlock()
 
@@ -146,7 +146,7 @@ func (fs *fileCacheTestFS) validateOpenFiles(f func(i, gotO, gotC int) error) er
 // validateNoneStillOpen validates that no tables in the cache are open.
 func (fs *fileCacheTestFS) validateNoneStillOpen() error {
 	// try backs off to let any clean-up goroutines do their work.
-	return try(100*time.Microsecond, 20*time.Second, func() error {
+	return try(func() error {
 		fs.mu.Lock()
 		defer fs.mu.Unlock()
 
@@ -178,9 +178,11 @@ type fileCacheTest struct {
 // newFileCacheTest returns a shareable file cache to be used for tests.
 // It is the caller's responsibility to unref the file cache.
 func newFileCacheTest(
-	tb testing.TB, blockCacheSize int64, fileCacheSize int, fileCacheNumShards int,
+	tb testing.TB, fileCacheSize int, fileCacheNumShards int,
 ) *fileCacheTest {
 	tb.Helper()
+
+	const blockCacheSize = 8 << 20
 
 	blockCache := NewCache(blockCacheSize)
 	blockCacheHandle := blockCache.NewHandle()
@@ -274,7 +276,7 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 // Test basic reference counting for the file cache.
 func TestFileCacheRefs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 2)
+	fct := newFileCacheTest(t, 10, 2)
 	// We don't call the full fct.cleanup() method because we will unref the
 	// fileCache in the test.
 	defer fct.blockCacheHandle.Close()
@@ -457,7 +459,7 @@ func TestVirtualReadsWiring(t *testing.T) {
 // The file cache shouldn't be usable after all the dbs close.
 func TestSharedFileCacheUseAfterAllFree(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	// We don't call the full fct.cleanup() method because we will unref the
 	// fileCache in the test.
 	defer fct.blockCacheHandle.Close()
@@ -514,7 +516,7 @@ func TestSharedFileCacheUseAfterAllFree(t *testing.T) {
 // usable by a db, after one of the db's releases its reference.
 func TestSharedFileCacheUseAfterOneFree(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	defer fct.cleanup()
 
 	if v := fct.fileCache.refs.Load(); v != 1 {
@@ -560,7 +562,7 @@ func TestSharedFileCacheUseAfterOneFree(t *testing.T) {
 // than one database at once.
 func TestSharedFileCacheUsable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	defer fct.cleanup()
 
 	db1, err := Open("test",
@@ -607,7 +609,7 @@ func TestSharedFileCacheUsable(t *testing.T) {
 // file cache.
 func TestSharedTableConcurrent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	defer fct.cleanup()
 
 	db1, err := Open("test",
@@ -654,7 +656,7 @@ func TestSharedTableConcurrent(t *testing.T) {
 
 func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 	const N = 2000
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
@@ -735,7 +737,7 @@ func testFileCacheFrequentlyUsedInternal(t *testing.T, rangeIter bool) {
 		pinned0 = 7
 		pinned1 = 11
 	)
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
@@ -800,7 +802,7 @@ func TestSharedFileCacheFrequentlyUsed(t *testing.T) {
 		pinned0 = 7
 		pinned1 = 11
 	)
-	fct := newFileCacheTest(t, 8<<20, 2*fileCacheTestCacheSize, 10)
+	fct := newFileCacheTest(t, 2*fileCacheTestCacheSize, 10)
 	defer fct.cleanup()
 
 	h1, fs1 := fct.newTestHandle()
@@ -863,7 +865,7 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 		N      = 1000
 		lo, hi = 10, 20
 	)
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
@@ -945,7 +947,7 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 		N      = 1000
 		lo, hi = 10, 20
 	)
-	fct := newFileCacheTest(t, 8<<20, 2*fileCacheTestCacheSize, 10)
+	fct := newFileCacheTest(t, 2*fileCacheTestCacheSize, 10)
 	defer fct.cleanup()
 
 	h1, fs1 := fct.newTestHandle()
@@ -1038,7 +1040,7 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 // iterators.
 func TestFileCacheIterLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, _ := fct.newTestHandle()
 
@@ -1065,7 +1067,7 @@ func TestSharedFileCacheIterLeak(t *testing.T) {
 	// TODO(radu): figure out how we could test this without leaking goroutines.
 	// defer leaktest.AfterTest(t)().
 
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	// We don't call the full fct.cleanup() method because we will unref the
 	// fileCache in the test.
 	defer fct.blockCacheHandle.Close()
@@ -1110,7 +1112,7 @@ func TestFileCacheRetryAfterFailure(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	ctx := context.Background()
 	// Test a retry can succeed after a failure, i.e., errors are not cached.
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 
 	t.Run("sstable", func(t *testing.T) {
@@ -1165,7 +1167,7 @@ func TestFileCacheContextCancellation(t *testing.T) {
 		cacheSize     = 5
 	)
 	// Small cache with 1 shard to maximize eviction and re-initialization.
-	fct := newFileCacheTest(t, 8<<20, cacheSize, 1)
+	fct := newFileCacheTest(t, cacheSize, 1)
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
@@ -1296,7 +1298,7 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	require.NoError(t, w.Write(buf))
 	require.NoError(t, w.Finish())
 
-	fcs := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fcs := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fcs.cleanup()
 	opts := &Options{
 		Cache:     fcs.blockCache,
@@ -1443,7 +1445,7 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 		require.NoError(b, w.Close())
 	}
 
-	fcs := newFileCacheTest(b, 8<<20 /* 8 MB */, 2, 1)
+	fcs := newFileCacheTest(b, 2, 1)
 	defer fcs.cleanup()
 
 	opts := &Options{

@@ -100,7 +100,8 @@ func readKeys(t *testing.T, r Reader) []string {
 }
 
 // readValue returns the value of key k in reader r, or "" if it is missing.
-func readValue(t *testing.T, r Reader, k string) string {
+func readValue(t *testing.T, r Reader) string {
+	const k = "k"
 	t.Helper()
 	v, closer, err := r.Get([]byte(k))
 	if err != nil {
@@ -125,7 +126,7 @@ func TestReadDuringOverwriteFlushAndCompaction(t *testing.T) {
 		name string
 		read func(t *testing.T, d *DB) string
 	}{
-		{name: "get", read: func(t *testing.T, d *DB) string { return readValue(t, d, "k") }},
+		{name: "get", read: func(t *testing.T, d *DB) string { return readValue(t, d) }},
 		{name: "scan", read: func(t *testing.T, d *DB) string {
 			iter, err := d.NewIter(nil)
 			require.NoError(t, err)
@@ -139,7 +140,7 @@ func TestReadDuringOverwriteFlushAndCompaction(t *testing.T) {
 			b := d.NewIndexedBatch()
 			defer func() { require.NoError(t, b.Close()) }()
 			require.NoError(t, b.Set([]byte("other"), []byte("staged"), nil))
-			return readValue(t, b, "k")
+			return readValue(t, b)
 		}},
 	}
 	for _, c := range consistencyConfigs() {
@@ -168,7 +169,7 @@ func TestReadDuringOverwriteFlushAndCompaction(t *testing.T) {
 				got := r.read(t, d)
 				require.True(t, pause.ran.Load(), "the read did not reach the pause")
 				require.Contains(t, []string{"old", "new"}, got, "the read saw neither value")
-				require.Equal(t, "new", readValue(t, d, "k"))
+				require.Equal(t, "new", readValue(t, d))
 			})
 		}
 	}
@@ -274,10 +275,10 @@ func TestSnapshotBetweenApplyAndPublish(t *testing.T) {
 			require.NoError(t, <-written)
 			<-flushed
 
-			require.Equal(t, "old", readValue(t, snap, "k"))
+			require.Equal(t, "old", readValue(t, snap))
 			require.Equal(t, []string{"k"}, readKeys(t, snap))
 			require.NoError(t, snap.Close())
-			require.Equal(t, "new", readValue(t, d, "k"))
+			require.Equal(t, "new", readValue(t, d))
 		})
 	}
 }

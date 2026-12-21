@@ -64,7 +64,7 @@ func newSSTable(
 		comparers: comparers,
 		mergers:   mergers,
 	}
-	s.fmtKey.mustSet("quoted")
+	s.fmtKey.setQuoted()
 	s.fmtValue.mustSet("[%x]")
 
 	s.Root = &cobra.Command{
@@ -341,11 +341,8 @@ func (s *sstableT) runScan(cmd *cobra.Command, args []string) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
 	var blobMappings *blobFileMappings
 	if s.blobModeLoad != "" {
-		manifests, err := findManifests(stderr, s.opts.FS, s.blobModeLoad)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "%s\n", err)
-			return
-		}
+		manifests := findManifests(stderr, s.opts.FS, s.blobModeLoad)
+		var err error
 		blobMappings, err = newBlobFileMappings(stderr, s.opts.FS, s.blobModeLoad, manifests)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "%s\n", err)

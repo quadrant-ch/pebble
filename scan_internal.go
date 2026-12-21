@@ -639,7 +639,6 @@ type scanInternalIterator struct {
 // TODO(ssd) 2024-01-26: Potentially de-duplicate with
 // truncateSharedFile.
 func (d *DB) truncateExternalFile(
-	ctx context.Context,
 	lower, upper []byte,
 	level int,
 	file *manifest.TableMetadata,
@@ -934,7 +933,7 @@ func scanInternalImpl(
 						return err
 					}
 				} else if objMeta.IsExternal() {
-					sst, err := iter.db.truncateExternalFile(ctx, opts.LowerBound, opts.UpperBound, level, f, objMeta)
+					sst, err := iter.db.truncateExternalFile(opts.LowerBound, opts.UpperBound, level, f, objMeta)
 					if err != nil {
 						return err
 					}

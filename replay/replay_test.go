@@ -61,7 +61,7 @@ func runReplayTest(t *testing.T, path string) {
 			}
 			return ""
 		case "list-files":
-			return runListFiles(t, fs, td)
+			return runListFiles(fs, td)
 		case "replay":
 			name := td.CmdArgs[0].String()
 			pacerVariant := td.CmdArgs[1].String()
@@ -337,7 +337,7 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 			if d != nil {
 				d.TestOnlyWaitForCleaning()
 			}
-			return runListFiles(t, fs, td)
+			return runListFiles(fs, td)
 		case "open":
 			wc = NewWorkloadCollector("build")
 			opts := &pebble.Options{
@@ -520,10 +520,10 @@ func TestCollectCorpus(t *testing.T) {
 	})
 }
 
-func runListFiles(t *testing.T, fs vfs.FS, td *datadriven.TestData) string {
+func runListFiles(fs vfs.FS, td *datadriven.TestData) string {
 	var buf bytes.Buffer
 	for _, arg := range td.CmdArgs {
-		listFiles(t, fs, &buf, arg.String())
+		listFiles(fs, &buf, arg.String())
 	}
 	return buf.String()
 }
@@ -573,7 +573,7 @@ BenchmarkBenchmarkReplay/tpcc/WriteStall/memtable 1 1 stalls 60 stallsec/op`),
 		strings.TrimSpace(buf.String()))
 }
 
-func listFiles(t *testing.T, fs vfs.FS, w io.Writer, name string) {
+func listFiles(fs vfs.FS, w io.Writer, name string) {
 	ls, err := fs.List(name)
 	if err != nil {
 		_, _ = fmt.Fprintf(w, "%s: %s\n", name, err)

@@ -5,8 +5,6 @@
 package pebble
 
 import (
-	"context"
-
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/objstorage"
@@ -45,7 +43,7 @@ func closeReadables(readables []objstorage.Readable) error {
 }
 
 func createBlobReadables(
-	ctx context.Context, opts *Options, blobPaths []string,
+	opts *Options, blobPaths []string,
 ) ([]objstorage.Readable, error) {
 	readables := make([]objstorage.Readable, 0, len(blobPaths))
 	for _, path := range blobPaths {

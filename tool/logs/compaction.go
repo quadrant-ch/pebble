@@ -418,10 +418,7 @@ func parseCompactionStart(matches []string) (compactionStart, error) {
 	}
 
 	// Parse input bytes.
-	inputBytes, err := sumInputBytes(matches[compactionPatternLevels])
-	if err != nil {
-		return start, errors.Newf("could not sum input bytes: %s", err)
-	}
+	inputBytes := sumInputBytes(matches[compactionPatternLevels])
 
 	// Parse from-level.
 	from, err := strconv.Atoi(matches[compactionPatternFromIdx])
@@ -1571,7 +1568,7 @@ func unHumanize(s string) uint64 {
 
 // sumInputBytes takes a string as input and returns the sum of the
 // human-readable sizes, as an integer number of bytes.
-func sumInputBytes(s string) (total uint64, _ error) {
+func sumInputBytes(s string) (total uint64) {
 	var (
 		open bool
 		b    bytes.Buffer
@@ -1590,5 +1587,5 @@ func sumInputBytes(s string) (total uint64, _ error) {
 			}
 		}
 	}
-	return total, nil
+	return total
 }

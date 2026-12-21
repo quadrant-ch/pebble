@@ -266,7 +266,7 @@ func (s *l0Sublevels) sortByMinIntervalIndex(files []*TableMetadata) {
 // instead.
 func newL0Sublevels(
 	levelMetadata *LevelMetadata, cmp Compare, formatKey base.FormatKey, flushSplitMaxBytes int64,
-) (*l0Sublevels, error) {
+) *l0Sublevels {
 	s := &l0Sublevels{cmp: cmp, formatKey: formatKey}
 	s.levelMetadata = *levelMetadata
 	n := s.levelMetadata.Len()
@@ -323,7 +323,7 @@ func newL0Sublevels(
 
 	s.calculateFlushSplitKeys(flushSplitMaxBytes)
 	s.Check()
-	return s, nil
+	return s
 }
 
 // Helper function to merge new intervalKeys into an existing slice of old
@@ -2121,11 +2121,7 @@ func NewL0Organizer(comparer *base.Comparer, flushSplitBytes int64) *L0Organizer
 		flushSplitBytes: flushSplitBytes,
 		levelMetadata:   MakeLevelMetadata(comparer.Compare, 0, nil),
 	}
-	var err error
-	o.l0Sublevels, err = newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
-	if err != nil {
-		panic(errors.AssertionFailedf("error generating empty L0Sublevels: %s", err))
-	}
+	o.l0Sublevels = newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
 	return o
 }
 
@@ -2160,11 +2156,7 @@ func (o *L0Organizer) PrepareUpdate(bve *BulkVersionEdit, newVersion *Version) L
 			}
 		}
 	}
-	newSublevels, err := newL0Sublevels(newLevelMeta, o.cmp, o.formatKey, o.flushSplitBytes)
-	if err != nil {
-		panic(errors.AssertionFailedf("error generating L0Sublevels: %s", err))
-	}
-
+	newSublevels := newL0Sublevels(newLevelMeta, o.cmp, o.formatKey, o.flushSplitBytes)
 	return L0PreparedUpdate{
 		generation:   o.generation,
 		newSublevels: newSublevels,
@@ -2199,10 +2191,7 @@ func (o *L0Organizer) PerformUpdate(prepared L0PreparedUpdate, newVersion *Versi
 		// AddL0Files did the right thing. Note that NewL0Sublevels updates
 		// state in l0Sublevels, so we don't want to do this every time.
 		if invariants.Enabled && invariants.Sometimes(10) {
-			expectedSublevels, err := newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
-			if err != nil {
-				panic(errors.AssertionFailedf("error when regenerating sublevels: %s", err))
-			}
+			expectedSublevels := newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
 			s1 := describeSublevels(o.formatKey, false /* verbose */, expectedSublevels.Levels)
 			s2 := describeSublevels(o.formatKey, false /* verbose */, newSublevels.Levels)
 			if s1 != s2 {
@@ -2229,11 +2218,7 @@ func (o *L0Organizer) SubLevelOf(f *TableMetadata) int {
 func (o *L0Organizer) ResetForTesting(v *Version) {
 	o.levelMetadata = v.Levels[0]
 	o.generation = 0
-	var err error
-	o.l0Sublevels, err = newL0Sublevels(&v.Levels[0], o.cmp, o.formatKey, o.flushSplitBytes)
-	if err != nil {
-		panic(errors.AssertionFailedf("error generating L0Sublevels: %s", err))
-	}
+	o.l0Sublevels = newL0Sublevels(&v.Levels[0], o.cmp, o.formatKey, o.flushSplitBytes)
 	v.L0SublevelFiles = o.Levels
 }
 

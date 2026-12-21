@@ -132,7 +132,7 @@ func (h *history) Fatalf(format string, args ...any) {
 }
 
 func (h *history) recorder(
-	thread int, op int, optionalRecordf func(format string, args ...any),
+	op int, optionalRecordf func(format string, args ...any),
 ) historyRecorder {
 	return historyRecorder{
 		history:         h,

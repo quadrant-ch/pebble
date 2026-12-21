@@ -277,15 +277,15 @@ func TestCommitPipelineWALClose(t *testing.T) {
 	// operations can complete until syncDelayFile.done is closed.
 	errCh := make(chan error, cap(p.commitQueueSem))
 	walDone.Add(cap(errCh))
-	for i := range cap(errCh) {
-		go func(i int) {
+	for range cap(errCh) {
+		go func() {
 			b := &Batch{}
 			if err := b.LogData([]byte("foo"), nil); err != nil {
 				errCh <- err
 				return
 			}
 			errCh <- p.Commit(b, true /* sync */, false)
-		}(i)
+		}()
 	}
 
 	// Wait for all of the WAL writes to queue up. This ensures we don't violate

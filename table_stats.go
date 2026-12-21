@@ -824,7 +824,7 @@ func estimateDiskUsageInTableAndBlobReferences(
 // maybeSetStatsFromProperties sets the table backing properties and attempts to
 // set the table stats from the properties, for a table that was created by an
 // ingestion or compaction.
-func maybeSetStatsFromProperties(meta *manifest.TableMetadata, props *sstable.Properties) bool {
+func maybeSetStatsFromProperties(meta *manifest.TableMetadata, props *sstable.Properties) {
 	meta.TableBacking.PopulateProperties(props)
 	if invariants.Enabled && meta.Virtual {
 		panic(errors.AssertionFailedf("table expected to be physical"))
@@ -846,10 +846,9 @@ func maybeSetStatsFromProperties(meta *manifest.TableMetadata, props *sstable.Pr
 	// physical disk space they reclaim. To do that, we need to scan the LSM
 	// beneath the file.
 	if props.NumDeletions != 0 || props.NumRangeKeyDels != 0 {
-		return false
+		return
 	}
 	meta.PopulateStats(new(manifest.TableStats))
-	return true
 }
 
 // pointDeletionBytesEstimate returns an estimation of the total disk space that

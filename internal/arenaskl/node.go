@@ -134,6 +134,6 @@ func (n *node) casNextOffset(h int, old, val uint32) bool {
 	return n.tower[h].nextOffset.CompareAndSwap(old, val)
 }
 
-func (n *node) casPrevOffset(h int, old, val uint32) bool {
-	return n.tower[h].prevOffset.CompareAndSwap(old, val)
+func (n *node) casPrevOffset(h int, old, val uint32) {
+	n.tower[h].prevOffset.CompareAndSwap(old, val)
 }

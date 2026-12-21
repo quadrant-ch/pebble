@@ -214,7 +214,7 @@ func TestExcise(t *testing.T) {
 			}
 
 		case "ingest-external":
-			if err := runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"); err != nil {
+			if err := runIngestExternalCmd(t, td, d, remoteStorage); err != nil {
 				return err.Error()
 			}
 

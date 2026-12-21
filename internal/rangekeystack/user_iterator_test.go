@@ -261,7 +261,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 		runIterOp(&referenceHistory, referenceIter, op)
 		runIterOp(&fragmentedHistory, fragmentedIter, op)
 		if !bytes.Equal(referenceHistory.Bytes(), fragmentedHistory.Bytes()) {
-			t.Fatal(debugContext(cmp, formatKey, original, fragmented,
+			t.Fatal(debugContext(original, fragmented,
 				referenceHistory.String(), fragmentedHistory.String()))
 		}
 	}
@@ -285,8 +285,6 @@ func fragment(cmp base.Compare, formatKey base.FormatKey, spans []keyspan.Span) 
 }
 
 func debugContext(
-	cmp base.Compare,
-	formatKey base.FormatKey,
 	original, fragmented []keyspan.Span,
 	refHistory, fragHistory string,
 ) string {

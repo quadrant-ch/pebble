@@ -1808,7 +1808,7 @@ func TestIngestExternal(t *testing.T) {
 
 		case "ingest-external":
 			flushed = false
-			if err := runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"); err != nil {
+			if err := runIngestExternalCmd(t, td, d, remoteStorage); err != nil {
 				return err.Error()
 			}
 			// Wait for a possible flush.
@@ -2217,7 +2217,7 @@ func TestIngestTargetLevel(t *testing.T) {
 					return err.Error()
 				}
 				level, overlapFile, err := ingestTargetLevel(
-					context.Background(), d.cmp, lsmOverlap, 1, d.mu.compact.inProgress, meta, suggestSplit)
+					d.cmp, lsmOverlap, 1, d.mu.compact.inProgress, meta, suggestSplit)
 				if err != nil {
 					return err.Error()
 				}
@@ -3951,7 +3951,7 @@ func BenchmarkManySSTables(b *testing.B) {
 					case "ingest":
 						runBenchmarkManySSTablesIngest(b, d, mem, count)
 					case "calculateInuseKeyRanges":
-						runBenchmarkManySSTablesInUseKeyRanges(b, d, count)
+						runBenchmarkManySSTablesInUseKeyRanges(b, d)
 					}
 					require.NoError(b, d.Close())
 				})
@@ -3975,7 +3975,7 @@ func runBenchmarkManySSTablesIngest(b *testing.B, d *DB, fs vfs.FS, count int) {
 	}
 }
 
-func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB, count int) {
+func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB) {
 	b.Helper()
 
 	// This benchmark is pretty contrived, but it's not easy to write a

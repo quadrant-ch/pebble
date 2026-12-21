@@ -1651,7 +1651,7 @@ func (d *DB) runIngestFlush(c *tableCompaction) (*manifest.VersionEdit, error) {
 				return nil, err
 			}
 			level, fileToSplit, err = ingestTargetLevel(
-				ctx, d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, file, suggestSplit,
+				d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, file, suggestSplit,
 			)
 			if err != nil {
 				return nil, err
@@ -2580,7 +2580,7 @@ func (d *DB) compact1(jobID JobID, c *tableCompaction) (err error) {
 // d.mu must be held when calling this method. The mutex will be released when
 // doing IO.
 func (d *DB) runCopyCompaction(
-	jobID JobID, c *tableCompaction,
+	c *tableCompaction,
 ) (ve *manifest.VersionEdit, stats compact.Stats, blobs []compact.OutputBlob, _ error) {
 	if c.cancel.Load() {
 		return nil, compact.Stats{}, blobs, ErrCancelledCompaction
@@ -2753,7 +2753,7 @@ func (d *DB) runCopyCompaction(
 }
 
 func (d *DB) runMoveCompaction(
-	jobID JobID, c *tableCompaction,
+	c *tableCompaction,
 ) (ve *manifest.VersionEdit, stats compact.Stats, blobs []compact.OutputBlob, _ error) {
 	iter := c.startLevel.files.Iter()
 	meta := iter.First()
@@ -2799,9 +2799,9 @@ func (d *DB) runCompaction(
 	case compactionKindDeleteOnly:
 		return d.runDeleteOnlyCompaction(c)
 	case compactionKindMove:
-		return d.runMoveCompaction(jobID, c)
+		return d.runMoveCompaction(c)
 	case compactionKindCopy:
-		return d.runCopyCompaction(jobID, c)
+		return d.runCopyCompaction(c)
 	case compactionKindIngestedFlushable:
 		panic(errors.AssertionFailedf("pebble: runCompaction cannot handle compactionKindIngestedFlushable."))
 	}

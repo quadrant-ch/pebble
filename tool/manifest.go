@@ -51,7 +51,7 @@ func newManifest(opts *pebble.Options, comparers sstable.Comparers) *manifestT {
 		comparers:    comparers,
 		summarizeDur: time.Hour,
 	}
-	m.fmtKey.mustSet("quoted")
+	m.fmtKey.setQuoted()
 
 	m.Root = &cobra.Command{
 		Use:   "manifest",
@@ -580,7 +580,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 	}
 }
 
-func findManifests(stderr io.Writer, fs vfs.FS, dir string) ([]fileLoc, error) {
+func findManifests(stderr io.Writer, fs vfs.FS, dir string) []fileLoc {
 	var manifests []fileLoc
 	walk(stderr, fs, dir, func(path string) {
 		ft, fileNum, ok := base.ParseFilename(fs, path)
@@ -590,5 +590,5 @@ func findManifests(stderr io.Writer, fs vfs.FS, dir string) ([]fileLoc, error) {
 		manifests = append(manifests, fileLoc{DiskFileNum: fileNum, path: path})
 	})
 	slices.SortFunc(manifests, cmpFileLoc)
-	return manifests, nil
+	return manifests
 }

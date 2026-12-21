@@ -324,7 +324,7 @@ func (e *readEntry) setReadValue(v *Value) {
 	e.unrefAndTryRemoveFromMap()
 }
 
-func (e *readEntry) setReadError(err error) {
+func (e *readEntry) setReadError() {
 	e.mu.Lock()
 	if !e.mu.isReading {
 		panic(errors.AssertionFailedf("isReading is false"))
@@ -376,6 +376,6 @@ func (rh ReadHandle) SetReadValue(v *Value) {
 }
 
 // SetReadError specifies that the caller has encountered a read error.
-func (rh ReadHandle) SetReadError(err error) {
-	rh.entry.setReadError(err)
+func (rh ReadHandle) SetReadError(_ error) {
+	rh.entry.setReadError()
 }

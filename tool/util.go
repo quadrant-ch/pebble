@@ -109,8 +109,9 @@ func (f *keyFormatter) Set(spec string) error {
 	return nil
 }
 
-func (f *keyFormatter) mustSet(spec string) {
-	if err := f.Set(spec); err != nil {
+// setQuoted selects the quoted format as the default.
+func (f *keyFormatter) setQuoted() {
+	if err := f.Set("quoted"); err != nil {
 		panic(err)
 	}
 	f.setByUser = false

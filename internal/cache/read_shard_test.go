@@ -101,7 +101,7 @@ func (r *testReader) waitUntilFinishedWait() (*string, error) {
 	return &r.mu.waitedValue, nil
 }
 
-func (r *testReader) setReadValue(t *testing.T, v string) {
+func (r *testReader) setReadValue(v string) {
 	val := Alloc(len(v))
 	copy(val.RawBuffer(), v)
 	ReadHandle{entry: r.re}.SetReadValue(val)
@@ -187,7 +187,7 @@ func TestReadShard(t *testing.T) {
 					td.ScanArgs(t, "name", &name)
 					var val string
 					td.ScanArgs(t, "val", &val)
-					readers[name].setReadValue(t, val)
+					readers[name].setReadValue(val)
 					delete(readers, name)
 					synctest.Wait()
 					return fmt.Sprintf("map-len: %d", c.readShard.lenForTesting())

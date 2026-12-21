@@ -690,7 +690,7 @@ func TestAutomaticFlush(t *testing.T) {
 		}
 
 		// try backs off to allow any writes to the memfs to complete.
-		err := try(100*time.Microsecond, 20*time.Second, func() error {
+		err := try(func() error {
 			gotMem, gotDisk, err := getAll()
 			if err != nil {
 				return err
@@ -1097,7 +1097,7 @@ func runCompactionTest(
 			return fmt.Sprintf("would excise %d files.\n%s", len(ve.DeletedTables), ve.DebugString(base.DefaultFormatter))
 
 		case "file-sizes":
-			return runTableFileSizesCmd(td, d)
+			return runTableFileSizesCmd(d)
 
 		case "flush":
 			if err := d.Flush(); err != nil {
@@ -1302,7 +1302,7 @@ func runCompactionTest(
 			}()
 
 			// Wait until the manual compaction is queued.
-			err := try(100*time.Microsecond, 20*time.Second, func() error {
+			err := try(func() error {
 				select {
 				case err := <-ch:
 					td.Fatalf(t, "manual compaction did not block for ongoing: %v\n%s", err, s)
@@ -1369,7 +1369,7 @@ func runCompactionTest(
 			}()
 			var compErr error
 			var compDone bool
-			err := try(100*time.Microsecond, 20*time.Second, func() error {
+			err := try(func() error {
 				select {
 				case compErr = <-ch:
 					// Unexpected, since compaction should be blocked.
@@ -1716,7 +1716,7 @@ func TestCompactionOutputLevel(t *testing.T) {
 				var start, base int
 				d.ScanArgs(t, "start", &start)
 				d.ScanArgs(t, "base", &base)
-				pc := newPickedTableCompaction(opts, version, l0Organizer, start, defaultOutputLevel(start, base), base)
+				pc := newPickedTableCompaction(version, l0Organizer, start, defaultOutputLevel(start, base), base)
 				c := newCompaction(context.TODO(), pc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
 				return fmt.Sprintf("output=%d", c.outputLevel.level)
 
@@ -3533,7 +3533,7 @@ func TestCompactionCorruption(t *testing.T) {
 			require.NoError(t, runBuildRemoteCmd(td, d, remoteStorage))
 
 		case "ingest-external":
-			require.NoError(t, runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"))
+			require.NoError(t, runIngestExternalCmd(t, td, d, remoteStorage))
 
 		case "move-remote-object":
 			if len(td.CmdArgs) < 2 {

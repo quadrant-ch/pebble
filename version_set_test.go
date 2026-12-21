@@ -206,13 +206,10 @@ func TestVersionSet(t *testing.T) {
 				td.Fatalf(t, "error recovering version: %v", err)
 			}
 			vs = versionSet{}
-			err = vs.initRecoveredDB(
+			vs.initRecoveredDB(
 				"", provider, opts, rv, marker,
 				func() FormatMajorVersion { return FormatVirtualSSTables }, mu,
 			)
-			if err != nil {
-				td.Fatalf(t, "error loading manifest: %v", err)
-			}
 
 			// Repopulate the maps.
 			tableMetas = make(map[base.TableNum]*manifest.TableMetadata)

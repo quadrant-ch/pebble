@@ -10,7 +10,6 @@ import (
 	"encoding/binary"
 	"flag"
 	"fmt"
-	"io"
 	"math/rand/v2"
 	"runtime"
 	"slices"
@@ -1605,7 +1604,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 	var buf bytes.Buffer
 	iterators := map[string]*Iterator{}
 	var labels []string
-	printIters := func(w io.Writer) {
+	printIters := func() {
 		labels = labels[:0]
 		for label := range iterators {
 			labels = append(labels, label)
@@ -1667,7 +1666,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			})
 			trashBounds(lower, upper)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "clone":
 			var from, to string
@@ -1679,7 +1678,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 				return err.Error()
 			}
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "close":
 			var label string
@@ -1687,7 +1686,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			require.NoError(t, iterators[label].Close())
 			delete(iterators, label)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "iter":
 			var label string
@@ -1700,7 +1699,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			iterators[label].SetBounds(lower, upper)
 			trashBounds(lower, upper)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "set-options":
 			var label string
@@ -1724,7 +1723,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			iterators[label].SetOptions(&opts)
 			trashBounds(opts.LowerBound, opts.UpperBound)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		default:
 			return fmt.Sprintf("unrecognized command %q", td.Cmd)
@@ -2167,7 +2166,6 @@ func (s *twoLevelBloomTombstoneState) close() {
 func setupForTwoLevelBloomTombstone(b *testing.B, keyOffset int) twoLevelBloomTombstoneState {
 	b.Helper()
 
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 
@@ -2198,7 +2196,7 @@ func setupForTwoLevelBloomTombstone(b *testing.B, keyOffset int) twoLevelBloomTo
 					levels = 1
 				}
 				readers[index], levelSlices[index], keys = buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levels, nil, keyOffset, withTombstone, bloom, twoLevelIndex)
+					b, ch, restartInterval, levels, nil, keyOffset, withTombstone, bloom, twoLevelIndex)
 			}
 		}
 	}
@@ -2357,7 +2355,6 @@ func BenchmarkIteratorSeqSeekPrefixGEFound(b *testing.B) {
 // BenchmarkMergingIterSeqSeekGEWithBounds, except for using an Iterator,
 // which causes it to exercise the end-to-end code path.
 func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 	c := NewCache(128 << 20 /* 128MB */)
@@ -2368,7 +2365,7 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 				ch := c.NewHandle()
 				defer ch.Close()
 				readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levelCount, nil, 0, /* keyOffset */
+					b, ch, restartInterval, levelCount, nil, 0, /* keyOffset */
 					false, false, twoLevelIndex)
 				m := buildMergingIter(readers, levelSlices)
 				iter := Iterator{
@@ -2407,7 +2404,6 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 // BenchmarkIteratorSeekGENoop measures the performance of seeks to increasing
 // keys that precede all keys in the tables, with and without a limit.
 func BenchmarkIteratorSeekGENoop(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 	const keyOffset = 10000
@@ -2417,7 +2413,7 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 	ch := c.NewHandle()
 	defer ch.Close()
 	readers, levelSlices, _ := buildLevelsForMergingIterSeqSeek(
-		b, ch, blockSize, restartInterval, levelCount, nil, keyOffset, false, false, false)
+		b, ch, restartInterval, levelCount, nil, keyOffset, false, false, false)
 	keys := make([][]byte, 0, keyOffset)
 	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))

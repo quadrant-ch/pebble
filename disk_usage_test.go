@@ -103,7 +103,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			}
 			return ""
 		case "ingest-external":
-			if err := runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"); err != nil {
+			if err := runIngestExternalCmd(t, td, d, remoteStorage); err != nil {
 				return err.Error()
 			}
 			return ""

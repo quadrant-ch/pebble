@@ -1407,7 +1407,7 @@ func TestCompactionPickerPickFile(t *testing.T) {
 			return s
 
 		case "file-sizes":
-			return runTableFileSizesCmd(td, d)
+			return runTableFileSizesCmd(d)
 
 		case "build":
 			if err := runBuildCmd(td, d, d.opts.FS); err != nil {

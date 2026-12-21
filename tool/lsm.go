@@ -82,7 +82,7 @@ func newLSM(opts *pebble.Options, comparers sstable.Comparers) *lsmT {
 		opts:      opts,
 		comparers: comparers,
 	}
-	l.fmtKey.mustSet("quoted")
+	l.fmtKey.setQuoted()
 
 	l.Root = &cobra.Command{
 		Use:   "lsm <manifest>",

@@ -300,12 +300,10 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 			return nil, errors.Wrapf(ErrDBAlreadyExists, "dirname=%q", dirname)
 		}
 		// Initialize the version set from the recovered version.
-		if err := d.mu.versions.initRecoveredDB(
+		d.mu.versions.initRecoveredDB(
 			dirname, d.objProvider, opts, rs.recoveredVersion, rs.manifestMarker,
 			d.FormatMajorVersion, &d.mu.Mutex,
-		); err != nil {
-			return nil, err
-		}
+		)
 		if opts.ErrorIfNotPristine {
 			liveFileNums := make(map[base.DiskFileNum]struct{})
 			d.mu.versions.addLiveFileNums(liveFileNums)

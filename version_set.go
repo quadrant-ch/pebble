@@ -271,7 +271,7 @@ func (vs *versionSet) initRecoveredDB(
 	marker *atomicfs.Marker,
 	getFormatMajorVersion func() FormatMajorVersion,
 	mu *sync.Mutex,
-) error {
+) {
 	vs.init(dirname, provider, opts, marker, getFormatMajorVersion, mu)
 	vs.manifestFileNum = rv.manifestFileNum
 	vs.loadedManifestSize = rv.manifestSize
@@ -283,7 +283,6 @@ func (vs *versionSet) initRecoveredDB(
 	vs.append(rv.version)
 	vs.setCompactionPicker(newCompactionPickerByScore(
 		rv.version, vs.latest, vs.opts, nil))
-	return nil
 }
 
 func (vs *versionSet) close() error {

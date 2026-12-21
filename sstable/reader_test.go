@@ -144,7 +144,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 		}
 	}()
 
-	formatVirtualReader := func(r *Reader, showSize bool, env ReadEnv, backingSize, tableSize uint64) string {
+	formatVirtualReader := func(showSize bool, env ReadEnv, backingSize, tableSize uint64) string {
 		var b bytes.Buffer
 		fmt.Fprintf(&b, "bounds:  [%s-%s]\n", env.Virtual.Lower, env.Virtual.Upper)
 		if showSize {
@@ -224,7 +224,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 			if err != nil {
 				return err.Error()
 			}
-			return formatVirtualReader(r, showSize, env, wMeta.Size, tableSize)
+			return formatVirtualReader(showSize, env, wMeta.Size, tableSize)
 
 		case "compaction-iter":
 			// Creates a compaction iterator from the virtual reader, and then

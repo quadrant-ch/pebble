@@ -467,8 +467,7 @@ func TestParseInputBytes(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run(tc.s, func(t *testing.T) {
-			got, err := sumInputBytes(tc.s)
-			require.NoError(t, err)
+			got := sumInputBytes(tc.s)
 			require.Equal(t, tc.want, got)
 		})
 	}

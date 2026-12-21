@@ -332,7 +332,7 @@ func unquoteBytes(lit string) []byte {
 	return []byte(s)
 }
 
-func (p *parser) parseArgs(op op, methodName string, args []any) {
+func (p *parser) parseArgs(methodName string, args []any) {
 	pos, list := p.parseList()
 	p.scanToken(token.SEMICOLON)
 
@@ -671,7 +671,7 @@ func (p *parser) makeOp(methodName string, receiverID, targetID objID, pos token
 		panic(p.errorf(pos, "cannot use %s.%s in assignment", receiverID, methodName))
 	}
 
-	p.parseArgs(op, methodName, args)
+	p.parseArgs(methodName, args)
 	return op
 }
 

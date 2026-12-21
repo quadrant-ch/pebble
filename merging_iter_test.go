@@ -568,7 +568,7 @@ func BenchmarkMergingIterPrev(b *testing.B) {
 func buildLevelsForMergingIterSeqSeek(
 	b *testing.B,
 	ch *cache.Handle,
-	blockSize, restartInterval, levelCount int,
+	restartInterval, levelCount int,
 	keyPrefix []byte,
 	keyOffset int,
 	writeRangeTombstoneToLowestLevel bool,
@@ -576,6 +576,8 @@ func buildLevelsForMergingIterSeqSeek(
 	forceTwoLevelIndex bool,
 ) (readers [][]*sstable.Reader, levelSlices []manifest.LevelSlice, keys [][]byte) {
 	b.Helper()
+
+	const blockSize = 32 << 10
 
 	mem := vfs.NewMem()
 	if writeRangeTombstoneToLowestLevel && levelCount != 1 {
@@ -761,8 +763,6 @@ func buildMergingIter(readers [][]*sstable.Reader, levelSlices []manifest.LevelS
 // have good locality of access. This results in the successive bounds being
 // in the same file.
 func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
-	const blockSize = 32 << 10
-
 	c := NewCache(128 << 20 /* 128MB */)
 	defer c.Unref()
 	restartInterval := 16
@@ -772,7 +772,7 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 				ch := c.NewHandle()
 				defer ch.Close()
 				readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
+					b, ch, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
 				m := buildMergingIter(readers, levelSlices)
 				keyCount := len(keys)
 				b.ResetTimer()
@@ -802,7 +802,6 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 // BenchmarkMergingIterSeqSeekPrefixGE measures the performance of SeekPrefixGE
 // to increasing keys on a merging iterator.
 func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 
@@ -811,7 +810,7 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 	ch := c.NewHandle()
 	defer ch.Close()
 	readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-		b, ch, blockSize, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
+		b, ch, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
 
 	for _, skip := range []int{1, 2, 4, 8, 16} {
 		for _, useNext := range []bool{false, true} {
@@ -854,8 +853,6 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 
 // Benchmarks seeking and nexting when almost all the data is in L6.
 func BenchmarkMergingIterSeekAndNextWithDominantL6AndLongKey(b *testing.B) {
-	const blockSize = 32 << 10
-
 	c := NewCache(128 << 20 /* 128MB */)
 	defer c.Unref()
 	restartInterval := 16
@@ -867,7 +864,7 @@ func BenchmarkMergingIterSeekAndNextWithDominantL6AndLongKey(b *testing.B) {
 				defer ch.Close()
 				keyPrefix := bytes.Repeat([]byte{'a'}, keyPrefixLength)
 				readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levelCount, keyPrefix, 0 /* keyOffset */, false, false, false)
+					b, ch, restartInterval, levelCount, keyPrefix, 0 /* keyOffset */, false, false, false)
 				m := buildMergingIter(readers, levelSlices)
 				b.ResetTimer()
 				for range b.N {

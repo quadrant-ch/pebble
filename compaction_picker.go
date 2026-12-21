@@ -276,7 +276,6 @@ func defaultOutputLevel(startLevel, baseLevel int) int {
 }
 
 func newPickedTableCompaction(
-	opts *Options,
 	cur *manifest.Version,
 	l0Organizer *manifest.L0Organizer,
 	startLevel, outputLevel, baseLevel int,
@@ -318,7 +317,6 @@ func adjustedOutputLevel(outputLevel int, baseLevel int) int {
 
 func newPickedCompactionFromL0(
 	lcf *manifest.L0CompactionFiles,
-	opts *Options,
 	vers *manifest.Version,
 	l0Organizer *manifest.L0Organizer,
 	baseLevel int,
@@ -329,7 +327,7 @@ func newPickedCompactionFromL0(
 		outputLevel = 0 // Intra L0.
 	}
 
-	pc := newPickedTableCompaction(opts, vers, l0Organizer, 0, outputLevel, baseLevel)
+	pc := newPickedTableCompaction(vers, l0Organizer, 0, outputLevel, baseLevel)
 	pc.lcf = lcf
 
 	// Manually build the compaction as opposed to calling
@@ -1670,7 +1668,7 @@ func (p *compactionPickerByScore) pickedCompactionFromCandidateFile(
 		}
 	}
 
-	pc := newPickedTableCompaction(p.opts, p.vers, p.latestVersionState.l0Organizer,
+	pc := newPickedTableCompaction(p.vers, p.latestVersionState.l0Organizer,
 		startLevel, outputLevel, p.baseLevel)
 	pc.kind = kind
 	pc.startLevel.files = inputs
@@ -1910,7 +1908,7 @@ func pickAutoLPositive(
 		panic(errors.AssertionFailedf("pebble: pickAutoLPositive called for L0"))
 	}
 
-	pc = newPickedTableCompaction(opts, vers, l0Organizer, cInfo.level, defaultOutputLevel(cInfo.level, baseLevel), baseLevel)
+	pc = newPickedTableCompaction(vers, l0Organizer, cInfo.level, defaultOutputLevel(cInfo.level, baseLevel), baseLevel)
 	if pc.outputLevel.level != cInfo.outputLevel {
 		panic(errors.AssertionFailedf("pebble: compaction picked unexpected output level"))
 	}
@@ -2097,7 +2095,7 @@ func pickL0(
 	// has been shown to not cause a performance regression.
 	lcf := l0Organizer.PickBaseCompaction(opts.Logger, 1, vers.Levels[baseLevel].Slice(), baseLevel, env.problemSpans)
 	if lcf != nil {
-		pc := newPickedCompactionFromL0(lcf, opts, vers, l0Organizer, baseLevel, true)
+		pc := newPickedCompactionFromL0(lcf, vers, l0Organizer, baseLevel, true)
 		if pc.setupInputs(opts, env.diskAvailBytes, env.inProgressCompactions, pc.startLevel, env.problemSpans) {
 			if pc.startLevel.files.Empty() {
 				opts.Logger.Errorf("%v", base.AssertionFailedf("empty compaction chosen"))
@@ -2114,7 +2112,7 @@ func pickL0(
 	// counterproductive.
 	lcf = l0Organizer.PickIntraL0Compaction(env.earliestUnflushedSeqNum, minIntraL0Count, env.problemSpans)
 	if lcf != nil {
-		pc := newPickedCompactionFromL0(lcf, opts, vers, l0Organizer, baseLevel, false)
+		pc := newPickedCompactionFromL0(lcf, vers, l0Organizer, baseLevel, false)
 		if pc.setupInputs(opts, env.diskAvailBytes, env.inProgressCompactions, pc.startLevel, env.problemSpans) {
 			if pc.startLevel.files.Empty() {
 				opts.Logger.Fatalf("empty compaction chosen")
@@ -2159,7 +2157,7 @@ func newPickedManualCompaction(
 	if conflictsWithInProgress(manual, outputLevel, env.inProgressCompactions, opts.Comparer.Compare) {
 		return nil, true
 	}
-	pc = newPickedTableCompaction(opts, vers, l0Organizer, manual.level, defaultOutputLevel(manual.level, baseLevel), baseLevel)
+	pc = newPickedTableCompaction(vers, l0Organizer, manual.level, defaultOutputLevel(manual.level, baseLevel), baseLevel)
 	pc.manualID = manual.id
 	manual.outputLevel = pc.outputLevel.level
 	pc.startLevel.files = vers.Overlaps(manual.level, base.UserKeyBoundsInclusive(manual.start, manual.end))
@@ -2207,7 +2205,7 @@ func pickDownloadCompaction(
 	if kind != compactionKindCopy && kind != compactionKindRewrite {
 		panic(errors.AssertionFailedf("invalid download/rewrite compaction kind"))
 	}
-	pc = newPickedTableCompaction(opts, vers, l0Organizer, level, level, baseLevel)
+	pc = newPickedTableCompaction(vers, l0Organizer, level, level, baseLevel)
 	pc.kind = kind
 	pc.startLevel.files = manifest.NewLevelSliceKeySorted(opts.Comparer.Compare, []*manifest.TableMetadata{file})
 	if !pc.setupInputs(opts, env.diskAvailBytes, env.inProgressCompactions, pc.startLevel, nil /* problemSpans */) {
@@ -2254,7 +2252,7 @@ func pickReadTriggeredCompactionHelper(
 		return nil
 	}
 
-	pc = newPickedTableCompaction(p.opts, p.vers, p.latestVersionState.l0Organizer,
+	pc = newPickedTableCompaction(p.vers, p.latestVersionState.l0Organizer,
 		rc.level, defaultOutputLevel(rc.level, p.baseLevel), p.baseLevel)
 
 	pc.startLevel.files = overlapSlice

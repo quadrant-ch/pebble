@@ -669,7 +669,7 @@ func Execute(m *Test) error {
 					}
 				}
 
-				m.runOp(idx, m.h.recorder(t, idx, nil /* optionalRecordf */))
+				m.runOp(idx, m.h.recorder(idx, nil /* optionalRecordf */))
 
 				// If this operation has a done channel, close it so that
 				// other operations that synchronize on this operation know
