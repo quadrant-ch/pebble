@@ -52,7 +52,7 @@ type runAndCompareOptions struct {
 
 // A RunOption configures the behavior of RunAndCompare.
 type RunOption interface {
-	apply(*runAndCompareOptions)
+	apply(opts *runAndCompareOptions)
 }
 
 // Seed configures generation to use the provided seed. Seed may be used to
@@ -425,7 +425,7 @@ type runOnceOptions struct {
 // A RunOnceOption configures the behavior of a single run of the metamorphic
 // tests.
 type RunOnceOption interface {
-	applyOnce(*runOnceOptions)
+	applyOnce(opts *runOnceOptions)
 }
 
 // KeepData keeps the database directory, even on successful runs. If the test

@@ -218,17 +218,17 @@ func AllCompactionKindStrings() map[string]bool {
 }
 
 type compaction interface {
-	AddInProgressLocked(*DB)
+	AddInProgressLocked(d *DB)
 	BeganAt() time.Time
 	Bounds() *base.UserKeyBounds
 	Cancel()
-	Execute(JobID, *DB) error
+	Execute(jobID JobID, d *DB) error
 	GrantHandle() CompactionGrantHandle
 	Info() compactionInfo
 	IsDownload() bool
 	IsFlush() bool
-	PprofLabels(UserKeyCategories) pprof.LabelSet
-	RecordError(*problemspans.ByLevel, error)
+	PprofLabels(categories UserKeyCategories) pprof.LabelSet
+	RecordError(problemSpans *problemspans.ByLevel, err error)
 	Tables() iter.Seq2[int, *manifest.TableMetadata]
 	UsesBurstConcurrency() bool
 	VersionEditApplied() bool

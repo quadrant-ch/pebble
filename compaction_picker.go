@@ -58,7 +58,7 @@ type compactionPickerMetrics struct {
 }
 
 type compactionPicker interface {
-	getMetrics([]compactionInfo) compactionPickerMetrics
+	getMetrics(inProgress []compactionInfo) compactionPickerMetrics
 	getBaseLevel() int
 	estimatedCompactionDebt() uint64
 	pickHighPrioritySpaceCompaction(env compactionEnv) pickedCompaction
@@ -75,7 +75,7 @@ type pickedCompaction interface {
 	// compaction is not a result of a manual compaction.
 	ManualID() uint64
 	// ConstructCompaction creates a compaction from the picked compaction.
-	ConstructCompaction(*DB, CompactionGrantHandle) compaction
+	ConstructCompaction(d *DB, grantHandle CompactionGrantHandle) compaction
 	// WaitingCompaction returns a WaitingCompaction description of this
 	// compaction for consumption by the compaction scheduler.
 	WaitingCompaction() WaitingCompaction

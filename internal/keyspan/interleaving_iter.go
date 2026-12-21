@@ -31,7 +31,7 @@ type SpanMask interface {
 	// SpanChanged may be invoked consecutively with identical spans under some
 	// circumstances, such as repeatedly absolutely positioning an iterator to
 	// positions covered by the same span, or while changing directions.
-	SpanChanged(*Span)
+	SpanChanged(span *Span)
 	// SkipPoint is invoked by the interleaving iterator whenever the iterator
 	// encounters a point key covered by a Span. If SkipPoint returns true, the
 	// interleaving iterator skips the point key and all larger keys with the

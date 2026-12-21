@@ -57,7 +57,7 @@ type Iterator interface {
 	// SetCloseHook sets a function that will be called when the iterator is
 	// closed. This is used by the file cache to release the reference count on
 	// the open sstable.Reader when the iterator is closed.
-	SetCloseHook(func())
+	SetCloseHook(fn func())
 }
 
 // Iterator positioning optimizations and singleLevelIterator and

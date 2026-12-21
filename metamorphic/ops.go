@@ -39,7 +39,7 @@ type Ops []op
 // op defines the interface for a single operation, such as creating a batch,
 // or advancing an iterator.
 type op interface {
-	formattedString(KeyFormat) string
+	formattedString(keyFormat KeyFormat) string
 
 	run(t *Test, h historyRecorder)
 

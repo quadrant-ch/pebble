@@ -31,12 +31,12 @@ type ValueReader interface {
 	// ReadValueBlock retrieves a value block described by the provided block
 	// handle from the block cache, or reads it from the blob file if it's not
 	// already cached.
-	ReadValueBlock(context.Context, block.ReadEnv, objstorage.ReadHandle,
-		block.Handle) (block.BufferHandle, error)
+	ReadValueBlock(ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle,
+		handle block.Handle) (block.BufferHandle, error)
 
 	// ReadIndexBlock retrieves the index block from the block cache, or reads
 	// it from the blob file if it's not already cached.
-	ReadIndexBlock(context.Context, block.ReadEnv, objstorage.ReadHandle) (block.BufferHandle, error)
+	ReadIndexBlock(ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle) (block.BufferHandle, error)
 }
 
 // A ReaderProvider is an interface that can be used to retrieve a ValueReader

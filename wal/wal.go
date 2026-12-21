@@ -259,7 +259,7 @@ func (o *FailoverOptions) EnsureDefaults() {
 // EventListener is called on events, like log file creation.
 type EventListener interface {
 	// LogCreated informs the listener of a log file creation.
-	LogCreated(CreateInfo)
+	LogCreated(info CreateInfo)
 }
 
 // CreateInfo contains info about a log file creation event.

@@ -34,7 +34,7 @@ import (
 // span iterator behavior.
 type probe interface {
 	// probe inspects, and possibly manipulates, iterator operations' results.
-	probe(*probeContext)
+	probe(pctx *probeContext)
 }
 
 func parseProbes(probeDSLs ...string) []probe {

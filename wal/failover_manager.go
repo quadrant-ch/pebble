@@ -284,7 +284,7 @@ type dirAndFileHandle struct {
 
 // switchableWriter is a subset of failoverWriter needed by failoverMonitor.
 type switchableWriter interface {
-	switchToNewDir(dirAndFileHandle) error
+	switchToNewDir(dir dirAndFileHandle) error
 	ongoingLatencyOrErrorForCurDir() (time.Duration, error)
 }
 

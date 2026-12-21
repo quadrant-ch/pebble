@@ -85,7 +85,7 @@ const InvalidFd uintptr = ^(uintptr(0))
 // call.
 type OpenOption interface {
 	// Apply is called on the file handle after it's opened.
-	Apply(File)
+	Apply(file File)
 }
 
 // FS is a namespace for files.

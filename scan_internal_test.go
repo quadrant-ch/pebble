@@ -235,7 +235,7 @@ func TestScanInternal(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
 	type scanInternalReader interface {
-		ScanInternal(context.Context, ScanInternalOptions) error
+		ScanInternal(ctx context.Context, opts ScanInternalOptions) error
 	}
 	batches := map[string]*Batch{}
 	snaps := map[string]*Snapshot{}

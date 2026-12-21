@@ -102,7 +102,7 @@ type BlobFileMapping interface {
 	// Lookup returns a ObjectInfo for the given blob file ID. It
 	// returns false for the second return value if the blob file ID is not
 	// present in the mapping.
-	Lookup(BlobFileID) (ObjectInfo, bool)
+	Lookup(fileID BlobFileID) (ObjectInfo, bool)
 }
 
 // A DiskFileNum identifies a file or object with exists on disk.

@@ -76,7 +76,7 @@ type Op struct {
 // iterator behavior.
 type Probe interface {
 	// Probe inspects, and possibly manipulates, iterator operations' results.
-	Probe(*ProbeContext)
+	Probe(pctx *ProbeContext)
 }
 
 // ProbeContext provides the context within which a Probe is run. It includes

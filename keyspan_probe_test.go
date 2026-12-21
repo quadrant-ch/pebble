@@ -31,7 +31,7 @@ import (
 // span iterator behavior.
 type keyspanProbe interface {
 	// probe inspects, and possibly manipulates, iterator operations' results.
-	probe(*keyspanProbeContext)
+	probe(pctx *keyspanProbeContext)
 }
 
 func parseKeyspanProbes(probeDSLs ...string) []keyspanProbe {

@@ -59,7 +59,7 @@ type CPUMeasurer interface {
 	// initialize the measurer for the goroutine making the call. If a
 	// compaction is not using a certain kind of goroutine, it can skip calling
 	// this method with the corresponding argument.
-	MeasureCPU(CompactionGoroutineKind)
+	MeasureCPU(kind CompactionGoroutineKind)
 }
 
 // NoopCPUMeasurer is a CPUMeasurer that does nothing.

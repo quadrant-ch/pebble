@@ -70,7 +70,7 @@ const (
 type fileMetadata interface {
 	String() string
 	Ref()
-	Unref(ObsoleteFilesSet)
+	Unref(obsolete ObsoleteFilesSet)
 }
 
 // Assert that TableMetadata implements fileMetadata.
@@ -146,10 +146,10 @@ func mut[M fileMetadata](n **node[M]) *node[M] {
 type ObsoleteFilesSet interface {
 	// AddBacking appends the provided TableBacking to the list of obsolete
 	// files.
-	AddBacking(*TableBacking)
+	AddBacking(backing *TableBacking)
 	// AddBlob appends the provided BlobFileMetadata to the list of obsolete
 	// files.
-	AddBlob(*PhysicalBlobFile)
+	AddBlob(blobFile *PhysicalBlobFile)
 }
 
 // assertNoObsoleteFiles is an obsoleteFiles implementation that panics if its

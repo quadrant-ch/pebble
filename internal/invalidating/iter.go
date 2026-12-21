@@ -35,7 +35,7 @@ type iter struct {
 
 // Option configures the behavior of an invalidating iterator.
 type Option interface {
-	apply(*iter)
+	apply(it *iter)
 }
 
 type funcOpt func(*iter)

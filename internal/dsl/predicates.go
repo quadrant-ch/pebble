@@ -17,7 +17,7 @@ import (
 
 // Predicate encodes conditional logic that yields a boolean.
 type Predicate[E any] interface {
-	Evaluate(E) bool
+	Evaluate(event E) bool
 	String() string
 }
 

@@ -1044,7 +1044,7 @@ func (byCreationTime) less(a, b *currentBlobFile) bool {
 }
 
 type currentBlobFileOrdering interface {
-	less(*currentBlobFile, *currentBlobFile) bool
+	less(first, second *currentBlobFile) bool
 }
 
 // currentBlobFileHeap is a heap of currentBlobFiles with a configurable

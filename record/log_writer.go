@@ -184,7 +184,7 @@ func (q *syncQueue) pop(head, tail uint32, err error, queueSemChan chan struct{}
 //     implementation, so calling snapshotForPop again will cause the previous
 //     snapshot to be overwritten.
 type pendingSyncs interface {
-	push(PendingSync)
+	push(pending PendingSync)
 	setBlocked()
 	clearBlocked()
 	empty() bool
@@ -408,7 +408,7 @@ type durationFunc func() time.Duration
 // by tests to mock out the timer functionality used to implement
 // min-sync-interval.
 type syncTimer interface {
-	Reset(time.Duration) bool
+	Reset(delay time.Duration) bool
 	Stop() bool
 }
 

@@ -1353,7 +1353,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 		return slices.Clone(randKey())
 	}
 	addRangeDel := func(w interface {
-		DeleteRange([]byte, []byte, *WriteOptions) error
+		DeleteRange(start, end []byte, opts *WriteOptions) error
 	}) {
 		a := randBound()
 		b := randBound()

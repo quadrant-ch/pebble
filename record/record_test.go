@@ -39,7 +39,7 @@ func big(partial string, n int) string {
 }
 
 type recordWriter interface {
-	WriteRecord([]byte) (int64, error)
+	WriteRecord(data []byte) (int64, error)
 	Close() error
 }
 

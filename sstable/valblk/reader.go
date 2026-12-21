@@ -16,7 +16,7 @@ import (
 // ReaderProvider supports the implementation of blockProviderWhenClosed.
 // GetReader and Close can be called multiple times in pairs.
 type ReaderProvider interface {
-	GetReader(context.Context, block.InitFileReadStats) (ExternalBlockReader, error)
+	GetReader(ctx context.Context, stats block.InitFileReadStats) (ExternalBlockReader, error)
 	Close()
 }
 
@@ -24,8 +24,8 @@ type ReaderProvider interface {
 // context of an open sstable iterator reading the file.
 type ExternalBlockReader interface {
 	ReadValueBlockExternal(
-		context.Context, block.Handle, *base.InternalIteratorStats,
-		*block.CategoryStatsShard,
+		ctx context.Context, handle block.Handle, stats *base.InternalIteratorStats,
+		categoryStats *block.CategoryStatsShard,
 	) (block.BufferHandle, error)
 }
 
@@ -36,7 +36,7 @@ type ExternalBlockReader interface {
 // It differs from ReadValueBlockExternal in that it does not take context or
 // stats parameters, since the callee is expected to know what to use.
 type IteratorBlockReader interface {
-	ReadValueBlock(block.Handle) (block.BufferHandle, error)
+	ReadValueBlock(handle block.Handle) (block.BufferHandle, error)
 }
 
 type blockProviderWhenClosed struct {

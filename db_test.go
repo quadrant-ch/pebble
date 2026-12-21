@@ -3075,7 +3075,7 @@ func TestDeterminism(t *testing.T) {
 }
 
 type orderingNode interface {
-	visit(func(int))
+	visit(fn func(int))
 }
 
 type sequential []orderingNode

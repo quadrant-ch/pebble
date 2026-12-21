@@ -454,12 +454,12 @@ type CustomOption interface {
 	// test as well as during restart operations within the test sequence. It's
 	// passed a copy of the *pebble.Options. If the custom options hold on to
 	// any resources outside, Close should release them.
-	Close(*pebble.Options) error
+	Close(opts *pebble.Options) error
 	// Open is run before the test runs and during a restart operation after the
 	// test database has been closed and Close has been called. It's passed a
 	// copy of the *pebble.Options. If the custom options must acquire any
 	// resources before the test continues, it should reacquire them.
-	Open(*pebble.Options) error
+	Open(opts *pebble.Options) error
 
 	// TODO(jackson): provide additional hooks for custom options changing the
 	// behavior of a run.

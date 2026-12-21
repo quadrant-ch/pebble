@@ -107,7 +107,7 @@ type DBForCompaction interface {
 	// Schedule grants the DB permission to run a compaction. The DB returns
 	// true iff it accepts the grant, in which case it must exercise the
 	// CompactionGrantHandle.
-	Schedule(CompactionGrantHandle) bool
+	Schedule(grantHandle CompactionGrantHandle) bool
 }
 
 // WaitingCompaction captures state for a compaction that can be used to

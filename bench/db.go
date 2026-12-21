@@ -19,7 +19,7 @@ import (
 // DB specifies the minimal interfaces that need to be implemented by the
 // storage layer used by the benchmarks.
 type DB interface {
-	NewIter(*pebble.IterOptions) Iterator
+	NewIter(opts *pebble.IterOptions) Iterator
 	NewBatch() Batch
 	Scan(iter Iterator, key []byte, count int64, reverse bool) error
 	Metrics() *pebble.Metrics
