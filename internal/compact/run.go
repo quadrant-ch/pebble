@@ -295,6 +295,9 @@ func (r *Runner) writeKeysToTable(
 			}
 			r.lastRangeKeySpan.CopyFrom(r.iter.Span())
 			continue
+
+		default:
+			// Point keys are added below.
 		}
 
 		valueLen := kv.V.Len()

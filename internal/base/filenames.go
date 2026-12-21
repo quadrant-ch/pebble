@@ -336,6 +336,8 @@ func AddDetailsToNotExistError(fs vfs.FS, filename string, err error) error {
 			tables++
 		case FileTypeManifest:
 			manifests++
+		default:
+			// Other files only count towards the total.
 		}
 	}
 

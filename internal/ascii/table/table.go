@@ -268,6 +268,8 @@ func pad(cur ascii.Cursor, toWidth int, align Align, s string) {
 	}
 	padding := 0
 	switch align {
+	case AlignLeft:
+		// The padding follows the string.
 	case AlignRight:
 		padding = toWidth - runeLen
 	case AlignCenter:

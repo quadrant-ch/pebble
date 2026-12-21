@@ -146,6 +146,8 @@ var probeParser = func() *dsl.Parser[probe] {
 				default:
 					panic(errors.Newf("unrecognized return value %q", tok.Lit))
 				}
+			default:
+				// Any other token leaves ret nil.
 			}
 			s.Consume(token.RPAREN)
 			return ret

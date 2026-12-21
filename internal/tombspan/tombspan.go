@@ -495,6 +495,8 @@ func (fs *Set) PickCompaction(
 					// scan re-observes the originating RANGEDEL) will
 					// re-add the span. This forgets the current span on
 					// purpose; do not "fix" it by preserving the span here.
+				case tableEligibilityNone:
+					// The tombstone does not cover enough of the table.
 				}
 			}
 		}

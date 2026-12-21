@@ -566,6 +566,8 @@ func (i *InterleavingIter) Next() *base.InternalKV {
 			// entirely behind of the current iterator position. Reposition it
 			// ahead the current iterator position.
 			i.switchPointIteratorIntoForward()
+		default:
+			// The below nextPos call handles the remaining positions.
 		}
 		// Fallthrough to calling i.nextPos.
 	}
@@ -600,6 +602,8 @@ func (i *InterleavingIter) NextPrefix(succKey []byte) *base.InternalKV {
 		}
 	case posKeyspanStart, posKeyspanEnd:
 		panic(errors.AssertionFailedf("pebble: NextPrefix called while positioned on a span boundary"))
+	default:
+		// The below yieldPosition call handles the remaining positions.
 	}
 	return i.yieldPosition(i.opts.LowerBound, i.nextPos)
 }
@@ -668,6 +672,8 @@ func (i *InterleavingIter) Prev() *base.InternalKV {
 			// entirely ahead of the current iterator position. Reposition it
 			// behind the current iterator position.
 			i.switchPointIteratorIntoReverse()
+		default:
+			// The below prevPos call handles the remaining positions.
 		}
 
 		i.spanMarkerTruncated = false

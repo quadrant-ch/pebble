@@ -225,6 +225,8 @@ func (c *OpCheckIter) Next() *base.InternalKV {
 		panic(illegalOpf("Next called on forward-exhausted iterator"))
 	case iterPrefixExhausted:
 		panic(illegalOpf("Next called on prefix-exhausted iterator"))
+	case iterFwdValid, iterBwdValid, iterBwdExhausted, iterPrefixValid:
+		// Next is legal in these states.
 	}
 
 	if len(c.lastKey) > 0 {
