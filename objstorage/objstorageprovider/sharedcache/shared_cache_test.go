@@ -142,7 +142,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 						maxShards = 8
 					}
 					numShards := rng.IntN(maxShards) + 1
-					cacheSize := shardingBlockSize * int64(numShards) // minimum allowed cache size
+					cacheSize := shardingBlockSize * int64(numShards) // minimum allowed cache size.
 
 					cache, err := sharedcache.Open(fs, base.DefaultLogger, "", blockSize, shardingBlockSize, cacheSize, numShards)
 					require.NoError(t, err)
@@ -204,10 +204,10 @@ func TestSharedCacheRandomized(t *testing.T) {
 	if !buildtags.SlowBuild {
 		for range 5 {
 			exp := rng.IntN(11) + 10    // [10, 20]
-			randomBlockSize := 1 << exp // [1 KB, 1 MB]
+			randomBlockSize := 1 << exp // [1 KB, 1 MB].
 
 			factor := rng.IntN(4) + 1                                  // [1, 4]
-			randomShardingBlockSize := int64(randomBlockSize * factor) // [1 KB, 4 MB]
+			randomShardingBlockSize := int64(randomBlockSize * factor) // [1 KB, 4 MB].
 
 			t.Run("random block and sharding block size", helper(randomBlockSize, randomShardingBlockSize))
 		}

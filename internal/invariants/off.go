@@ -49,7 +49,7 @@ func MakeValue[V any](v V) Value[V] {
 
 // Get the current value, or the zero value if invariants are disabled.
 func (*Value[V]) Get() V {
-	var v V // zero value
+	var v V // zero value.
 	return v
 }
 
@@ -62,7 +62,7 @@ func MaybeMangle(b []byte) {}
 // Mangle mangles a byte slice in invariant builds.
 func Mangle(b []byte) {}
 
-// BufMangler is a utility that can be used to test that the caller doesn't use
+// BufMangler is a utility that can be used to test that the caller doesn't use.
 type BufMangler struct{}
 
 // MaybeMangleLater returns either the given buffer or a copy of it which will

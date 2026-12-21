@@ -29,7 +29,7 @@ func TestSSTBlobWriter(t *testing.T) {
 	runDataDriven(t, "testdata/sst_blob_writer")
 }
 
-// The span policy string is in the form "(<option1>=<val>,<option2>=<val>...)"
+// The span policy string is in the form "(<option1>=<val>,<option2>=<val>...)".
 func parseSpanPolicy(t *testing.T, spanPolicyStr string) base.SpanPolicy {
 	spanPolicyStr = strings.TrimPrefix(spanPolicyStr, "(")
 	spanPolicyStr = strings.TrimSuffix(spanPolicyStr, ")")

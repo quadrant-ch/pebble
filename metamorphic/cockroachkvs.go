@@ -97,7 +97,7 @@ func (kg *cockroachKeyGenerator) ExtendPrefix(prefix []byte) []byte {
 	// Copy prefix and strip the delimiter byte.
 	p := append(make([]byte, 0, len(prefix)+3), prefix[:len(prefix)-1]...)
 	p = append(p, randBytes(kg.rng, 1, 3)...)
-	p = append(p, 0x00) // Delimiter byte
+	p = append(p, 0x00) // Delimiter byte.
 	return p
 }
 
@@ -356,7 +356,7 @@ func randCockroachPrefix(rng *rand.Rand, minLen, maxLen int) []byte {
 	// uppercase vs lowercase, or letters vs numbers vs punctuation.
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = uint64(len(letters))
-	const lettersCharsPerRand = 12 // floor(log(math.MaxUint64)/log(lettersLen))
+	const lettersCharsPerRand = 12 // floor(log(math.MaxUint64)/log(lettersLen)).
 
 	var r uint64
 	var q int
@@ -370,7 +370,7 @@ func randCockroachPrefix(rng *rand.Rand, minLen, maxLen int) []byte {
 		r = r / lettersLen
 		q--
 	}
-	buf[n] = 0x00 // Delimiter byte
+	buf[n] = 0x00 // Delimiter byte.
 	return buf
 }
 

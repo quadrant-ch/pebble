@@ -326,9 +326,9 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 			// It may set visibleSeqNum = b.SeqNum(), but seqnum X is not
 			// considered visible until the visibleSeqNum is >X.
 			require.False(t, base.Visible(
-				b.SeqNum(),                   // Seqnum of the first KV in the batch b
-				testEnv.visibleSeqNum.Load(), // Snapshot seqnum
-				base.SeqNumMax,               // Indexed batch "seqnum" (unused here)
+				b.SeqNum(),                   // Seqnum of the first KV in the batch b.
+				testEnv.visibleSeqNum.Load(), // Snapshot seqnum.
+				base.SeqNumMax,               // Indexed batch "seqnum" (unused here).
 			))
 			return nil
 		},

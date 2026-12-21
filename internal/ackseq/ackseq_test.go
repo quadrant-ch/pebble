@@ -71,8 +71,8 @@ func TestAckDoubleAckAfterBaseAdvance(t *testing.T) {
 func TestAckDoubleAckBeforeBaseAdvance(t *testing.T) {
 	s := New(0)
 	// Get two sequence numbers, ack the second one first.
-	s.Next()         // seq 0
-	seq1 := s.Next() // seq 1
+	s.Next()         // seq 0.
+	seq1 := s.Next() // seq 1.
 	if _, err := s.Ack(seq1); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestAckDoubleAckBeforeBaseAdvance(t *testing.T) {
 
 func TestAckBelowBase(t *testing.T) {
 	s := New(5)
-	seq := s.Next() // returns 5
+	seq := s.Next() // returns 5.
 	if _, err := s.Ack(seq); err != nil {
 		t.Fatal(err)
 	}

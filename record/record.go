@@ -152,7 +152,7 @@ const (
 // - fullChunkPosition: a complete record stored in a single chunk
 // - firstChunkPosition: first chunk of a multi-chunk record
 // - middleChunkPosition: intermediate chunk in a multi-chunk record
-// - lastChunkPosition: final chunk of a multi-chunk record
+// - lastChunkPosition: final chunk of a multi-chunk record.
 type chunkPosition int
 
 const (
@@ -184,7 +184,7 @@ type headerFormat struct {
 	headerSize int
 }
 
-// headerFormatMappings translates encodings to headerFormats
+// headerFormatMappings translates encodings to headerFormats.
 var headerFormatMappings = [...]headerFormat{
 	invalidChunkEncoding:          {chunkPosition: invalidChunkPosition, wireFormat: invalidWireFormat, headerSize: 0},
 	fullChunkEncoding:             {chunkPosition: fullChunkPosition, wireFormat: legacyWireFormat, headerSize: legacyHeaderSize},

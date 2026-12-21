@@ -154,7 +154,7 @@ func (p writePoint) formatCSV() string {
 // write-throughput benchmark).
 type rawWriteRun struct {
 	points []writePoint
-	split  int // memoized
+	split  int // memoized.
 }
 
 // opsPerSecSplit returns an optimal-split point that divides the passes and
@@ -298,7 +298,7 @@ func (r writeRun) formatSummaryJSON() ([]byte, error) {
 // write workload is a map from "day" to corresponding writeRun, for a given
 // write-throughput benchmark workload (i.e. values=1024).
 type writeWorkload struct {
-	days map[string]*writeRun // map from day to runs for the given workload
+	days map[string]*writeRun // map from day to runs for the given workload.
 }
 
 // writeWorkloads is an alias for a map from workload name to its corresponding
@@ -381,7 +381,7 @@ func (l *writeLoader) loadRaw() error {
 		//   $day/pebble/write/$name/$run/$file
 		parts := strings.Split(pathRel, string(os.PathSeparator))
 		if len(parts) < 6 {
-			return nil // stumble forward on invalid paths
+			return nil // stumble forward on invalid paths.
 		}
 
 		// Filter out files that aren't in write benchmark directories.
@@ -393,7 +393,7 @@ func (l *writeLoader) loadRaw() error {
 		f, err := os.Open(path)
 		if err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "%+v\n", err)
-			return nil // stumble forward on error
+			return nil // stumble forward on error.
 		}
 		defer func() { _ = f.Close() }()
 
@@ -405,7 +405,7 @@ func (l *writeLoader) loadRaw() error {
 			rd, err = gzip.NewReader(f)
 			if err != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "%+v\n", err)
-				return nil // stumble forward on error
+				return nil // stumble forward on error.
 			}
 		}
 

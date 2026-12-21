@@ -114,12 +114,12 @@ func TestLazyLoadingBasicFunctionality(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			// Generate test data
+			// Generate test data.
 			keys := generateSimpleTestKeys(100)
 			reader := createSimpleTestSSTable(t, keys, tc.tableFormat, tc.useBloom)
 			defer reader.Close()
 
-			// Test basic iterator operations
+			// Test basic iterator operations.
 			testBasicIteratorOperations(t, reader, keys)
 		})
 	}
@@ -147,7 +147,7 @@ func TestLazyLoadingResourceManagement(t *testing.T) {
 	testResourceManagement(t, reader)
 }
 
-// Helper functions
+// Helper functions.
 
 func generateSimpleTestKeys(count int) [][]byte {
 	keys := make([][]byte, count)
@@ -187,7 +187,7 @@ func createSimpleTestSSTable(
 	}
 	require.NoError(t, w.Close())
 
-	// Open reader
+	// Open reader.
 	f2, err := mem.Open("simple_test.sst")
 	require.NoError(t, err)
 
@@ -216,7 +216,7 @@ func testBasicIteratorOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		return
 	}
 
-	// Test forward iteration
+	// Test forward iteration.
 	count := 0
 	for kv := iter.First(); kv != nil; kv = iter.Next() {
 		require.NoError(t, iter.Error())
@@ -224,7 +224,7 @@ func testBasicIteratorOperations(t *testing.T, reader *Reader, keys [][]byte) {
 	}
 	require.Equal(t, len(keys), count, "Should visit all keys in forward iteration")
 
-	// Test backward iteration
+	// Test backward iteration.
 	count = 0
 	for kv := iter.Last(); kv != nil; kv = iter.Prev() {
 		require.NoError(t, iter.Error())
@@ -246,7 +246,7 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		return
 	}
 
-	// Test SeekGE with existing keys
+	// Test SeekGE with existing keys.
 	for i := 0; i < len(keys) && i < 10; i++ {
 		kv := iter.SeekGE(keys[i], base.SeekGEFlagsNone)
 		require.NotNil(t, kv, "SeekGE should find existing key")
@@ -254,7 +254,7 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		require.Equal(t, 0, base.DefaultComparer.Compare(keys[i], kv.K.UserKey))
 	}
 
-	// Test SeekLT with existing keys (skip first key)
+	// Test SeekLT with existing keys (skip first key).
 	for i := 1; i < len(keys) && i < 10; i++ {
 		kv := iter.SeekLT(keys[i], base.SeekLTFlagsNone)
 		require.NotNil(t, kv, "SeekLT should find key before existing key")
@@ -262,7 +262,7 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		require.True(t, base.DefaultComparer.Compare(kv.K.UserKey, keys[i]) < 0)
 	}
 
-	// Test SeekGE with non-existent keys
+	// Test SeekGE with non-existent keys.
 	nonExistentKeys := [][]byte{
 		[]byte("nonexistent_key_1"),
 		[]byte("nonexistent_key_2"),
@@ -273,18 +273,18 @@ func testSeekOperations(t *testing.T, reader *Reader, keys [][]byte) {
 		require.NoError(t, iter.Error())
 
 		if kv != nil {
-			// If we found something, it should be >= our search key
+			// If we found something, it should be >= our search key.
 			require.True(t, base.DefaultComparer.Compare(kv.K.UserKey, key) >= 0)
 		}
 	}
 }
 
 func testResourceManagement(t *testing.T, reader *Reader) {
-	// Test multiple iterator creation and cleanup
+	// Test multiple iterator creation and cleanup.
 	const numIterators = 10
 	iterators := make([]Iterator, numIterators)
 
-	// Create all iterators
+	// Create all iterators.
 	for i := range numIterators {
 		iter, err := reader.NewPointIter(context.Background(), IterOptions{
 			Transforms:     NoTransforms,
@@ -295,7 +295,7 @@ func testResourceManagement(t *testing.T, reader *Reader) {
 		iterators[i] = iter
 	}
 
-	// Close all iterators
+	// Close all iterators.
 	for i := range numIterators {
 		require.NoError(t, iterators[i].Close())
 	}
@@ -314,7 +314,7 @@ func TestLazyLoadingConcurrentAccess(t *testing.T) {
 
 	errorCh := make(chan error, numGoroutines)
 
-	// Launch concurrent goroutines performing iterator operations
+	// Launch concurrent goroutines performing iterator operations.
 	var wg sync.WaitGroup
 	for goroutineID := range numGoroutines {
 		wg.Go(func() {
@@ -326,7 +326,7 @@ func TestLazyLoadingConcurrentAccess(t *testing.T) {
 	wg.Wait()
 	close(errorCh)
 
-	// Check for any errors
+	// Check for any errors.
 	for err := range errorCh {
 		require.NoError(t, err)
 	}
@@ -340,13 +340,13 @@ func TestLazyLoadingResourceCleanup(t *testing.T) {
 	reader := createConcurrentTestSSTable(t, keys, TableFormatPebblev5)
 	defer reader.Close()
 
-	// Test early termination cleanup
+	// Test early termination cleanup.
 	testEarlyTermination(t, reader, keys)
 
-	// Test multiple iterator cleanup
+	// Test multiple iterator cleanup.
 	testMultipleIteratorCleanup(t, reader)
 
-	// Test memory leak prevention
+	// Test memory leak prevention.
 	testMemoryLeakPrevention(t, reader)
 }
 
@@ -365,12 +365,12 @@ func TestLazyLoadingErrorHandling(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	// Test error consistency
+	// Test error consistency.
 	err1 := iter.Error()
 	err2 := iter.Error()
 	require.Equal(t, err1, err2, "Error() should be consistent across calls")
 
-	// Test operations produce consistent errors
+	// Test operations produce consistent errors.
 	if len(keys) > 0 {
 		iter.First()
 		require.NoError(t, iter.Error())
@@ -379,13 +379,13 @@ func TestLazyLoadingErrorHandling(t *testing.T) {
 		require.NoError(t, iter.Error())
 	}
 
-	// Test closed iterator error handling
+	// Test closed iterator error handling.
 	require.NoError(t, iter.Close())
 
 	// Note: The current implementation may not return an error for closed iterators
-	// This is implementation-dependent behavior
+	// This is implementation-dependent behavior.
 	err = iter.Error()
-	// Just check that Error() doesn't panic and returns consistently
+	// Just check that Error() doesn't panic and returns consistently.
 	err2 = iter.Error()
 	require.Equal(t, err, err2, "Error() should be consistent after close")
 }
@@ -441,10 +441,10 @@ func TestLazyLoadingStressOperations(t *testing.T) {
 	require.NoError(t, err)
 	defer iter.Close()
 
-	// Ensure iterator is positioned before operations
+	// Ensure iterator is positioned before operations.
 	iter.First()
 
-	// Perform many repeated operations
+	// Perform many repeated operations.
 	const numOperations = 5000
 	for i := range numOperations {
 		switch i % 5 {
@@ -466,7 +466,7 @@ func TestLazyLoadingStressOperations(t *testing.T) {
 	}
 }
 
-// Additional helper functions for edge case tests
+// Additional helper functions for edge case tests.
 
 func generateConcurrentTestKeys(count int) [][]byte {
 	keys := make([][]byte, count)
@@ -499,7 +499,7 @@ func createConcurrentTestSSTable(t *testing.T, keys [][]byte, format TableFormat
 	}
 	require.NoError(t, w.Close())
 
-	// Open reader
+	// Open reader.
 	f2, err := mem.Open("concurrent_test.sst")
 	require.NoError(t, err)
 
@@ -523,11 +523,11 @@ func performConcurrentOps(reader *Reader, keys [][]byte, numOps int, goroutineID
 	}
 	defer iter.Close()
 
-	// Ensure iterator is positioned before any operations
+	// Ensure iterator is positioned before any operations.
 	iter.First()
 
 	for i := range numOps {
-		// Vary operations based on goroutine ID and iteration
+		// Vary operations based on goroutine ID and iteration.
 		switch (goroutineID + i) % 4 {
 		case 0:
 			iter.First()
@@ -546,7 +546,7 @@ func performConcurrentOps(reader *Reader, keys [][]byte, numOps int, goroutineID
 			return errors.Errorf("operation %d failed: %w", i, err)
 		}
 
-		// Add small delay to increase chance of concurrent access
+		// Add small delay to increase chance of concurrent access.
 		if i%10 == 0 {
 			time.Sleep(time.Microsecond)
 		}
@@ -556,7 +556,7 @@ func performConcurrentOps(reader *Reader, keys [][]byte, numOps int, goroutineID
 }
 
 func testEarlyTermination(t *testing.T, reader *Reader, keys [][]byte) {
-	// Test closing iterator immediately after creation
+	// Test closing iterator immediately after creation.
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
 		Transforms:     NoTransforms,
 		Env:            NoReadEnv,
@@ -565,7 +565,7 @@ func testEarlyTermination(t *testing.T, reader *Reader, keys [][]byte) {
 	require.NoError(t, err)
 	require.NoError(t, iter.Close())
 
-	// Test closing after one operation
+	// Test closing after one operation.
 	iter, err = reader.NewPointIter(context.Background(), IterOptions{
 		Transforms:     NoTransforms,
 		Env:            NoReadEnv,
@@ -583,7 +583,7 @@ func testMultipleIteratorCleanup(t *testing.T, reader *Reader) {
 	const numIterators = 10
 	iterators := make([]Iterator, numIterators)
 
-	// Create all iterators
+	// Create all iterators.
 	for i := range numIterators {
 		iter, err := reader.NewPointIter(context.Background(), IterOptions{
 			Transforms:     NoTransforms,
@@ -594,21 +594,21 @@ func testMultipleIteratorCleanup(t *testing.T, reader *Reader) {
 		iterators[i] = iter
 	}
 
-	// Close all iterators
+	// Close all iterators.
 	for i := range numIterators {
 		require.NoError(t, iterators[i].Close())
 	}
 }
 
 func testMemoryLeakPrevention(t *testing.T, reader *Reader) {
-	// Force garbage collection and check for memory leaks
+	// Force garbage collection and check for memory leaks.
 	runtime.GC()
 	runtime.GC()
 
 	var m1, m2 runtime.MemStats
 	runtime.ReadMemStats(&m1)
 
-	// Create and destroy many iterators
+	// Create and destroy many iterators.
 	const numIterations = 100
 	for i := range numIterations {
 		iter, err := reader.NewPointIter(context.Background(), IterOptions{
@@ -621,7 +621,7 @@ func testMemoryLeakPrevention(t *testing.T, reader *Reader) {
 		iter.First()
 		require.NoError(t, iter.Close())
 
-		// Periodically force GC
+		// Periodically force GC.
 		if i%20 == 19 {
 			runtime.GC()
 		}
@@ -631,17 +631,17 @@ func testMemoryLeakPrevention(t *testing.T, reader *Reader) {
 	runtime.GC()
 	runtime.ReadMemStats(&m2)
 
-	// Check that memory usage didn't grow excessively
+	// Check that memory usage didn't grow excessively.
 	memGrowth := int64(m2.Alloc) - int64(m1.Alloc)
 	t.Logf("Memory growth: %d bytes", memGrowth)
 
-	// This is a heuristic check
-	maxExpectedGrowth := int64(512 * 1024) // 512KB
+	// This is a heuristic check.
+	maxExpectedGrowth := int64(512 * 1024) // 512KB.
 	require.Less(t, memGrowth, maxExpectedGrowth, "Excessive memory growth suggests a leak")
 }
 
 func testEmptyTable(t *testing.T) {
-	// Create empty SSTable
+	// Create empty SSTable.
 	mem := vfs.NewMem()
 	f, err := mem.Create("empty.sst", vfs.WriteCategoryUnspecified)
 	require.NoError(t, err)
@@ -656,7 +656,7 @@ func testEmptyTable(t *testing.T) {
 	w := NewWriter(objstorageprovider.NewFileWritable(f), writerOpts)
 	require.NoError(t, w.Close())
 
-	// Open reader
+	// Open reader.
 	f2, err := mem.Open("empty.sst")
 	require.NoError(t, err)
 
@@ -675,7 +675,7 @@ func testEmptyTable(t *testing.T) {
 	require.NoError(t, err)
 	defer iter.Close()
 
-	// Test operations on empty table
+	// Test operations on empty table.
 	require.Nil(t, iter.First())
 	require.Nil(t, iter.Last())
 	require.Nil(t, iter.SeekGE([]byte("any_key"), base.SeekGEFlagsNone))
@@ -691,19 +691,19 @@ func testBoundaryConditions(t *testing.T, reader *Reader, keys [][]byte) {
 	require.NoError(t, err)
 	defer iter.Close()
 
-	// Test that all operations work with small datasets
+	// Test that all operations work with small datasets.
 	if len(keys) > 0 {
-		// Test First
+		// Test First.
 		kv := iter.First()
 		require.NotNil(t, kv)
 		require.NoError(t, iter.Error())
 
-		// Test Last
+		// Test Last.
 		kv = iter.Last()
 		require.NotNil(t, kv)
 		require.NoError(t, iter.Error())
 
-		// Test SeekGE
+		// Test SeekGE.
 		kv = iter.SeekGE(keys[0], base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 		require.NoError(t, iter.Error())
@@ -776,8 +776,8 @@ func createTestSSTWithOptions(
 		FilterPolicy: filterPolicy,
 	}
 	if forceTwoLevel {
-		writerOpts.BlockSize = 512     // Small block size to force more blocks
-		writerOpts.IndexBlockSize = 64 // Very small index block size to force two-level
+		writerOpts.BlockSize = 512     // Small block size to force more blocks.
+		writerOpts.IndexBlockSize = 64 // Very small index block size to force two-level.
 	}
 	w := NewWriter(objstorageprovider.NewFileWritable(f), writerOpts)
 
@@ -812,10 +812,10 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	t.Run("bloom_miss_no_invalidation", func(t *testing.T) {
-		// Create a filter policy that always returns false (bloom miss)
+		// Create a filter policy that always returns false (bloom miss).
 		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-miss", false, nil)
 
-		// Create test SST with some keys
+		// Create test SST with some keys.
 		keys := []string{"aa", "bb", "cc", "dd"}
 		reader, cleanup := createTestSST(t, keys, filterPolicy, filterDecoder)
 		defer cleanup()
@@ -834,21 +834,21 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// First, load a data block by seeking to an existing key
+		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 		require.Equal(t, "bb", string(kv.K.UserKey))
 
-		// Check that data block is loaded and valid initially
+		// Check that data block is loaded and valid initially.
 		require.True(t, iter.data.Valid())
 		require.False(t, iter.data.IsDataInvalidated())
 
-		// Now call SeekPrefixGE with a prefix that will trigger bloom filter miss
+		// Now call SeekPrefixGE with a prefix that will trigger bloom filter miss.
 		result := iter.SeekPrefixGE([]byte("zz"), []byte("zz"), base.SeekGEFlagsNone)
 		require.Nil(t, result, "Expected SeekPrefixGE to return nil on bloom miss")
 
 		// The key part of the optimization: data block should NOT be invalidated
-		// when bloom filter returns false with no error
+		// when bloom filter returns false with no error.
 		require.False(t, iter.data.IsDataInvalidated(),
 			"Expected data block to NOT be invalidated on bloom miss (optimization)")
 
@@ -856,10 +856,10 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 	})
 
 	t.Run("bloom_hit_no_invalidation", func(t *testing.T) {
-		// Create a filter policy that always returns true (bloom hit)
+		// Create a filter policy that always returns true (bloom hit).
 		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-hit", true, nil)
 
-		// Create test SST with some keys
+		// Create test SST with some keys.
 		keys := []string{"aa", "bb", "cc", "dd"}
 		reader, cleanup := createTestSST(t, keys, filterPolicy, filterDecoder)
 		defer cleanup()
@@ -878,17 +878,17 @@ func TestBloomFilterOptimizationSingleLevel(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// First, load a data block by seeking to an existing key
+		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 		require.Equal(t, "bb", string(kv.K.UserKey))
 
-		// Check that data block is loaded and valid initially
+		// Check that data block is loaded and valid initially.
 		require.True(t, iter.data.Valid())
 		require.False(t, iter.data.IsDataInvalidated())
 
 		// Call SeekPrefixGE with a prefix that will trigger bloom filter hit
-		// Since we control the filter to always return true, it should proceed to search
+		// Since we control the filter to always return true, it should proceed to search.
 		result := iter.SeekPrefixGE([]byte("zz"), []byte("zz"), base.SeekGEFlagsNone)
 		require.Nil(t, result, "Expected SeekPrefixGE to return nil since 'zz' doesn't exist in table")
 
@@ -907,10 +907,10 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	t.Run("bloom_miss_no_invalidation", func(t *testing.T) {
-		// Create a filter policy that always returns false (bloom miss)
+		// Create a filter policy that always returns false (bloom miss).
 		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-2lvl-miss", false, nil)
 
-		// Create test SST with enough keys to force two-level structure
+		// Create test SST with enough keys to force two-level structure.
 		keys := make([]string, 100)
 		for i := range 100 {
 			keys[i] = fmt.Sprintf("key%03d", i)
@@ -918,7 +918,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 		reader, cleanup := createTestSSTWithOptions(t, keys, filterPolicy, filterDecoder, true)
 		defer cleanup()
 
-		// Verify it's actually a two-level index
+		// Verify it's actually a two-level index.
 		require.True(t, reader.Attributes.Has(AttributeTwoLevelIndex),
 			"Test requires two-level index structure to be created")
 
@@ -936,21 +936,21 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// First, load a data block by seeking to an existing key
+		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("key050"), base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 		require.Equal(t, "key050", string(kv.K.UserKey))
 
-		// Check that data block is loaded and valid initially
+		// Check that data block is loaded and valid initially.
 		require.True(t, iter.secondLevel.data.Valid())
 		require.False(t, iter.secondLevel.data.IsDataInvalidated())
 
-		// Now call SeekPrefixGE with a prefix that will trigger bloom filter miss
+		// Now call SeekPrefixGE with a prefix that will trigger bloom filter miss.
 		result := iter.SeekPrefixGE([]byte("zzz"), []byte("zzz"), base.SeekGEFlagsNone)
 		require.Nil(t, result, "Expected SeekPrefixGE to return nil on bloom miss")
 
 		// The key part of the optimization: data block should NOT be invalidated
-		// when bloom filter returns false with no error
+		// when bloom filter returns false with no error.
 		require.False(t, iter.secondLevel.data.IsDataInvalidated(),
 			"Expected data block to NOT be invalidated on bloom miss (optimization)")
 
@@ -958,10 +958,10 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 	})
 
 	t.Run("bloom_hit_no_invalidation", func(t *testing.T) {
-		// Create a filter policy that always returns true (bloom hit)
+		// Create a filter policy that always returns true (bloom hit).
 		filterPolicy, filterDecoder := newControllableFilterPolicy("test-filter-2lvl-hit", true, nil)
 
-		// Create test SST with enough keys to force two-level structure
+		// Create test SST with enough keys to force two-level structure.
 		keys := make([]string, 100)
 		for i := range 100 {
 			keys[i] = fmt.Sprintf("key%03d", i)
@@ -969,7 +969,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 		reader, cleanup := createTestSSTWithOptions(t, keys, filterPolicy, filterDecoder, true)
 		defer cleanup()
 
-		// Verify it's actually a two-level index
+		// Verify it's actually a two-level index.
 		require.True(t, reader.Attributes.Has(AttributeTwoLevelIndex),
 			"Test requires two-level index structure to be created")
 
@@ -987,17 +987,17 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// First, load a data block by seeking to an existing key
+		// First, load a data block by seeking to an existing key.
 		kv := iter.SeekGE([]byte("key050"), base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 		require.Equal(t, "key050", string(kv.K.UserKey))
 
-		// Check that data block is loaded and valid initially
+		// Check that data block is loaded and valid initially.
 		require.True(t, iter.secondLevel.data.Valid())
 		require.False(t, iter.secondLevel.data.IsDataInvalidated())
 
 		// Call SeekPrefixGE with a prefix that will trigger bloom filter hit
-		// Since we control the filter to always return true, it should proceed to search
+		// Since we control the filter to always return true, it should proceed to search.
 		result := iter.SeekPrefixGE([]byte("zzz"), []byte("zzz"), base.SeekGEFlagsNone)
 		require.Nil(t, result, "Expected SeekPrefixGE to return nil since 'zzz' doesn't exist in table")
 
@@ -1014,7 +1014,7 @@ func TestBloomFilterOptimizationTwoLevel(t *testing.T) {
 func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// Test case: SeekPrefixGE on iterator with no pre-loaded data block
+	// Test case: SeekPrefixGE on iterator with no pre-loaded data block.
 	t.Run("no_preloaded_block_single_level", func(t *testing.T) {
 		filterPolicy, filterDecoder := newControllableFilterPolicy("test-no-preload", false, nil)
 		keys := []string{"aa", "bb", "cc"}
@@ -1035,11 +1035,11 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// Check initial state - no block should be loaded yet
+		// Check initial state - no block should be loaded yet.
 		initialValid := iter.data.Valid()
 		initialInvalidated := iter.data.IsDataInvalidated()
 
-		// Call SeekPrefixGE without pre-loading any blocks
+		// Call SeekPrefixGE without pre-loading any blocks.
 		result := iter.SeekPrefixGE([]byte("zz"), []byte("zz"), base.SeekGEFlagsNone)
 		require.Nil(t, result)
 
@@ -1050,7 +1050,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 		require.Equal(t, initialInvalidated, iter.data.IsDataInvalidated())
 	})
 
-	// Test case: Multiple SeekPrefixGE calls with bloom misses
+	// Test case: Multiple SeekPrefixGE calls with bloom misses.
 	t.Run("multiple_seeks_bloom_miss", func(t *testing.T) {
 		filterPolicy, filterDecoder := newControllableFilterPolicy("test-multiple-seeks", false, nil)
 		keys := []string{"aa", "bb", "cc"}
@@ -1071,27 +1071,27 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// Load a data block first
+		// Load a data block first.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 
 		require.True(t, iter.data.Valid())
 		require.False(t, iter.data.IsDataInvalidated())
 
-		// First SeekPrefixGE with bloom miss
+		// First SeekPrefixGE with bloom miss.
 		result1 := iter.SeekPrefixGE([]byte("xx"), []byte("xx"), base.SeekGEFlagsNone)
 		require.Nil(t, result1)
 		require.False(t, iter.data.IsDataInvalidated(), "First bloom miss should not invalidate")
 
-		// Second SeekPrefixGE with bloom miss
+		// Second SeekPrefixGE with bloom miss.
 		result2 := iter.SeekPrefixGE([]byte("yy"), []byte("yy"), base.SeekGEFlagsNone)
 		require.Nil(t, result2)
 		require.False(t, iter.data.IsDataInvalidated(), "Second bloom miss should not invalidate")
 	})
 
-	// Test case: Bloom miss followed by successful seek
+	// Test case: Bloom miss followed by successful seek.
 	t.Run("bloom_miss_then_success", func(t *testing.T) {
-		// Use real bloom filter for this test to get actual behavior
+		// Use real bloom filter for this test to get actual behavior.
 		filterPolicy := bloom.FilterPolicy(10)
 		keys := []string{"aa", "bb", "cc"}
 		reader, cleanup := createTestSST(t, keys, filterPolicy, bloom.Decoder)
@@ -1111,7 +1111,7 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 		require.NoError(t, err)
 		defer iter.Close()
 
-		// Load a data block first
+		// Load a data block first.
 		kv := iter.SeekGE([]byte("bb"), base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
 
@@ -1120,15 +1120,15 @@ func TestBloomFilterOptimizationEdgeCases(t *testing.T) {
 
 		// SeekPrefixGE with a prefix that should miss in bloom filter
 		// Note: This test relies on the bloom filter's false negative rate being low
-		// The prefix "zzzz" is unlikely to be present in a bloom filter for keys "aa", "bb", "cc"
+		// The prefix "zzzz" is unlikely to be present in a bloom filter for keys "aa", "bb", "cc".
 		result := iter.SeekPrefixGE([]byte("zzzz"), []byte("zzzz"), base.SeekGEFlagsNone)
 		require.Nil(t, result)
 
-		// Data block should still be valid (optimization working)
+		// Data block should still be valid (optimization working).
 		require.False(t, iter.data.IsDataInvalidated(),
 			"Bloom miss should not invalidate data block")
 
-		// Now seek to an existing key - should work without reloading
+		// Now seek to an existing key - should work without reloading.
 		result2 := iter.SeekGE([]byte("cc"), base.SeekGEFlagsNone)
 		require.NotNil(t, result2)
 		require.Equal(t, "cc", string(result2.K.UserKey))

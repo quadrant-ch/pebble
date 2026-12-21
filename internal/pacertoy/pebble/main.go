@@ -23,18 +23,18 @@ const (
 	// at different rates.
 	measureLatency = false
 
-	writeAmount = 2000 << 20 // 2 GB
+	writeAmount = 2000 << 20 // 2 GB.
 
 	// Max rate for all compactions. This is intentionally set low enough that
 	// user writes will have to be delayed.
-	maxCompactionRate = 100 << 20 // 100 MB/s
-	minCompactionRate = 20 << 20  // 20 MB/s
+	maxCompactionRate = 100 << 20 // 100 MB/s.
+	minCompactionRate = 20 << 20  // 20 MB/s.
 
-	memtableSize        = 64 << 20 // 64 MB
+	memtableSize        = 64 << 20 // 64 MB.
 	maxMemtableCount    = 5
 	drainDelayThreshold = 1.05 * memtableSize
-	maxFlushRate        = 30 << 20 // 30 MB/s
-	minFlushRate        = 4 << 20  // 4 MB/s
+	maxFlushRate        = 30 << 20 // 30 MB/s.
+	minFlushRate        = 4 << 20  // 4 MB/s.
 
 	l0CompactionThreshold = 1
 
@@ -315,7 +315,7 @@ func (db *DB) fillMemtable(size int64) {
 
 // simulateWrite simulates user writes.
 func simulateWrite(db *DB, measureLatencyMode bool) {
-	limiter := rate.NewLimiter(10<<20, 10<<20) // 10 MB/s
+	limiter := rate.NewLimiter(10<<20, 10<<20) // 10 MB/s.
 	fmt.Printf("filling at 10 MB/sec\n")
 
 	setRate := func(mb int) {
@@ -350,7 +350,7 @@ func simulateWrite(db *DB, measureLatencyMode bool) {
 		}
 		db.fillMemtable(size)
 
-		// Calculate latency percentiles
+		// Calculate latency percentiles.
 		totalWrites += size
 		if percentileIndex < len(percentiles) && totalWrites > (percentiles[percentileIndex]*writeAmount/100) {
 			percentileTimes = append(percentileTimes, time.Now())

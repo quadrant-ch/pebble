@@ -289,7 +289,7 @@ func TestIngestLoadRand(t *testing.T) {
 // Commands:
 // - define: defines the database
 // - write-table: writes an external table using valsep.SSTBlobWriter
-// - ingest: ingests the tables into the database
+// - ingest: ingests the tables into the database.
 func TestIngestLocalWithBlobs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	keySchema := colblk.DefaultKeySchema(testkeys.Comparer, 16)
@@ -376,7 +376,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 			}
 			// Each argument key is an SST file path, and its values are the associated
 			// blob file paths, if any.
-			// Ex: ingest sst1=blob1,blob2 sst2=blob3 sst3
+			// Ex: ingest sst1=blob1,blob2 sst2=blob3 sst3.
 			var localTables LocalSSTables
 			for _, arg := range td.CmdArgs {
 				if arg.Key == "excise-span" {
@@ -387,7 +387,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 				// The values are the blob file paths for this SST.
 				// Each value may contain comma-separated blob file paths.
 				for _, val := range arg.Vals {
-					// Split by comma to handle comma-separated blob paths
+					// Split by comma to handle comma-separated blob paths.
 					paths := strings.FieldsFunc(val, func(r rune) bool {
 						return r == ',' || unicode.IsSpace(r)
 					})
@@ -767,13 +767,13 @@ func TestIngestLocalErrors(t *testing.T) {
 	t.Run("ReadOnlyDB", func(t *testing.T) {
 		fs := vfs.NewMem()
 
-		// First create a database
+		// First create a database.
 		opts := &Options{FS: fs}
 		db, err := Open("test_db", opts)
 		require.NoError(t, err)
 		require.NoError(t, db.Close())
 
-		// Then open it in read-only mode
+		// Then open it in read-only mode.
 		opts.ReadOnly = true
 		db, err = Open("test_db", opts)
 		require.NoError(t, err)
@@ -2049,7 +2049,7 @@ func TestKeyRangeBasic(t *testing.T) {
 	k1 := KeyRange{Start: []byte("b"), End: []byte("c")}
 	k1UserKeyBounds := k1.UserKeyBounds()
 
-	// Tests for Contains()
+	// Tests for Contains().
 	require.True(t, k1.Contains(cmp, base.MakeInternalKey([]byte("b"), 1, InternalKeyKindSet)))
 	require.False(t, k1.Contains(cmp, base.MakeInternalKey([]byte("c"), 1, InternalKeyKindSet)))
 	require.True(t, k1.Contains(cmp, base.MakeInternalKey([]byte("bb"), 1, InternalKeyKindSet)))
@@ -2687,7 +2687,7 @@ L6:
 `)
 
 			case 1:
-				// Ingest, then compact
+				// Ingest, then compact.
 				var wg sync.WaitGroup
 				wg.Go(func() {
 					close(compactionBegin)
@@ -3284,8 +3284,8 @@ func TestIngestCleanup(t *testing.T) {
 		closeFiles           []base.TableNum
 		cleanupFiles         []base.TableNum
 		closeBlobFiles       []base.DiskFileNum
-		cleanupBlobFiles     []base.DiskFileNum                   // blob files linked for last table, but table not linked yet
-		cleanupMetaBlobFiles map[base.TableNum][]base.DiskFileNum // blob files per table in meta
+		cleanupBlobFiles     []base.DiskFileNum                   // blob files linked for last table, but table not linked yet.
+		cleanupMetaBlobFiles map[base.TableNum][]base.DiskFileNum // blob files per table in meta.
 		wantErr              string
 	}{
 		// Close and remove all files.

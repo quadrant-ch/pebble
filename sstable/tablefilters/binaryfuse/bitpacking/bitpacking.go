@@ -79,10 +79,10 @@ func encode4bpv(input []uint8, output []byte) {
 		for i, v := range in8 {
 			x := binary.LittleEndian.Uint64(v[:])
 			// Use SWAR to pack the nibbles into an uint32.
-			x &= 0x0F0F0F0F0F0F0F0F                              // keep the nibbles for each byte
-			x = (x | (x >> 4)) & 0x00FF00FF00FF00FF              // pack pairs of nibbles into even bytes
-			x = (x | (x >> 8)) & 0x0000FFFF0000FFFF              // pack even bytes into even 16-bit words
-			x |= x >> 16                                         // pack into low 32 bits
+			x &= 0x0F0F0F0F0F0F0F0F                              // keep the nibbles for each byte.
+			x = (x | (x >> 4)) & 0x00FF00FF00FF00FF              // pack pairs of nibbles into even bytes.
+			x = (x | (x >> 8)) & 0x0000FFFF0000FFFF              // pack even bytes into even 16-bit words.
+			x |= x >> 16                                         // pack into low 32 bits.
 			binary.LittleEndian.PutUint32(out4[i][:], uint32(x)) //gcassert:bce
 		}
 		input = input[len(in8)*8:]

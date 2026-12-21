@@ -91,7 +91,7 @@ func (i DataCorruptionInfo) FormatBlockDataAsHex() string {
 	if len(data) == 0 {
 		return ""
 	}
-	const maxSize = 256 << 10 // 256 KiB
+	const maxSize = 256 << 10 // 256 KiB.
 	truncated := len(data) > maxSize
 	if truncated {
 		data = data[:maxSize]
@@ -304,7 +304,7 @@ type CompactionInfo struct {
 	SingleLevelOverlappingRatio float64
 	MultiLevelOverlappingRatio  float64
 
-	// Annotations specifies additional info to appear in a compaction's event log line
+	// Annotations specifies additional info to appear in a compaction's event log line.
 	Annotations compactionAnnotations
 }
 

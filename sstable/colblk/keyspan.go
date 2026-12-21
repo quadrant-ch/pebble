@@ -29,7 +29,7 @@ import (
 // user keys in the block.
 const keyspanHeaderSize = 4
 
-// keyspan block column indexes
+// keyspan block column indexes.
 const (
 	// Columns with 1 row per unique boundary user key contained within the
 	// block (with the count indicated via the keyspan custom block header).
@@ -48,11 +48,11 @@ const (
 type KeyspanBlockWriter struct {
 	equal base.Equal
 
-	// boundary columns
+	// boundary columns.
 	boundaryUserKeys   RawBytesBuilder
 	boundaryKeyIndexes UintBuilder
 
-	// keyspan.Key columns
+	// keyspan.Key columns.
 	trailers UintBuilder
 	suffixes RawBytesBuilder
 	values   RawBytesBuilder
@@ -162,7 +162,7 @@ func (w *KeyspanBlockWriter) Size() int {
 	off = w.trailers.Size(w.keyCount, off)
 	off = w.suffixes.Size(w.keyCount, off)
 	off = w.values.Size(w.keyCount, off)
-	off++ // trailing padding
+	off++ // trailing padding.
 	return int(off)
 }
 
@@ -309,8 +309,8 @@ func (d *KeyspanDecoder) searchBoundaryKeysWithSyntheticPrefix(
 
 	i, j := 0, int(d.boundaryKeysCount)
 	for i < j {
-		h := int(uint(i+j) >> 1) // avoid overflow when computing h
-		// i ≤ h < j
+		h := int(uint(i+j) >> 1) // avoid overflow when computing h.
+		// i ≤ h < j.
 		switch cmp(key, d.boundaryKeys.At(h)) {
 		case +1:
 			i = h + 1
@@ -532,7 +532,7 @@ func (i *keyspanIter) gatherKeysForward(startBoundIndex int) *keyspan.Span {
 	}
 	if !i.isNonemptySpan(i.startBoundIndex) {
 		if i.startBoundIndex == int(i.r.boundaryKeysCount)-2 {
-			// Corruption error
+			// Corruption error.
 			panic(base.CorruptionErrorf("keyspan block has empty span at end"))
 		}
 		i.startBoundIndex++
@@ -557,7 +557,7 @@ func (i *keyspanIter) gatherKeysBackward(startBoundIndex int) *keyspan.Span {
 	}
 	if !i.isNonemptySpan(i.startBoundIndex) {
 		if i.startBoundIndex == 0 {
-			// Corruption error
+			// Corruption error.
 			panic(base.CorruptionErrorf("keyspan block has empty span at beginning"))
 		}
 		i.startBoundIndex--

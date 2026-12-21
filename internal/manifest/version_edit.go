@@ -564,12 +564,12 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 				SyntheticPrefixAndSuffix: sstable.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
 			}
 
-			if tag != tagNewFile5 { // no range keys present
+			if tag != tagNewFile5 { // no range keys present.
 				m.PointKeyBounds.SetInternalKeyBounds(base.DecodeInternalKey(smallestPointKey),
 					base.DecodeInternalKey(largestPointKey))
 				m.HasPointKeys = true
 				m.boundTypeSmallest, m.boundTypeLargest = boundTypePointKey, boundTypePointKey
-			} else { // range keys present
+			} else { // range keys present.
 				// Set point key bounds, if parsed.
 				if parsedPointBounds {
 					m.PointKeyBounds.SetInternalKeyBounds(base.DecodeInternalKey(smallestPointKey),
@@ -1181,7 +1181,7 @@ func (e versionEditEncoder) writeUvarint(u uint64) {
 //
 // A file that is being removed from a level must have been added to that level
 // before (in a prior version edit). Note that a given file can be deleted from
-// a level and added to another level in a single version edit
+// a level and added to another level in a single version edit.
 type BulkVersionEdit struct {
 	AddedTables   [NumLevels]map[base.FileNum]*TableMetadata
 	DeletedTables [NumLevels]map[base.FileNum]*TableMetadata

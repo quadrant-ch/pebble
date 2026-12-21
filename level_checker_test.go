@@ -101,7 +101,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 	memFS := vfs.NewMem()
 	var levels [][]*manifest.TableMetadata
 	formatKey := testkeys.Comparer.FormatKey
-	// Indexed by fileNum
+	// Indexed by fileNum.
 	var readers []*sstable.Reader
 	defer func() {
 		for _, r := range readers {
@@ -149,7 +149,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 				line := lines[i]
 				line = strings.TrimSpace(line)
 				if line == "L" {
-					// start next level
+					// start next level.
 					levels = append(levels, nil)
 					continue
 				}

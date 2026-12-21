@@ -378,7 +378,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 		var ss blockiter.SyntheticSuffix
 		switch rng.IntN(4) {
 		case 0:
-			// none
+			// none.
 		case 1:
 			sp = randSyntheticPrefix(rng)
 		case 2:

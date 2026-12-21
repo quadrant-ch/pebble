@@ -191,7 +191,7 @@ func (d *indexBlockDecoder) BlockHandle(blockIndex int) block.Handle {
 // with a non-empty virtual blocks column (i.e., index blocks for rewritten blob
 // files).
 //
-// REQUIRES: d.virtualBlockCount > 0
+// REQUIRES: d.virtualBlockCount > 0.
 func (d *indexBlockDecoder) RemapVirtualBlockID(
 	blockID BlockID,
 ) (blockIndex int, valueIDOffset BlockValueID) {

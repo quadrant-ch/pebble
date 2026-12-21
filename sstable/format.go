@@ -29,7 +29,7 @@ const (
 	// TableFormatPebblev1 adds block properties.
 	TableFormatPebblev1
 
-	// TableFormatPebblev2 adds range keys
+	// TableFormatPebblev2 adds range keys.
 	TableFormatPebblev2
 
 	// TableFormatPebblev3 adds value blocks.

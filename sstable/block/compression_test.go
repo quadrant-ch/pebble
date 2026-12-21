@@ -25,7 +25,7 @@ func TestBufferRandomized(t *testing.T) {
 	defer physBlockMaker.Close()
 	b := NewTempBuffer()
 	defer b.Release()
-	vbuf := make([]byte, 0, 1<<10) // 1 KiB
+	vbuf := make([]byte, 0, 1<<10) // 1 KiB.
 
 	for i := range 25 {
 		t.Run(fmt.Sprintf("iteration %d", i), func(t *testing.T) {
@@ -35,7 +35,7 @@ func TestBufferRandomized(t *testing.T) {
 				b = NewTempBuffer()
 			}
 
-			aggregateSizeOfKVs := rng.IntN(4<<20-(1<<10)) + 1<<10 // [1 KiB, 4 MiB)
+			aggregateSizeOfKVs := rng.IntN(4<<20-(1<<10)) + 1<<10 // [1 KiB, 4 MiB).
 			size := 0
 			for b.Size() < aggregateSizeOfKVs {
 				vlen := rng.IntN(aggregateSizeOfKVs-b.Size()) + 1

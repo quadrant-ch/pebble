@@ -187,7 +187,7 @@ func (c *Cache[K, V, InitOpts]) Metrics() Metrics {
 	// All entries have a node and a key in the map.
 	var k K
 	m.Size = (numHotOrCold + numTest) * int64(
-		unsafe.Sizeof(node[K, V]{})+ // nodes
+		unsafe.Sizeof(node[K, V]{})+ // nodes.
 			unsafe.Sizeof(k)+ // key in nodes map.
 			unsafe.Sizeof((*node[K, V])(nil))) // value in nodes map (pointer).
 

@@ -16,7 +16,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
-// Test that the EstimateDiskUsage and EstimateDiskUsageByBackingType should panic when the DB is closed
+// Test that the EstimateDiskUsage and EstimateDiskUsageByBackingType should panic when the DB is closed.
 func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -24,7 +24,7 @@ func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, d.Set([]byte("key"), []byte("value"), nil))
 	require.NoError(t, d.Close())
-	// Attempting to estimate on closed DB should panic
+	// Attempting to estimate on closed DB should panic.
 	require.Panics(t, func() {
 		d.EstimateDiskUsage([]byte("a"), []byte("z"))
 	})
@@ -33,7 +33,7 @@ func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	})
 }
 
-// Test the EstimateDiskUsage and EstimateDiskUsageByBackingType data driven tests
+// Test the EstimateDiskUsage and EstimateDiskUsageByBackingType data driven tests.
 func TestEstimateDiskUsageDataDriven(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -113,7 +113,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			return runLSMCmd(td, d)
 
 		case "estimate-disk-usage":
-			// Parse range arguments, default to "a" and "z" if not specified
+			// Parse range arguments, default to "a" and "z" if not specified.
 			start := []byte("a")
 			end := []byte("z")
 			if len(td.CmdArgs) >= 2 {
@@ -127,7 +127,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			return fmt.Sprintf("size: %d", size)
 
 		case "estimate-disk-usage-by-backing-type":
-			// Parse range arguments, default to "a" and "z" if not specified
+			// Parse range arguments, default to "a" and "z" if not specified.
 			start := []byte("a")
 			end := []byte("z")
 			if len(td.CmdArgs) >= 2 {
@@ -138,7 +138,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			// remote and external should be less than or equal to total
+			// remote and external should be less than or equal to total.
 			require.LessOrEqual(t, remote, total)
 			require.LessOrEqual(t, external, remote)
 			return fmt.Sprintf("total: %d, remote: %d, external: %d", total, remote, external)

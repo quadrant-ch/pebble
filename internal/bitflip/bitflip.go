@@ -10,7 +10,7 @@ func CheckSliceForBitFlip(
 	data []byte, computeChecksum func([]byte) uint32, expectedChecksum uint32,
 ) (found bool, indexFound int, bitFound int) {
 	// TODO(edward) This checking process likely can be made faster.
-	iterationLimit := 40 * (1 << 10) // 40KB
+	iterationLimit := 40 * (1 << 10) // 40KB.
 	for i := 0; i < min(len(data), iterationLimit); i++ {
 		foundFlip, bit := checkByteForFlip(data, i, computeChecksum, expectedChecksum)
 		if foundFlip {

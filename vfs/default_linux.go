@@ -97,7 +97,7 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 	const (
 		waitBefore = 0x1
 		write      = 0x2
-		// waitAfter = 0x4
+		// waitAfter = 0x4.
 	)
 
 	// By specifying write|waitBefore for the flags, we're instructing

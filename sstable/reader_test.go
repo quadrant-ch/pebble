@@ -544,10 +544,10 @@ func TestReaderWithBlockPropertyFilter(t *testing.T) {
 
 	forEveryTableFormat[string](t,
 		[NumTableFormats]string{
-			TableFormatUnspecified: "", // Block properties unsupported
-			TableFormatLevelDB:     "", // Block properties unsupported
-			TableFormatRocksDBv2:   "", // Block properties unsupported
-			TableFormatPebblev1:    "", // Block properties unsupported
+			TableFormatUnspecified: "", // Block properties unsupported.
+			TableFormatLevelDB:     "", // Block properties unsupported.
+			TableFormatRocksDBv2:   "", // Block properties unsupported.
+			TableFormatPebblev1:    "", // Block properties unsupported.
 			TableFormatPebblev2:    "testdata/reader_bpf/Pebblev2",
 			TableFormatPebblev3:    "testdata/reader_bpf/Pebblev3",
 			TableFormatPebblev4:    "testdata/reader_bpf/Pebblev3",
@@ -1138,7 +1138,7 @@ func (rw *readerWorkload) handleInvalid(callType readCallType, iter Iterator) *b
 	switch callType {
 	case SeekGE, Next, Last:
 		if len(rw.seekKeyAfterInvalid) == 0 {
-			// Ensure iterator is positioned before calling Prev()
+			// Ensure iterator is positioned before calling Prev().
 			iter.Last()
 			return iter.Prev()
 		}
@@ -1150,7 +1150,7 @@ func (rw *readerWorkload) handleInvalid(callType readCallType, iter Iterator) *b
 		return iter.SeekLT(rw.seekKeyAfterInvalid, base.SeekLTFlagsNone)
 	case SeekLT, Prev, First:
 		if len(rw.seekKeyAfterInvalid) == 0 {
-			// Ensure iterator is positioned before calling Next()
+			// Ensure iterator is positioned before calling Next().
 			iter.First()
 			return iter.Next()
 		}
@@ -1288,7 +1288,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 	if rng.IntN(10) < 9 {
 		randKey := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 		// Choose from 3 prefix candidates: "_" sorts before all keys, randKey sorts
-		// somewhere between all keys, and "~" sorts after all keys
+		// somewhere between all keys, and "~" sorts after all keys.
 		prefixCandidates := []string{"~", string(randKey) + "_", "_"}
 		syntheticPrefix = []byte(prefixCandidates[rng.IntN(len(prefixCandidates))])
 	}
@@ -1393,7 +1393,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 			iter, cleanup := createIter(fileName, syntheticSuffix, syntheticPrefix)
 			defer cleanup()
 
-			// Position both iterators to ensure index blocks are loaded
+			// Position both iterators to ensure index blocks are loaded.
 			eIter.First()
 			iter.First()
 
@@ -2408,7 +2408,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	// With 100 versions we more often cross from one data block to the next, so
 	// the difference in cost declines.
 	//
-	// Some sample results with TableFormatPebblev3:
+	// Some sample results with TableFormatPebblev3:.
 
 	// versions=1/method=seek-ge-10         	18702609	        53.90 ns/op
 	// versions=1/method=next-prefix-10     	77440167	        15.41 ns/op

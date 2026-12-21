@@ -127,7 +127,7 @@ func sortAndSweep(keys []intervalKeyTemp, cmp Compare) []intervalKeyTemp {
 	i := 0
 	j := 0
 	for i < len(keys) {
-		// loop invariant: j <= i
+		// loop invariant: j <= i.
 		currKey := keys[i]
 		keys[j] = keys[i]
 
@@ -1080,7 +1080,7 @@ func (s *l0Sublevels) checkCompaction(c *L0CompactionFiles) error {
 		index, _ := slices.BinarySearchFunc(s.levelFiles[level], minIdx, func(a *TableMetadata, b int) int {
 			return stdcmp.Compare(s.state(a).maxIntervalIndex, b)
 		})
-		// start := index
+		// start := index.
 		for ; index < len(s.levelFiles[level]); index++ {
 			f := s.levelFiles[level][index]
 			fs := s.state(f)
@@ -1483,7 +1483,7 @@ func (s *l0Sublevels) PickBaseCompaction(
 			var baseCompacting bool
 			for ; m != nil && !baseCompacting; m = baseIter.Next() {
 				cmp := s.cmp(m.Smallest().UserKey, s.orderedIntervals[c.maxIntervalIndex+1].startKey.key)
-				// Compaction is ending at exclusive bound of c.maxIntervalIndex+1
+				// Compaction is ending at exclusive bound of c.maxIntervalIndex+1.
 				if cmp > 0 || (cmp == 0 && !s.orderedIntervals[c.maxIntervalIndex+1].startKey.isInclusiveEndBound) {
 					break
 				}
@@ -1709,7 +1709,7 @@ func (s *l0Sublevels) intraL0CompactionUsingSeed(
 ) *L0CompactionFiles {
 	// We know that all the files that overlap with intervalIndex have
 	// LargestSeqNum < earliestUnflushedSeqNum, but for other intervals
-	// we need to exclude files >= earliestUnflushedSeqNum
+	// we need to exclude files >= earliestUnflushedSeqNum.
 
 	fs := s.state(f)
 	c := &L0CompactionFiles{

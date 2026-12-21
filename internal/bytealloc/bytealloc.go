@@ -26,7 +26,7 @@ import "github.com/quadrant-ch/pebble/v2/internal/rawalloc"
 type A []byte
 
 const chunkAllocMinSize = 512
-const chunkAllocMaxSize = 512 << 10 // 512 KB
+const chunkAllocMaxSize = 512 << 10 // 512 KB.
 
 func (a A) reserve(n int) A {
 	allocSize := cap(a) * 2

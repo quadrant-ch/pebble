@@ -652,20 +652,20 @@ func (i *LevelIterator) SeekGE(cmp Compare, userKey []byte) *TableMetadata {
 		// Logic copied from sort.Search.
 		//
 		// INVARIANT A: items[j-1].Largest().IsUpperBoundFor(cmp, userKey) == false
-		// INVARIANT B: items[k].Largest().IsUpperBoundFor(cmp, userKey) == true
+		// INVARIANT B: items[k].Largest().IsUpperBoundFor(cmp, userKey) == true.
 		j, k := 0, int(i.iter.n.count)
 		for j < k {
-			h := int(uint(j+k) >> 1) // avoid overflow when computing h
-			// j ≤ h < k
+			h := int(uint(j+k) >> 1) // avoid overflow when computing h.
+			// j ≤ h < k.
 			ik := &i.iter.n.items[h].PointKeyBounds
 			if i.iter.n.items[h].boundTypeLargest == boundTypeRangeKey {
 				ik = i.iter.n.items[h].RangeKeyBounds
 			}
 			c := cmp(userKey, ik.LargestUserKey())
 			if c > 0 || (c == 0 && ik.LargestTrailer().IsExclusiveSentinel()) {
-				j = h + 1 // preserves INVARIANT A
+				j = h + 1 // preserves INVARIANT A.
 			} else {
-				k = h // preserves INVARIANT B
+				k = h // preserves INVARIANT B.
 			}
 		}
 		i.iter.pos = int16(j)
@@ -720,15 +720,15 @@ func (i *LevelIterator) SeekLT(cmp Compare, userKey []byte) *TableMetadata {
 		// Logic copied from sort.Search.
 		//
 		// INVARIANT A: items[j].Smallest().UserKey < userKey
-		// INVARIANT B: items[k].Smallest().UserKey >= userKey
+		// INVARIANT B: items[k].Smallest().UserKey >= userKey.
 		j, k := 0, int(i.iter.n.count)
 		for j < k {
-			h := int(uint(j+k) >> 1) // avoid overflow when computing h
-			// j ≤ h < k
+			h := int(uint(j+k) >> 1) // avoid overflow when computing h.
+			// j ≤ h < k.
 			if cmp(i.iter.n.items[h].Smallest().UserKey, userKey) < 0 {
-				j = h + 1 // preserves INVARIANT A
+				j = h + 1 // preserves INVARIANT A.
 			} else {
-				k = h // preserves INVARIANT B
+				k = h // preserves INVARIANT B.
 			}
 		}
 		i.iter.pos = int16(j)

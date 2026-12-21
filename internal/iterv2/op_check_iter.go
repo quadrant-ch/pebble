@@ -17,13 +17,13 @@ import (
 type iterState int8
 
 const (
-	iterUnpositioned    iterState = iota // initial state, or after SetBounds
-	iterFwdValid                         // last forward op returned non-nil
-	iterFwdExhausted                     // last forward op returned nil
-	iterBwdValid                         // last backward op returned non-nil
-	iterBwdExhausted                     // last backward op returned nil
-	iterPrefixValid                      // SeekPrefixGE returned non-nil
-	iterPrefixExhausted                  // prefix mode, returned nil
+	iterUnpositioned    iterState = iota // initial state, or after SetBounds.
+	iterFwdValid                         // last forward op returned non-nil.
+	iterFwdExhausted                     // last forward op returned nil.
+	iterBwdValid                         // last backward op returned non-nil.
+	iterBwdExhausted                     // last backward op returned nil.
+	iterPrefixValid                      // SeekPrefixGE returned non-nil.
+	iterPrefixExhausted                  // prefix mode, returned nil.
 )
 
 // IllegalOpError is the error returned when an illegal operation is performed.
@@ -46,11 +46,11 @@ type OpCheckIter struct {
 	inner            Iter
 	cmp              *base.Comparer
 	state            iterState
-	atBoundary       bool   // true if the last returned key was a boundary key
-	lastKey          []byte // copy of the last returned user key (for NextPrefix validation)
+	atBoundary       bool   // true if the last returned key was a boundary key.
+	lastKey          []byte // copy of the last returned user key (for NextPrefix validation).
 	lower            []byte
 	upper            []byte
-	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE
+	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE.
 	// trySeekBound is used to validate TrySeekUsingNext. The zero value (Key=nil,
 	// Boundary=Exclusive) indicates that TrySeekUsingNext is not legal. The
 	// special value (Key=nil, Boundary=Inclusive) indicates that any key is legal

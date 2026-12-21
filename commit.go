@@ -309,7 +309,7 @@ func (p *commitPipeline) directWrite(b *Batch) error {
 // Commit the specified batch, writing it to the WAL, optionally syncing the
 // WAL, and applying the batch to the memtable. Upon successful return the
 // batch's mutations will be visible for reading.
-// REQUIRES: noSyncWait => syncWAL
+// REQUIRES: noSyncWait => syncWAL.
 func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 	if b.Empty() {
 		return nil
@@ -331,7 +331,7 @@ func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 	// for reuse. See Batch.release().
 	mem, err := p.prepare(b, syncWAL, noSyncWait)
 	if err != nil {
-		b.db = nil // prevent batch reuse on error
+		b.db = nil // prevent batch reuse on error.
 		// NB: we are not doing <-p.commitQueueSem since the batch is still
 		// sitting in the pending queue. We should consider fixing this by also
 		// removing the batch from the pending queue.
@@ -340,7 +340,7 @@ func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 
 	// Apply the batch to the memtable.
 	if err := p.env.apply(b, mem); err != nil {
-		b.db = nil // prevent batch reuse on error
+		b.db = nil // prevent batch reuse on error.
 		// NB: we are not doing <-p.commitQueueSem since the batch is still
 		// sitting in the pending queue. We should consider fixing this by also
 		// removing the batch from the pending queue.
@@ -355,7 +355,7 @@ func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 	if !noSyncWait {
 		// Already waited for commit, so look at the error.
 		if b.commitErr != nil {
-			b.db = nil // prevent batch reuse on error
+			b.db = nil // prevent batch reuse on error.
 			err = b.commitErr
 		}
 	}

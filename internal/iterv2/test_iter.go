@@ -30,8 +30,8 @@ type testEntry struct {
 	// range. The region starts at boundaries[regionIdx] and ends at
 	// boundaries[regionIdx+1].
 	regionIdx int
-	skipFwd   bool // skip during forward operations (First, SeekGE, Next)
-	skipBwd   bool // skip during backward operations (Last, SeekLT, Prev)
+	skipFwd   bool // skip during forward operations (First, SeekGE, Next).
+	skipBwd   bool // skip during backward operations (Last, SeekLT, Prev).
 }
 
 // TestIter is a simple implementation of InterleavingIter when all the point
@@ -44,17 +44,17 @@ type TestIter struct {
 	// Immutable inputs.
 	points          []base.InternalKV
 	spans           []keyspan.Span
-	extraBoundaries [][]byte // additional boundary keys (for spurious boundaries)
-	startKey        []byte   // overall range start (default lower)
-	endKey          []byte   // overall range end (default upper)
+	extraBoundaries [][]byte // additional boundary keys (for spurious boundaries).
+	startKey        []byte   // overall range start (default lower).
+	endKey          []byte   // overall range end (default upper).
 
-	// Rebuilt by init():
+	// Rebuilt by init():.
 	boundaries [][]byte
 	regionKeys [][]keyspan.Key
 	entries    []testEntry
 
-	idx         int  // -1 = before start, len(entries) = past end
-	dir         int8 // +1 forward, -1 backward; set in every positioning method
+	idx         int  // -1 = before start, len(entries) = past end.
+	dir         int8 // +1 forward, -1 backward; set in every positioning method.
 	kv          base.InternalKV
 	currentSpan Span
 
@@ -63,7 +63,7 @@ type TestIter struct {
 	// an index into t.entries.
 	filter func(idx int) bool
 
-	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE
+	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE.
 }
 
 var _ Iter = (*TestIter)(nil)
@@ -445,7 +445,7 @@ func (t *TestIter) checkPrefixSeekBacktrack(
 			continue
 		}
 		if prevFilter != nil && !prevFilter(i) {
-			continue // entry was filtered by previous prefix, OK
+			continue // entry was filtered by previous prefix, OK.
 		}
 		panic(errors.AssertionFailedf(
 			"SeekPrefixGE(%s) with TrySeekUsingNext: "+

@@ -364,7 +364,7 @@ func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 	require.True(t, bytes.Equal(props2, unsafeProps), "%x != %x", props2, unsafeProps)
 	// Safe props should still decode.
 	decodeProps1()
-	// Decode props2
+	// Decode props2.
 	decoder := makeBlockPropertiesDecoder(11, props2)
 	for i := range shortID(10) {
 		expect(&decoder, i, "")
@@ -423,7 +423,7 @@ func TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit(t *testing.T) 
 		userProps map[string]string
 		filters   []filter
 
-		// Expected results
+		// Expected results.
 		intersects            bool
 		shortIDToFiltersIndex []int
 	}{

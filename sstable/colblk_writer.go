@@ -59,7 +59,7 @@ type RawColumnWriter struct {
 	topLevelIndexBlock        colblk.IndexBlockWriter
 	rangeDelBlock             colblk.KeyspanBlockWriter
 	rangeKeyBlock             colblk.KeyspanBlockWriter
-	valueBlock                *valblk.Writer // nil iff WriterOptions.DisableValueBlocks=true
+	valueBlock                *valblk.Writer // nil iff WriterOptions.DisableValueBlocks=true.
 	blobRefLivenessIndexBlock blobRefValueLivenessWriter
 	tieringHistogramBlock     tieredmeta.TieringHistogramBlockWriter
 	// filterWriter accumulates the filter block. If not nil, the filter writer

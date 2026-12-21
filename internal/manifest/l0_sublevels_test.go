@@ -127,7 +127,7 @@ func visualizeSublevels(
 				// has the sentinel key as its end key trailer. In this case
 				// we print the sstables as:
 				//
-				// a------d------g
+				// a------d------g.
 				//
 				continue
 			}

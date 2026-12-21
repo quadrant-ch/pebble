@@ -129,12 +129,12 @@ func (i *Iter) SeekGE(key []byte) (*Span, error) {
 	i.index = 0
 	upper := len(i.spans)
 	for i.index < upper {
-		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h
-		// i.index ≤ h < upper
+		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h.
+		// i.index ≤ h < upper.
 		if i.cmp(key, i.spans[h].End) >= 0 {
-			i.index = h + 1 // preserves f(i-1) == false
+			i.index = h + 1 // preserves f(i-1) == false.
 		} else {
-			upper = h // preserves f(j) == true
+			upper = h // preserves f(j) == true.
 		}
 	}
 
@@ -155,12 +155,12 @@ func (i *Iter) SeekLT(key []byte) (*Span, error) {
 	i.index = 0
 	upper := len(i.spans)
 	for i.index < upper {
-		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h
-		// i.index ≤ h < upper
+		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h.
+		// i.index ≤ h < upper.
 		if i.cmp(key, i.spans[h].Start) > 0 {
-			i.index = h + 1 // preserves f(i-1) == false
+			i.index = h + 1 // preserves f(i-1) == false.
 		} else {
-			upper = h // preserves f(j) == true
+			upper = h // preserves f(j) == true.
 		}
 	}
 	// i.index == upper, f(i.index-1) == false, and f(upper) (= f(i.index)) ==

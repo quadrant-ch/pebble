@@ -26,8 +26,8 @@ import (
 
 type lsmTableMetadata struct {
 	Size           uint64
-	Smallest       int // ID of smallest key
-	Largest        int // ID of largest key
+	Smallest       int // ID of smallest key.
+	Largest        int // ID of largest key.
 	SmallestSeqNum base.SeqNum
 	LargestSeqNum  base.SeqNum
 	Virtual        bool

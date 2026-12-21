@@ -196,7 +196,7 @@ import (
 type mergingIterV2 struct {
 	logger Logger
 	split  Split
-	dir    int8 // +1 forward, -1 backward, 0 unpositioned
+	dir    int8 // +1 forward, -1 backward, 0 unpositioned.
 	levels []mergingIterV2Level
 	heap   mergingIterV2Heap
 	slab   slabState
@@ -220,8 +220,8 @@ var _ base.TopLevelIterator = (*mergingIterV2)(nil)
 // mergingIterV2Level represents a single level in the merging iterator.
 type mergingIterV2Level struct {
 	index  int
-	iter   iterv2.Iter      // levelIterV2 or batch/memtable V2 iter
-	iterKV *base.InternalKV // cached current key from iter (nil if exhausted or parked)
+	iter   iterv2.Iter      // levelIterV2 or batch/memtable V2 iter.
+	iterKV *base.InternalKV // cached current key from iter (nil if exhausted or parked).
 	// span is the pointer returned by the level iterator's Span() method.
 	//
 	// Per the iterv2.Iter contract the caller may stash this pointer; the
@@ -1476,7 +1476,7 @@ func (m *mergingIterV2) copyKey(key []byte) []byte {
 
 // ----------------------------------------------------------------------------
 // mergingIterV2Heap
-// ----------------------------------------------------------------------------
+// ----------------------------------------------------------------------------.
 
 // mergingIterV2Heap is a heap of mergingIterV2Levels. Adapted from
 // mergingIterHeap.

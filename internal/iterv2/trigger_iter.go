@@ -39,11 +39,11 @@ type BoundaryTrigger interface {
 type TriggerIter struct {
 	cmp     base.Compare
 	tree    *regiontree.T[[]byte, int]
-	trigger BoundaryTrigger // set to nil after firing
+	trigger BoundaryTrigger // set to nil after firing.
 	lower   []byte
 	upper   []byte
 
-	noRegions bool // true if no regions exist within [lower, upper)
+	noRegions bool // true if no regions exist within [lower, upper).
 	dir       int8 // +1 forward, -1 backward, 0 unpositioned or exhausted.
 	// kv contains the closest boundary key in the iteration direction; empty if
 	// dir is 0.

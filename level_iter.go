@@ -306,7 +306,7 @@ func (l *levelIter) findFileGE(key []byte, flags base.SeekGEFlags) *manifest.Tab
 	var nextInsteadOfSeek bool
 	if flags.TrySeekUsingNext() {
 		nextInsteadOfSeek = true
-		nextsUntilSeek = 4 // arbitrary
+		nextsUntilSeek = 4 // arbitrary.
 	}
 	if flags.RelativeSeek() && l.combinedIterState != nil && !l.combinedIterState.initialized {
 		nextInsteadOfSeek = true
@@ -673,7 +673,7 @@ func (l *levelIter) internalSeekGE(
 		panic(errors.AssertionFailedf("levelIter SeekGE to key %q violates lower bound %q", key, l.lower))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 	// NB: the top-level Iterator has already adjusted key based on
@@ -779,7 +779,7 @@ func (l *levelIter) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) (kv
 	if invariants.Enabled && l.lower != nil && l.comparer.Compare(key, l.lower) < 0 {
 		panic(errors.AssertionFailedf("levelIter SeekGE to key %q violates lower bound %q", key, l.lower))
 	}
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = prefix
 
@@ -816,7 +816,7 @@ func (l *levelIter) SeekLT(key []byte, flags base.SeekLTFlags) (kv *base.Interna
 		panic(errors.AssertionFailedf("levelIter SeekLT to key %q violates upper bound %q", key, l.upper))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 
@@ -846,7 +846,7 @@ func (l *levelIter) internalFirst(shouldReturnMeta bool) (kv *base.InternalKV, k
 		panic(errors.AssertionFailedf("levelIter First called while lower bound %q is set", l.lower))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 
@@ -883,7 +883,7 @@ func (l *levelIter) Last() (kv *base.InternalKV) {
 		panic(errors.AssertionFailedf("levelIter Last called while upper bound %q is set", l.upper))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 

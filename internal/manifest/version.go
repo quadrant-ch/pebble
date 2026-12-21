@@ -839,9 +839,9 @@ func (l *VersionList) Remove(v *Version) {
 	}
 	v.prev.next = v.next
 	v.next.prev = v.prev
-	v.next = nil // avoid memory leaks
-	v.prev = nil // avoid memory leaks
-	v.list = nil // avoid memory leaks
+	v.next = nil // avoid memory leaks.
+	v.prev = nil // avoid memory leaks.
+	v.list = nil // avoid memory leaks.
 }
 
 // CheckOrdering checks that the files are consistent with respect to

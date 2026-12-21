@@ -122,7 +122,7 @@ func (f *mockSyncToFile) SyncTo(length int64) (fullSync bool, err error) {
 		}
 		return true, nil
 	}
-	// f.canSyncTo = true
+	// f.canSyncTo = true.
 	if _, err = f.File.SyncTo(length); err != nil {
 		return false, err
 	}
@@ -162,9 +162,9 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 			}
 
 			const mb = 1 << 20
-			write(2 * mb) // Sync first 2MB
-			write(mb)     // No sync because syncToOffset = 3M-1M = 2M
-			write(128)    // No sync for the same reason
+			write(2 * mb) // Sync first 2MB.
+			write(mb)     // No sync because syncToOffset = 3M-1M = 2M.
+			write(128)    // No sync for the same reason.
 
 			syncToBefore := s.syncOffset.Load()
 			require.NoError(t, s.Close())

@@ -124,13 +124,13 @@ func (f *syncingFile) maybeSync() error {
 	//       the page.
 	//   Xfs does neighbor page flushing outside of the specified ranges. We
 	//   need to make sure sync range is far from the write offset.
-	const syncRangeBuffer = 1 << 20 // 1 MB
+	const syncRangeBuffer = 1 << 20 // 1 MB.
 	offset := f.offset.Load()
 	if offset <= syncRangeBuffer {
 		return nil
 	}
 
-	const syncRangeAlignment = 4 << 10 // 4 KB
+	const syncRangeAlignment = 4 << 10 // 4 KB.
 	syncToOffset := offset - syncRangeBuffer
 	syncToOffset -= syncToOffset % syncRangeAlignment
 	syncOffset := f.syncOffset.Load()

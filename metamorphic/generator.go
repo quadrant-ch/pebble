@@ -25,7 +25,7 @@ const maxValueSize = 20
 type iterOpts struct {
 	lower    UserKey
 	upper    UserKey
-	keyTypes uint32 // pebble.IterKeyType
+	keyTypes uint32 // pebble.IterKeyType.
 	// maskSuffix may be set if keyTypes is IterKeyTypePointsAndRanges to
 	// configure IterOptions.RangeKeyMasking.Suffix.
 	maskSuffix UserKeySuffix
@@ -608,15 +608,15 @@ func (g *generator) randKeyTypesAndMask() (keyTypes uint32, maskSuffix []byte) {
 	// Iterate over different key types.
 	p := g.rng.Float64()
 	switch {
-	case p < 0.2: // 20% probability
+	case p < 0.2: // 20% probability.
 		keyTypes = uint32(pebble.IterKeyTypePointsOnly)
-	case p < 0.8: // 60% probability
+	case p < 0.8: // 60% probability.
 		keyTypes = uint32(pebble.IterKeyTypePointsAndRanges)
 		// With 50% probability, enable masking.
 		if g.rng.IntN(2) == 1 {
 			maskSuffix = g.keyGenerator.UniformSuffix()
 		}
-	default: // 20% probability
+	default: // 20% probability.
 		keyTypes = uint32(pebble.IterKeyTypeRangesOnly)
 	}
 	return keyTypes, maskSuffix
@@ -863,13 +863,13 @@ func (g *generator) iterSetOptions(iterID objID) {
 func (g *generator) iterSeekGE(iterID objID) {
 	g.add(&iterSeekGEOp{
 		iterID:          iterID,
-		key:             g.keyGenerator.RandKey(0.001), // 0.1% new keys
+		key:             g.keyGenerator.RandKey(0.001), // 0.1% new keys.
 		derivedReaderID: g.iterReaderID[iterID],
 	})
 }
 
 func (g *generator) iterSeekGEWithLimit(iterID objID) {
-	// 0.1% new keys
+	// 0.1% new keys.
 	key, limit := g.keyGenerator.RandKey(0.001), g.keyGenerator.RandKey(0.001)
 	if g.cmp(key, limit) > 0 {
 		key, limit = limit, key
@@ -905,7 +905,7 @@ func (g *generator) iterSeekPrefixGE(iterID objID) {
 		}
 	}
 	if key == nil {
-		key = g.keyGenerator.RandKey(0) // 0% new keys
+		key = g.keyGenerator.RandKey(0) // 0% new keys.
 	}
 	// Sometimes limit the key to just the prefix.
 	if g.rng.IntN(3) == 1 {
@@ -921,13 +921,13 @@ func (g *generator) iterSeekPrefixGE(iterID objID) {
 func (g *generator) iterSeekLT(iterID objID) {
 	g.add(&iterSeekLTOp{
 		iterID:          iterID,
-		key:             g.keyGenerator.RandKey(0.001), // 0.1% new keys
+		key:             g.keyGenerator.RandKey(0.001), // 0.1% new keys.
 		derivedReaderID: g.iterReaderID[iterID],
 	})
 }
 
 func (g *generator) iterSeekLTWithLimit(iterID objID) {
-	// 0.1% new keys
+	// 0.1% new keys.
 	key, limit := g.keyGenerator.RandKey(0.001), g.keyGenerator.RandKey(0.001)
 	if g.cmp(limit, key) > 0 {
 		key, limit = limit, key
@@ -982,7 +982,7 @@ func (g *generator) iterPrev(iterID objID) {
 func (g *generator) iterNextWithLimit(iterID objID) {
 	g.add(&iterNextOp{
 		iterID:          iterID,
-		limit:           g.keyGenerator.RandKey(0.001), // 0.1% new keys
+		limit:           g.keyGenerator.RandKey(0.001), // 0.1% new keys.
 		derivedReaderID: g.iterReaderID[iterID],
 	})
 }
@@ -1004,7 +1004,7 @@ func (g *generator) iterCanSingleDelete(iterID objID) {
 func (g *generator) iterPrevWithLimit(iterID objID) {
 	g.add(&iterPrevOp{
 		iterID:          iterID,
-		limit:           g.keyGenerator.RandKey(0.001), // 0.1% new keys
+		limit:           g.keyGenerator.RandKey(0.001), // 0.1% new keys.
 		derivedReaderID: g.iterReaderID[iterID],
 	})
 }
@@ -1021,9 +1021,9 @@ func (g *generator) readerGet() {
 	var key []byte
 	if bounds := g.snapshotBounds[readerID]; len(bounds) > 0 {
 		kr := bounds[g.rng.IntN(len(bounds))]
-		key = g.keyGenerator.RandKeyInRange(0.001, kr) // 0.1% new keys
+		key = g.keyGenerator.RandKeyInRange(0.001, kr) // 0.1% new keys.
 	} else {
-		key = g.keyGenerator.RandKey(0.001) // 0.1% new keys
+		key = g.keyGenerator.RandKey(0.001) // 0.1% new keys.
 	}
 	derivedDBID := objID(0)
 	if readerID.tag() == batchTag || readerID.tag() == snapTag {
@@ -1207,7 +1207,7 @@ func (g *generator) writerDelete() {
 	}
 	g.add(&deleteOp{
 		writerID:    writerID,
-		key:         g.keyGenerator.RandKey(0.001), // 0.1% new keys
+		key:         g.keyGenerator.RandKey(0.001), // 0.1% new keys.
 		derivedDBID: derivedDBID,
 	})
 }

@@ -80,7 +80,7 @@ type UserKey []byte
 // format is determined by the KeyFormat used by the test.
 type UserKeySuffix []byte
 
-// initOp performs test initialization
+// initOp performs test initialization.
 type initOp struct {
 	dbSlots          uint32
 	batchSlots       uint32
@@ -134,7 +134,7 @@ func (o *applyOp) run(t *Test, h historyRecorder) {
 		err = w.Apply(b, t.writeOpts)
 	}
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), err)
-	// batch will be closed by a closeOp which is guaranteed to be generated
+	// batch will be closed by a closeOp which is guaranteed to be generated.
 }
 
 func (o *applyOp) formattedString(KeyFormat) string {
@@ -1210,7 +1210,7 @@ func (o *newIterOp) run(t *Test, h historyRecorder) {
 		if err := i.Error(); !errors.Is(err, errorfs.ErrInjected) {
 			break
 		}
-		// close this iter and retry NewIter
+		// close this iter and retry NewIter.
 		_ = i.Close()
 	}
 	t.setIter(o.iterID, i)

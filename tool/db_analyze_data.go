@@ -394,7 +394,7 @@ func isTTY(out io.Writer) bool {
 		return false
 	}
 
-	// 2. Stat the file and check ModeCharDevice
+	// 2. Stat the file and check ModeCharDevice.
 	fi, err := f.Stat()
 	if err != nil {
 		return false

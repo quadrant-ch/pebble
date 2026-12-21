@@ -445,7 +445,7 @@ func (s *ConcurrencyLimitScheduler) adjustRunningCompactionsForTesting(delta int
 // compactions to run when TrySchedule returns false.
 func (s *ConcurrencyLimitScheduler) TriggerGrantingForTest() {
 	s.mu.Lock()
-	s.tryGrantLockedAndUnlock() // This unlocks s.mu
+	s.tryGrantLockedAndUnlock() // This unlocks s.mu.
 }
 
 // schedulerTimeSource is used to abstract time.NewTicker for

@@ -136,7 +136,7 @@ type Options struct {
 	// MinSyncInterval is documented in Options.WALMinSyncInterval.
 	MinSyncInterval func() time.Duration
 
-	// WAL file operation latency histograms
+	// WAL file operation latency histograms.
 	PrimaryFileOpHistogram   record.WALFileOpHistogram
 	SecondaryFileOpHistogram record.WALFileOpHistogram
 	// QueueSemChan is the channel to pop from when popping from queued records

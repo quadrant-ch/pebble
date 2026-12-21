@@ -761,7 +761,7 @@ func TestClearWriteTask(t *testing.T) {
 
 	var nilDataBlockBuf *dataBlockBuf
 	var nilIndexBlockBuf *indexBlockBuf
-	// Channels should be the same(no new channel should be allocated)
+	// Channels should be the same(no new channel should be allocated).
 	require.Equal(t, w.compressionDone, ch)
 	require.Equal(t, w.buf, nilDataBlockBuf)
 	require.Equal(t, w.flushableIndexBlock, nilIndexBlockBuf)
@@ -1272,7 +1272,7 @@ func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 		require.NoError(t, err)
 		expectedLength := 1
 		if expectedIntersects {
-			// The common case is encoded in 0 bytes
+			// The common case is encoded in 0 bytes.
 			expectedLength = 0
 		}
 		require.Equal(t, expectedLength, len(prop))
@@ -1329,7 +1329,7 @@ func BenchmarkWriter(b *testing.B) {
 	keySlab := make([]byte, keyLen*len(keys))
 	for i := range keys {
 		key := keySlab[i*keyLen : i*keyLen+keyLen]
-		binary.BigEndian.PutUint64(key[:8], 123) // 16-byte shared prefix
+		binary.BigEndian.PutUint64(key[:8], 123) // 16-byte shared prefix.
 		binary.BigEndian.PutUint64(key[8:16], 456)
 		binary.BigEndian.PutUint64(key[16:], uint64(i))
 		keys[i] = key

@@ -96,6 +96,6 @@ func (r *Rewriter) RewriteSuffixes(
 	end.Trailer = r.scratchKey.Trailer
 	r.keyAlloc, end.UserKey = r.keyAlloc.Copy(r.scratchKey.UserKey)
 
-	_ = r.iter.Close() // infallible
+	_ = r.iter.Close() // infallible.
 	return start, end, r.writer.Finish(), nil
 }

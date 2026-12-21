@@ -465,7 +465,7 @@ type LogWriter struct {
 		// minSyncInterval is the minimum duration between syncs.
 		minSyncInterval durationFunc
 
-		// WAL file operation latency histogram
+		// WAL file operation latency histogram.
 		walFileOpHistogram WALFileOpHistogram
 		pending            []*block
 		// Pushing and popping from pendingSyncs does not require flusher mutex to
@@ -501,11 +501,11 @@ type LogWriter struct {
 // (create, write, fsync, close, stat, opendir).
 type WALFileOpHistogram = prometheus.Histogram
 
-// LogWriterConfig is a struct used for configuring new LogWriters
+// LogWriterConfig is a struct used for configuring new LogWriters.
 type LogWriterConfig struct {
 	WALMinSyncInterval durationFunc
 
-	// WAL file operation latency histogram for this directory
+	// WAL file operation latency histogram for this directory.
 	WALFileOpHistogram WALFileOpHistogram
 
 	// QueueSemChan is an optional channel to pop from when popping a pending
@@ -811,7 +811,7 @@ func (w *LogWriter) flushPending(
 	}
 	if n := len(data); err == nil && n > 0 {
 		bytesWritten += int64(n)
-		// Measure write latency
+		// Measure write latency.
 		writeStart := crtime.NowMono()
 		_, err = w.w.Write(data)
 		if w.flusher.walFileOpHistogram != nil {
@@ -843,7 +843,7 @@ func (w *LogWriter) syncWithLatency() (time.Duration, error) {
 }
 
 func (w *LogWriter) flushBlock(b *block) error {
-	// Measure write latency for block flush
+	// Measure write latency for block flush.
 	writeStart := crtime.NowMono()
 	_, err := w.w.Write(b.buf[b.flushed:])
 	if w.flusher.walFileOpHistogram != nil {
@@ -936,7 +936,7 @@ func (w *LogWriter) closeInternal(lastQueuedRecord PendingSyncIndex) error {
 		w.pendingSyncsBackingIndex.externalSyncQueueCallback(lastQueuedRecord, err)
 	}
 	if w.c != nil {
-		// Measure close latency
+		// Measure close latency.
 		closeStart := crtime.NowMono()
 		cerr := w.c.Close()
 		if w.flusher.walFileOpHistogram != nil {
@@ -1066,10 +1066,10 @@ func (w *LogWriter) emitEOFTrailer() {
 	// will treat the header as EOF when the log number does not match.
 	b := w.block
 	i := b.written.Load()
-	binary.LittleEndian.PutUint32(b.buf[i+0:i+4], 0) // CRC
-	binary.LittleEndian.PutUint16(b.buf[i+4:i+6], 0) // Size
+	binary.LittleEndian.PutUint32(b.buf[i+0:i+4], 0) // CRC.
+	binary.LittleEndian.PutUint16(b.buf[i+4:i+6], 0) // Size.
 	b.buf[i+6] = recyclableFullChunkEncoding
-	binary.LittleEndian.PutUint32(b.buf[i+7:i+11], w.logNum+1) // Log number
+	binary.LittleEndian.PutUint32(b.buf[i+7:i+11], w.logNum+1) // Log number.
 	b.written.Store(i + int32(recyclableHeaderSize))
 }
 

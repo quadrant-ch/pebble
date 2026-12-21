@@ -37,7 +37,7 @@ func TestZeta(t *testing.T) {
 		{1000000, 0.99, 15.391849746},
 		{10000000, 0.99, 18.066242575},
 		// TODO(peter): The last test case takes an excessively long time to run (7s).
-		// {100000000, 0.99, 20.80293049},
+		// {100000000, 0.99, 20.80293049},.
 	}
 
 	t.Run("FromScratch", func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestZeta(t *testing.T) {
 		var oldZetaN float64
 		var oldN uint64
 		for _, test := range zetaTests {
-			// If theta has changed, recompute from scratch
+			// If theta has changed, recompute from scratch.
 			if test.theta != oldTheta {
 				oldZetaN = computeZetaFromScratch(test.n, test.theta)
 				oldN = test.n

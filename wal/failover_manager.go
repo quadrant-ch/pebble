@@ -339,7 +339,7 @@ func newFailoverMonitor(opts failoverMonitorOptions) *failoverMonitor {
 	return m
 }
 
-// Called when previous writer is closed
+// Called when previous writer is closed.
 func (m *failoverMonitor) noWriter() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -584,7 +584,7 @@ func (wm *failoverManager) init(o Options, initial Logs) error {
 	for i, dir := range []Dir{o.Primary, o.Secondary} {
 		dirs[i].Dir = dir
 
-		// measure directory open operation
+		// measure directory open operation.
 		openStart := crtime.NowMono()
 		f, err := dir.FS.OpenDir(dir.Dirname)
 		if err != nil {
@@ -939,7 +939,7 @@ func (wm *failoverManager) logCreator(
 			r.writeEnd(err)
 			// TODO(sumeer): should we fatal since primary dir? At some point it is
 			// better to fatal instead of continuing to failover.
-			// base.MustExist(dir.FS, logFilename, wm.opts.Logger, err)
+			// base.MustExist(dir.FS, logFilename, wm.opts.Logger, err).
 			if err != nil {
 				// TODO(sumeer): we have popped from the logRecycler, which is
 				// arguably correct, since we don't want to keep trying to reuse a log
@@ -956,7 +956,7 @@ func (wm *failoverManager) logCreator(
 			// indicating whether or not the file was actually reused would allow us
 			// to skip the stat and use recycleLog.FileSize.
 			var finfo os.FileInfo
-			// Instrument file stat operation
+			// Instrument file stat operation.
 			statStart := crtime.NowMono()
 			finfo, err = logFile.Stat()
 			statLatency := statStart.Elapsed()
@@ -995,7 +995,7 @@ func (wm *failoverManager) Opts() Options {
 }
 
 type stopper struct {
-	quiescer chan struct{} // Closed when quiescing
+	quiescer chan struct{} // Closed when quiescing.
 	wg       sync.WaitGroup
 }
 

@@ -200,7 +200,7 @@ func (h *fileCacheHandle) Close() error {
 	h.fileCache.Unref()
 	// TODO(radu): we have to tolerate metrics() calls after close (see
 	// https://github.com/cockroachdb/cockroach/issues/140454).
-	// *h = fileCacheHandle{}
+	// *h = fileCacheHandle{}.
 	return err
 }
 
@@ -996,7 +996,7 @@ func (h *fileCacheHandle) getTableProperties(
 	file *manifest.TableMetadata,
 ) (*sstable.Properties, error) {
 	// Calling findOrCreateTable gives us the responsibility of decrementing v's
-	// refCount here
+	// refCount here.
 	v, err := h.findOrCreateTable(context.TODO(), file, initFileOpts{})
 	if err != nil {
 		return nil, err
@@ -1013,7 +1013,7 @@ func (h *fileCacheHandle) getTableProperties(
 
 type fileCacheValue struct {
 	closeHook func()
-	reader    io.Closer // *sstable.Reader or *blob.FileReader
+	reader    io.Closer // *sstable.Reader or *blob.FileReader.
 	isShared  bool
 
 	// readerProvider is embedded here so that we only allocate it once as long as

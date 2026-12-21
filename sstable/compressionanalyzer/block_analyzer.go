@@ -84,7 +84,7 @@ func (a *BlockAnalyzer) runExperiment(
 	decompressors [compression.NumAlgorithms]compression.Decompressor,
 ) {
 	// buf1 will hold the compressed data; it can get a bit larger in the worst
-	// case, add a bit of head
+	// case, add a bit of head.
 	a.buf1 = ensureLen(a.buf1, len(block)+32)
 	a.buf2 = ensureLen(a.buf2, len(block))
 	// Yield the processor, reducing the chance that we get preempted during

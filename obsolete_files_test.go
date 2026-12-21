@@ -30,7 +30,7 @@ func TestScanObsoleteFilesUsesFullPath(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	mem := vfs.NewMem()
-	dir := "db" // non-root dirname to exercise the path joining
+	dir := "db" // non-root dirname to exercise the path joining.
 
 	// Open a DB, write some data, and flush to force MANIFEST rotation.
 	d, err := Open(dir, &Options{

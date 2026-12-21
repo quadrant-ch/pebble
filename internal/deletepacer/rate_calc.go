@@ -151,7 +151,7 @@ func (rc *rateCalculator) AddDebt(bytes uint64) {
 	}
 	// We cap the maximum debt as a fail-safe for extreme cases of very large
 	// files. We don't want to pause deletions for minutes in such a case.
-	const maxDebt = 1 << 30 // 1GB
+	const maxDebt = 1 << 30 // 1GB.
 	rc.debtBytes += float64(bytes)
 	rc.debtBytes = min(rc.debtBytes, maxDebt)
 }

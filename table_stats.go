@@ -782,7 +782,7 @@ func sanityCheckStats(
 ) {
 	// Values for PointDeletionsBytesEstimate and RangeDeletionsBytesEstimate that
 	// exceed this value are likely indicative of a bug (eg, underflow).
-	const maxDeletionBytesEstimate = 1 << 50 // 1 PiB
+	const maxDeletionBytesEstimate = 1 << 50 // 1 PiB.
 
 	if stats.PointDeletionsBytesEstimate > maxDeletionBytesEstimate ||
 		stats.RangeDeletionsBytesEstimate > maxDeletionBytesEstimate {

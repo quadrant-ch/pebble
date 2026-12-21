@@ -399,7 +399,7 @@ func DecodeBlockHandleFromIndex(
 // littleEndianPut writes v to b using little endian encoding, under the
 // assumption that v can be represented using n bytes.
 func littleEndianPut(v uint64, b []byte, n int) {
-	_ = b[n-1] // bounds check
+	_ = b[n-1] // bounds check.
 	for i := range n {
 		b[i] = byte(v)
 		v = v >> 8
@@ -421,7 +421,7 @@ func lenLittleEndian(v uint64) int {
 }
 
 func littleEndianGet(b []byte, n int) uint64 {
-	_ = b[n-1] // bounds check
+	_ = b[n-1] // bounds check.
 	v := uint64(b[0])
 	for i := 1; i < n; i++ {
 		v |= uint64(b[i]) << (8 * i)

@@ -99,7 +99,7 @@ type FS interface {
 	// Link creates newname as a hard link to the oldname file.
 	Link(oldname, newname string) error
 
-	// Open opens the named file for reading. openOptions provides
+	// Open opens the named file for reading. openOptions provides.
 	Open(name string, opts ...OpenOption) (File, error)
 
 	// OpenReadWrite opens the named file for reading and writing. If the file

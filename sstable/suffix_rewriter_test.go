@@ -208,7 +208,7 @@ func makeTestkeySSTable(
 		n := testkeys.WriteKey(keyBuf[len(sharedPrefix):], alphabet, uint64(i))
 		key := keyBuf[:len(sharedPrefix)+n]
 
-		// 16-byte shared prefix
+		// 16-byte shared prefix.
 		n = testkeys.WriteKey(endKeyBuf[len(sharedPrefix):], alphabet, uint64(i+1))
 		endKey := endKeyBuf[:len(sharedPrefix)+n]
 		if err := w.RangeKeySet(key, endKey, suffix, key); err != nil {

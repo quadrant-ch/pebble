@@ -75,7 +75,7 @@ func (h *mergingIterHeap) swap(i, j int) {
 
 // init initializes the heap.
 func (h *mergingIterHeap) init() {
-	// heapify
+	// heapify.
 	n := h.len()
 	for i := n/2 - 1; i >= 0; i-- {
 		h.down(i, n)
@@ -107,10 +107,10 @@ func (h *mergingIterHeap) pop() *mergingIterLevel {
 func (h *mergingIterHeap) down(i, n int) {
 	for {
 		j1 := 2*i + 1
-		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow
+		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow.
 			break
 		}
-		j := j1 // left child
+		j := j1 // left child.
 		if j2 := j1 + 1; j2 < n {
 			if h.items[i].winnerChild == winnerChildUnknown {
 				if h.less(j2, j1) {
@@ -130,7 +130,7 @@ func (h *mergingIterHeap) down(i, n int) {
 				}
 			}
 			if h.items[i].winnerChild == winnerChildRight {
-				j = j2 // = 2*i + 2  // right child
+				j = j2 // = 2*i + 2  // right child.
 			}
 		}
 		if !h.less(j, i) {

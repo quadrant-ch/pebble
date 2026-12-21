@@ -152,7 +152,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 				},
 			},
 			wantWriteBlobs:     false,
-			wantReferenceDepth: 1, // max(1) + max(0)
+			wantReferenceDepth: 1, // max(1) + max(0).
 		},
 		{
 			name: "depth-exceeded",
@@ -173,7 +173,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 					}),
 				},
 			},
-			// inputReferenceDepth = 3 + 3 = 6 > MaxBlobReferenceDepth (5)
+			// inputReferenceDepth = 3 + 3 = 6 > MaxBlobReferenceDepth (5).
 			wantWriteBlobs:     true,
 			wantReferenceDepth: 0,
 			wantAnnotations:    []string{"write-blobs-input-depth-exceeded"},

@@ -538,7 +538,7 @@ func TestLowDiskSpaceEvent(t *testing.T) {
 type mockDiskUsageFS struct {
 	vfs.FS
 
-	usage atomic.Value // vfs.DiskUsage
+	usage atomic.Value // vfs.DiskUsage.
 }
 
 func (fs *mockDiskUsageFS) GetDiskUsage(path string) (vfs.DiskUsage, error) {
@@ -659,8 +659,8 @@ func TestBlobCorruptionEvent(t *testing.T) {
 				return []byte(fmt.Sprintf("key-%05d", k))
 			}
 
-			// Create large values to ensure they get separated into blob files
-			largeValue := make([]byte, 1000) // 1KB values
+			// Create large values to ensure they get separated into blob files.
+			largeValue := make([]byte, 1000) // 1KB values.
 			for i := range largeValue {
 				largeValue[i] = byte('a' + (i % 26))
 			}
@@ -685,7 +685,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 				}
 			}
 
-			// Try to read a value that should be in the blob file
+			// Try to read a value that should be in the blob file.
 			_, _, err = d.Get(key(5))
 			require.Error(t, err)
 			require.True(t, IsCorruptionError(err))
@@ -694,7 +694,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 			require.Greater(t, len(events), 0)
 			info := events[0]
 			require.False(t, info.IsRemote)
-			// Note: Blob files don't currently have user key bounds, so they're empty
+			// Note: Blob files don't currently have user key bounds, so they're empty.
 			require.Equal(t, base.UserKeyBounds{}, info.Bounds)
 			require.Equal(t, info, *infoInError)
 

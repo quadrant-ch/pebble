@@ -49,8 +49,8 @@ type Test struct {
 	// The list of ops to execute. The ops refer to slots in the batches, iters,
 	// and snapshots slices.
 	ops       []op
-	opsWaitOn [][]int         // op index -> op indexes
-	opsDone   []chan struct{} // op index -> done channel
+	opsWaitOn [][]int         // op index -> op indexes.
+	opsDone   []chan struct{} // op index -> done channel.
 	idx       int
 	dir       string
 	h         *history
@@ -594,9 +594,9 @@ func (t *Test) getDB(id objID) *pebble.DB {
 // completes. This slice is sparse. Operations that are never used as
 // synchronization points may have a nil channel.
 func computeSynchronizationPoints(ops []op) (opsWaitOn [][]int, opsDone []chan struct{}) {
-	opsDone = make([]chan struct{}, len(ops)) // operation index -> done channel
-	opsWaitOn = make([][]int, len(ops))       // operation index -> operation index
-	lastOpReference := make(map[objID]int)    // objID -> operation index
+	opsDone = make([]chan struct{}, len(ops)) // operation index -> done channel.
+	opsWaitOn = make([][]int, len(ops))       // operation index -> operation index.
+	lastOpReference := make(map[objID]int)    // objID -> operation index.
 	for i, o := range ops {
 		// Find the last operation that involved the same receiver object. We at
 		// least need to wait on that operation.

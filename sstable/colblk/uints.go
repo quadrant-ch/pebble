@@ -120,15 +120,15 @@ func DetermineUintEncodingNoDelta(maxValue uint64) UintEncoding {
 
 // byteWidthTable maps a number’s bit‐length to the number of bytes needed.
 var byteWidthTable = [65]uint8{
-	// 0 bits => 0 bytes
+	// 0 bits => 0 bytes.
 	0,
-	// 1..8 bits => 1 byte
+	// 1..8 bits => 1 byte.
 	1, 1, 1, 1, 1, 1, 1, 1,
-	// 9..16 bits => 2 bytes
+	// 9..16 bits => 2 bytes.
 	2, 2, 2, 2, 2, 2, 2, 2,
-	// 17..32 bits => 4 bytes
+	// 17..32 bits => 4 bytes.
 	4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-	// 33..64 bits => 8 bytes
+	// 33..64 bits => 8 bytes.
 	8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
 	8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
 }
@@ -155,7 +155,7 @@ func makeUintEncoding(width uint8, isDelta bool) UintEncoding {
 // UintBuilder builds a column of unsigned integers. It uses the smallest
 // possible UintEncoding, depending on the values.
 type UintBuilder struct {
-	// configuration fixed on Init; preserved across Reset
+	// configuration fixed on Init; preserved across Reset.
 	useDefault bool
 
 	elems []uint64
@@ -187,7 +187,7 @@ type UintBuilder struct {
 		minimum     uint64
 		maximum     uint64
 		encoding    UintEncoding
-		encodingRow int // index of last update to encoding
+		encodingRow int // index of last update to encoding.
 	}
 }
 
@@ -264,7 +264,7 @@ func (b *UintBuilder) Set(row int, v uint64) {
 		// there's sufficient space.
 		n2 := max(len(b.elems)<<1, 32)
 		for n2 <= row {
-			n2 <<= 1 // double the size
+			n2 <<= 1 // double the size.
 		}
 		// NB: Go guarantees the allocated array will be 64-bit aligned.
 		newElems := make([]uint64, n2)
@@ -336,7 +336,7 @@ func (b *UintBuilder) recalculateEncoding(rows int) (_ UintEncoding, deltaBase u
 // the provided offset using the provided width. If width < sizeof(T), then a
 // delta encoding is assumed.
 func uintColumnSize(rows, offset uint32, e UintEncoding) uint32 {
-	offset++ // DeltaEncoding byte
+	offset++ // DeltaEncoding byte.
 	if e.IsDelta() {
 		// A delta encoding will be used. We need to first account for the constant
 		// that encodes the base value.
@@ -491,7 +491,7 @@ func uintsToBinFormatter(
 		}
 	}
 
-	e := UintEncoding(f.PeekUint(1)) // UintEncoding byte
+	e := UintEncoding(f.PeekUint(1)) // UintEncoding byte.
 	if !e.IsValid() {
 		panic(errors.AssertionFailedf("%d", errors.Safe(e)))
 	}

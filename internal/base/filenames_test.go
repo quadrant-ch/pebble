@@ -75,7 +75,7 @@ func TestFilenameRoundTrip(t *testing.T) {
 		FileTypeBlob:     true,
 		// NB: Log filenames are created and parsed elsewhere in the wal/
 		// package.
-		// FileTypeLog:      true,
+		// FileTypeLog:      true,.
 	}
 	fs := vfs.NewMem()
 	for fileType, numbered := range testCases {

@@ -15,7 +15,7 @@ import (
 
 func TestSingleSpanIterRandom(t *testing.T) {
 	// To reproduce a failure:
-	// runSingleSpanRandomTest(t, <seed>)
+	// runSingleSpanRandomTest(t, <seed>).
 	for range 200 {
 		runSingleSpanRandomTest(t, rand.Uint64())
 	}

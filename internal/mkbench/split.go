@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-const increment = 50 // ops/sec
+const increment = 50 // ops/sec.
 
 // findOptimalSplit computes and returns a value that separates the given pass
 // and fail measurements optimally, such that the number of mis-classified

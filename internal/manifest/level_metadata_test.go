@@ -99,7 +99,7 @@ func TestLevelIteratorFiltered(t *testing.T) {
 				iter := level.Iter()
 				switch keyType {
 				case "both":
-					// noop
+					// noop.
 				case "points":
 					iter = iter.Filter(KeyTypePoint)
 				case "ranges":

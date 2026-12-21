@@ -412,12 +412,12 @@ func (ks *defaultKeySeeker) seekGEOnSuffix(index int, suffix []byte) (row int, e
 	l := index + 1
 	u := nextPrefixRow
 	for l < u {
-		h := int(uint(l+u) >> 1) // avoid overflow when computing h
-		// l ≤ h < u
+		h := int(uint(l+u) >> 1) // avoid overflow when computing h.
+		// l ≤ h < u.
 		if ks.comparer.ComparePointSuffixes(ks.suffixes.At(h), suffix) >= 0 {
-			u = h // preserves f(u) == true
+			u = h // preserves f(u) == true.
 		} else {
-			l = h + 1 // preserves f(l-1) == false
+			l = h + 1 // preserves f(l-1) == false.
 		}
 	}
 	// If l == nextPrefixRow, no row in the prefix group satisfied the suffix
@@ -785,7 +785,7 @@ func (w *DataBlockEncoder) Size() int {
 		off = w.tieringAttributes.Size(w.rows, off)
 		off = w.secondaryBlobHandles.Size(w.rows, off)
 	}
-	off++ // trailer padding byte
+	off++ // trailer padding byte.
 	return int(off)
 }
 
@@ -1246,7 +1246,7 @@ type DataBlockIter struct {
 	keyIter PrefixBytesIter
 	row     int
 	kv      base.InternalKV
-	kvRow   int // the row currently held in kv
+	kvRow   int // the row currently held in kv.
 
 	// nextObsoletePoint is the row index of the first obsolete point after i.row.
 	// It is used to optimize skipping of obsolete points during forward
@@ -1890,7 +1890,7 @@ func (i *DataBlockIter) atObsoletePointCheck() {
 // Error implements the base.InternalIterator interface. A DataBlockIter is
 // infallible and always returns a nil error.
 func (i *DataBlockIter) Error() error {
-	return nil // infallible
+	return nil // infallible.
 }
 
 // TreeStepsNode is part of the blockiter.Data interface.

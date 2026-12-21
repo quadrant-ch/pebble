@@ -74,7 +74,7 @@ type ValueSeparator struct {
 	currPendingReferences []pendingReference
 	// blobTiers holds the state for each storage tier of blob files being written.
 	//
-	// INVARIANT: sum(blobTiers.totalPreservedValueSize) == sum(currPendingReferencesValueSizes[preserved]=true)
+	// INVARIANT: sum(blobTiers.totalPreservedValueSize) == sum(currPendingReferencesValueSizes[preserved]=true).
 	blobTiers [base.NumStorageTiers]blobTierState
 }
 

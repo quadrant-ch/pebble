@@ -111,7 +111,7 @@ func TestLevelIter(t *testing.T) {
 			// The "load" command allows testing the iterator options passed to load
 			// sstables.
 			//
-			// load <key> [lower=<key>] [upper=<key>]
+			// load <key> [lower=<key>] [upper=<key>].
 			var opts IterOptions
 			var key string
 			for _, arg := range d.CmdArgs {

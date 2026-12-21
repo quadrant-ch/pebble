@@ -322,8 +322,8 @@ func (ukb *UserKeyPrefixBound) IsEmpty() bool {
 // [1] https://jemalloc.net/jemalloc.3.html#size_classes
 var JemallocSizeClasses = []int{
 	16 * 1024,
-	20 * 1024, 24 * 1024, 28 * 1024, 32 * 1024, // 4KiB spacing
-	40 * 1024, 48 * 1024, 56 * 1024, 64 * 1024, // 8KiB spacing
+	20 * 1024, 24 * 1024, 28 * 1024, 32 * 1024, // 4KiB spacing.
+	40 * 1024, 48 * 1024, 56 * 1024, 64 * 1024, // 8KiB spacing.
 	80 * 1024, 96 * 1024, 112 * 1024, 128 * 1024, // 16KiB spacing.
 	160 * 1024, 192 * 1024, 224 * 1024, 256 * 1024, // 32KiB spacing.
 	320 * 1024,

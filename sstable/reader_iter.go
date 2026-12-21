@@ -29,7 +29,7 @@ type dataBlockIterator[D any] interface {
 	NextWithMeta() (*base.InternalKV, base.KVMeta)
 	SeekGEWithMeta(key []byte, flags base.SeekGEFlags) (*base.InternalKV, base.KVMeta)
 
-	*D // non-interface type constraint element
+	*D // non-interface type constraint element.
 }
 
 // indexBlockIterator extends the blockiter.Index interface with a constraint
@@ -42,7 +42,7 @@ type dataBlockIterator[D any] interface {
 type indexBlockIterator[I any] interface {
 	blockiter.Index
 
-	*I // non-interface type constraint element
+	*I // non-interface type constraint element.
 }
 
 // Iterator iterates over an entire table of data.
@@ -151,10 +151,10 @@ type (
 )
 
 var (
-	singleLevelIterRowBlockPool    sync.Pool // *singleLevelIteratorRowBlocks
-	twoLevelIterRowBlockPool       sync.Pool // *twoLevelIteratorRowBlocks
-	singleLevelIterColumnBlockPool sync.Pool // *singleLevelIteratorColumnBlocks
-	twoLevelIterColumnBlockPool    sync.Pool // *twoLevelIteratorColumnBlocks
+	singleLevelIterRowBlockPool    sync.Pool // *singleLevelIteratorRowBlocks.
+	twoLevelIterRowBlockPool       sync.Pool // *twoLevelIteratorRowBlocks.
+	singleLevelIterColumnBlockPool sync.Pool // *singleLevelIteratorColumnBlocks.
+	twoLevelIterColumnBlockPool    sync.Pool // *twoLevelIteratorColumnBlocks.
 )
 
 func init() {

@@ -232,15 +232,15 @@ func (w *FileWriter) beginNewVirtualBlock(vblockID BlockID) {
 // EstimatedSize returns an estimate of the disk space consumed by the blob file
 // if it were closed now.
 func (w *FileWriter) EstimatedSize() uint64 {
-	sz := w.stats.FileLen                                   // Completed blocks
-	sz += uint64(w.valuesEncoder.size()) + block.TrailerLen // Pending uncompressed block
+	sz := w.stats.FileLen                                   // Completed blocks.
+	sz += uint64(w.valuesEncoder.size()) + block.TrailerLen // Pending uncompressed block.
 	// We estimate the size of the index block as 4 bytes per offset, and n+1
 	// offsets for n block handles. We don't use an exact accounting because the
 	// index block is constructed from the write queue goroutine, so using the
 	// exact size would introduce nondeterminism. The index block is small
 	// relatively speaking. In practice, offsets should use at most 4 bytes per
 	// offset.
-	sz += uint64(w.stats.BlockCount+1)*4 + block.TrailerLen // Index block
+	sz += uint64(w.stats.BlockCount+1)*4 + block.TrailerLen // Index block.
 	if w.format == FileFormatV1 {
 		sz += fileFooterLengthV1
 	} else {

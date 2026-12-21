@@ -182,9 +182,9 @@ func (l *snapshotList) remove(s *Snapshot) {
 	}
 	s.prev.next = s.next
 	s.next.prev = s.prev
-	s.next = nil // avoid memory leaks
-	s.prev = nil // avoid memory leaks
-	s.list = nil // avoid memory leaks
+	s.next = nil // avoid memory leaks.
+	s.prev = nil // avoid memory leaks.
+	s.list = nil // avoid memory leaks.
 }
 
 // EventuallyFileOnlySnapshot (aka EFOS) provides a read-only point-in-time view

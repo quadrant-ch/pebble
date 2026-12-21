@@ -436,7 +436,7 @@ func TestIterHistories(t *testing.T) {
 					return err.Error()
 				}
 				out := runIterCmd(td, iter, name == "" /* close iter */)
-				// Append probe logs if any
+				// Append probe logs if any.
 				if buf.Len() > 0 {
 					out += buf.String()
 				}

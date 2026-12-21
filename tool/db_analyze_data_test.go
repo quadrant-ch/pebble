@@ -27,7 +27,7 @@ func TestFileSetSampling(t *testing.T) {
 		numSmallFiles = 10
 		iterations    = 10000
 	)
-	// The probability of choosing a small file should be ~0.001. Verify that it doesn't happen
+	// The probability of choosing a small file should be ~0.001. Verify that it doesn't happen.
 
 	// Create an in-memory filesystem.
 	memFS := vfs.NewMem()

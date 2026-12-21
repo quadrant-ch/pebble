@@ -479,7 +479,7 @@ type ReadableFile interface {
 }
 
 // NewSimpleReadable wraps a ReadableFile in a objstorage.Readable
-// implementation (which does not support read-ahead)
+// implementation (which does not support read-ahead).
 func NewSimpleReadable(r ReadableFile) (Readable, error) {
 	info, err := r.Stat()
 	if err != nil {

@@ -684,7 +684,7 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 	const concurrentWriters = 5
 	for range concurrentWriters {
 		wg.Go(func() {
-			data := make([]byte, 1<<10) // 1 KiB
+			data := make([]byte, 1<<10) // 1 KiB.
 			rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 			for i := range data {
 				data[i] = byte(rng.Uint32())

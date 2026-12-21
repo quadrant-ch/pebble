@@ -56,7 +56,7 @@ func MakeParser(separators string, input string) Parser {
 			s = s[len(s):]
 		case 0:
 			// s is the beginning of a non-whitespace token.
-			// It might be a separator, or it might be an arbitrary token
+			// It might be a separator, or it might be an arbitrary token.
 			wsPos := strings.IndexFunc(s, unicode.IsSpace)
 			switch pos := strings.IndexAny(s, separators); pos {
 			case -1:

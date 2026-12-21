@@ -52,7 +52,7 @@ func maybeAdaptiveCompressor(
 			Fast:            profile.OtherBlocks,
 			ReductionCutoff: float64(setting.AdaptiveReductionCutoffPercent) * 0.01,
 			SampleEvery:     10,
-			SampleHalfLife:  256 * 1024, // 256 KB
+			SampleHalfLife:  256 * 1024, // 256 KB.
 			SamplingSeed:    rand.Uint64(),
 		}
 		return compression.NewAdaptiveCompressor(params)

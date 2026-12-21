@@ -101,7 +101,7 @@ const (
 	InternalKeyKindLogData InternalKeyKind = 3
 	//InternalKeyKindColumnFamilyDeletion     InternalKeyKind = 4
 	//InternalKeyKindColumnFamilyValue        InternalKeyKind = 5
-	//InternalKeyKindColumnFamilyMerge        InternalKeyKind = 6
+	//InternalKeyKindColumnFamilyMerge        InternalKeyKind = 6.
 
 	// InternalKeyKindSingleDelete (SINGLEDEL) is a performance optimization
 	// solely for compactions (to reduce write amp and space amp). Readers other
@@ -117,10 +117,10 @@ const (
 	//InternalKeyKindCommitXID                InternalKeyKind = 11
 	//InternalKeyKindRollbackXID              InternalKeyKind = 12
 	//InternalKeyKindNoop                     InternalKeyKind = 13
-	//InternalKeyKindColumnFamilyRangeDelete  InternalKeyKind = 14
+	//InternalKeyKindColumnFamilyRangeDelete  InternalKeyKind = 14.
 	InternalKeyKindRangeDelete InternalKeyKind = 15
 	//InternalKeyKindColumnFamilyBlobIndex    InternalKeyKind = 16
-	//InternalKeyKindBlobIndex                InternalKeyKind = 17
+	//InternalKeyKindBlobIndex                InternalKeyKind = 17.
 
 	// InternalKeyKindSeparator is a key used for separator / successor keys
 	// written to sstable block indexes.
@@ -231,7 +231,7 @@ const (
 	InternalKeyBoundaryRangeKey = (InternalKeyTrailer(SeqNumMax) << 8) | InternalKeyTrailer(InternalKeyKindRangeKeySet)
 )
 
-// Assert InternalKeyKindSSTableInternalObsoleteBit > InternalKeyKindMax
+// Assert InternalKeyKindSSTableInternalObsoleteBit > InternalKeyKindMax.
 const _ = uint(InternalKeyKindSSTableInternalObsoleteBit - InternalKeyKindMax - 1)
 
 var internalKeyKindNames = []string{

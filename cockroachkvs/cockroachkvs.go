@@ -160,13 +160,13 @@ func AppendTimestamp(key []byte, walltime uint64, logical uint32) []byte {
 		}
 		key = append(key, make([]byte, 9)...)
 		binary.BigEndian.PutUint64(key[len(key)-9:], walltime)
-		key[len(key)-1] = 9 // Version length byte
+		key[len(key)-1] = 9 // Version length byte.
 		return key
 	}
 	key = append(key, make([]byte, 13)...)
 	binary.BigEndian.PutUint64(key[len(key)-13:], walltime)
 	binary.BigEndian.PutUint32(key[len(key)-5:], logical)
-	key[len(key)-1] = 13 // Version length byte
+	key[len(key)-1] = 13 // Version length byte.
 	return key
 
 }
@@ -178,19 +178,19 @@ func EncodeTimestamp(key []byte, walltime uint64, logical uint32) []byte {
 	if logical == 0 {
 		if walltime == 0 {
 			key = key[:pos+1]
-			key[pos] = 0 // sentinel byte
+			key[pos] = 0 // sentinel byte.
 			return key
 		}
 
 		key = key[:pos+1+8+1]
-		key[pos] = 0 // sentinel byte
+		key[pos] = 0 // sentinel byte.
 		key[pos+1+8] = 9
 		binary.BigEndian.PutUint64(key[pos+1:], walltime)
 		return key
 	}
 
 	key = key[:pos+1+12+1]
-	key[pos] = 0 // sentinel byte
+	key[pos] = 0 // sentinel byte.
 	key[pos+1+8+4] = 13
 	binary.BigEndian.PutUint64(key[pos+1:], walltime)
 	binary.BigEndian.PutUint32(key[pos+1+8:], logical)
@@ -942,14 +942,14 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 		u := nextPrefixRow
 
 		for l < u {
-			m := int(uint(l+u) >> 1) // avoid overflow when computing m
-			// l ≤ m < u
+			m := int(uint(l+u) >> 1) // avoid overflow when computing m.
+			// l ≤ m < u.
 			mWallTime := ks.mvccWallTimes.At(m)
 			if mWallTime < seekWallTime ||
 				(mWallTime == seekWallTime && uint32(ks.mvccLogical.At(m)) <= seekLogicalTime) {
-				u = m // preserves f(u) = true
+				u = m // preserves f(u) = true.
 			} else {
-				l = m + 1 // preserves f(l-1) = false
+				l = m + 1 // preserves f(l-1) = false.
 			}
 		}
 		return l, l < nextPrefixRow
@@ -970,8 +970,8 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 	l := index
 	u := nextPrefixRow
 	for l < u {
-		m := int(uint(l+u) >> 1) // avoid overflow when computing m
-		// l ≤ m < u
+		m := int(uint(l+u) >> 1) // avoid overflow when computing m.
+		// l ≤ m < u.
 		mVer := ks.untypedVersions.At(m)
 		if len(mVer) == 0 {
 			wallTime := ks.mvccWallTimes.At(m)
@@ -998,9 +998,9 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 			}
 		}
 		if bytes.Compare(mVer, version) <= 0 {
-			u = m // preserves f(u) == true
+			u = m // preserves f(u) == true.
 		} else {
-			l = m + 1 // preserves f(l-1) == false
+			l = m + 1 // preserves f(l-1) == false.
 		}
 	}
 	return l, l < nextPrefixRow
@@ -1123,7 +1123,7 @@ func (fk formatKey) Format(f fmt.State, c rune) {
 	i := Split(fk)
 	fmt.Fprintf(f, "%s", []byte(fk)[:i-1])
 	if i == len(fk) {
-		// Suffix-less
+		// Suffix-less.
 		return
 	}
 	fmt.Fprint(f, "@")

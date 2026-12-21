@@ -124,7 +124,7 @@ func (p *provider) CreateExternalObjectBacking(
 
 type decodedBacking struct {
 	meta objstorage.ObjectMetadata
-	// refToCheck is set only when meta.Remote.CleanupMethod is RefTracking
+	// refToCheck is set only when meta.Remote.CleanupMethod is RefTracking.
 	refToCheck struct {
 		creatorID objstorage.CreatorID
 		fileNum   base.DiskFileNum

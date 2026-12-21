@@ -1219,7 +1219,7 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 }
 
 func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
-	// In the original test file, parse the command args first
+	// In the original test file, parse the command args first.
 	var forceTombstoneDensityRatio float64 = -1.0
 	for _, arg := range td.CmdArgs {
 		if arg.Key == "force-tombstone-density-ratio" && len(arg.Vals) > 0 {
@@ -1268,11 +1268,11 @@ func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
 			fmt.Fprintf(&b, "point-deletions-bytes-estimate: %d\n", stats.PointDeletionsBytesEstimate)
 			fmt.Fprintf(&b, "range-deletions-bytes-estimate: %d\n", stats.RangeDeletionsBytesEstimate)
 
-			// If requested, override the tombstone density ratio for testing
+			// If requested, override the tombstone density ratio for testing.
 			if forceTombstoneDensityRatio >= 0 {
 				backingProps.TombstoneDenseBlocksRatio = forceTombstoneDensityRatio
 			}
-			// Only include the tombstone-dense-blocks-ratio if it was forced or is non-zero
+			// Only include the tombstone-dense-blocks-ratio if it was forced or is non-zero.
 			if forceTombstoneDensityRatio >= 0 || backingProps.TombstoneDenseBlocksRatio > 0 {
 				fmt.Fprintf(&b, "tombstone-dense-blocks-ratio: %0.1f\n", backingProps.TombstoneDenseBlocksRatio)
 			}

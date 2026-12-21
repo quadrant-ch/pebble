@@ -38,7 +38,7 @@ import (
 // CacheMetrics holds metrics for the block and file cache.
 type CacheMetrics = cache.Metrics
 
-// FilterMetrics holds metrics for the filter policy
+// FilterMetrics holds metrics for the filter policy.
 type FilterMetrics = sstable.FilterMetrics
 
 // ThroughputMetric is a cumulative throughput metric. See the detailed
@@ -447,9 +447,9 @@ type CompactMetrics struct {
 
 // IngestMetrics contains metrics related to ingestions.
 type IngestMetrics struct {
-	// The total number of ingestions
+	// The total number of ingestions.
 	Count uint64
-	// The number of excise operations during ingestion
+	// The number of excise operations during ingestion.
 	ExciseIngestCount int64
 }
 
@@ -532,25 +532,25 @@ func (cm *CompressionMetrics) MergeWith(o *CompressionMetrics) {
 	cm.Zstd.Add(o.Zstd)
 }
 
-// DirectoryContext identifies which WAL directory an operation targets
+// DirectoryContext identifies which WAL directory an operation targets.
 type DirectoryContext int
 
 const (
-	// DirectoryPrimary indicates operation targets the primary WAL directory
+	// DirectoryPrimary indicates operation targets the primary WAL directory.
 	DirectoryPrimary DirectoryContext = iota
-	// DirectorySecondary indicates operation targets the secondary WAL directory
+	// DirectorySecondary indicates operation targets the secondary WAL directory.
 	DirectorySecondary
-	// DirectoryUnknown indicates directory context is unknown or not applicable
+	// DirectoryUnknown indicates directory context is unknown or not applicable.
 	DirectoryUnknown
 )
 
-// WALMetrics contains directory-specific latency histograms for all WAL operations
+// WALMetrics contains directory-specific latency histograms for all WAL operations.
 type WALMetrics struct {
-	// PrimaryFileOpLatency tracks all file operations for the primary directory
+	// PrimaryFileOpLatency tracks all file operations for the primary directory.
 	PrimaryFileOpLatency prometheus.Histogram
-	// SecondaryFileOpLatency tracks all file operations for the secondary directory
+	// SecondaryFileOpLatency tracks all file operations for the secondary directory.
 	SecondaryFileOpLatency prometheus.Histogram
-	// Updated whenever a wal.Writer is closed
+	// Updated whenever a wal.Writer is closed.
 	record.LogWriterMetrics
 }
 
@@ -1073,7 +1073,7 @@ func (m *Metrics) String() string {
 	cur = cur.NewlineReturn()
 
 	if m.BlockCache.Recent[0].Since != 0 {
-		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~10m\n") // TODO(radu): print exact timeframe
+		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~10m\n") // TODO(radu): print exact timeframe.
 		bci = makeBlockCacheInfo(&m.BlockCache.Recent[0].HitsAndMisses)
 		cur = blockCacheInfoTable.Render(cur, table.RenderOptions{
 			HorizontalDividers: table.MakeHorizontalDividers(0, len(bci)-1),
@@ -1082,7 +1082,7 @@ func (m *Metrics) String() string {
 	}
 
 	if m.BlockCache.Recent[1].Since != 0 {
-		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~1h\n") // TODO(radu): print exact timeframe
+		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~1h\n") // TODO(radu): print exact timeframe.
 		bci = makeBlockCacheInfo(&m.BlockCache.Recent[1].HitsAndMisses)
 		cur = blockCacheInfoTable.Render(cur, table.RenderOptions{
 			HorizontalDividers: table.MakeHorizontalDividers(0, len(bci)-1),

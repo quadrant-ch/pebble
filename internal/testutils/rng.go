@@ -6,7 +6,7 @@ package testutils
 
 import "math/rand/v2"
 
-// RandIntInRange returns a value in [min, max)
+// RandIntInRange returns a value in [min, max).
 func RandIntInRange(r *rand.Rand, min, max int) int {
 	return min + r.IntN(max-min)
 }

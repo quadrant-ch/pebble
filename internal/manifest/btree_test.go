@@ -39,7 +39,7 @@ func cmpKey(a, b InternalKey) int {
 
 //////////////////////////////////////////
 //        Invariant verification        //
-//////////////////////////////////////////
+////////////////////////////////////////.//
 
 // Verify asserts that the tree's structural invariants all hold.
 func (t *btree[M]) Verify(tt *testing.T) {
@@ -143,7 +143,7 @@ func (n *node[M]) recurse(f func(child *node[M], pos int16)) {
 
 //////////////////////////////////////////
 //              Unit Tests              //
-//////////////////////////////////////////
+////////////////////////////////////////.//
 
 func key(i int) InternalKey {
 	if i < 0 || i > 9999999 {
@@ -595,7 +595,7 @@ func TestRandomizedBTree(t *testing.T) {
 	ref := map[base.FileNum]bool{}
 	ops := []opDecl{
 		{
-			// Insert
+			// Insert.
 			fn: func() {
 				f := &metadataAlloc[rng.IntN(maxFileNum)]
 				err := tree.Insert(f)
@@ -609,7 +609,7 @@ func TestRandomizedBTree(t *testing.T) {
 			weight: 20,
 		},
 		{
-			// Delete
+			// Delete.
 			fn: func() {
 				f := &metadataAlloc[rng.IntN(maxFileNum)]
 				tree.Delete(f, ignoreObsoleteFiles{})
@@ -618,7 +618,7 @@ func TestRandomizedBTree(t *testing.T) {
 			weight: 10,
 		},
 		{
-			// Iterate
+			// Iterate.
 			fn: func() {
 				iter := tableMetadataIter(&tree)
 				count := 0
@@ -655,7 +655,7 @@ func TestRandomizedBTree(t *testing.T) {
 
 //////////////////////////////////////////
 //              Benchmarks              //
-//////////////////////////////////////////
+////////////////////////////////////////.//
 
 // perm returns a random permutation of items with keys in the range [0, n).
 func perm(n int) (out []*TableMetadata) {

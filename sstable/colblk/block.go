@@ -251,7 +251,7 @@ func (e *BlockEncoder) Encode(rows int, w ColumnWriter) {
 // returned byte slice points to the encoder's buffer, so if the encoder is
 // reused the returned slice will be invalidated.
 func (e *BlockEncoder) Finish() []byte {
-	e.buf[e.pageOffset] = 0x00 // Padding byte
+	e.buf[e.pageOffset] = 0x00 // Padding byte.
 	e.pageOffset++
 	if e.pageOffset != uint32(len(e.buf)) {
 		panic(errors.AssertionFailedf("expected pageOffset=%d to equal size=%d", errors.Safe(e.pageOffset), errors.Safe(len(e.buf))))
@@ -380,7 +380,7 @@ func (d *BlockDecoder) Header() []byte {
 
 func (d *BlockDecoder) pageStart(col int) uint64 {
 	if uint16(col) >= d.header.Columns {
-		// -1 for the trailing version byte
+		// -1 for the trailing version byte.
 		return uint64(len(d.data) - 1)
 	}
 	return uint64(binary.LittleEndian.Uint32(

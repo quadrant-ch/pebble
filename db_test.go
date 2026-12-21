@@ -998,7 +998,7 @@ func TestReadConcurrentIngestAndExciseStress(t *testing.T) {
 func TestMergeOrderSameAfterFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Ensure compaction iterator (used by flush) and user iterator process merge
-	// operands in the same order
+	// operands in the same order.
 	d, err := Open("", testingRandomized(t, &Options{
 		FS: vfs.NewMem(),
 	}))
@@ -1245,7 +1245,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 	// TODO(radu): this test leaks a file cache goroutine. The goroutine is
 	// blocked and won't span other goroutines so this won't affect leaked
 	// goroutine detection in other tests.
-	// defer leaktest.AfterTest(t)()
+	// defer leaktest.AfterTest(t)().
 	for _, leak := range []bool{true, false} {
 		t.Run(fmt.Sprintf("leak=%t", leak), func(t *testing.T) {
 			for _, flush := range []bool{true, false} {
@@ -1890,7 +1890,7 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 		totalTables += len(levelTables)
 	}
 
-	// with filter second sstable should not be returned
+	// with filter second sstable should not be returned.
 	require.EqualValues(t, 1, totalTables)
 
 	tableInfos, err = d.SSTables()
@@ -1901,7 +1901,7 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 		totalTables += len(levelTables)
 	}
 
-	// without filter
+	// without filter.
 	require.EqualValues(t, 2, totalTables)
 }
 
@@ -2101,7 +2101,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	memFS := vfs.NewMem()
 	opts := &Options{
 		FS:                          memFS,
-		MemTableSize:                256 << 10, // 4KB
+		MemTableSize:                256 << 10, // 4KB.
 		MemTableStopWritesThreshold: 1000,
 		L0StopWritesThreshold:       1000,
 		L0CompactionThreshold:       2,
@@ -2724,7 +2724,7 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
 	// All sst and log creation is blocked.
-	primaryFS := newBlockingFS(mem, true /*blockWAL*/, true /*blockSST*/)
+	primaryFS := newBlockingFS(mem, true /*blockWAL.*/, true /*blockSST*/)
 	// Secondary for WAL failover can do log creation.
 	secondary := wal.Dir{FS: mem, Dirname: "secondary"}
 	walFailover := &WALFailoverOptions{Secondary: secondary, FailoverOptions: wal.FailoverOptions{
@@ -2771,7 +2771,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
 	// All sst writes are blocked.
-	blockingFS := newBlockingFS(mem, false /*blockWAL*/, true /*blockSST*/)
+	blockingFS := newBlockingFS(mem, false /*blockWAL.*/, true /*blockSST*/)
 	writeStallBeginCh := make(chan struct{}, 1)
 	el := EventListener{
 		WriteStallBegin: func(_ WriteStallBeginInfo) {

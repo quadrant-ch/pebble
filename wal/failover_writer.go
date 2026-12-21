@@ -163,7 +163,7 @@ func (q *recordQueue) push(
 	n := int(h - t)
 	m := len(q.buffer)
 	if m == n {
-		// Full
+		// Full.
 		m = 2 * n
 		newBuffer := make([]recordQueueEntry, m)
 		for i := int(t); i < int(h); i++ {
@@ -375,7 +375,7 @@ type failoverWriter struct {
 		//
 		// The latest *LogWriter is (will be) at nextWriterIndex-1.
 		//
-		// INVARIANT: nextWriterIndex <= len(writers)
+		// INVARIANT: nextWriterIndex <= len(writers).
 		nextWriterIndex LogNameIndex
 		closed          bool
 		closeErr        error
@@ -457,7 +457,7 @@ type failoverWriterOpts struct {
 	// Options for record.LogWriter.
 	minSyncInterval func() time.Duration
 
-	// WAL file operation latency histograms
+	// WAL file operation latency histograms.
 	primaryDir               Dir
 	secondaryDir             Dir
 	primaryFileOpHistogram   record.WALFileOpHistogram

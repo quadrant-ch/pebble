@@ -245,7 +245,7 @@ func (p *parser) parseOp() op {
 		panic(p.errorf(destPos, "unexpected token: %s %q", destTok, destLit))
 	}
 	if destLit == "Init" {
-		// <op>(<args>)
+		// <op>(<args>).
 		return p.makeOp(destLit, makeObjID(dbTag, 1), 0, destPos)
 	}
 
@@ -254,7 +254,7 @@ func (p *parser) parseOp() op {
 	pos, tok, lit := p.s.Scan()
 	switch tok {
 	case token.PERIOD:
-		// <obj>.<op>(<args>)
+		// <obj>.<op>(<args>).
 		if !p.objs[destID] {
 			if p.opts.allowUndefinedObjs {
 				p.objs[destID] = true
@@ -266,7 +266,7 @@ func (p *parser) parseOp() op {
 		return p.makeOp(methodLit, destID, 0, destPos)
 
 	case token.ASSIGN:
-		// <obj> = <obj>.<op>(<args>)
+		// <obj> = <obj>.<op>(<args>).
 		srcPos, srcLit := p.scanToken(token.IDENT)
 		srcID := p.parseObjID(srcPos, srcLit)
 		if !p.objs[srcID] {

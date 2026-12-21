@@ -37,7 +37,7 @@ func newRemoteCatalog(opts *pebble.Options) *remoteCatalogT {
 		Short: "remote object catalog introspection tools",
 	}
 
-	// Add dump command
+	// Add dump command.
 	m.Dump = &cobra.Command{
 		Use:   "dump <remote-catalog-files>",
 		Short: "print remote object catalog contents",

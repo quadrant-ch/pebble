@@ -215,7 +215,7 @@ func (l *levelIterV2) init(
 		l.tableOpts.PointKeyFilters = l.filtersBuf[:0:1]
 	}
 	// TODO(radu): investigate maximum suffix property.
-	l.tableOpts.MaximumSuffixProperty = nil // opts.MaximumSuffixProperty
+	l.tableOpts.MaximumSuffixProperty = nil // opts.MaximumSuffixProperty.
 	l.tableOpts.UseL6Filters = opts.UseL6Filters
 	l.tableOpts.Category = opts.Category
 	l.tableOpts.layer = l.layer
@@ -850,7 +850,7 @@ func (l *levelIterV2) Prev() (kv *base.InternalKV) {
 // and span state but does NOT close the current file iterator; callers that
 // need a file close (e.g. SetBounds) must call closeFileIter separately.
 func (l *levelIterV2) reset(dir int8) {
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.dir = dir
 	l.atSyntheticBoundary = false
 	l.prefixExhausted = false

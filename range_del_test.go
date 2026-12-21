@@ -605,7 +605,7 @@ func BenchmarkRangeDelIterate(b *testing.B) {
 
 func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompact bool) {
 	mem := vfs.NewMem()
-	cache := NewCache(128 << 20) // 128 MB
+	cache := NewCache(128 << 20) // 128 MB.
 	defer cache.Unref()
 
 	d, err := Open("", &Options{
@@ -630,7 +630,7 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 		b.Fatal(err)
 	}
 	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{
-		BlockSize: 32 << 10, // 32 KB
+		BlockSize: 32 << 10, // 32 KB.
 	})
 	for i := range entries {
 		key := base.MakeInternalKey(makeKey(i), 0, InternalKeyKindSet)

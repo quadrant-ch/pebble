@@ -15,7 +15,7 @@ type ObsoleteFile struct {
 	FS        vfs.FS
 	Path      string
 	FileNum   base.DiskFileNum
-	FileSize  uint64 // approx for log files
+	FileSize  uint64 // approx for log files.
 	Placement base.Placement
 }
 

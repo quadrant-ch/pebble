@@ -158,7 +158,7 @@ var probeParser = func() *dsl.Parser[probe] {
 	return probeParser
 }()
 
-// probe implementations
+// probe implementations.
 
 type errorProbe struct {
 	name string
@@ -275,7 +275,7 @@ var opNames = [numOpKinds]string{
 	OpClose:  "OpClose",
 }
 
-// valuer implementations
+// valuer implementations.
 
 type valuer interface {
 	fmt.Stringer

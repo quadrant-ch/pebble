@@ -10,7 +10,7 @@ type CompactionGrantHandleStats struct {
 	CumWriteBytes uint64
 	// TODO(sumeer): add more stats like:
 	// cumReadBytes uint64
-	// cumReadBytesInCache uint64
+	// cumReadBytesInCache uint64.
 }
 
 // CompactionGrantHandle is used to frequently update the CompactionScheduler

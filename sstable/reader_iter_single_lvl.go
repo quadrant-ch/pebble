@@ -506,7 +506,7 @@ func (i *singleLevelIterator[I, PI, P, PD]) loadDataBlock(dir int8) loadBlockRes
 		if intersects == blockExcluded {
 			return loadBlockIrrelevant
 		}
-		// blockIntersects
+		// blockIntersects.
 	}
 	block, err := i.reader.readDataBlock(i.ctx, i.readEnv.Block, i.dataRH, i.dataBH)
 	if err != nil {
@@ -725,7 +725,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) internalSeekGE(
 	}
 
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	boundsCmp := i.boundsCmp
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
@@ -747,7 +747,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekGEHelper(
 	if !i.ensureIndexLoaded() {
 		return nil, base.KVMeta{}
 	}
-	// Invariant: trySeekUsingNext => !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound
+	// Invariant: trySeekUsingNext => !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound.
 
 	// SeekGE performs various step-instead-of-seeking optimizations: eg enabled
 	// by trySeekUsingNext, or by monotonically increasing bounds (i.boundsCmp).
@@ -779,7 +779,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekGEHelper(
 		// flags.TrySeekUsingNext().
 		if flags.TrySeekUsingNext() {
 			// seekPrefixGE or SeekGE has already ensured
-			// !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound
+			// !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound.
 			curr := PD(&i.data).KV()
 			less := i.cmp(curr.K.UserKey, key) < 0
 			// We could be more sophisticated and confirm that the seek
@@ -962,7 +962,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 		var ok bool
 		var err error
 		if prop != "" {
-			// Check if the synthetic suffix is present
+			// Check if the synthetic suffix is present.
 			if i.transforms.HasSyntheticSuffix() {
 				if maxSuffix = i.transforms.SyntheticSuffix(); maxSuffix != nil {
 					ok = true
@@ -1021,10 +1021,10 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	// this method. Hence, we can use the existing iterator position if the last
 	// SeekPrefixGE did not fail bloom filter matching.
 
-	// Clear the tracking flag initially; will be set later if bloom filter returns false
+	// Clear the tracking flag initially; will be set later if bloom filter returns false.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	err := i.err
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	if i.useFilterBlock {
 		if !i.lastBloomFilterMatched {
 			// Iterator is not positioned based on last seek.
@@ -1113,7 +1113,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) bloomFilterMayContain(prefix []byte)
 	return i.reader.tableFilter.mayContain(dataH.BlockData(), prefixToCheck), nil
 }
 
-// virtualLast should only be called if i.readBlockEnv.Virtual != nil
+// virtualLast should only be called if i.readBlockEnv.Virtual != nil.
 func (i *singleLevelIterator[I, PI, D, PD]) virtualLast() *base.InternalKV {
 	if i.readEnv.Virtual == nil {
 		panic(errors.AssertionFailedf("pebble: invalid call to virtualLast"))
@@ -1146,7 +1146,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) virtualLastSeekLE() *base.InternalKV
 	key := i.upper
 
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned with a
 	// SeekGE or SeekLT after SetBounds.
 	i.boundsCmp = 0
@@ -1230,7 +1230,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekLT(
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a new absolute positioning operation
+	// Clear the tracking flag since this is a new absolute positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	// The synthetic key is no longer relevant and must be cleared.
 	i.synthetic.atSyntheticKey = false
@@ -1253,7 +1253,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekLT(
 	}
 
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	boundsCmp := i.boundsCmp
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
@@ -1417,7 +1417,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) firstInternal(
 	shouldReturnMeta bool,
 ) (kv *base.InternalKV, kvMeta base.KVMeta) {
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
 
@@ -1483,7 +1483,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) Last() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a new absolute positioning operation
+	// Clear the tracking flag since this is a new absolute positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	// The synthetic key is no longer relevant and must be cleared.
 	i.synthetic.atSyntheticKey = false
@@ -1507,7 +1507,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) Last() (kv *base.InternalKV) {
 // positioning.
 func (i *singleLevelIterator[I, PI, D, PD]) lastInternal() *base.InternalKV {
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
 
@@ -1584,7 +1584,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 			panic(errors.AssertionFailedf("pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
 		}
 	}
-	// Clear the tracking flag since this is no longer the next operation after SeekPrefixGE
+	// Clear the tracking flag since this is no longer the next operation after SeekPrefixGE.
 	i.lastOpWasSeekPrefixGE.Set(false)
 
 	if i.exhaustedBounds == exhaustedUpperBound || i.exhaustedBounds == exhaustedPrefix {
@@ -1635,7 +1635,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) NextPrefix(succKey []byte) (kv *base
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a relative positioning operation
+	// Clear the tracking flag since this is a relative positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	if i.exhaustedBounds == exhaustedUpperBound {
 		panic(errors.AssertionFailedf("NextPrefix called even though exhausted upper bound"))
@@ -1721,7 +1721,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) Prev() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a relative positioning operation
+	// Clear the tracking flag since this is a relative positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	if i.exhaustedBounds == exhaustedLowerBound {
 		panic(errors.AssertionFailedf("Prev called even though exhausted lower bound"))
@@ -1988,7 +1988,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) ensureIndexLoaded() bool {
 		return true
 	}
 
-	// Perform the deferred index loading calls
+	// Perform the deferred index loading calls.
 	indexH, err := i.reader.readTopLevelIndexBlock(i.ctx, i.readEnv.Block, i.indexFilterRH)
 	if err != nil {
 		i.err = err

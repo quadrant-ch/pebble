@@ -65,14 +65,14 @@ func TestSetupInitialState(t *testing.T) {
 func TestOptionsRoundtrip(t *testing.T) {
 	// Some fields must be ignored to avoid spurious diffs.
 	ignorePrefixes := []string{
-		// Pointers
+		// Pointers.
 		"Cache:",
 		"Cache.",
 		"FS:",
 		"KeySchemas[",
 		"FileCache:",
 		"CompactionScheduler",
-		// Function pointers
+		// Function pointers.
 		"BlockPropertyCollectors:",
 		"EventListener:",
 		"CompactionConcurrencyRange:",
@@ -104,7 +104,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 		"Levels[6].Compression:",
 		"Levels[6].TableFilterPolicy:",
 		"WALFailover.FailoverOptions.UnhealthyOperationLatencyThreshold:",
-		// Floating points
+		// Floating points.
 		"PointTombstoneWeight:",
 		"MultiLevelCompactionHeuristic.AddPropensity",
 		"MultiLevelCompactionHeuristic",

@@ -379,7 +379,7 @@ func (p *pointCollapsingIterator) verifySeqNum(kv *base.InternalKV) *base.Intern
 // start of the first user key we are interested in.
 func (p *pointCollapsingIterator) findNextEntry() *base.InternalKV {
 	p.saveKey()
-	// Saves a comparison in the fast path
+	// Saves a comparison in the fast path.
 	firstIteration := true
 	for p.iterKV != nil {
 		// NB: p.savedKey is either the current key (iff p.iterKV == firstKey),

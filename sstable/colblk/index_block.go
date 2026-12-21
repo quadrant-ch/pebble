@@ -141,7 +141,7 @@ func (w *IndexBlockWriter) Finish(rows int) []byte {
 type IndexBlockDecoder struct {
 	separators RawBytes
 	offsets    UnsafeUints
-	lengths    UnsafeUints // only used for second-level index blocks
+	lengths    UnsafeUints // only used for second-level index blocks.
 	blockProps RawBytes
 	bd         BlockDecoder
 }
@@ -329,8 +329,8 @@ func (i *IndexIter) SeekGE(key []byte) bool {
 	// Invariant: f(index-1) == false, f(upper) == true.
 	index, upper := 0, i.n
 	for index < upper {
-		h := int(uint(index+upper) >> 1) // avoid overflow when computing h
-		// index ≤ h < upper
+		h := int(uint(index+upper) >> 1) // avoid overflow when computing h.
+		// index ≤ h < upper.
 
 		// TODO(jackson): Is Bytes.At or Bytes.Slice(Bytes.Offset(h),
 		// Bytes.Offset(h+1)) faster in this code?
@@ -343,9 +343,9 @@ func (i *IndexIter) SeekGE(key []byte) bool {
 		// separate columns and using bytes.Compare() on the prefix in the hot path.
 		c := i.compare(key, separator)
 		if c > 0 {
-			index = h + 1 // preserves f(index-1) == false
+			index = h + 1 // preserves f(index-1) == false.
 		} else {
-			upper = h // preserves f(upper) == true
+			upper = h // preserves f(upper) == true.
 		}
 	}
 	// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true  =>  answer is index.

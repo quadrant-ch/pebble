@@ -509,7 +509,7 @@ func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float
 	b := sort.Search(len(buckets)-1, func(i int) bool { return *buckets[i].CumulativeCount >= rank })
 
 	var (
-		bucketStart float64 // defaults to 0, which we assume is the lower bound of the smallest bucket
+		bucketStart float64 // defaults to 0, which we assume is the lower bound of the smallest bucket.
 		bucketEnd   = *buckets[b].UpperBound
 		count       = *buckets[b].CumulativeCount
 	)
@@ -796,7 +796,7 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 
 		// Reader and Writer have a logNum of 1, so a logNum of 2 is EOF.
 		if logNum == 2 {
-			// reached EOF trailer
+			// reached EOF trailer.
 			if checksum != 0 && length != 0 {
 				t.Fatal("Mismatched logNum but not EOF trailer")
 			}

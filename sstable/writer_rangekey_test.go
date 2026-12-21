@@ -54,7 +54,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 			// Format. One of:
 			// - SET $START-$END $SUFFIX=$VALUE
 			// - UNSET $START-$END $SUFFIX
-			// - DEL $START-$END
+			// - DEL $START-$END.
 			parts := strings.Split(data, " ")
 			kind, startEnd := parts[0], parts[1]
 

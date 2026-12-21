@@ -25,15 +25,15 @@ func TestGenerateURL(t *testing.T) {
 					{
 						Label:       "1",
 						Size:        1024,
-						SmallestKey: 1, // b
-						LargestKey:  2, // c
+						SmallestKey: 1, // b.
+						LargestKey:  2, // c.
 						Details:     []string{"foo", "bar"},
 					},
 					{
 						Label:       "2",
 						Size:        4096,
-						SmallestKey: 3, // d
-						LargestKey:  5, // f
+						SmallestKey: 3, // d.
+						LargestKey:  5, // f.
 						Details:     []string{"details about table 2"},
 					},
 				},
@@ -44,15 +44,15 @@ func TestGenerateURL(t *testing.T) {
 					{
 						Label:       "3",
 						Size:        2000,
-						SmallestKey: 1, // b
-						LargestKey:  4, // e
+						SmallestKey: 1, // b.
+						LargestKey:  4, // e.
 						Details:     []string{"details about table 3"},
 					},
 					{
 						Label:       "4",
 						Size:        3000,
-						SmallestKey: 6, // g
-						LargestKey:  7, // g
+						SmallestKey: 6, // g.
+						LargestKey:  7, // g.
 						Details:     []string{"details about table 5"},
 					},
 				},

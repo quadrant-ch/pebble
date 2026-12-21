@@ -132,7 +132,7 @@ type PhysicalBlobFile struct {
 	// UTC).
 	CreationTime uint64
 
-	// Mutable state
+	// Mutable state.
 
 	// refs holds the reference count for the blob file. Each ref is from a
 	// TableMetadata in a Version with a positive reference count. Each
@@ -419,8 +419,8 @@ func (s *BlobFileSet) LookupPhysical(fileID base.BlobFileID) (*PhysicalBlobFile,
 		// Logic copied from sort.Search.
 		i, j := 0, int(n.count)
 		for i < j {
-			h = int(uint(i+j) >> 1) // avoid overflow when computing h
-			// i ≤ h < j
+			h = int(uint(i+j) >> 1) // avoid overflow when computing h.
+			// i ≤ h < j.
 			v := stdcmp.Compare(fileID, n.items[h].FileID)
 			if v == 0 {
 				// Found the sought blob file.
@@ -551,7 +551,7 @@ type currentBlobFile struct {
 	// B-Tree that holds all blob references, sorted by blob file then by
 	// referencing table number. This would likely be more memory efficient,
 	// reduce overall number of pointers to chase and suffer fewer allocations
-	// (and we can pool the B-Tree nodes to further reduce allocs)
+	// (and we can pool the B-Tree nodes to further reduce allocs).
 	references map[*TableMetadata]struct{}
 	// referencedValueSize is the sum of the length of uncompressed values in
 	// this blob file that are still live (referenced by backing tables).

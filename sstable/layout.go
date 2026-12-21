@@ -834,7 +834,7 @@ type layoutWriter struct {
 	// providing a defense in depth against bugs which cause cache collisions.
 	cacheOpts sstableinternal.CacheOptions
 
-	// options copied from WriterOptions
+	// options copied from WriterOptions.
 	tableFormat TableFormat
 
 	physBlockMaker block.PhysicalBlockMaker

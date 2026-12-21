@@ -846,7 +846,7 @@ func (i *Iter) nextInStripeHelper() stripeChangeType {
 			panic(errors.AssertionFailedf("unreachable"))
 		case base.InternalKeyKindDelete, base.InternalKeyKindSet, base.InternalKeyKindMerge, base.InternalKeyKindSingleDelete,
 			base.InternalKeyKindSetWithDelete, base.InternalKeyKindDeleteSized:
-			// Fall through
+			// Fall through.
 		default:
 			kind := i.iterKV.Kind()
 			i.iterKV = nil
@@ -878,7 +878,7 @@ func (i *Iter) setNext() {
 	}
 
 	// If this key is already a SETWITHDEL we can early return and skip the remaining
-	// records in the stripe:
+	// records in the stripe:.
 	if i.iterKV.Kind() == base.InternalKeyKindSetWithDelete {
 		i.skip = true
 		return
@@ -908,7 +908,7 @@ func (i *Iter) setNext() {
 				i.skip = true
 				return
 			case base.InternalKeyKindSet, base.InternalKeyKindMerge, base.InternalKeyKindSetWithDelete:
-				// Do nothing
+				// Do nothing.
 			default:
 				i.err = base.CorruptionErrorf("invalid internal key kind: %d", errors.Safe(i.iterKV.Kind()))
 			}

@@ -161,7 +161,7 @@ func (r *reducer) getKeyFormat() metamorphic.KeyFormat {
 		return metamorphic.CockroachKeyFormat
 	}
 
-	// Default to TestkeysKeyFormat (pebble.internal.testkeys is the default)
+	// Default to TestkeysKeyFormat (pebble.internal.testkeys is the default).
 	return metamorphic.TestkeysKeyFormat
 }
 
@@ -238,7 +238,7 @@ func (r *reducer) Run(t *testing.T) {
 	for removeProbability := 0.1; removeProbability > 1e-5 && removeProbability > 0.1/float64(len(ops)); removeProbability *= 0.5 {
 		t.Logf("removeProbability %.2f%%", removeProbability*100.0)
 		for i := 0; i < r.reduceAttempts; i++ {
-			// Only try to reduce if we have more than 1 op
+			// Only try to reduce if we have more than 1 op.
 			if len(ops) <= 1 {
 				break
 			}

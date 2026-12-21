@@ -153,8 +153,8 @@ var (
 	//
 	logContextPattern = regexp.MustCompile(
 		`^.*` +
-			/* Timestamp        */ `(?P<timestamp>\d{6} \d{2}:\d{2}:\d{2}.\d{6}).*` +
-			/* Node / Store     */ `\[(T(\d+|\?),)?n(?P<node>\d+|\?).*,s(?P<store>\d+|\?).*?\].*`,
+			/* Timestamp.        */ `(?P<timestamp>\d{6} \d{2}:\d{2}:\d{2}.\d{6}).*` +
+			/* Node / Store.     */ `\[(T(\d+|\?),)?n(?P<node>\d+|\?).*,s(?P<store>\d+|\?).*?\].*`,
 	)
 	logContextPatternTimestampIdx = logContextPattern.SubexpIndex("timestamp")
 	logContextPatternNodeIdx      = logContextPattern.SubexpIndex("node")
@@ -186,16 +186,16 @@ var (
 	// than the Pebble log output.
 	compactionPattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID            */ `\[JOB (?P<job>\d+)]\s` +
-			/* Start / end       */ `compact(?P<suffix>ed|ing)` +
+			/* Job ID.            */ `\[JOB (?P<job>\d+)]\s` +
+			/* Start / end.       */ `compact(?P<suffix>ed|ing)` +
 
-			/* Compaction type   */
+			/* Compaction type.   */
 			`\((?P<type>.*?)\)\s` +
-			/* Optional annotation*/ `?(\s*\[(?P<annotations>.*?)\]\s*)?` +
+			/* Optional annotation.*/ `?(\s*\[(?P<annotations>.*?)\]\s*)?` +
 
 			/* Start / end level */
 			`(?P<levels>L(?P<from>\d).*?(?:.*(?:\+|->)\sL(?P<to>\d))?` +
-			/* Bytes             */
+			/* Bytes.             */
 			`(?:.*?\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\))` +
 			/* Score */
 			`?(\s*(Score=\d+(\.\d+)))?)`,
@@ -222,10 +222,10 @@ var (
 	// the Pebble log output.
 	flushPattern = regexp.MustCompile(
 		`^..*` +
-			/* Job ID                       */ `\[JOB (?P<job>\d+)]\s` +
-			/* Compaction type              */ `flush(?P<suffix>ed|ing)\s` +
+			/* Job ID.                       */ `\[JOB (?P<job>\d+)]\s` +
+			/* Compaction type.              */ `flush(?P<suffix>ed|ing)\s` +
 			/* Memtable count; size (23.2+) */ `\d+ memtables? (\([^)]+\))?` +
-			/* SSTable Bytes                */ `(?:.*?\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\))?`,
+			/* SSTable Bytes.                */ `(?:.*?\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\))?`,
 	)
 	flushPatternSuffixIdx = flushPattern.SubexpIndex("suffix")
 	flushPatternJobIdx    = flushPattern.SubexpIndex("job")
@@ -239,25 +239,25 @@ var (
 	//
 	ingestedPattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID           */ `\[JOB (?P<job>\d+)]\s` +
+			/* Job ID.           */ `\[JOB (?P<job>\d+)]\s` +
 			/* ingested */ `ingested\s`)
 	ingestedPatternJobIdx = ingestedPattern.SubexpIndex("job")
 	ingestedFilePattern   = regexp.MustCompile(
 		`L` +
-			/* Level       */ `(?P<level>\d):` +
+			/* Level.       */ `(?P<level>\d):` +
 			/* File number */ `(?P<file>\d+)` +
-			/* Remote      */ `(?:\(remote\))?\s` +
-			/* Bytes       */ `\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\)`)
+			/* Remote.      */ `(?:\(remote\))?\s` +
+			/* Bytes.       */ `\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\)`)
 	ingestedFilePatternLevelIdx = ingestedFilePattern.SubexpIndex("level")
 	ingestedFilePatternFileIdx  = ingestedFilePattern.SubexpIndex("file")
 	ingestedFilePatternBytesIdx = ingestedFilePattern.SubexpIndex("bytes")
 
 	// flushable ingestions
 	//
-	// I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226] flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) + L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) + L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s
+	// I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226] flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) + L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) + L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s.
 	flushableIngestedPattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID           */ `\[JOB (?P<job>\d+)]\s` +
+			/* Job ID.           */ `\[JOB (?P<job>\d+)]\s` +
 			/* match ingested flushable */ `flushed \d ingested flushable`)
 	flushableIngestedPatternJobIdx = flushableIngestedPattern.SubexpIndex("job")
 
@@ -275,7 +275,7 @@ var (
 	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5] 1216554  [JOB 284925] rewrote blob file (B000006, 000006) (209B) -> (B000006, 000010) (203B), in 0.2s (0.35s total)
 	blobRewritePattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID            */ `\[JOB (?P<job>\d+)]\s` +
+			/* Job ID.            */ `\[JOB (?P<job>\d+)]\s` +
 			/* Match rewrite end logs only */ `rewrote blob file\s` +
 			/* Physical file number before rewrite */
 			`\([^,]+,\s*(?P<physicalFileBefore>\d+)\)\s+` +
@@ -694,7 +694,7 @@ type compactionTypeCount map[compactionType]int
 // time. The window tracks:
 // - for each compaction type: counts, total bytes compacted, and total duration.
 // - total ingested bytes for each level
-// - read amp magnitudes
+// - read amp magnitudes.
 type windowSummary struct {
 	nodeID, storeID      int
 	tStart, tEnd         time.Time
@@ -1053,7 +1053,7 @@ func (a *aggregator) aggregate() []windowSummary {
 	}
 
 	var windows []windowSummary
-	var j int // index for read-amps
+	var j int // index for read-amps.
 	finishWindow := func(cur *windowSummary) {
 		// Collect read-amp values for the previous window.
 		var readAmps []readAmp
@@ -1386,7 +1386,7 @@ func parseRemainingIngestLogLine(jobID int, line string, b *logEventCollector) e
 	return nil
 }
 
-// parseReadAmp attempts to parse the current line as a read amp value
+// parseReadAmp attempts to parse the current line as a read amp value.
 func parseReadAmp(line string, b *logEventCollector) error {
 	matches := readAmpPattern.FindStringSubmatch(line)
 	if matches == nil {

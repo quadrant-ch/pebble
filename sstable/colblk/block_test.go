@@ -22,8 +22,8 @@ import (
 
 type testColumnSpec struct {
 	DataType
-	IntRange   intRange // Only used for DataTypeUint
-	BundleSize int      // Only used for DataTypePrefixBytes
+	IntRange   intRange // Only used for DataTypeUint.
+	BundleSize int      // Only used for DataTypePrefixBytes.
 }
 
 type intRange struct {
@@ -40,34 +40,34 @@ func (ir intRange) Rand(rng *rand.Rand) uint64 {
 }
 
 var interestingIntRanges = []intRange{
-	// zero
+	// zero.
 	{Min: 0, Max: 0, ExpectedEncoding: makeUintEncoding(0, false)},
-	// const
+	// const.
 	{Min: 1, Max: 1, ExpectedEncoding: makeUintEncoding(0, true)},
 	{Min: math.MaxUint32, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(0, true)},
 	{Min: math.MaxUint64, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(0, true)},
-	// 1b
+	// 1b.
 	{Min: 10, Max: 200, ExpectedEncoding: makeUintEncoding(1, false)},
 	{Min: 0, Max: math.MaxUint8, ExpectedEncoding: makeUintEncoding(1, false)},
-	// 1b,delta
+	// 1b,delta.
 	{Min: 100, Max: 300, ExpectedEncoding: makeUintEncoding(1, true)},
 	{Min: math.MaxUint32 + 100, Max: math.MaxUint32 + 300, ExpectedEncoding: makeUintEncoding(1, true)},
 	{Min: math.MaxUint64 - 1, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(1, true)},
-	// 2b
+	// 2b.
 	{Min: 10, Max: 20_000, ExpectedEncoding: makeUintEncoding(2, false)},
 	{Min: 0, Max: math.MaxUint8 + 1, ExpectedEncoding: makeUintEncoding(2, false)},
 	{Min: 0, Max: math.MaxUint16, ExpectedEncoding: makeUintEncoding(2, false)},
-	// 2b,delta
+	// 2b,delta.
 	{Min: 20_000, Max: 80_000, ExpectedEncoding: makeUintEncoding(2, true)},
 	{Min: math.MaxUint32, Max: math.MaxUint32 + 50_000, ExpectedEncoding: makeUintEncoding(2, true)},
-	// 4b
+	// 4b.
 	{Min: 10, Max: 20_000_000, ExpectedEncoding: makeUintEncoding(4, false)},
 	{Min: 0, Max: math.MaxUint16 + 1, ExpectedEncoding: makeUintEncoding(4, false)},
 	{Min: 0, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(4, false)},
-	// 4b,delta
+	// 4b,delta.
 	{Min: 100_000, Max: math.MaxUint32 + 10, ExpectedEncoding: makeUintEncoding(4, true)},
 	{Min: math.MaxUint32, Max: math.MaxUint32 + 20_000_000, ExpectedEncoding: makeUintEncoding(4, true)},
-	// 8b
+	// 8b.
 	{Min: 10, Max: math.MaxUint32 + 100, ExpectedEncoding: makeUintEncoding(8, false)},
 	{Min: 0, Max: math.MaxUint32 + 1, ExpectedEncoding: makeUintEncoding(8, false)},
 	{Min: 0, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(8, false)},

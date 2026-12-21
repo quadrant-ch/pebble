@@ -72,7 +72,7 @@ func (b Bitmap) At(i int) bool {
 		return false
 	}
 	invariants.CheckBounds(i, b.bitCount)
-	val := b.data.At(int(uint(i) >> 6)) // aka At(i/64)
+	val := b.data.At(int(uint(i) >> 6)) // aka At(i/64).
 	return val&(1<<(uint(i)&63)) != 0
 }
 
@@ -85,7 +85,7 @@ func (b Bitmap) SeekSetBitGE(i int) int {
 		return b.bitCount
 	}
 
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// Fast path for common case of reasonably dense bitmaps; if the there's a
 	// bit ≥ i set in the same word, return it.
 	if next := nextBitInWord(b.data.At(wordIdx), uint(i)&63); next < 64 {
@@ -135,7 +135,7 @@ func (b Bitmap) SeekSetBitLE(i int) int {
 		// Zero bitmap case.
 		return -1
 	}
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// Fast path for common case of reasonably dense bitmaps; if the there's a
 	// bit ≤ i set in the same word, return it.
 	if prev := prevBitInWord(b.data.At(wordIdx), uint(i)&63); prev >= 0 {
@@ -183,7 +183,7 @@ func (b Bitmap) SeekUnsetBitGE(i int) int {
 		// Zero bitmap case.
 		return i
 	}
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// If the there's a bit ≥ i unset in the same word, return it.
 	if next := nextBitInWord(^b.data.At(wordIdx), uint(i)&63); next < 64 {
 		return wordIdx<<6 + next
@@ -212,7 +212,7 @@ func (b Bitmap) SeekUnsetBitLE(i int) int {
 		return i
 	}
 
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// If there's a bit ≤ i unset in the same word, return it.
 	if prev := prevBitInWord(^b.data.At(wordIdx), uint(i)&63); prev >= 0 {
 		return (wordIdx << 6) + prev
@@ -272,9 +272,9 @@ var _ ColumnWriter = (*BitmapBuilder)(nil)
 // bitmapRequiredSize returns the size of an encoded bitmap in bytes, using the
 // defaultBitmapEncoding.
 func bitmapRequiredSize(total int) int {
-	nWords := (total + 63) >> 6          // divide by 64
-	nSummaryWords := (nWords + 63) >> 6  // divide by 64
-	return (nWords + nSummaryWords) << 3 // multiply by 8
+	nWords := (total + 63) >> 6          // divide by 64.
+	nSummaryWords := (nWords + 63) >> 6  // divide by 64.
+	return (nWords + nSummaryWords) << 3 // multiply by 8.
 }
 
 // Set sets the bit at position i to true.
@@ -284,7 +284,7 @@ func (b *BitmapBuilder) Set(i int) {
 	if b.isZero(i + 1) {
 		b.minNonZeroRowCount = i + 1
 	}
-	w := i >> 6 // divide by 64
+	w := i >> 6 // divide by 64.
 	for len(b.words) <= w {
 		// We append zeros because if b.words has additional capacity, it has
 		// not been zeroed.
@@ -409,7 +409,7 @@ func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32
 
 	// Add the summary bitmap.
 	for i := range nSummaryWords {
-		wordsOff := (i << 6) // i*64
+		wordsOff := (i << 6) // i*64.
 		nWords := min(64, len(b.words)-wordsOff)
 		var summaryWord uint64
 		for j := range nWords {

@@ -74,7 +74,7 @@ const (
 
 	// We create a new file when the size exceeds 1MB (and some other conditions
 	// hold; see record.RotationHelper).
-	rotateFileSize = 1024 * 1024 // 1MB
+	rotateFileSize = 1024 * 1024 // 1MB.
 )
 
 // CatalogContents contains the remote objects in the catalog.
@@ -387,7 +387,7 @@ func (c *Catalog) createNewCatalogFileLocked() (outErr error) {
 	return nil
 }
 
-// Checkpoint copies catalog state to a file in the specified directory
+// Checkpoint copies catalog state to a file in the specified directory.
 func (c *Catalog) Checkpoint(fs vfs.FS, dir string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

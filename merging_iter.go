@@ -318,7 +318,7 @@ func (m *mergingIter) init(
 	split Split,
 	levels ...mergingIterLevel,
 ) {
-	m.err = nil // clear cached iteration error
+	m.err = nil // clear cached iteration error.
 	m.logger = opts.getLogger()
 	if opts != nil {
 		m.lower = opts.LowerBound
@@ -448,10 +448,10 @@ func (m *mergingIter) switchToMinHeap() error {
 		}
 		for l.iterKV = l.iter.Next(); l.iterKV != nil; l.iterKV = l.iter.Next() {
 			if base.InternalCompare(m.heap.cmp, key, l.iterKV.K) < 0 {
-				// key < iter-key
+				// key < iter-key.
 				break
 			}
-			// key >= iter-key
+			// key >= iter-key.
 		}
 		l.updateLastIterKey()
 		if l.iterKV == nil {
@@ -502,10 +502,10 @@ func (m *mergingIter) switchToMaxHeap() error {
 
 		for l.iterKV = l.iter.Prev(); l.iterKV != nil; l.iterKV = l.iter.Prev() {
 			if base.InternalCompare(m.heap.cmp, key, l.iterKV.K) > 0 {
-				// key > iter-key
+				// key > iter-key.
 				break
 			}
-			// key <= iter-key
+			// key <= iter-key.
 		}
 		l.updateLastIterKey()
 		if l.iterKV == nil {
@@ -1180,7 +1180,7 @@ func (m *mergingIter) First() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	m.err = nil // clear cached iteration error
+	m.err = nil // clear cached iteration error.
 	m.prefix = nil
 	m.heap.items = m.heap.items[:0]
 	for i := range m.levels {
@@ -1200,7 +1200,7 @@ func (m *mergingIter) First() (kv *base.InternalKV) {
 
 // Last implements base.InternalIterator.Last. Note that Last only checks the
 // lower bound. It is up to the caller to ensure that key is less than the
-// upper bound (e.g. via a call to SeekLT(upper))
+// upper bound (e.g. via a call to SeekLT(upper)).
 func (m *mergingIter) Last() (kv *base.InternalKV) {
 	if treesteps.Enabled && treesteps.IsRecording(m) {
 		op := treesteps.StartOpf(m, "Last()")
@@ -1208,7 +1208,7 @@ func (m *mergingIter) Last() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	m.err = nil // clear cached iteration error
+	m.err = nil // clear cached iteration error.
 	m.prefix = nil
 	for i := range m.levels {
 		l := &m.levels[i]

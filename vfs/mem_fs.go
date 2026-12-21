@@ -313,7 +313,7 @@ func (y *MemFS) open(fullname string, openForWrite bool) (File, error) {
 		if final {
 			if frag == "" {
 				ret = &memFile{
-					name: sep, // this is the root directory
+					name: sep, // this is the root directory.
 					n:    dir,
 					fs:   y,
 				}
@@ -668,7 +668,7 @@ type memNode struct {
 	}
 
 	children       map[string]*memNode
-	syncedChildren map[string]*memNode // may be nil if never synced
+	syncedChildren map[string]*memNode // may be nil if never synced.
 }
 
 func newRootMemNode() *memNode {
@@ -694,7 +694,7 @@ func (f *memNode) dump(w *bytes.Buffer, level int, name string) {
 		w.WriteByte('\n')
 		return
 	}
-	if level > 0 { // deal with the fact that the root's name is already "/"
+	if level > 0 { // deal with the fact that the root's name is already "/".
 		w.WriteByte(sep[0])
 	}
 	w.WriteByte('\n')
@@ -750,7 +750,7 @@ func (f *memNode) CrashClone(cfg *CrashCloneCfg) *memNode {
 type memFile struct {
 	name        string
 	n           *memNode
-	fs          *MemFS // nil for a standalone memFile
+	fs          *MemFS // nil for a standalone memFile.
 	pos         int
 	read, write bool
 }

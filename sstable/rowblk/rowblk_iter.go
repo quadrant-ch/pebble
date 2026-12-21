@@ -656,9 +656,9 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 		// Invariant: f(index-1) == false, f(upper) == true.
 		upper := i.numRestarts
 		for index < upper {
-			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-			// index ≤ h < upper
+			// index ≤ h < upper.
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			// For a restart point, there are 0 bytes shared with the previous key.
 			// The varint encoding of 0 occupies 1 byte.
@@ -705,17 +705,17 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 			if n := len(s) - 8; n >= 0 {
 				k = s[:n:n]
 			}
-			// Else k is invalid, and left as nil
+			// Else k is invalid, and left as nil.
 
 			if i.cmp(searchKey, k) > 0 {
 				// The search key is greater than the user key at this restart point.
 				// Search beyond this restart point, since we are trying to find the
 				// first restart point with a user key >= the search key.
-				index = h + 1 // preserves f(i-1) == false
+				index = h + 1 // preserves f(i-1) == false.
 			} else {
 				// k >= search key, so prune everything after index (since index
 				// satisfies the property we are looking for).
-				upper = h // preserves f(j) == true
+				upper = h // preserves f(j) == true.
 			}
 		}
 		// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -767,12 +767,12 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 	// replacement suffix), the binary search with or without suffix replacement
 	// would land on the same key, as we assume the following:
 	// (1) no two keys in the sst share the same prefix.
-	// (2) pebble.Compare(replacementSuffix,originalSuffix) < 0
+	// (2) pebble.Compare(replacementSuffix,originalSuffix) < 0.
 
 	i.maybeReplaceSuffix()
 
 	if !hiddenPoint && i.cmp(i.ikv.K.UserKey, key) >= 0 {
-		// Initialize i.lazyValue
+		// Initialize i.lazyValue.
 		if !i.lazyValueHandling.hasValuePrefix ||
 			i.ikv.K.Kind() != base.InternalKeyKindSet {
 			i.ikv.V = base.MakeInPlaceValue(i.val)
@@ -832,9 +832,9 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 		// Invariant: f(index-1) == false, f(upper) == true.
 		upper := i.numRestarts
 		for index < upper {
-			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-			// index ≤ h < upper
+			// index ≤ h < upper.
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			// For a restart point, there are 0 bytes shared with the previous key.
 			// The varint encoding of 0 occupies 1 byte.
@@ -881,17 +881,17 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 			if n := len(s) - 8; n >= 0 {
 				k = s[:n:n]
 			}
-			// Else k is invalid, and left as nil
+			// Else k is invalid, and left as nil.
 
 			if i.cmp(searchKey, k) > 0 {
 				// The search key is greater than the user key at this restart point.
 				// Search beyond this restart point, since we are trying to find the
 				// first restart point with a user key >= the search key.
-				index = h + 1 // preserves f(i-1) == false
+				index = h + 1 // preserves f(i-1) == false.
 			} else {
 				// k >= search key, so prune everything after index (since index
 				// satisfies the property we are looking for).
-				upper = h // preserves f(j) == true
+				upper = h // preserves f(j) == true.
 			}
 		}
 		// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -922,7 +922,7 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 		return nil
 	}
 
-	// INVARIANT: index > 0
+	// INVARIANT: index > 0.
 
 	// Ignoring suffix replacement, index is the first restart point with key >=
 	// search key. Define the keys between a restart point and the next restart
@@ -1104,7 +1104,7 @@ const restartMaskLittleEndianHighByteWithoutSetHasSamePrefix byte = 0b0111_1111
 const restartMaskLittleEndianHighByteOnlySetHasSamePrefix byte = 0b1000_0000
 
 func decodeRestart(b []byte) offsetInBlock {
-	_ = b[3] // bounds check hint to compiler; see golang.org/issue/14808
+	_ = b[3] // bounds check hint to compiler; see golang.org/issue/14808.
 	return offsetInBlock(uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 |
 		uint32(b[3]&restartMaskLittleEndianHighByteWithoutSetHasSamePrefix)<<24)
 }
@@ -1193,7 +1193,7 @@ start:
 			goto start
 		}
 		if i.transforms.HasSyntheticSuffix() {
-			// Inlined version of i.maybeReplaceSuffix()
+			// Inlined version of i.maybeReplaceSuffix().
 			prefixLen := i.split(i.ikv.K.UserKey)
 			i.synthSuffixBuf = append(i.synthSuffixBuf[:0], i.ikv.K.UserKey[:prefixLen]...)
 			i.synthSuffixBuf = append(i.synthSuffixBuf, i.transforms.SyntheticSuffix()...)
@@ -1377,14 +1377,14 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 						// Invariant: f(index-1) == false, f(upper) == true.
 						upper := i.numRestarts
 						for index < upper {
-							h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+							h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-							// index ≤ h < upper
+							// index ≤ h < upper.
 							offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 							if offset < targetOffset {
-								index = h + 1 // preserves f(index-1) == false
+								index = h + 1 // preserves f(index-1) == false.
 							} else {
-								upper = h // preserves f(upper) == true
+								upper = h // preserves f(upper) == true.
 							}
 						}
 						// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -1472,7 +1472,7 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 				i.ikv.K.SetSeqNum(base.SeqNum(n))
 			}
 			if i.transforms.HasSyntheticSuffix() {
-				// Inlined version of i.maybeReplaceSuffix()
+				// Inlined version of i.maybeReplaceSuffix().
 				prefixLen := i.split(i.ikv.K.UserKey)
 				i.synthSuffixBuf = append(i.synthSuffixBuf[:0], i.ikv.K.UserKey[:prefixLen]...)
 				i.synthSuffixBuf = append(i.synthSuffixBuf, i.transforms.SyntheticSuffix()...)
@@ -1540,7 +1540,7 @@ start:
 				i.ikv.K.SetSeqNum(base.SeqNum(n))
 			}
 			if i.transforms.HasSyntheticSuffix() {
-				// Inlined version of i.maybeReplaceSuffix()
+				// Inlined version of i.maybeReplaceSuffix().
 				prefixLen := i.split(i.ikv.K.UserKey)
 				// If ikey is cached or may get cached, we must de-reference
 				// UserKey before suffix replacement.
@@ -1581,16 +1581,16 @@ start:
 		// Invariant: f(index-1) == false, f(upper) == true.
 		upper := i.numRestarts
 		for index < upper {
-			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-			// index ≤ h < upper
+			// index ≤ h < upper.
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			if offset < targetOffset {
 				// Looking for the first restart that has offset >= targetOffset, so
 				// ignore h and earlier.
-				index = h + 1 // preserves f(i-1) == false
+				index = h + 1 // preserves f(i-1) == false.
 			} else {
-				upper = h // preserves f(j) == true
+				upper = h // preserves f(j) == true.
 			}
 		}
 		// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -1627,7 +1627,7 @@ start:
 		goto start
 	}
 	if i.transforms.HasSyntheticSuffix() {
-		// Inlined version of i.maybeReplaceSuffix()
+		// Inlined version of i.maybeReplaceSuffix().
 		prefixLen := i.split(i.ikv.K.UserKey)
 		// If ikey is cached or may get cached, we must de-reference
 		// UserKey before suffix replacement.
@@ -1654,7 +1654,7 @@ func (i *Iter) KV() *base.InternalKV {
 // Error implements internalIterator.Error, as documented in the pebble
 // package.
 func (i *Iter) Error() error {
-	return nil // infallible
+	return nil // infallible.
 }
 
 // Close implements internalIterator.Close, as documented in the pebble

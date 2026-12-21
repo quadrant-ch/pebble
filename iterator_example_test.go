@@ -56,7 +56,7 @@ func ExampleIterator_prefixIteration() {
 				return end[:i+1]
 			}
 		}
-		return nil // no upper-bound
+		return nil // no upper-bound.
 	}
 
 	prefixIterOptions := func(prefix []byte) *pebble.IterOptions {

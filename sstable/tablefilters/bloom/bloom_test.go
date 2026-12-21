@@ -230,7 +230,7 @@ func TestEndToEnd(t *testing.T) {
 // BloomFilterWriter/bpk=16/len=16/n=1M-8         76.7 ± 2%
 // BloomFilterWriter/bpk=16/len=128/n=10K-8       25.0 ± 0%
 // BloomFilterWriter/bpk=16/len=128/n=100K-8      24.9 ± 0%
-// BloomFilterWriter/bpk=16/len=128/n=1M-8        23.5 ± 0%
+// BloomFilterWriter/bpk=16/len=128/n=1M-8        23.5 ± 0%.
 func BenchmarkBloomFilterWriter(b *testing.B) {
 	for _, bpk := range []uint32{10, 16} {
 		b.Run(fmt.Sprintf("bpk=%d", bpk), func(b *testing.B) {
@@ -277,7 +277,7 @@ func BenchmarkBloomFilterWriter(b *testing.B) {
 // MayContain/bpk=16/len=128/n=100K/positive-8  48.2ns ± 0%
 // MayContain/bpk=16/len=128/n=100K/negative-8  50.1ns ± 0%
 // MayContain/bpk=16/len=128/n=1M/positive-8    49.4ns ± 0%
-// MayContain/bpk=16/len=128/n=1M/negative-8    51.7ns ± 0%
+// MayContain/bpk=16/len=128/n=1M/negative-8    51.7ns ± 0%.
 func BenchmarkMayContain(b *testing.B) {
 	for _, bpk := range []uint32{10, 16} {
 		b.Run(fmt.Sprintf("bpk=%d", bpk), func(b *testing.B) {
@@ -290,7 +290,7 @@ func BenchmarkMayContain(b *testing.B) {
 // BenchmarkMayContainLarge/procs=1-8          100000000        109.0 ns/op
 // BenchmarkMayContainLarge/procs=2-8          100000000        115.8 ns/op
 // BenchmarkMayContainLarge/procs=4-8          100000000        138.3 ns/op
-// BenchmarkMayContainLarge/procs=8-8          100000000        193.6 ns/op
+// BenchmarkMayContainLarge/procs=8-8          100000000        193.6 ns/op.
 func BenchmarkMayContainLarge(b *testing.B) {
 	filtertestutils.BenchmarkMayContainLarge(b, FilterPolicy(10), Decoder)
 }

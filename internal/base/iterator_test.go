@@ -73,14 +73,14 @@ func checkCombination(t *testing.T, i int, flags []flag, ref []bool) {
 		checkCombination(t, i+1, flags, ref)
 	})
 
-	// set flag i
+	// set flag i.
 	ref[i] = true
 	flags[i].set()
 	t.Run(fmt.Sprintf("%s set", flags[i].label), func(t *testing.T) {
 		checkCombination(t, i+1, flags, ref)
 	})
 
-	// unset flag i
+	// unset flag i.
 	ref[i] = false
 	flags[i].unset()
 	t.Run(fmt.Sprintf("%s unset", flags[i].label), func(t *testing.T) {

@@ -38,8 +38,8 @@ func TestSingularKVBlockRestartsOverflow(t *testing.T) {
 	// Test that SeekGE() and SeekLT() function correctly
 	// with a singular large KV > 2GB.
 
-	const largeKeySize = 2 << 30   // 2GB key size
-	const largeValueSize = 2 << 30 // 2GB value size
+	const largeKeySize = 2 << 30   // 2GB key size.
+	const largeValueSize = 2 << 30 // 2GB value size.
 
 	largeKey := bytes.Repeat([]byte("k"), largeKeySize)
 	largeValue := bytes.Repeat([]byte("v"), largeValueSize)
@@ -57,7 +57,7 @@ func TestSingularKVBlockRestartsOverflow(t *testing.T) {
 	// indexing problems.
 	kv := iter.SeekGE(largeKey, base.SeekGEFlagsNone)
 
-	// Ensure that SeekGE() finds the correct KV
+	// Ensure that SeekGE() finds the correct KV.
 	require.NotNil(t, kv, "failed to find the key")
 	require.Equal(t, largeKey, kv.K.UserKey, "unexpected key")
 	require.Equal(t, largeValue, kv.InPlaceValue(), "unexpected value")
@@ -66,7 +66,7 @@ func TestSingularKVBlockRestartsOverflow(t *testing.T) {
 	// indexing problems.
 	kv = iter.SeekLT([]byte("z"), base.SeekLTFlagsNone)
 
-	// Ensure that SeekLT() finds the correct KV
+	// Ensure that SeekLT() finds the correct KV.
 	require.NotNil(t, kv, "failed to find the key")
 	require.Equal(t, largeKey, kv.K.UserKey, "unexpected key")
 	require.Equal(t, largeValue, kv.InPlaceValue(), "unexpected value")
@@ -114,7 +114,7 @@ func TestExceedingMaximumRestartOffset(t *testing.T) {
 	require.Greater(t, len(writer.buf), MaximumRestartOffset)
 
 	// Check that an error is returned after the final write after the 2GiB
-	// threshold has been crossed
+	// threshold has been crossed.
 	err := writer.Add(base.InternalKey{UserKey: []byte("arbitrary-last-key")}, []byte("arbitrary-last-value"))
 	require.NotNil(t, err)
 	require.True(t, errors.Is(err, ErrBlockTooBig))

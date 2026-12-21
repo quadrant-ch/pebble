@@ -16,7 +16,7 @@ import (
 // remoteObjectName returns the name of an object on remote storage.
 //
 // For sstables, the format is: <hash>-<creator-id>-<file-num>.sst
-// For example: 1a3f-2-000001.sst
+// For example: 1a3f-2-000001.sst.
 func remoteObjectName(meta objstorage.ObjectMetadata) string {
 	if meta.Remote.CustomObjectName != "" {
 		return meta.Remote.CustomObjectName
@@ -40,7 +40,7 @@ func remoteObjectName(meta objstorage.ObjectMetadata) string {
 // with a given referencing provider. This name is the object's name concatenated with
 // ".ref.<ref-creator-id>.<local-file-num>".
 //
-// For example: 1a3f-2-000001.sst.ref.5.000008
+// For example: 1a3f-2-000001.sst.ref.5.000008.
 func sharedObjectRefName(
 	meta objstorage.ObjectMetadata, refCreatorID objstorage.CreatorID, refFileNum base.DiskFileNum,
 ) string {
@@ -90,7 +90,7 @@ func sharedObjectRefPrefix(meta objstorage.ObjectMetadata) string {
 // with this provider. This name is the object's name concatenated with
 // ".ref.<creator-id>.<local-file-num>".
 //
-// For example: 1a3f-2-000001.sst.ref.5.000008
+// For example: 1a3f-2-000001.sst.ref.5.000008.
 func (p *provider) sharedObjectRefName(meta objstorage.ObjectMetadata) string {
 	if meta.Remote.CleanupMethod != objstorage.SharedRefTracking {
 		panic(errors.AssertionFailedf("ref object used when ref tracking disabled"))

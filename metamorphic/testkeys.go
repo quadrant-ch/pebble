@@ -174,7 +174,7 @@ func (kg *testkeyKeyGenerator) SuffixRange() (low, high []byte) {
 	} else if a == b {
 		a++
 	}
-	low = testkeys.Suffix(a) // NB: a > 0
+	low = testkeys.Suffix(a) // NB: a > 0.
 	if b > 0 {
 		high = testkeys.Suffix(b)
 	}
@@ -389,7 +389,7 @@ func randBytes(rng *rand.Rand, minLen, maxLen int) []byte {
 	// uppercase vs lowercase, or letters vs numbers vs punctuation.
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = uint64(len(letters))
-	const lettersCharsPerRand = 12 // floor(log(math.MaxUint64)/log(lettersLen))
+	const lettersCharsPerRand = 12 // floor(log(math.MaxUint64)/log(lettersLen)).
 
 	var r uint64
 	var q int

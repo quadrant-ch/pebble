@@ -145,7 +145,7 @@ func (cql *CompactionTracker) WaitForInflightCompactionsToEqual(target int) {
 	cql.L.Unlock()
 }
 
-// Below functions are more or less replica from data_test.go pebble package
+// Below functions are more or less replica from data_test.go pebble package.
 func RunBuildSSTCmd(
 	input string,
 	writerArgs []datadriven.CmdArg,

@@ -212,7 +212,7 @@ func reorderHistory(lines []string) []string {
 }
 
 // extractOp parses out an operation's index from the trailing comment. Every
-// line of history output is suffixed with a comment containing `#<op>`
+// line of history output is suffixed with a comment containing `#<op>`.
 func extractOp(line string) int {
 	i := strings.LastIndexByte(line, '#')
 	j := strings.IndexFunc(line[i+1:], unicode.IsSpace)

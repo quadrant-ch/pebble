@@ -75,7 +75,7 @@ func init() {
 }
 
 // BenchmarkIteratorConstruction measures pure iterator construction performance
-// How to: go test -bench=BenchmarkIteratorConstruction -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorConstruction -run=^$ ./sstable.
 func BenchmarkIteratorConstruction(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -88,7 +88,7 @@ func BenchmarkIteratorConstruction(b *testing.B) {
 }
 
 // BenchmarkIteratorFirst measures first-access First() call performance
-// How to: go test -bench=BenchmarkIteratorFirst -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorFirst -run=^$ ./sstable.
 func BenchmarkIteratorFirst(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -98,16 +98,16 @@ func BenchmarkIteratorFirst(b *testing.B) {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.First() // Only this is timed
+		_ = iter.First() // Only this is timed.
 		b.StopTimer()
 		iter.Close()
 	}
 }
 
 // BenchmarkIteratorSeekGE measures first-access SeekGE() call performance
-// How to: go test -bench=BenchmarkIteratorSeekGE -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorSeekGE -run=^$ ./sstable.
 func BenchmarkIteratorSeekGE(b *testing.B) {
-	key := []byte("key00005000") // Middle key
+	key := []byte("key00005000") // Middle key.
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		b.StopTimer()
@@ -116,16 +116,16 @@ func BenchmarkIteratorSeekGE(b *testing.B) {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.SeekGE(key, base.SeekGEFlagsNone) // Only this is timed
+		_ = iter.SeekGE(key, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
 		iter.Close()
 	}
 }
 
 // BenchmarkIteratorSeekPrefixGE_Hit measures first-access SeekPrefixGE() call performance with existing prefix
-// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_Hit -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_Hit -run=^$ ./sstable.
 func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
-	// Setup iterator options with bloom filter enabled
+	// Setup iterator options with bloom filter enabled.
 	var stats base.InternalIteratorStats
 	var bufferPool block.BufferPool
 	bufferPool.Init(5, block.ForCompaction)
@@ -133,12 +133,12 @@ func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 
 	iterOpts := IterOptions{
 		Transforms:           NoTransforms,
-		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter
+		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter.
 		Env:                  ReadEnv{Block: block.ReadEnv{Stats: &stats, BufferPool: &bufferPool}},
 		ReaderProvider:       MakeTrivialReaderProvider(benchReader),
 	}
 
-	// Use existing prefix that will be found
+	// Use existing prefix that will be found.
 	prefix := []byte("key00005000")
 
 	b.ResetTimer()
@@ -149,14 +149,14 @@ func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed
+		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
 		iter.Close()
 	}
 }
 
 // BenchmarkIteratorSeekPrefixGE_NoHit measures first-access SeekPrefixGE() call performance with non-existing prefix
-// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_NoHit -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_NoHit -run=^$ ./sstable.
 func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 	var stats base.InternalIteratorStats
 	var bufferPool block.BufferPool
@@ -165,12 +165,12 @@ func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 
 	iterOpts := IterOptions{
 		Transforms:           NoTransforms,
-		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter
+		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter.
 		Env:                  ReadEnv{Block: block.ReadEnv{Stats: &stats, BufferPool: &bufferPool}},
 		ReaderProvider:       MakeTrivialReaderProvider(benchReader),
 	}
 
-	// Use non-existing prefix that will be rejected by bloom filter
+	// Use non-existing prefix that will be rejected by bloom filter.
 	prefix := []byte("notfound")
 
 	b.ResetTimer()
@@ -181,7 +181,7 @@ func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed
+		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
 		iter.Close()
 	}

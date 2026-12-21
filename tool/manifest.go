@@ -56,7 +56,7 @@ func newManifest(opts *pebble.Options, comparers sstable.Comparers) *manifestT {
 		Short: "manifest introspection tools",
 	}
 
-	// Add dump command
+	// Add dump command.
 	m.Dump = &cobra.Command{
 		Use:   "dump <manifest-files>",
 		Short: "print manifest contents",
@@ -72,7 +72,7 @@ Print the contents of the MANIFEST files.
 	m.Root.AddCommand(m.Dump)
 	m.Root.PersistentFlags().BoolVarP(&m.verbose, "verbose", "v", false, "verbose output")
 
-	// Add summarize command
+	// Add summarize command.
 	m.Summarize = &cobra.Command{
 		Use:   "summarize <manifest-files>",
 		Short: "summarize manifest contents",
@@ -86,7 +86,7 @@ Summarize the edits to the MANIFEST files over time.
 	m.Summarize.Flags().DurationVar(
 		&m.summarizeDur, "dur", time.Hour, "bucket duration as a Go duration string (eg, '1h', '15m')")
 
-	// Add check command
+	// Add check command.
 	m.Check = &cobra.Command{
 		Use:   "check <manifest-files>",
 		Short: "check manifest contents",
@@ -245,7 +245,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 	var (
 		bve           manifest.BulkVersionEdit
 		newestOverall time.Time
-		oldestOverall time.Time // oldest after initial version edit
+		oldestOverall time.Time // oldest after initial version edit.
 		buckets       = map[time.Time]*summaryBucket{}
 		metadatas     = map[base.FileNum]*manifest.TableMetadata{}
 	)

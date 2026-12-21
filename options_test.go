@@ -64,7 +64,7 @@ func (o *Options) randomizeForTesting(t testing.TB) {
 				// Constrain the rewrite minimum age to [0, 15s).
 				RewriteMinimumAge:        time.Duration(rand.IntN(15)) * time.Second,
 				GarbageRatioLowPriority:  lowPri,
-				GarbageRatioHighPriority: lowPri + rand.Float64()*(1.0-lowPri), // [lowPri, 1.0)
+				GarbageRatioHighPriority: lowPri + rand.Float64()*(1.0-lowPri), // [lowPri, 1.0).
 			}
 			o.ValueSeparationPolicy = func() ValueSeparationPolicy { return policy }
 		}
@@ -420,7 +420,7 @@ func TestWALRecoveryDirValidation(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// writeTestIdentifierToFile is a helper function to write an identifier to a file
+// writeTestIdentifierToFile is a helper function to write an identifier to a file.
 func writeTestIdentifierToFile(fs vfs.FS, filename, identifier string) error {
 	f, err := fs.Create(filename, "pebble-wal")
 	if err != nil {

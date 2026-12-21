@@ -19,7 +19,7 @@ import (
 // BufferReuseMaxCapacity is the maximum capacity of a DefragmentingIter buffer
 // that DefragmentingIter will reuse. Buffers larger than this will be
 // discarded and reallocated as necessary.
-const BufferReuseMaxCapacity = 10 << 10 // 10 KB
+const BufferReuseMaxCapacity = 10 << 10 // 10 KB.
 
 // keysReuseMaxCapacity is the maximum capacity of a []keyspan.Key buffer that
 // DefragmentingIter will reuse. Buffers larger than this will be discarded and
@@ -489,7 +489,7 @@ func (i *DefragmentingIter) defragmentForward() (*Span, error) {
 		i.keysBuf = i.reduce(i.keysBuf, i.iterSpan.Keys)
 		i.iterSpan, err = i.iter.Next()
 	}
-	// i.iterSpan == nil
+	// i.iterSpan == nil.
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +527,7 @@ func (i *DefragmentingIter) defragmentBackward() (*Span, error) {
 		i.keysBuf = i.reduce(i.keysBuf, i.iterSpan.Keys)
 		i.iterSpan, err = i.iter.Prev()
 	}
-	// i.iterSpan == nil
+	// i.iterSpan == nil.
 	if err != nil {
 		return nil, err
 	}

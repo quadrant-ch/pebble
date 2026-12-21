@@ -82,11 +82,11 @@ func TestDecodeStr(t *testing.T) {
 		cases := [][]byte{
 			nil,
 			{},
-			{0x01},                                 // length byte says 1, but no payload
-			{0x7f},                                 // length byte says 127, but no payload
-			{0xff},                                 // partial multi-byte varint
-			{0xff, 0xff, 0xff, 0xff},               // longer partial multi-byte varint
-			append([]byte{0x05}, []byte("abc")...), // says 5, only 3 bytes
+			{0x01},                                 // length byte says 1, but no payload.
+			{0x7f},                                 // length byte says 127, but no payload.
+			{0xff},                                 // partial multi-byte varint.
+			{0xff, 0xff, 0xff, 0xff},               // longer partial multi-byte varint.
+			append([]byte{0x05}, []byte("abc")...), // says 5, only 3 bytes.
 		}
 		for i, data := range cases {
 			t.Run(fmt.Sprintf("case-%d", i), func(t *testing.T) {
@@ -179,11 +179,11 @@ func TestReaderNextTruncated(t *testing.T) {
 	// Reader.Next must return ok=false with a non-nil error and not panic.
 	kindSet := byte(base.InternalKeyKindSet)
 	cases := [][]byte{
-		{kindSet},                       // kind only, no key
-		{kindSet, 0xff},                 // partial varint
-		{kindSet, 0x05, 'a', 'b'},       // key length says 5, only 2 bytes
-		{kindSet, 0x01, 'k'},            // key ok, missing value
-		{kindSet, 0x01, 'k', 0x05, 'v'}, // key ok, value length says 5, only 1 byte
+		{kindSet},                       // kind only, no key.
+		{kindSet, 0xff},                 // partial varint.
+		{kindSet, 0x05, 'a', 'b'},       // key length says 5, only 2 bytes.
+		{kindSet, 0x01, 'k'},            // key ok, missing value.
+		{kindSet, 0x01, 'k', 0x05, 'v'}, // key ok, value length says 5, only 1 byte.
 	}
 	for i, data := range cases {
 		t.Run(fmt.Sprintf("case-%d", i), func(t *testing.T) {

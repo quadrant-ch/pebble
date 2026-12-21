@@ -46,7 +46,7 @@ type Pacer interface {
 	pace(r *Runner, step workloadStep) time.Duration
 }
 
-// computeReadAmp calculates the read amplification from a manifest.Version
+// computeReadAmp calculates the read amplification from a manifest.Version.
 func computeReadAmp(v *manifest.Version, l0Organizer *manifest.L0Organizer) int {
 	refRAmp := l0Organizer.ReadAmplification()
 	for _, lvl := range v.Levels[1:] {
@@ -621,10 +621,10 @@ type workloadStep struct {
 	ve   manifest.VersionEdit
 	// readAmp estimation for the LSM *before* ve was applied.
 	previousReadAmp int
-	// non-nil for flushStepKind
+	// non-nil for flushStepKind.
 	flushBatch     *pebble.Batch
 	tablesToIngest []string
-	// exciseSpan is set for ingestAndExciseStepKind
+	// exciseSpan is set for ingestAndExciseStepKind.
 	exciseSpan           pebble.KeyRange
 	cumulativeWriteBytes uint64
 }

@@ -34,12 +34,12 @@ func New(data []byte) *Formatter {
 // Formatter is a utility for formatting binary data with descriptive comments.
 type Formatter struct {
 	buf       bytes.Buffer
-	lines     [][2]string // (binary data, comment) tuples
+	lines     [][2]string // (binary data, comment) tuples.
 	data      []byte
 	off       int
 	anchorOff int
 
-	// config
+	// config.
 	lineWidth       int
 	linePrefix      string
 	offsetFormatStr string

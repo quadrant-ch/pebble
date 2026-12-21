@@ -141,7 +141,7 @@ type TableMetadata struct {
 	// sstable. See the comment on the BlobReferenceDepth type for more details.
 	//
 	// INVARIANT: BlobReferenceDepth == 0 iff len(BlobReferences) == 0
-	// INVARIANT: BlobReferenceDepth <= len(BlobReferences)
+	// INVARIANT: BlobReferenceDepth <= len(BlobReferences).
 	BlobReferenceDepth BlobReferenceDepth
 
 	// refs is the reference count for the table, used to determine when a table
@@ -156,7 +156,7 @@ type TableMetadata struct {
 	// statsValid indicates if stats have been loaded for the table. The
 	// TableStats structure is populated only if valid is true.
 	statsValid atomic.Bool
-	// stats describe table statistics. Written only once, by the same process
+	// stats describe table statistics. Written only once, by the same process.
 	//
 	stats TableStats
 
@@ -809,7 +809,7 @@ const (
 // information (in order from least significant bit):
 // - if the table contains point keys
 // - if the table's smallest key is a point key
-// - if the table's largest key is a point key
+// - if the table's largest key is a point key.
 func (m *TableMetadata) boundsMarker() (sentinel uint8, err error) {
 	if m.HasPointKeys {
 		sentinel |= maskContainsPointKeys

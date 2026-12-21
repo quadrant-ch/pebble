@@ -25,8 +25,8 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[0].numFilesWithTwoLevelIndex = 10
 			for i := range 50 {
 				stats.levels[0].commonPrefix.Add(float64(10 + i%5))
-				stats.levels[0].sstableFileSize.Add(float64(1024 * 1024 * (1 + i%3)))          // 1-3 MB
-				stats.levels[0].sstableFileSizePlusBlobs.Add(float64(1024 * 1024 * (2 + i%3))) // 2-4 MB
+				stats.levels[0].sstableFileSize.Add(float64(1024 * 1024 * (1 + i%3)))          // 1-3 MB.
+				stats.levels[0].sstableFileSizePlusBlobs.Add(float64(1024 * 1024 * (2 + i%3))) // 2-4 MB.
 				stats.levels[0].numKVsPerFile.Add(float64(1000 + i*10))
 				stats.levels[0].bytesPerKV.Add(float64(100 + i%20))
 				stats.levels[0].bytesPerKVWithBlobs.Add(float64(150 + i%30))
@@ -46,10 +46,10 @@ func TestPrintMetadataStats(t *testing.T) {
 			// L3: Sampled files but no two-level index (all single-level index).
 			stats.levels[3].numTotalFiles = 30
 			stats.levels[3].numSampledFiles = 15
-			stats.levels[3].numFilesWithTwoLevelIndex = 0 // No two-level index files
+			stats.levels[3].numFilesWithTwoLevelIndex = 0 // No two-level index files.
 			for i := range 15 {
 				stats.levels[3].commonPrefix.Add(float64(5 + i%3))
-				stats.levels[3].sstableFileSize.Add(float64(512 * 1024 * (1 + i%2))) // 512KB - 1MB
+				stats.levels[3].sstableFileSize.Add(float64(512 * 1024 * (1 + i%2))) // 512KB - 1MB.
 				stats.levels[3].sstableFileSizePlusBlobs.Add(float64(512 * 1024 * (1 + i%2)))
 				stats.levels[3].numKVsPerFile.Add(float64(500 + i*5))
 				stats.levels[3].bytesPerKV.Add(float64(80 + i%10))
@@ -63,10 +63,10 @@ func TestPrintMetadataStats(t *testing.T) {
 			// L4: Very small files (edge case with small values).
 			stats.levels[4].numTotalFiles = 5
 			stats.levels[4].numSampledFiles = 5
-			stats.levels[4].numFilesWithTwoLevelIndex = 5 // All have two-level index
+			stats.levels[4].numFilesWithTwoLevelIndex = 5 // All have two-level index.
 			for range 5 {
 				stats.levels[4].commonPrefix.Add(float64(1))
-				stats.levels[4].sstableFileSize.Add(float64(1024)) // 1KB
+				stats.levels[4].sstableFileSize.Add(float64(1024)) // 1KB.
 				stats.levels[4].sstableFileSizePlusBlobs.Add(float64(2048))
 				stats.levels[4].numKVsPerFile.Add(float64(10))
 				stats.levels[4].bytesPerKV.Add(float64(100))
@@ -83,15 +83,15 @@ func TestPrintMetadataStats(t *testing.T) {
 			stats.levels[5].numFilesWithTwoLevelIndex = 3
 			for range 3 {
 				stats.levels[5].commonPrefix.Add(float64(100))
-				stats.levels[5].sstableFileSize.Add(float64(1024 * 1024 * 1024)) // 1GB
+				stats.levels[5].sstableFileSize.Add(float64(1024 * 1024 * 1024)) // 1GB.
 				stats.levels[5].sstableFileSizePlusBlobs.Add(float64(2 * 1024 * 1024 * 1024))
 				stats.levels[5].numKVsPerFile.Add(float64(10000000))
 				stats.levels[5].bytesPerKV.Add(float64(100))
 				stats.levels[5].bytesPerKVWithBlobs.Add(float64(200))
-				stats.levels[5].indexSize.Add(float64(100 * 1024 * 1024)) // 100MB
+				stats.levels[5].indexSize.Add(float64(100 * 1024 * 1024)) // 100MB.
 				stats.levels[5].numEntriesPerIndexBlock.Add(float64(10000))
 				stats.levels[5].numDataBlocks.Add(float64(1000000))
-				stats.levels[5].filterBlockSize.Add(float64(50 * 1024 * 1024)) // 50MB
+				stats.levels[5].filterBlockSize.Add(float64(50 * 1024 * 1024)) // 50MB.
 			}
 
 			// L6: Zero values for all stats (sampled files but all zero data).
@@ -103,7 +103,7 @@ func TestPrintMetadataStats(t *testing.T) {
 				stats.levels[6].sstableFileSize.Add(0)
 				stats.levels[6].sstableFileSizePlusBlobs.Add(0)
 				stats.levels[6].numKVsPerFile.Add(0)
-				// Don't add to bytesPerKV since numKVsPerFile is 0 (matching real behavior)
+				// Don't add to bytesPerKV since numKVsPerFile is 0 (matching real behavior).
 				stats.levels[6].indexSize.Add(0)
 				stats.levels[6].numEntriesPerIndexBlock.Add(0)
 				stats.levels[6].numDataBlocks.Add(0)

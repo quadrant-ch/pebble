@@ -365,7 +365,7 @@ func TestReadSampling(t *testing.T) {
 
 			d.mu.Lock()
 			// Disable the "dynamic base level" code for this test.
-			// d.mu.versions.picker.forceBaseLevel1()
+			// d.mu.versions.picker.forceBaseLevel1().
 			s := d.mu.versions.currentVersion().String()
 			d.mu.Unlock()
 			return s
@@ -1116,13 +1116,13 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		t.Logf("seed: %d", seed)
 	}
 	rng := rand.New(rand.NewPCG(seed, seed))
-	opts.FlushSplitBytes = 1 << rng.IntN(8)            // 1B - 256B
+	opts.FlushSplitBytes = 1 << rng.IntN(8)            // 1B - 256B.
 	opts.L0CompactionThreshold = 1 << rng.IntN(2)      // 1-2
 	opts.L0CompactionFileThreshold = 1 << rng.IntN(11) // 1-1024
-	opts.LBaseMaxBytes = 1 << rng.IntN(11)             // 1B - 1KB
-	opts.MemTableSize = 2 << 10                        // 2KB
-	opts.Levels[0].BlockSize = 1 << rng.IntN(8)        // 1B - 256B
-	opts.Levels[0].IndexBlockSize = 1 << rng.IntN(8)   // 1B - 256B
+	opts.LBaseMaxBytes = 1 << rng.IntN(11)             // 1B - 1KB.
+	opts.MemTableSize = 2 << 10                        // 2KB.
+	opts.Levels[0].BlockSize = 1 << rng.IntN(8)        // 1B - 256B.
+	opts.Levels[0].IndexBlockSize = 1 << rng.IntN(8)   // 1B - 256B.
 
 	d, err := Open("", opts)
 	require.NoError(t, err)
@@ -1906,7 +1906,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 		run  func(*Iterator) IterValidityState
 	}
 	positioningOps := []func() positioningOp{
-		// SeekGE
+		// SeekGE.
 		func() positioningOp {
 			k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 			return positioningOp{
@@ -1916,7 +1916,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 				},
 			}
 		},
-		// SeekLT
+		// SeekLT.
 		func() positioningOp {
 			k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 			return positioningOp{
@@ -1926,7 +1926,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 				},
 			}
 		},
-		// SeekPrefixGE
+		// SeekPrefixGE.
 		func() positioningOp {
 			k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 			return positioningOp{
@@ -2607,7 +2607,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 		}
 	}()
 
-	// Run test
+	// Run test.
 	var batch1 *Batch
 	var batch2 *Batch
 	const keysPerBatch = 50
@@ -2629,7 +2629,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 		require.NoError(t, d2.RangeKeySet(rkey.start, rkey.end, rkey.suffix, nil, nil))
 	}
 
-	// Scan the keyspace
+	// Scan the keyspace.
 	iter1Opts := IterOptions{
 		KeyTypes: IterKeyTypePointsAndRanges,
 		RangeKeyMasking: RangeKeyMasking{
@@ -2704,7 +2704,7 @@ func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 
 	// Scan through the keys and construct a map from unique prefix to the
 	// largest key with that prefix.
-	m := make(map[string]string) // prefix -> largest user key
+	m := make(map[string]string) // prefix -> largest user key.
 	iter, err := d.NewIter(nil)
 	require.NoError(t, err)
 	defer iter.Close()
@@ -3421,7 +3421,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 
 	type Queue struct {
 		start int
-		end   int // exclusive
+		end   int // exclusive.
 	}
 	var queues = make([]*Queue, queueCount)
 	for i := range queueCount {
@@ -3429,7 +3429,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 	}
 
 	o := &Options{
-		Cache:              cache.New(0), // disable cache
+		Cache:              cache.New(0), // disable cache.
 		DisableWAL:         true,
 		FS:                 vfs.NewMem(),
 		Comparer:           testkeys.Comparer,

@@ -1028,7 +1028,7 @@ func TestOpenWALReplay(t *testing.T) {
 			// Re-open the DB with a smaller memtable. Values for 1, 2 will fit in the first memtable;
 			// value for 3 will go in the next memtable; value for 4 will be in a flushable batch
 			// which will cause the previous memtable to be flushed; value for 5 will go in the next
-			// memtable
+			// memtable.
 			d, err = Open(dir, testingRandomized(t, &Options{
 				FS:           mem,
 				MemTableSize: 300 << 10,
@@ -1157,7 +1157,7 @@ func TestOpenWALReplay2(t *testing.T) {
 					// Re-open the DB with a smaller memtable. Values for 1, 2 will fit in the first memtable;
 					// value for 3 will go in the next memtable; value for 4 will be in a flushable batch
 					// which will cause the previous memtable to be flushed; value for 5 will go in the next
-					// memtable
+					// memtable.
 					d, err = Open("", testingRandomized(t, &Options{
 						FS:           mem,
 						MemTableSize: 300 << 10,
@@ -1429,7 +1429,7 @@ func TestOpenWALReplayReadOnlySeqNums(t *testing.T) {
 	// Manually compact some of the key space so that the latest `logSeqNum` is
 	// written to the MANIFEST. This produces a MANIFEST where the `logSeqNum`
 	// is greater than the sequence numbers contained in the
-	// `minUnflushedLogNum` log file
+	// `minUnflushedLogNum` log file.
 	require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("a\x00"), false))
 	d.mu.Lock()
 	for d.mu.compact.compactingCount > 0 {
@@ -1940,7 +1940,7 @@ func TestWALFailoverRandomized(t *testing.T) {
 			FS:                          fs,
 			FormatMajorVersion:          internalFormatNewest,
 			Logger:                      testutils.Logger{T: t},
-			MemTableSize:                128 << 10, // 128 KiB
+			MemTableSize:                128 << 10, // 128 KiB.
 			MemTableStopWritesThreshold: 4,
 			WALFailover:                 &failoverOpts,
 		}
@@ -1988,7 +1988,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 	var kvs struct {
 		sync.Mutex
 		states   [keyspaceSize]kvState
-		count    uint64 // [0, math.MaxUint16]; INVARIANT: states[count:] all zeroes
+		count    uint64 // [0, math.MaxUint16]; INVARIANT: states[count:] all zeroes.
 		crashing bool
 	}
 	setIsCrashing := func(crashing bool) {
@@ -2120,7 +2120,7 @@ func TestWALHardCrashRandomized(t *testing.T) {
 					FS:                          fs,
 					FormatMajorVersion:          internalFormatNewest,
 					Logger:                      testutils.Logger{T: t},
-					MemTableSize:                32 << (10 + prng.IntN(6)), // [32 KiB, 256 KiB]
+					MemTableSize:                32 << (10 + prng.IntN(6)), // [32 KiB, 256 KiB].
 					MemTableStopWritesThreshold: 4,
 				}
 				testingRandomized(t, opts)
@@ -2131,7 +2131,7 @@ func TestWALHardCrashRandomized(t *testing.T) {
 			// between crashes that we do get recycled logs.
 			runRandomizedCrashTest(t, randomizedCrashTestOptions{
 				makeOptions:         makeOptions,
-				maxValueSize:        1 << (prng.IntN(19)), // [1, 256 KiB]
+				maxValueSize:        1 << (prng.IntN(19)), // [1, 256 KiB].
 				unsyncedDataPercent: prng.IntN(101),       // [0, 100]
 				seed:                seed,
 				numOps:              int(prng.ExpFloat64() * 100),
@@ -2274,7 +2274,7 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 		FS:                          mem,
 		FormatMajorVersion:          internalFormatNewest,
 		Logger:                      testutils.Logger{T: t},
-		MemTableSize:                128 << 10, // 128 KiB
+		MemTableSize:                128 << 10, // 128 KiB.
 		MemTableStopWritesThreshold: 4,
 		WALFailover:                 &failoverOpts,
 	}
@@ -2286,7 +2286,7 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 	testData := make(map[string][]byte)
 	for i := range 50 {
 		key := fmt.Sprintf("key-%d", i)
-		value := make([]byte, 100+rng.IntN(900)) // 100-1000 bytes
+		value := make([]byte, 100+rng.IntN(900)) // 100-1000 bytes.
 		for j := range value {
 			value[j] = byte(i + j)
 		}

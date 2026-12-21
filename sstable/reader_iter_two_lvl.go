@@ -78,7 +78,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) loadSecondLevelIndexBlock(dir int8) loa
 		if intersects == blockExcluded {
 			return loadBlockIrrelevant
 		}
-		// blockIntersects
+		// blockIntersects.
 	}
 	indexBlock, err := i.secondLevel.reader.readIndexBlock(i.secondLevel.ctx, i.secondLevel.readEnv.Block, i.secondLevel.indexFilterRH, bhp.Handle)
 	if err != nil {
@@ -318,7 +318,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) internalSeekGE(
 	}
 
 	err := i.secondLevel.err
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 
 	if !i.ensureTopLevelIndexLoaded() {
 		return nil, base.KVMeta{}
@@ -493,7 +493,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 	// contained within the sstable, it might be split across multiple sstables. If the
 	// first sstable with bounds that overlap the prefix does not actually contain a point
 	// key with the prefix, the sstable's properties' max suffix doesn't reflect the max of the prefix.
-	// And so in such cases, performing the synthetic key optimization might return a wrong kv to the caller
+	// And so in such cases, performing the synthetic key optimization might return a wrong kv to the caller.
 	if i.secondLevel.maximumSuffixProperty != nil && len(key) > len(prefix) && i.secondLevel.readEnv.InternalBounds != nil {
 		prop := i.secondLevel.reader.UserProperties[i.secondLevel.maximumSuffixProperty.Name()]
 		var maxSuffix []byte
@@ -560,7 +560,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	// SeekPrefixGE did not fail bloom filter matching.
 
 	err := i.secondLevel.err
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 
 	if !i.ensureTopLevelIndexLoaded() {
 		return nil, base.KVMeta{}
@@ -809,7 +809,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekLT(
 	}
 
 	i.secondLevel.exhaustedBounds = notExhausted
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.secondLevel.boundsCmp = 0
 
@@ -908,7 +908,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 		}
 	}
 	i.secondLevel.exhaustedBounds = notExhausted
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.secondLevel.boundsCmp = 0
 
@@ -987,7 +987,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) Last() (kv *base.InternalKV) {
 		panic(errors.AssertionFailedf("twoLevelIterator.Last() used despite upper bound"))
 	}
 	i.secondLevel.exhaustedBounds = notExhausted
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.secondLevel.boundsCmp = 0
 
@@ -1103,7 +1103,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) NextPrefix(succKey []byte) (kv *base.In
 	if ikv := i.secondLevel.NextPrefix(succKey); ikv != nil {
 		return ikv
 	}
-	// ikv == nil
+	// ikv == nil.
 	if i.secondLevel.err != nil {
 		return nil
 	}
@@ -1320,7 +1320,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) ensureTopLevelIndexLoaded() bool {
 		return true
 	}
 
-	// Perform the deferred top-level index loading calls
+	// Perform the deferred top-level index loading calls.
 	topLevelIndexH, err := i.secondLevel.reader.readTopLevelIndexBlock(
 		i.secondLevel.ctx,
 		i.secondLevel.readEnv.Block,

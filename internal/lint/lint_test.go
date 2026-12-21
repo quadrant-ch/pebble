@@ -126,7 +126,7 @@ func TestLint(t *testing.T) {
 		if err := stream.ForEach(
 			stream.Sequence(
 				dirCmd(t, pkg.Dir, "go", "vet", "./..."),
-				stream.GrepNot(`^#`), // ignore comment lines
+				stream.GrepNot(`^#`), // ignore comment lines.
 				ignoreGoMod(),
 			), func(s string) {
 				t.Errorf("\n%s", s)
@@ -156,7 +156,7 @@ func TestLint(t *testing.T) {
 				// s here is of the form
 				//   some/package/file.go:123:// gcassert:inline
 				// and we want to extract the package path.
-				filePath := s[:strings.Index(s, ":")] // up to the line number
+				filePath := s[:strings.Index(s, ":")] // up to the line number.
 				pkgPath := "."
 				if dir := filepath.Dir(filePath); dir != "." {
 					pkgPath = "./" + dir
@@ -220,7 +220,7 @@ func TestLint(t *testing.T) {
 					return
 				}
 				// We add a "\n" so the file name is printed on its own line (which
-				// makes it clickable in Goland),
+				// makes it clickable in Goland),.
 				t.Errorf("\n%s", s)
 			}); err != nil {
 			t.Error(err)
@@ -305,7 +305,7 @@ func TestLint(t *testing.T) {
 	t.Run("TestForbiddenImports", func(t *testing.T) {
 		t.Parallel()
 
-		// Forbidden-import-pkg -> permitted-replacement-pkg
+		// Forbidden-import-pkg -> permitted-replacement-pkg.
 		forbiddenImports := map[string]string{
 			"errors":                  "github.com/cockroachdb/errors",
 			"pkg/errors":              "github.com/cockroachdb/errors",

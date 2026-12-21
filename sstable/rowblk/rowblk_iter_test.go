@@ -337,7 +337,7 @@ func TestBlockSyntheticPrefix(t *testing.T) {
 				c.check(expect.SeekLT([]byte(prefix+"pomegranate"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"pomegranate"), base.SeekLTFlagsNone))
 				c.check(expect.SeekLT([]byte(prefix+"apple"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"apple"), base.SeekLTFlagsNone))
 
-				// Check Prefix-less seeks behave identically
+				// Check Prefix-less seeks behave identically.
 				c.check(expect.First())(got.First())
 				c.check(expect.SeekGE([]byte("peach"), base.SeekGEFlagsNone))(got.SeekGE([]byte("peach"), base.SeekGEFlagsNone))
 				c.check(expect.Prev())(got.Prev())
@@ -346,11 +346,11 @@ func TestBlockSyntheticPrefix(t *testing.T) {
 				c.check(expect.SeekLT([]byte("peach"), base.SeekLTFlagsNone))(got.SeekLT([]byte("peach"), base.SeekLTFlagsNone))
 				c.check(expect.Next())(got.Next())
 
-				// Iterate past last key and call prev
+				// Iterate past last key and call prev.
 				c.check(expect.SeekGE([]byte(prefix+"pomegranate"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefix+"pomegranate"), base.SeekGEFlagsNone))
 				c.check(expect.Prev())(got.Prev())
 
-				// Iterate before first key and call next
+				// Iterate before first key and call next.
 				c.check(expect.SeekLT([]byte(prefix+"ant"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"ant"), base.SeekLTFlagsNone))
 				c.check(expect.Next())(got.Next())
 			})
@@ -413,54 +413,54 @@ func TestBlockSyntheticSuffix(t *testing.T) {
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Prev())(got.Prev())
 
-				// Try searching with a key that matches the target key before replacement
+				// Try searching with a key that matches the target key before replacement.
 				c.check(expect.SeekGE([]byte(prefixStr+"apricot@2"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"apricot@2"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 
-				// Try searching with a key that matches the target key after replacement
+				// Try searching with a key that matches the target key after replacement.
 				c.check(expect.SeekGE([]byte(prefixStr+"orange@15"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"orange@15"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Next())(got.Next())
 
-				// Try searching with a key that results in off by one handling
+				// Try searching with a key that results in off by one handling.
 				c.check(expect.First())(got.First())
 				c.check(expect.SeekGE([]byte(prefixStr+"grape@10"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"grape@10"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Next())(got.Next())
 
-				// Try searching with a key with suffix greater than the replacement
+				// Try searching with a key with suffix greater than the replacement.
 				c.check(expect.SeekGE([]byte(prefixStr+"orange@16"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"orange@16"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 
-				// Exhaust the iterator via searching
+				// Exhaust the iterator via searching.
 				c.check(expect.SeekGE([]byte(prefixStr+"persimmon@17"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"persimmon@17"), base.SeekGEFlagsNone))
 
-				// Ensure off by one handling works at end of iterator
+				// Ensure off by one handling works at end of iterator.
 				c.check(expect.SeekGE([]byte(prefixStr+"persimmon@10"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"persimmon@10"), base.SeekGEFlagsNone))
 
-				// Try reverse search with a key that matches the target key before replacement
+				// Try reverse search with a key that matches the target key before replacement.
 				c.check(expect.SeekLT([]byte(prefixStr+"banana@13"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"banana@13"), base.SeekLTFlagsNone))
 				c.check(expect.Prev())(got.Prev())
 				c.check(expect.Next())(got.Next())
 
-				// Try reverse searching with a key that matches the target key after replacement
+				// Try reverse searching with a key that matches the target key after replacement.
 				c.check(expect.Last())(got.Last())
 				c.check(expect.SeekLT([]byte(prefixStr+"apricot@15"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"apricot@15"), base.SeekLTFlagsNone))
 
-				// Try reverse searching with a key with suffix in between original and target replacement
+				// Try reverse searching with a key with suffix in between original and target replacement.
 				c.check(expect.Last())(got.Last())
 				c.check(expect.SeekLT([]byte(prefixStr+"peach@10"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"peach@10"), base.SeekLTFlagsNone))
 				c.check(expect.Prev())(got.Prev())
 				c.check(expect.Next())(got.Next())
 
-				// Exhaust the iterator via reverse searching
+				// Exhaust the iterator via reverse searching.
 				c.check(expect.SeekLT([]byte(prefixStr+"apple@17"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"apple@17"), base.SeekLTFlagsNone))
 
-				// Ensure off by one handling works at end of iterator
+				// Ensure off by one handling works at end of iterator.
 				c.check(expect.Last())(got.Last())
 				c.check(expect.SeekLT([]byte(prefixStr+"apple@10"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"apple@10"), base.SeekLTFlagsNone))
 
-				// Try searching on the suffixless key
+				// Try searching on the suffixless key.
 				c.check(expect.First())(got.First())
 				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"cantaloupe"), base.SeekGEFlagsNone))
 

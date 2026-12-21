@@ -24,7 +24,7 @@ import (
 
 func TestLevelIterV2Rand(t *testing.T) {
 	// To reproduce a test failure, use:
-	// runLevelIterV2RandomTest(t, <seed>)
+	// runLevelIterV2RandomTest(t, <seed>).
 	for range 200 {
 		runLevelIterV2RandomTest(t, rand.Uint64())
 	}
@@ -45,7 +45,7 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 		})
 	}
 
-	numFiles := 2 + rng.IntN(5) // 2 to 6
+	numFiles := 2 + rng.IntN(5) // 2 to 6.
 	boundaries := pickFileBoundaries(rng, cmp, cfg, points, spans, numFiles)
 
 	// Create sstables for each file range [boundaries[i], boundaries[i+1]).

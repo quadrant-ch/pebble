@@ -243,7 +243,7 @@ func TestBatchIngestSSTWithBlobs(t *testing.T) {
 
 	type expectedEntry struct {
 		tableNum    base.TableNum
-		blobFileIDs []base.BlobFileID // nil means InternalKeyKindIngestSST
+		blobFileIDs []base.BlobFileID // nil means InternalKeyKindIngestSST.
 	}
 
 	t.Run("single entry", func(t *testing.T) {
@@ -565,18 +565,18 @@ func TestBatchReuse(t *testing.T) {
 				case fields.Index(1) == "=":
 					switch {
 					case fields.Index(2).Str() == "db" && fields.Index(3).Str() == "NewBatch":
-						// Command of the form: b = db.NewBatch()
+						// Command of the form: b = db.NewBatch().
 						batches[fields.Index(0).Str()] = db.NewBatch()
 						fmt.Fprintln(&buf, l)
 					case fields.Index(2).Str() == "new" && fields.Index(3).Str() == "Batch":
-						// Command of the form: b = new(Batch)
+						// Command of the form: b = new(Batch).
 						batches[fields.Index(0).Str()] = new(Batch)
 						fmt.Fprintln(&buf, l)
 					default:
 						return fmt.Sprintf("unrecognized batch constructor: %s", l)
 					}
 				case fields.Index(1) == "Set":
-					// Command of the form: b1.Set("foo", "bar")
+					// Command of the form: b1.Set("foo", "bar").
 					batches[fields.Index(0).Str()].Set(
 						fields.Index(2).Bytes(),
 						fields.Index(3).Bytes(),
@@ -584,30 +584,30 @@ func TestBatchReuse(t *testing.T) {
 					)
 					fmt.Fprintln(&buf, l)
 				case fields.Index(1) == "lifecycle":
-					// Command of the form: b1.lifecycle
+					// Command of the form: b1.lifecycle.
 					v := batches[fields.Index(0).Str()].lifecycle.Load()
 					fmt.Fprintf(&buf, "%s = %b\n", l, v)
 				case fields.Index(1) == "refData":
-					// Command of the form: b1.refData()
+					// Command of the form: b1.refData().
 					batches[fields.Index(0).Str()].Ref()
 					fmt.Fprintf(&buf, "%s\n", l)
 				case fields.Index(1) == "unrefData":
-					// Command of the form: b1.unrefData()
+					// Command of the form: b1.unrefData().
 					batches[fields.Index(0).Str()].Unref()
 					fmt.Fprintf(&buf, "%s\n", l)
 				case fields.Index(1) == "Close":
-					// Command of the form: b1.Close()
+					// Command of the form: b1.Close().
 					err := batches[fields.Index(0).Str()].Close()
 					fmt.Fprintf(&buf, "%s = %v\n", l, err)
 				case fields.Index(1) == "Len":
-					// Command of the form: b1.Len()
+					// Command of the form: b1.Len().
 					fmt.Fprintf(&buf, "%s = %d\n", l, batches[fields.Index(0).Str()].Len())
 				case fields.Index(1) == "Reset":
-					// Command of the form: b1.Reset()
+					// Command of the form: b1.Reset().
 					batches[fields.Index(0).Str()].Reset()
 					fmt.Fprintf(&buf, "%s\n", l)
 				case fields.Index(0) == "cap" && fields.Index(2) == "data":
-					// Command of the form: cap(b1.data)
+					// Command of the form: cap(b1.data).
 					v := cap(batches[fields.Index(1).Str()].data)
 					fmt.Fprintf(&buf, "%s = %d\n", l, v)
 				default:
@@ -968,27 +968,27 @@ func TestBatchOpDoesIncrement(t *testing.T) {
 		t.Fatalf("new batch has a nonzero count: %d", b.Count())
 	}
 
-	// Should increment count by 1
+	// Should increment count by 1.
 	_ = b.Set(key, value, nil)
 	if b.Count() != 1 {
 		t.Fatalf("expected count: %d, got %d", 1, b.Count())
 	}
 
 	var b2 Batch
-	// Should increment count by 1 each
+	// Should increment count by 1 each.
 	_ = b2.Set(key, value, nil)
 	_ = b2.Delete(key, nil)
 	if b2.Count() != 2 {
 		t.Fatalf("expected count: %d, got %d", 2, b2.Count())
 	}
 
-	// Should increment count by b2.count()
+	// Should increment count by b2.count().
 	_ = b.Apply(&b2, nil)
 	if b.Count() != 3 {
 		t.Fatalf("expected count: %d, got %d", 3, b.Count())
 	}
 
-	// Should increment count by 1
+	// Should increment count by 1.
 	_ = b.Merge(key, value, nil)
 	if b.Count() != 4 {
 		t.Fatalf("expected count: %d, got %d", 4, b.Count())
@@ -2077,7 +2077,7 @@ func TestBatchOption(t *testing.T) {
 		},
 	} {
 		b := newBatch(nil, tc.opts...)
-		// newBatch returns batch from the pool so it is possible for len(data) to be > 0
+		// newBatch returns batch from the pool so it is possible for len(data) to be > 0.
 		b.data = nil
 		require.Equal(t, tc.expected, b)
 	}

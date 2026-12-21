@@ -327,7 +327,7 @@ func recoverVersion(
 	}
 	defer manifestFile.Close()
 	rr := record.NewReader(manifestFile, 0 /* logNum */)
-	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader
+	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
 	for {
 		r, err := rr.Next()
 		if err == io.EOF || record.IsInvalidRecord(err) {
@@ -470,8 +470,8 @@ func (d *DB) replayWAL(
 		entry           *flushableEntry
 		offset          wal.Offset
 		lastFlushOffset int64
-		keysReplayed    int64 // number of keys replayed
-		batchesReplayed int64 // number of batches replayed
+		keysReplayed    int64 // number of keys replayed.
+		batchesReplayed int64 // number of batches replayed.
 	)
 
 	// TODO(jackson): This function is interspersed with panics, in addition to

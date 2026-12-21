@@ -251,9 +251,9 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 // KeyGenConfig controls how random keys and spans are generated.
 type KeyGenConfig struct {
 	MaxPrefixLen int
-	MaxSuffix    int         // 0 = no suffix
-	MinSeqNum    base.SeqNum // minimum sequence number (inclusive)
-	MaxSeqNum    base.SeqNum // maximum sequence number (inclusive)
+	MaxSuffix    int         // 0 = no suffix.
+	MinSeqNum    base.SeqNum // minimum sequence number (inclusive).
+	MaxSeqNum    base.SeqNum // maximum sequence number (inclusive).
 }
 
 // SimpleKeyConfig generates single-character prefix keys with no suffix and

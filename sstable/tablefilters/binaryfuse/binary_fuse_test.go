@@ -30,7 +30,7 @@ func TestEndToEnd(t *testing.T) {
 // len=16/n=1M-8             25.9 ± 1%    26.0 ± 1%    25.7 ± 1%    25.4 ± 2%    26.2 ± 1%
 // len=128/n=10K-8           41.7 ± 2%    41.9 ± 2%    41.9 ± 0%    41.8 ± 0%    42.2 ± 1%
 // len=128/n=100K-8          27.3 ± 0%    27.4 ± 0%    28.8 ± 1%    28.7 ± 1%    28.8 ± 1%
-// len=128/n=1M-8            23.4 ± 1%    23.5 ± 1%    23.3 ± 1%    23.1 ± 1%    23.5 ± 1%
+// len=128/n=1M-8            23.4 ± 1%    23.5 ± 1%    23.3 ± 1%    23.1 ± 1%    23.5 ± 1%.
 func BenchmarkWriter(b *testing.B) {
 	for _, fpBits := range SupportedBitsPerFingerprint {
 		b.Run(fmt.Sprintf("bits=%d", fpBits), func(b *testing.B) {
@@ -59,7 +59,7 @@ func BenchmarkWriter(b *testing.B) {
 // len=128/n=100K/positive-8  15.2ns ± 0%   14.2ns ± 0%   16.1ns ± 0%   16.5ns ± 0%   14.4ns ± 1%
 // len=128/n=100K/negative-8  15.1ns ± 0%   14.0ns ± 0%   16.0ns ± 1%   16.3ns ± 0%   14.3ns ± 0%
 // len=128/n=1M/positive-8    16.1ns ± 0%   15.8ns ± 0%   18.2ns ± 0%   19.2ns ± 0%   17.5ns ± 1%
-// len=128/n=1M/negative-8    16.0ns ± 0%   15.7ns ± 1%   18.5ns ± 0%   19.3ns ± 0%   17.8ns ± 0%
+// len=128/n=1M/negative-8    16.0ns ± 0%   15.7ns ± 1%   18.5ns ± 0%   19.3ns ± 0%   17.8ns ± 0%.
 func BenchmarkMayContain(b *testing.B) {
 	for _, fpBits := range SupportedBitsPerFingerprint {
 		b.Run(fmt.Sprintf("bits=%d", fpBits), func(b *testing.B) {
@@ -72,7 +72,7 @@ func BenchmarkMayContain(b *testing.B) {
 // BenchmarkMayContainLarge/procs=1-8          100000000        121.3 ns/op
 // BenchmarkMayContainLarge/procs=2-8          100000000        127.2 ns/op
 // BenchmarkMayContainLarge/procs=4-8          100000000        150.4 ns/op
-// BenchmarkMayContainLarge/procs=8-8          100000000        214.5 ns/op
+// BenchmarkMayContainLarge/procs=8-8          100000000        214.5 ns/op.
 func BenchmarkMayContainLarge(b *testing.B) {
 	filtertestutils.BenchmarkMayContainLarge(b, FilterPolicy(8), Decoder)
 }

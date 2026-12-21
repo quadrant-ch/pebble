@@ -77,7 +77,7 @@ func TestParseWrite_Existing(t *testing.T) {
 		require.Error(t, err)
 
 		// The only per-run *summary.json files are for the days we did not remove
-		// (i.e. 20211028/**-summary.json)
+		// (i.e. 20211028/**-summary.json).
 		var perRunFiles []string
 		err = filepath.Walk(summaryDir, func(path string, info os.FileInfo, err error) error {
 			basename := filepath.Base(path)

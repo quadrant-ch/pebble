@@ -194,7 +194,7 @@ type MergingIter struct {
 	// manifest.NumLevels+3 and fewer fragment iterators, the merging iterator
 	// will not need to allocate upon initialization. The value NumLevels+3
 	// mirrors the preallocated levels in iterAlloc used for point iterators.
-	// Invariant: cap(levels) == cap(items)
+	// Invariant: cap(levels) == cap(items).
 	alloc struct {
 		levels [manifest.NumLevels + 3]mergingIterLevel
 		items  [manifest.NumLevels + 3]mergingIterItem
@@ -309,7 +309,7 @@ func (m *MergingIter) Init(
 	levels, items := m.levels, m.heap.items
 
 	// Invariant: cap(levels) >= cap(items)
-	// Invariant: cap(alloc.levels) == cap(alloc.items)
+	// Invariant: cap(alloc.levels) == cap(alloc.items).
 	if len(iters) <= len(m.alloc.levels) {
 		// The slices allocated on the MergingIter struct are large enough.
 		m.levels = m.alloc.levels[:len(iters)]
@@ -1166,7 +1166,7 @@ func (h *mergingIterHeap) swap(i, j int) {
 
 // init, fix, up and down are copied from the go stdlib.
 func (h *mergingIterHeap) init() {
-	// heapify
+	// heapify.
 	n := h.len()
 	for i := n/2 - 1; i >= 0; i-- {
 		h.down(i, n)
@@ -1190,7 +1190,7 @@ func (h *mergingIterHeap) pop() *mergingIterItem {
 
 func (h *mergingIterHeap) up(j int) {
 	for {
-		i := (j - 1) / 2 // parent
+		i := (j - 1) / 2 // parent.
 		if i == j || !h.less(j, i) {
 			break
 		}
@@ -1203,12 +1203,12 @@ func (h *mergingIterHeap) down(i0, n int) bool {
 	i := i0
 	for {
 		j1 := 2*i + 1
-		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow
+		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow.
 			break
 		}
-		j := j1 // left child
+		j := j1 // left child.
 		if j2 := j1 + 1; j2 < n && h.less(j2, j1) {
-			j = j2 // = 2*i + 2  // right child
+			j = j2 // = 2*i + 2  // right child.
 		}
 		if !h.less(j, i) {
 			break

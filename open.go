@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	initialMemTableSize = 256 << 10 // 256 KB
+	initialMemTableSize = 256 << 10 // 256 KB.
 
 	// The max batch size is limited by the uint32 offsets stored in
 	// internal/batchskl.node, DeferredBatchOp, and flushableBatchEntry.
@@ -125,7 +125,7 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 		defer func() {
 			if err != nil && errors.Is(err, ErrDBNotPristine) {
 				// We must be trying to open an existing store at FormatMostCompatible.
-				// Correct the error in this case -we
+				// Correct the error in this case -we.
 				err = errors.Newf(
 					"pebble: database %q written in format major version 1 which is no longer supported",
 					dirname)
@@ -324,7 +324,7 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 		d.mu.mem.queue = append(d.mu.mem.queue, entry)
 	}
 
-	// Initialize WAL metrics structure (histograms populated below)
+	// Initialize WAL metrics structure (histograms populated below).
 	d.mu.log.metrics = WALMetrics{}
 
 	walOpts := wal.Options{
@@ -342,14 +342,14 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 		WriteWALSyncOffsets:  func() bool { return d.FormatMajorVersion() >= FormatWALSyncChunks },
 	}
 
-	// Create and assign WAL file operation histograms
+	// Create and assign WAL file operation histograms.
 	walPrimaryFileOpHistogram := prometheus.NewHistogram(prometheus.HistogramOpts{
 		Buckets: FsyncLatencyBuckets,
 	})
 	d.mu.log.metrics.PrimaryFileOpLatency = walPrimaryFileOpHistogram
 	walOpts.PrimaryFileOpHistogram = walPrimaryFileOpHistogram
 
-	// Configure failover-specific histograms and options
+	// Configure failover-specific histograms and options.
 	if !opts.ReadOnly && opts.WALFailover != nil {
 		if walOpts.Secondary.ID == "" {
 			walOpts.Secondary.ID = opts.WALFailover.Secondary.ID
@@ -794,7 +794,7 @@ func (d *DBDesc) String() string {
 
 // Peek looks for an existing database in dirname on the provided FS. It
 // returns a brief description of the database. Peek is read-only and
-// does not open the database
+// does not open the database.
 func Peek(dirname string, fs vfs.FS) (*DBDesc, error) {
 	ls, err := fs.List(dirname)
 	if err != nil {

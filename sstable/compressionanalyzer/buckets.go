@@ -29,10 +29,10 @@ const (
 )
 
 var blockSizeCutoffKB = [...]int{
-	Small:  0,   // <24KB
-	Medium: 24,  // 24-48KB
-	Large:  48,  // 48-128KB
-	Huge:   128, // >128KB
+	Small:  0,   // <24KB.
+	Medium: 24,  // 24-48KB.
+	Large:  48,  // 48-128KB.
+	Huge:   128, // >128KB.
 }
 
 func (bs BlockSize) String() string {
@@ -70,10 +70,10 @@ const (
 // Each cutoff is a compression ratio (i.e. uncompressed size / compressed
 // size), based on MinLZFastest.
 var compressibilityCutoffs = [...]float64{
-	Incompressible:         0,   // compressed to >90%
-	MarginallyCompressible: 1.1, // compressed to 67-90%
-	ModeratelyCompressible: 1.5, // compressed to 40-67%
-	HighlyCompressible:     2.5, // compressed to <40%
+	Incompressible:         0,   // compressed to >90%.
+	MarginallyCompressible: 1.1, // compressed to 67-90%.
+	ModeratelyCompressible: 1.5, // compressed to 40-67%.
+	HighlyCompressible:     2.5, // compressed to <40%.
 }
 
 func MakeCompressibility(uncompressedSize, compressedSize int) Compressibility {

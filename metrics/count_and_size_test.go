@@ -59,7 +59,7 @@ func TestCountAndSize_Sum(t *testing.T) {
 	result := cs1.Sum(cs2)
 	expect(t, result, 15, 1500)
 
-	// Original should be unchanged
+	// Original should be unchanged.
 	expect(t, cs1, 10, 1000)
 	expect(t, cs2, 5, 500)
 }

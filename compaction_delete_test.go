@@ -65,7 +65,7 @@ func TestCompactionDeleteOnlyHints(t *testing.T) {
 			//		}
 			//		compactInfo = &info
 			//	},
-			// },
+			// },.
 			EventListener:              &el,
 			FormatMajorVersion:         internalFormatNewest,
 			Logger:                     testutils.Logger{T: t},

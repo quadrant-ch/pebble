@@ -16,7 +16,7 @@ import (
 
 func TestInterleavingIterRandom(t *testing.T) {
 	// To reproduce a failure:
-	// runRandomTest(t, <seed>)
+	// runRandomTest(t, <seed>).
 	for range 200 {
 		runRandomTest(t, rand.Uint64())
 	}

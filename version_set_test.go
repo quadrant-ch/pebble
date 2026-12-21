@@ -456,7 +456,7 @@ func (p formatAbbreviatedKey) Format(s fmt.State, c rune) {
 // a byte. Examples:
 //
 // (a,10) -> aaaaaaaaaa
-// f(o,5)bar -> fooooobar
+// f(o,5)bar -> fooooobar.
 func parseLargeKey(s string) []byte {
 	var buf bytes.Buffer
 	p := strparse.MakeParser("(,)", s)
@@ -481,7 +481,7 @@ func parseLargeKey(s string) []byte {
 // a tuple of the byte and the count. Examples:
 //
 // aaaaaaaaaa -> (a,10)
-// fooooobar -> f(o,5)bar
+// fooooobar -> f(o,5)bar.
 func abbreviateLargeKey(k []byte) []byte {
 	var buf bytes.Buffer
 	var duplicateCount int

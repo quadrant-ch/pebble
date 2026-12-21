@@ -181,7 +181,7 @@ func plot(startTime time.Time, log []logEntry, point string) string {
 func TestCloseWithPacing(t *testing.T) {
 	opts := Options{
 		FreeSpaceThresholdBytes: 1,
-		BaselineRate:            func() uint64 { return 1024 }, // 1 KB/s - slow pacing
+		BaselineRate:            func() uint64 { return 1024 }, // 1 KB/s - slow pacing.
 	}
 	opts.EnsureDefaults()
 
@@ -219,10 +219,10 @@ func TestCloseWithPacing(t *testing.T) {
 // TestFallingBehind verifies that we disable pacing when the queue gets too big.
 func TestFallingBehind(t *testing.T) {
 	var rate atomic.Uint64
-	rate.Store(10 * MB) // 10MB/s
+	rate.Store(10 * MB) // 10MB/s.
 
 	opts := Options{
-		BaselineRate: func() uint64 { return rate.Load() }, // 10 MB/s
+		BaselineRate: func() uint64 { return rate.Load() }, // 10 MB/s.
 	}
 	opts.EnsureDefaults()
 

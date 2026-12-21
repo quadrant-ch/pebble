@@ -65,7 +65,7 @@ func ingestSynthesizeShared(
 	opts *Options, sm SharedSSTMeta, tableNum base.TableNum,
 ) (*manifest.TableMetadata, error) {
 	if sm.Size == 0 {
-		// Disallow 0 file sizes
+		// Disallow 0 file sizes.
 		return nil, errors.New("pebble: cannot ingest shared file with size 0")
 	}
 	// Don't load table stats. Doing a round trip to shared storage, one SST
@@ -1718,7 +1718,7 @@ func (d *DB) handleIngestAsFlushable(
 	d.mu.mem.queue = append(d.mu.mem.queue, entry)
 	d.rotateMemtable(newLogNum, nextSeqNum, currMem, 0 /* minSize */)
 	d.updateReadStateLocked(d.opts.DebugCheck)
-	// TODO(aaditya): is this necessary? we call this already in rotateMemtable above
+	// TODO(aaditya): is this necessary? we call this already in rotateMemtable above.
 	d.maybeScheduleFlush()
 	return nil
 }

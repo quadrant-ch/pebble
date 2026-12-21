@@ -281,26 +281,26 @@ func (s Span) Visible(snapshot base.SeqNum) Span {
 	case lastNonVisibleIdx == -1:
 		// All keys are visible.
 		//
-		// [b b b], [v v v] and [b b b v v v]
+		// [b b b], [v v v] and [b b b v v v].
 		ret.Keys = s.Keys
 	case lastBatchIdx == -1:
 		// There are no batch keys, so we can return the continuous subslice
 		// starting after the last non-visible Key.
 		//
-		// h h h [v v v]
+		// h h h [v v v].
 		ret.Keys = s.Keys[lastNonVisibleIdx+1:]
 	case lastNonVisibleIdx == len(s.Keys)-1:
 		// While we have a batch key and non-visible keys, there are no
 		// committed visible keys. The 'sandwich' is missing the bottom layer,
 		// so we can return the continuous sublice at the beginning.
 		//
-		// [b b b] h h h
+		// [b b b] h h h.
 		ret.Keys = s.Keys[0 : lastBatchIdx+1]
 	default:
 		// This is the problematic sandwich case. Allocate a new slice, copying
 		// the batch keys and the visible keys into it.
 		//
-		// [b b b] h h h [v v v]
+		// [b b b] h h h [v v v].
 		ret.Keys = make([]Key, (lastBatchIdx+1)+(len(s.Keys)-lastNonVisibleIdx-1))
 		copy(ret.Keys, s.Keys[:lastBatchIdx+1])
 		copy(ret.Keys[lastBatchIdx+1:], s.Keys[lastNonVisibleIdx+1:])

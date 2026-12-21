@@ -69,7 +69,7 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 		KeySchemas:                  sstable.MakeKeySchemas(&cockroachkvs.KeySchema),
 		L0CompactionThreshold:       2,
 		L0StopWritesThreshold:       1000,
-		LBaseMaxBytes:               64 << 20, // 64 MB
+		LBaseMaxBytes:               64 << 20, // 64 MB.
 		MaxOpenFiles:                16384,
 		MemTableSize:                64 << 20,
 		MemTableStopWritesThreshold: 4,
@@ -92,8 +92,8 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 			MinimumMVCCGarbageSize:   32,
 			MaxBlobReferenceDepth:    10,
 			RewriteMinimumAge:        5 * time.Minute,
-			GarbageRatioLowPriority:  0.10, // 10% garbage
-			GarbageRatioHighPriority: 0.30, // 30% garbage
+			GarbageRatioLowPriority:  0.10, // 10% garbage.
+			GarbageRatioHighPriority: 0.30, // 30% garbage.
 		}
 	}
 
@@ -103,8 +103,8 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 	}
 	for i := range len(opts.Levels) {
 		l := &opts.Levels[i]
-		l.BlockSize = 32 << 10       // 32 KB
-		l.IndexBlockSize = 256 << 10 // 256 KB
+		l.BlockSize = 32 << 10       // 32 KB.
+		l.IndexBlockSize = 256 << 10 // 256 KB.
 	}
 	opts.ApplyTableFilterPolicy(func() pebble.DBTableFilterPolicy { return pebble.DBTableFilterPolicyProgressive })
 	opts.FlushSplitBytes = opts.TargetFileSizes[0]

@@ -212,7 +212,7 @@ func DecodePrefixBytes(
 	}
 	// The first byte of a PrefixBytes-encoded column is the bundle size
 	// expressed as log2 of the bundle size (the bundle size must always be a
-	// power of two)
+	// power of two).
 	bundleShift := uint32(*((*uint8)(unsafe.Pointer(&b[offset]))))
 	calc := makeBundleCalc(bundleShift)
 	nBundles := uint32(calc.bundleCount(int(count)))
@@ -491,8 +491,8 @@ func (b *PrefixBytes) Search(k []byte) (rowIndex int, isEqual bool) {
 	bi, upper := 0, nBundles
 	upperEqual := false
 	for bi < upper {
-		h := int(uint(bi+upper) >> 1) // avoid overflow when computing h
-		// bi ≤ h < upper
+		h := int(uint(bi+upper) >> 1) // avoid overflow when computing h.
+		// bi ≤ h < upper.
 
 		// Retrieve the first key in the h-th (zero-indexed) bundle. We take
 		// advantage of the fact that the first row is stored contiguously in
@@ -509,13 +509,13 @@ func (b *PrefixBytes) Search(k []byte) (rowIndex int, isEqual bool) {
 		c = bytes.Compare(k, bundleFirstKey)
 		switch {
 		case c > 0:
-			bi = h + 1 // preserves f(bi-1) == false
+			bi = h + 1 // preserves f(bi-1) == false.
 		case c < 0:
-			upper = h // preserves f(upper) == true
+			upper = h // preserves f(upper) == true.
 			upperEqual = false
 		default:
-			// c == 0
-			upper = h // preserves f(upper) == true
+			// c == 0.
+			upper = h // preserves f(upper) == true.
 			upperEqual = true
 		}
 	}
@@ -554,8 +554,8 @@ func (b *PrefixBytes) Search(k []byte) (rowIndex int, isEqual bool) {
 	l := 1
 	u := min(1<<b.bundleShift, b.rows-(bi-1)<<b.bundleShift)
 	for l < u {
-		h := int(uint(l+u) >> 1) // avoid overflow when computing h
-		// l ≤ h < u
+		h := int(uint(l+u) >> 1) // avoid overflow when computing h.
+		// l ≤ h < u.
 
 		// j is currently the index of the offset of bundle bi-i's prefix.
 		//
@@ -597,13 +597,13 @@ func (b *PrefixBytes) Search(k []byte) (rowIndex int, isEqual bool) {
 		c = bytes.Compare(k, rem)
 		switch {
 		case c > 0:
-			l = h + 1 // preserves f(l-1) == false
+			l = h + 1 // preserves f(l-1) == false.
 		case c < 0:
-			u = p // preserves f(u) == true
+			u = p // preserves f(u) == true.
 			upperEqual = false
 		default:
-			// c == 0
-			u = p // preserves f(u) == true
+			// c == 0.
+			u = p // preserves f(u) == true.
 			upperEqual = true
 		}
 	}
@@ -680,16 +680,16 @@ type PrefixBytesBuilder struct {
 	// may remain very small while the physical in-memory size of the
 	// in-progress data slice may grow very large. This may pose memory usage
 	// problems during block building.
-	data               []byte // The raw, concatenated keys w/o any prefix compression
-	nKeys              int    // The number of keys added to the builder
-	bundleSize         int    // The number of keys per bundle
-	completedBundleLen int    // The encoded size of completed bundles
+	data               []byte // The raw, concatenated keys w/o any prefix compression.
+	nKeys              int    // The number of keys added to the builder.
+	bundleSize         int    // The number of keys per bundle.
+	completedBundleLen int    // The encoded size of completed bundles.
 	// sizings maintains metadata about the size of the accumulated data at both
 	// nKeys and nKeys-1. Information for the state after the most recently
 	// added key is stored at (b.nKeys+1)%2.
 	sizings [2]prefixBytesSizing
 	offsets struct {
-		count int // The number of offsets in the builder
+		count int // The number of offsets in the builder.
 		// elems provides access to elements without bounds checking. elems is
 		// grown automatically in addOffset.
 		elems []uint32
@@ -728,7 +728,7 @@ func (b *PrefixBytesBuilder) DataType(int) DataType { return DataTypePrefixBytes
 // Reset resets the builder to an empty state, preserving the existing bundle
 // size.
 func (b *PrefixBytesBuilder) Reset() {
-	const maxRetainedData = 512 << 10 // 512 KB
+	const maxRetainedData = 512 << 10 // 512 KB.
 	invariants.MaybeMangle(b.data)
 	*b = PrefixBytesBuilder{
 		bundleCalc: b.bundleCalc,
@@ -753,11 +753,11 @@ func (b *PrefixBytesBuilder) Rows() int { return b.nKeys }
 // for the state after the most recent key addition, and one for the state after
 // the second most recent key addition.
 type prefixBytesSizing struct {
-	lastKeyOff                int // the offset in data where the last key added begins
-	offsetCount               int // the count of offsets required to encode the data
-	blockPrefixLen            int // the length of the block prefix
-	currentBundleDistinctLen  int // the length of the "current" bundle's distinct keys
-	currentBundleDistinctKeys int // the number of distinct keys in the "current" bundle
+	lastKeyOff                int // the offset in data where the last key added begins.
+	offsetCount               int // the count of offsets required to encode the data.
+	blockPrefixLen            int // the length of the block prefix.
+	currentBundleDistinctLen  int // the length of the "current" bundle's distinct keys.
+	currentBundleDistinctKeys int // the number of distinct keys in the "current" bundle.
 	// currentBundlePrefixLen is the length of the "current" bundle's prefix.
 	// The current bundle holds all keys that are not included within
 	// PrefixBytesBuilder.completedBundleLen. If the addition of a key causes
@@ -768,11 +768,11 @@ type prefixBytesSizing struct {
 	//
 	// Note that currentBundlePrefixLen is inclusive of the blockPrefixLen.
 	//
-	// INVARIANT: currentBundlePrefixLen >= blockPrefixLen
-	currentBundlePrefixLen    int          // the length of the "current" bundle's prefix
-	currentBundlePrefixOffset int          // the index of the offset of the "current" bundle's prefix
-	compressedDataLen         int          // the compressed, encoded size of data
-	offsetEncoding            UintEncoding // the encoding necessary to encode the offsets
+	// INVARIANT: currentBundlePrefixLen >= blockPrefixLen.
+	currentBundlePrefixLen    int          // the length of the "current" bundle's prefix.
+	currentBundlePrefixOffset int          // the index of the offset of the "current" bundle's prefix.
+	compressedDataLen         int          // the compressed, encoded size of data.
+	offsetEncoding            UintEncoding // the encoding necessary to encode the offsets.
 }
 
 func (sz *prefixBytesSizing) String() string {
@@ -1127,7 +1127,7 @@ func (b *PrefixBytesBuilder) WriteDebug(w io.Writer, rows int) {
 // bundleCalc provides facilities for computing indexes and offsets within a
 // PrefixBytes structure.
 type bundleCalc struct {
-	bundleShift uint32 // log2(bundleSize)
+	bundleShift uint32 // log2(bundleSize).
 	// bundleMask is a mask with 1s across the high bits that indicate the
 	// bundle and 0s for the bits that indicate the position within the bundle.
 	bundleMask uint32

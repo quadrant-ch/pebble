@@ -644,7 +644,7 @@ func Execute(m *Test) error {
 	// Run in parallel using an errgroup.
 	eg, ctx := errgroup.WithContext(context.Background())
 	for t := 0; t < m.testOpts.Threads; t++ {
-		t := t // bind loop var to scope
+		t := t // bind loop var to scope.
 		eg.Go(func() error {
 			for idx := 0; idx < len(m.ops); idx++ {
 				// Skip any operations whose receiver object hashes to a
@@ -727,7 +727,7 @@ func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ..
 	}
 }
 
-// TestingT is an interface wrapper around *testing.T
+// TestingT is an interface wrapper around *testing.T.
 type TestingT interface {
 	require.TestingT
 	Failed() bool

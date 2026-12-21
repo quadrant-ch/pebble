@@ -59,7 +59,7 @@ func (v *InternalValue) LazyValue() LazyValue {
 }
 
 // Len returns the length of the value. This is the length of the logical value
-// (i.e., the length of the byte slice returned by .Value())
+// (i.e., the length of the byte slice returned by .Value()).
 func (v *InternalValue) Len() int {
 	return v.lazyValue.Len()
 }

@@ -73,13 +73,13 @@ type levelStats struct {
 
 	// KV metrics.
 	numKVsPerFile       stat
-	bytesPerKV          stat // sstable file Size / NumEntries
-	bytesPerKVWithBlobs stat // includes blob value sizes
+	bytesPerKV          stat // sstable file Size / NumEntries.
+	bytesPerKVWithBlobs stat // includes blob value sizes.
 
 	// Index metrics.
 	numFilesWithTwoLevelIndex int64
 	// indexSize records the total size of the index block(s) within each sstable.
-	indexSize stat // IndexSize
+	indexSize stat // IndexSize.
 	// numEntriesPerIndexBlock records the number of entries per index block
 	// (excluding top-level index blocks).
 	numEntriesPerIndexBlock stat
@@ -348,7 +348,7 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 	type row struct {
 		title   string
 		value   func(*levelStats) string
-		divider bool // if true, a horizontal divider is placed before this row
+		divider bool // if true, a horizontal divider is placed before this row.
 	}
 	elems := []table.Element{
 		table.String("", titleWidth, table.AlignCenter, func(r row) string { return r.title }),

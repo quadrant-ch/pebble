@@ -65,9 +65,9 @@ func (d *DB) ApproximateMidKey(
 // midKeySST tracks per-SST metadata for the mid-key computation.
 type midKeySST struct {
 	meta       *manifest.TableMetadata
-	upperBound []byte // min(meta.Largest().UserKey, kr.End)
-	fullSize   uint64 // meta.Size + meta.EstimatedReferenceSize()
-	contained  bool   // fully within kr
+	upperBound []byte // min(meta.Largest().UserKey, kr.End).
+	fullSize   uint64 // meta.Size + meta.EstimatedReferenceSize().
+	contained  bool   // fully within kr.
 
 	// effectiveSize is the best estimate of this SST's data within kr.
 	// For contained SSTs it equals fullSize. For partially-overlapping
@@ -118,9 +118,9 @@ func (d *DB) collectMidKeySSTs(v *manifest.Version, kr KeyRange) []midKeySST {
 // first, stopping once uncertainty is within 2*epsilon. Returns the best
 // estimate of total data size within kr.
 func (d *DB) resolveEdgeSizes(ssts []midKeySST, kr KeyRange, epsilon uint64) (uint64, error) {
-	var knownSize uint64      // sum of resolved SST sizes
-	var uncertainty uint64    // sum of fullSize for unresolved partial SSTs
-	var unresolvedEdges []int // indices into ssts
+	var knownSize uint64      // sum of resolved SST sizes.
+	var uncertainty uint64    // sum of fullSize for unresolved partial SSTs.
+	var unresolvedEdges []int // indices into ssts.
 
 	for i := range ssts {
 		if ssts[i].contained {

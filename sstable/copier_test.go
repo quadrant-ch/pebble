@@ -67,7 +67,7 @@ func TestCopySpan(t *testing.T) {
 	datadriven.RunTest(t, "testdata/copy_span", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "build":
-			// Build an sstable from the specified keys
+			// Build an sstable from the specified keys.
 			f, err := fs.Create(d.CmdArgs[0].Key, vfs.WriteCategoryUnspecified)
 			if err != nil {
 				return err.Error()
@@ -96,7 +96,7 @@ func TestCopySpan(t *testing.T) {
 			return ""
 
 		case "iter":
-			// Iterate over the specified sstable
+			// Iterate over the specified sstable.
 			var start, end []byte
 			for _, arg := range d.CmdArgs[1:] {
 				switch arg.Key {
@@ -124,7 +124,7 @@ func TestCopySpan(t *testing.T) {
 			return result.String()
 
 		case "copy-span":
-			// Copy a span from one sstable to another
+			// Copy a span from one sstable to another.
 			if len(d.CmdArgs) < 4 {
 				t.Fatalf("expected input sstable, output sstable, start and end keys")
 			}

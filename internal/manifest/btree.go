@@ -372,7 +372,7 @@ func (n *node[M]) find(bcmp btreeCmp[M], item M) (index int16, found bool) {
 	i, j := int16(0), n.count
 	for i < j {
 		h := int16(uint(i+j) >> 1)
-		// i ≤ h < j
+		// i ≤ h < j.
 		v := bcmp(item, n.items[h])
 		if v == 0 {
 			return h, true
@@ -469,9 +469,9 @@ func (n *node[M]) Insert(bcmp btreeCmp[M], item M) error {
 
 		switch cmp := bcmp(item, n.items[i]); {
 		case cmp < 0:
-			// no change, we want first split node
+			// no change, we want first split node.
 		case cmp > 0:
-			i++ // we want second split node
+			i++ // we want second split node.
 		default:
 			// cmp provides a total ordering of the files within a level.
 			// If we're inserting a metadata that's equal to an existing item
@@ -851,7 +851,7 @@ type iterStack[M fileMetadata] struct {
 	// If the iterator stack overflows the capacity of iterStackArr, the stack
 	// is moved to s and aLen is set to -1.
 	a    iterStackArr[M]
-	aLen int16 // -1 when using s
+	aLen int16 // -1 when using s.
 	s    []iterFrame[M]
 }
 
@@ -1055,7 +1055,7 @@ func cmpIter[M fileMetadata](a, b iterator[M]) int {
 	// +========================+      +==========================+ -
 	// |                        |      |                          |
 	// | a.n: Root/5/3/9 a.pos:2|      | b.n: Root/5/3/1, b.pos:5 |
-	// +------------------------+      +--------------------------+
+	// +------------------------+      +--------------------------+.
 
 	// Initialize with the iterator's current node and position. These are
 	// conceptually the most-recent/current frame of the iterator stack.
@@ -1086,7 +1086,7 @@ func cmpIter[M fileMetadata](a, b iterator[M]) int {
 			break
 		}
 
-		// aok && bok
+		// aok && bok.
 		if af.n != bf.n {
 			panic(errors.AssertionFailedf("nonmatching nodes during btree iterator comparison"))
 		}

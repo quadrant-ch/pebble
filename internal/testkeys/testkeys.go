@@ -85,7 +85,7 @@ var Comparer = &base.Comparer{
 		if bytes.Equal(a[:ai], buf) {
 			return append(dst[:n], a...)
 		}
-		// The separator is > a[:ai], so return it
+		// The separator is > a[:ai], so return it.
 		return dst
 	},
 	Successor: func(dst, a []byte) []byte {

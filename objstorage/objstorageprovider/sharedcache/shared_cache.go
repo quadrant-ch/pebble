@@ -589,7 +589,7 @@ func (s *shard) get(fileNum base.DiskFileNum, p []byte, ofs int64) (n int, _ err
 
 		readAt := s.bm.BlockOffset(cacheBlockIdx)
 		readSize := s.bm.BlockSize()
-		if n == 0 { // if first read
+		if n == 0 { // if first read.
 			rem := s.bm.Remainder(ofs)
 			readAt += rem
 			readSize -= int(rem)

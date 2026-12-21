@@ -150,7 +150,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 	return probeParser
 }()
 
-// probe implementations
+// probe implementations.
 
 type errorProbe struct {
 	name string
@@ -264,7 +264,7 @@ var opNames = [numKeyspanOpKinds]string{
 	opSpanClose:  "opSpanClose",
 }
 
-// valuer implementations
+// valuer implementations.
 
 type valuer interface {
 	fmt.Stringer

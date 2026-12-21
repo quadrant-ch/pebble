@@ -20,7 +20,7 @@ import (
 // (First + Next).
 func TestMergingIterV2Rand(t *testing.T) {
 	// To reproduce a failure:
-	// runMergingIterV2RandomTest(t, <seed>)
+	// runMergingIterV2RandomTest(t, <seed>).
 	for range 200 {
 		runMergingIterV2RandomTest(t, rand.Uint64())
 	}

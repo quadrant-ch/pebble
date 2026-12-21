@@ -147,7 +147,7 @@ type fsBench struct {
 	clean func()
 }
 
-// Helpers ------------------------------------------------------------------
+// Helpers ------------------------------------------------------------------.
 
 func (e *fsEnv) createFile(filepath string) vfs.File {
 	fh, err := e.fs.Create(filepath, vfs.WriteCategoryUnspecified)
@@ -233,7 +233,7 @@ func (e *fsEnv) removeAll(dir string) {
 	}
 }
 
-// Benchmarks ---------------------------------------------------------------
+// Benchmarks ---------------------------------------------------------------.
 
 func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchmark {
 	createBench := func(dirpath string) *fsBench {

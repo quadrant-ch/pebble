@@ -70,7 +70,7 @@ func TestMergingIterSeek(t *testing.T) {
 			var iters []internalIterator
 			for line := range crstrings.LinesSeq(def) {
 				var kvs []base.InternalKV
-				// Parse space-separated key-value pairs, handling "key = value" format
+				// Parse space-separated key-value pairs, handling "key = value" format.
 				fields := strings.FieldsSeq(line)
 				for f := range fields {
 					kv := base.ParseInternalKV(f)
@@ -584,7 +584,7 @@ func buildLevelsForMergingIterSeqSeek(
 			}
 			if forceTwoLevelIndex {
 				if i == 0 && j == 0 {
-					// Ignoring compression, approximate number of blocks
+					// Ignoring compression, approximate number of blocks.
 					numDataBlocks := targetL6FirstFileSize / blockSize
 					if numDataBlocks < 4 {
 						b.Fatalf("cannot produce two level index")

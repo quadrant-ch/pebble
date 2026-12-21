@@ -292,12 +292,12 @@ func (d *diskHealthCheckingFile) Fd() uintptr {
 	return d.file.Fd()
 }
 
-// Read implements (vfs.File).Read
+// Read implements (vfs.File).Read.
 func (d *diskHealthCheckingFile) Read(p []byte) (int, error) {
 	return d.file.Read(p)
 }
 
-// ReadAt implements (vfs.File).ReadAt
+// ReadAt implements (vfs.File).ReadAt.
 func (d *diskHealthCheckingFile) ReadAt(p []byte, off int64) (int, error) {
 	return d.file.ReadAt(p, off)
 }
@@ -710,7 +710,7 @@ func (d *diskHealthCheckingFS) startTickerLocked() {
 						DiskSlowInfo{
 							Path:      exceededSlots[i].name,
 							OpType:    exceededSlots[i].opType,
-							WriteSize: 0, // writes at the fs level are not sized
+							WriteSize: 0, // writes at the fs level are not sized.
 							Duration:  now.Sub(exceededSlots[i].startTime),
 						})
 				}

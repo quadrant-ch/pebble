@@ -63,21 +63,21 @@ func TestUnsafeUints(t *testing.T) {
 func BenchmarkUnsafeUints(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	intRanges := []intRange{
-		// zero
+		// zero.
 		{Min: 0, Max: 0, ExpectedEncoding: makeUintEncoding(0, false)},
-		// 1b
+		// 1b.
 		{Min: 10, Max: 200, ExpectedEncoding: makeUintEncoding(1, false)},
-		// 1b,delta
+		// 1b,delta.
 		{Min: 100, Max: 300, ExpectedEncoding: makeUintEncoding(1, true)},
-		// 2b
+		// 2b.
 		{Min: 10, Max: 20_000, ExpectedEncoding: makeUintEncoding(2, false)},
-		// 2b,delta
+		// 2b,delta.
 		{Min: 20_000, Max: 80_000, ExpectedEncoding: makeUintEncoding(2, true)},
-		// 4b
+		// 4b.
 		{Min: 0, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(4, false)},
-		// 4b,delta
+		// 4b,delta.
 		{Min: 1_000_000_100, Max: math.MaxUint32 + 1_000_000_000, ExpectedEncoding: makeUintEncoding(4, true)},
-		// 8b
+		// 8b.
 		{Min: 0, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(8, false)},
 	}
 
@@ -120,9 +120,9 @@ func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRa
 func BenchmarkUnsafeUintOffsets(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	intRanges := []intRange{
-		// 2b
+		// 2b.
 		{Min: 0, Max: math.MaxUint16, ExpectedEncoding: makeUintEncoding(2, false)},
-		// 4b
+		// 4b.
 		{Min: 0, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(4, false)},
 	}
 	for _, r := range intRanges {

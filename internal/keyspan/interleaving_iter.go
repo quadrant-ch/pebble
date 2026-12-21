@@ -131,7 +131,7 @@ type InterleavingIter struct {
 	// the caller, which they'll interpret as a signal they must check Error().
 	//
 	// INVARIANTS:
-	// i.err != nil => i.pos = posExhausted
+	// i.err != nil => i.pos = posExhausted.
 	err error
 	// prefix records the iterator's current prefix if the iterator is in prefix
 	// mode. During prefix mode, Pebble will truncate spans to the next prefix.
@@ -171,7 +171,7 @@ type InterleavingIter struct {
 	// maskSpanChangedCalled records whether or not the last call to
 	// SpanMask.SpanChanged provided the current span (i.span) or not.
 	maskSpanChangedCalled bool
-	// dir indicates the direction of iteration: forward (+1) or backward (-1)
+	// dir indicates the direction of iteration: forward (+1) or backward (-1).
 	dir int8
 }
 
@@ -246,7 +246,7 @@ func (i *InterleavingIter) Init(
 ) {
 	keyspanIter = MaybeAssert(keyspanIter, comparer.Compare)
 	// To debug:
-	// keyspanIter = InjectLogging(keyspanIter, base.DefaultLogger)
+	// keyspanIter = InjectLogging(keyspanIter, base.DefaultLogger).
 	*i = InterleavingIter{
 		cmp:         comparer.Compare,
 		comparer:    comparer,
@@ -763,7 +763,7 @@ func (i *InterleavingIter) nextPos() {
 			// keyspan.
 			i.pos = posKeyspanEnd
 		default:
-			// i.withinSpan && i.pointKV != nil && i.span != nil
+			// i.withinSpan && i.pointKV != nil && i.span != nil.
 			if i.cmp(i.span.End, i.pointKV.K.UserKey) <= 0 {
 				i.pos = posKeyspanEnd
 			} else {
@@ -830,7 +830,7 @@ func (i *InterleavingIter) prevPos() {
 		case i.pointKV == nil:
 			i.pos = posKeyspanStart
 		default:
-			// i.withinSpan && i.pointKey != nil && i.span != nil
+			// i.withinSpan && i.pointKey != nil && i.span != nil.
 			if i.cmp(i.span.Start, i.pointKV.K.UserKey) > 0 {
 				i.pos = posKeyspanStart
 			} else {

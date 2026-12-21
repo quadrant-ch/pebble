@@ -458,7 +458,7 @@ type dataBlockBuf struct {
 }
 
 func (d *dataBlockBuf) clear() {
-	// d.blockBuf.clear()
+	// d.blockBuf.clear().
 	d.dataBlock.Reset()
 
 	d.uncompressed = nil
@@ -582,7 +582,7 @@ func (w *RawRowWriter) getLastPointUserKey() []byte {
 	return w.dataBlockBuf.dataBlock.CurUserKey()
 }
 
-// REQUIRES: w.tableFormat >= TableFormatPebblev3
+// REQUIRES: w.tableFormat >= TableFormatPebblev3.
 func (w *RawRowWriter) makeAddPointDecisionV3(
 	key InternalKey, valueLen int,
 ) (setHasSamePrefix bool, writeToValueBlock bool, isObsolete bool, err error) {
@@ -1255,9 +1255,9 @@ func shouldFlush(
 	if numEntries%restartInterval == 0 {
 		newSize += 4
 	}
-	newSize += 4                            // varint for shared prefix length
-	newSize += uvarintLen(uint32(keyLen))   // varint for unshared key bytes
-	newSize += uvarintLen(uint32(valueLen)) // varint for value size
+	newSize += 4                            // varint for shared prefix length.
+	newSize += uvarintLen(uint32(keyLen))   // varint for unshared key bytes.
+	newSize += uvarintLen(uint32(valueLen)) // varint for value size.
 
 	return flushGovernor.ShouldFlush(estimatedBlockSize, newSize)
 }

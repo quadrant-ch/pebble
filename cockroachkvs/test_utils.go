@@ -46,7 +46,7 @@ func RandomKVs(rng *rand.Rand, count int, cfg KeyGenConfig, valueLen int) (keys,
 	for len(keys) < count {
 		roachKey := g.randRoachKey(sharedPrefix)
 		// We use the exponential distribution so that we occasionally have many
-		// suffixes
+		// suffixes.
 		n := int(rng.ExpFloat64() * float64(cfg.AvgKeysPerPrefix))
 		n = max(n, 1)
 		for i := 0; i < n && len(keys) < count; i++ {

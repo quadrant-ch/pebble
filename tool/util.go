@@ -94,7 +94,7 @@ func (f *keyFormatter) Set(spec string) error {
 		f.fn = formatKeySize
 	default:
 		if strings.HasPrefix(spec, "pretty:") {
-			// Usage: pretty:<comparer-name>
+			// Usage: pretty:<comparer-name>.
 			f.comparer = spec[7:]
 			f.fn = formatKeyQuoted
 			return nil
@@ -170,7 +170,7 @@ func (f *valueFormatter) Set(spec string) error {
 		f.fn = formatValueSize
 	default:
 		if strings.HasPrefix(spec, "pretty:") {
-			// Usage: pretty:<comparer-name>
+			// Usage: pretty:<comparer-name>.
 			f.comparer = spec[7:]
 			f.fn = formatValueQuoted
 			return nil
@@ -322,7 +322,7 @@ func formatSpan(w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, s *ke
 }
 
 // walk calls fn for each file in dir and its subdirectories (or just on the
-// path if it is not a directory),
+// path if it is not a directory),.
 func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 	info, err := fs.Stat(path)
 	if err != nil {

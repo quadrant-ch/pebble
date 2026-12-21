@@ -91,8 +91,8 @@ type shard struct {
 	reservedSize int64
 	maxSize      int64
 	coldTarget   int64
-	blocks       blockMap // fileNum+offset -> block
-	files        blockMap // fileNum -> list of blocks
+	blocks       blockMap // fileNum+offset -> block.
+	files        blockMap // fileNum -> list of blocks.
 
 	// The blocks and files maps store values in manually managed memory that is
 	// invisible to the Go GC. This is fine for Value and entry objects that are
@@ -194,7 +194,7 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 
 	switch {
 	case e == nil:
-		// no cache entry? add it
+		// no cache entry? add it.
 		e = newEntry(k, int64(len(value.buf)))
 		e.setValue(value)
 		if markAccessed {
@@ -211,7 +211,7 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		}
 
 	case e.val != nil:
-		// cache entry was a hot or cold page
+		// cache entry was a hot or cold page.
 		e.setValue(value)
 		e.referenced.Store(true)
 		delta := int64(len(value.buf)) - e.size
@@ -231,7 +231,7 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		c.evict()
 
 	default:
-		// cache entry was a test page
+		// cache entry was a test page.
 		c.sizeTest -= e.size
 		c.countTest--
 		v := c.metaDel(e)
@@ -430,7 +430,7 @@ func (c *shard) metaAdd(key key, e *entry) bool {
 	}
 
 	if c.handHot == nil {
-		// first element
+		// first element.
 		c.handHot = e
 		c.handCold = e
 		c.handTest = e

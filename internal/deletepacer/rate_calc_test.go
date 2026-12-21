@@ -34,7 +34,7 @@ const MB = 1 << 20
 const GB = 1 << 30
 
 func runSimulation(t *testing.T, td *datadriven.TestData) string {
-	// Parse configuration from arguments
+	// Parse configuration from arguments.
 	type testConfig struct {
 		baselineRate            uint64
 		freeSpaceThresholdBytes uint64
@@ -125,23 +125,23 @@ func runSimulation(t *testing.T, td *datadriven.TestData) string {
 			continue
 		}
 
-		// Parse format: "15s recent=1MiB queued=10MiB [disable-pacing]"
+		// Parse format: "15s recent=1MiB queued=10MiB [disable-pacing]".
 		duration, err := time.ParseDuration(parts[0])
 		require.NoError(t, err, "failed to parse duration %q", parts[0])
 
-		// Parse key=value pairs for recent and queued
+		// Parse key=value pairs for recent and queued.
 		var recentBytes, queuedBytes uint64
 		disablePacing := false
 
 		for i := 1; i < len(parts); i++ {
 			part := parts[i]
-			// Handle disable-pacing flag
+			// Handle disable-pacing flag.
 			if part == "disable-pacing" {
 				disablePacing = true
 				continue
 			}
 
-			// Parse key=value
+			// Parse key=value.
 			kv := strings.SplitN(part, "=", 2)
 			if len(kv) != 2 {
 				td.Fatalf(t, "invalid key=value pair %q in line %q", part, line)

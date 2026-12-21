@@ -74,12 +74,12 @@ func (r ycsbRun) formatCSV() string {
 }
 
 type ycsbWorkload struct {
-	days map[string][]ycsbRun // data -> runs
+	days map[string][]ycsbRun // data -> runs.
 }
 
 type ycsbLoader struct {
-	cookedDays map[string]bool          // set of already cooked days
-	data       map[string]*ycsbWorkload // workload name -> workload data
+	cookedDays map[string]bool          // set of already cooked days.
+	data       map[string]*ycsbWorkload // workload name -> workload data.
 }
 
 func newYCSBLoader() *ycsbLoader {
@@ -151,7 +151,7 @@ func (l *ycsbLoader) loadRaw(dir string) {
 		//   $date/pebble/ycsb/$name/$run/$file
 		parts := strings.Split(pathRel, string(os.PathSeparator))
 		if len(parts) < 6 {
-			return nil // stumble forward on invalid paths
+			return nil // stumble forward on invalid paths.
 		}
 
 		// We're only interested in YCSB benchmark data.
@@ -167,7 +167,7 @@ func (l *ycsbLoader) loadRaw(dir string) {
 		f, err := os.Open(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%+v\n", err)
-			return nil // stumble forward on error
+			return nil // stumble forward on error.
 		}
 		defer f.Close()
 
@@ -179,7 +179,7 @@ func (l *ycsbLoader) loadRaw(dir string) {
 			r, err = gzip.NewReader(f)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%+v\n", err)
-				return nil // stumble forward on error
+				return nil // stumble forward on error.
 			}
 		}
 

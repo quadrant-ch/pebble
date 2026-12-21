@@ -212,7 +212,7 @@ func (i *InterleavingIter) computeCurrentSpan() {
 			if i.span != nil {
 				i.presentedSpan.Boundary = i.span.Start
 			} else {
-				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 			}
 		} else {
 			// Backward: boundary is the previous span's End or lower.
@@ -220,7 +220,7 @@ func (i *InterleavingIter) computeCurrentSpan() {
 			if i.span != nil {
 				i.presentedSpan.Boundary = i.span.End
 			} else {
-				i.presentedSpan.Boundary = i.effectiveLower() // can be nil
+				i.presentedSpan.Boundary = i.effectiveLower() // can be nil.
 			}
 		}
 	}
@@ -387,7 +387,7 @@ func (i *InterleavingIter) seekGEHelper(
 	} else if i.spanIter == nil {
 		// Fast path.
 		i.presentedSpan.BoundaryType = BoundaryEnd
-		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 		return kv
 	}
 	i.positionSpanIterForward(key, flags)
@@ -443,7 +443,7 @@ func (i *InterleavingIter) SeekPrefixGE(
 	} else if i.spanIter == nil {
 		// Fast path.
 		i.presentedSpan.BoundaryType = BoundaryEnd
-		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 		return kv
 	}
 	i.positionSpanIterForward(key, flags)
@@ -522,7 +522,7 @@ func (i *InterleavingIter) First() (kv *base.InternalKV) {
 		if i.pointKV != nil {
 			// Fast path.
 			i.presentedSpan.BoundaryType = BoundaryEnd
-			i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+			i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 			return i.pointKV
 		}
 	}
@@ -606,7 +606,7 @@ func (i *InterleavingIter) Next() (kv *base.InternalKV) {
 			if i.spanIter == nil {
 				// Fast path.
 				i.presentedSpan.BoundaryType = BoundaryEnd
-				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 				return i.pointKV
 			}
 		}

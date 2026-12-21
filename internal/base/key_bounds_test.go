@@ -142,7 +142,7 @@ func TestUserKeyBounds(t *testing.T) {
 	})
 
 	t.Run("Union", func(t *testing.T) {
-		// Identity
+		// Identity.
 		require.Equal(t, bb, bb.Union(cmp, bb))
 		require.Equal(t, bdi, bdi.Union(cmp, bdi))
 		require.Equal(t, bde, bde.Union(cmp, bde))

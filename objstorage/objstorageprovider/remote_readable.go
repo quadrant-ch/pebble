@@ -31,7 +31,7 @@ const remoteMaxReadaheadSize = 1024 * 1024 /* 1MB */
 // Number of concurrent compactions is bounded and significantly lower than
 // the number of concurrent queries, and compactions consume reads from a few
 // levels, so there is no risk of high memory usage due to a higher readahead
-// size. So set this higher than remoteMaxReadaheadSize
+// size. So set this higher than remoteMaxReadaheadSize.
 const remoteReadaheadSizeForCompaction = 8 * 1024 * 1024 /* 8MB */
 
 // remoteReadable is a very simple implementation of Readable on top of the

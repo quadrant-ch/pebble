@@ -32,7 +32,7 @@ func runSetTest(t *testing.T, path string) {
 	var versions []*manifest.Version
 
 	parseWideTombstone := func(line string) WideTombstone {
-		// Example: L1.1 [a,b) seqnums{point=[1-2], range=[3-4]}
+		// Example: L1.1 [a,b) seqnums{point=[1-2], range=[3-4]}.
 		var h WideTombstone
 		p := strparse.MakeParser(`-[]()={}.,`, line)
 		h.Level = p.Level()

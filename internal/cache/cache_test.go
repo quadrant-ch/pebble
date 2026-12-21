@@ -21,7 +21,7 @@ import (
 )
 
 func TestCache(t *testing.T) {
-	// Test data was generated from the python code
+	// Test data was generated from the python code.
 	f, err := os.Open("testdata/cache")
 	require.NoError(t, err)
 

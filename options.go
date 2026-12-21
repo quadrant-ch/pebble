@@ -46,7 +46,7 @@ import (
 )
 
 const (
-	cacheDefaultSize                        = 8 << 20 // 8 MB
+	cacheDefaultSize                        = 8 << 20 // 8 MB.
 	defaultLevelMultiplier                  = 10
 	defaultVirtualTableUnreferencedFraction = 0.3
 )
@@ -695,7 +695,7 @@ type Options struct {
 	// same as the compaction of 40KB of data.  We are a little
 	// conservative and allow approximately one seek for every 16KB
 	// of data before triggering a compaction.
-	// ```
+	// ```.
 	ReadCompactionRate int64
 
 	// ReadSamplingMultiplier is a multiplier for the readSamplingPeriod in
@@ -1354,7 +1354,7 @@ type ValueSeparationPolicy struct {
 	MaxBlobReferenceDepth int
 	// RewriteMinimumAge specifies how old a blob file must be in order for it
 	// to be eligible for a rewrite that reclaims disk space. Lower values
-	// reduce space amplification at the cost of write amplification
+	// reduce space amplification at the cost of write amplification.
 	RewriteMinimumAge time.Duration
 	// GarbageRatioLowPriority is a value in the range [0, 1.0] configuring how
 	// aggressively blob files should be written in order to reduce space
@@ -1684,7 +1684,7 @@ func (o *Options) EnsureDefaults() {
 	o.Comparer = o.Comparer.EnsureDefaults()
 
 	if o.BytesPerSync <= 0 {
-		o.BytesPerSync = 512 << 10 // 512 KB
+		o.BytesPerSync = 512 << 10 // 512 KB.
 	}
 	if o.Cleaner == nil {
 		o.Cleaner = DeleteCleaner{}
@@ -1705,7 +1705,7 @@ func (o *Options) EnsureDefaults() {
 		o.L0CompactionConcurrency = 10
 	}
 	if o.CompactionDebtConcurrency <= 0 {
-		o.CompactionDebtConcurrency = 1 << 30 // 1 GB
+		o.CompactionDebtConcurrency = 1 << 30 // 1 GB.
 	}
 	if o.CompactionGarbageFractionForMaxConcurrency == nil {
 		// When 40% of the DB is garbage, the compaction concurrency is at the
@@ -1716,8 +1716,8 @@ func (o *Options) EnsureDefaults() {
 		o.ValueSeparationPolicy = func() ValueSeparationPolicy {
 			return ValueSeparationPolicy{
 				Enabled:                  true,
-				MinimumSize:              256,     // 256 bytes
-				MinimumMVCCGarbageSize:   1 << 10, // 1 KiB
+				MinimumSize:              256,     // 256 bytes.
+				MinimumMVCCGarbageSize:   1 << 10, // 1 KiB.
 				MaxBlobReferenceDepth:    10,
 				RewriteMinimumAge:        5 * time.Minute,
 				GarbageRatioLowPriority:  0.10,
@@ -1768,10 +1768,10 @@ func (o *Options) EnsureDefaults() {
 		o.L0StopWritesThreshold = 12
 	}
 	if o.LBaseMaxBytes <= 0 {
-		o.LBaseMaxBytes = 64 << 20 // 64 MB
+		o.LBaseMaxBytes = 64 << 20 // 64 MB.
 	}
 	if o.TargetFileSizes[0] <= 0 {
-		o.TargetFileSizes[0] = 2 << 20 // 2 MB
+		o.TargetFileSizes[0] = 2 << 20 // 2 MB.
 	}
 	for i := 1; i < len(o.TargetFileSizes); i++ {
 		if o.TargetFileSizes[i] <= 0 {
@@ -1790,13 +1790,13 @@ func (o *Options) EnsureDefaults() {
 	}
 	o.EventListener.EnsureDefaults(o.Logger)
 	if o.MaxManifestFileSize == 0 {
-		o.MaxManifestFileSize = 128 << 20 // 128 MB
+		o.MaxManifestFileSize = 128 << 20 // 128 MB.
 	}
 	if o.MaxOpenFiles == 0 {
 		o.MaxOpenFiles = 1000
 	}
 	if o.MemTableSize <= 0 {
-		o.MemTableSize = 4 << 20 // 4 MB
+		o.MemTableSize = 4 << 20 // 4 MB.
 	}
 	if o.MemTableStopWritesThreshold <= 0 {
 		o.MemTableStopWritesThreshold = 2

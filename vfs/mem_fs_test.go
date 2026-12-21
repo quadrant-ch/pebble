@@ -258,7 +258,7 @@ func TestMemFSLock(t *testing.T) {
 			}
 			return "OK"
 
-		// lock fs=<filesystem-name> handle=<handle> path=<path>
+		// lock fs=<filesystem-name> handle=<handle> path=<path>.
 		case "lock":
 			var filesystemName string
 			var path string
@@ -277,7 +277,7 @@ func TestMemFSLock(t *testing.T) {
 			fileLocks[handle] = l
 			return "OK"
 
-		// mkdirall fs=<filesystem-name> path=<path>
+		// mkdirall fs=<filesystem-name> path=<path>.
 		case "mkdirall":
 			var filesystemName string
 			var path string
@@ -293,7 +293,7 @@ func TestMemFSLock(t *testing.T) {
 			}
 			return "OK"
 
-		// close handle=<handle>
+		// close handle=<handle>.
 		case "close":
 			var handle string
 			td.ScanArgs(t, "handle", &handle)

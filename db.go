@@ -260,7 +260,7 @@ type DB struct {
 	// but are still referenced by an inuse readState, as well as up to one
 	// memTable waiting to be reused and stored in d.memTableRecycle.
 	memTableCount    atomic.Int64
-	memTableReserved atomic.Int64 // number of bytes reserved in the cache for memtables
+	memTableReserved atomic.Int64 // number of bytes reserved in the cache for memtables.
 	// memTableRecycle holds a pointer to an obsolete memtable. The next
 	// memtable allocation will reuse this memtable if it has not already been
 	// recycled.
@@ -563,7 +563,7 @@ type DB struct {
 	problemSpans problemspans.ByLevel
 
 	// the time at database Open; may be used to compute metrics like effective
-	// compaction concurrency
+	// compaction concurrency.
 	openedAt time.Time
 
 	compressionCounters block.CompressionCounters
@@ -795,7 +795,7 @@ func (d *DB) ApplyNoSyncWait(batch *Batch, opts *WriteOptions) error {
 	return d.applyInternal(batch, opts, true)
 }
 
-// REQUIRES: noSyncWait => opts.Sync
+// REQUIRES: noSyncWait => opts.Sync.
 func (d *DB) applyInternal(batch *Batch, opts *WriteOptions, noSyncWait bool) error {
 	if err := d.closed.Load(); err != nil {
 		panic(err)
@@ -1168,7 +1168,7 @@ func (d *DB) newIter(
 				}
 			}
 		} else {
-			// vers != nil
+			// vers != nil.
 			newIterOpts.snapshot.vers.Ref()
 		}
 		if invariants.Enabled && seqNum == 0 {
@@ -1547,7 +1547,7 @@ func (i *Iterator) constructPointIterV2(
 	// allow reusing the iterator stack in more cases (see iterator.SetOptions).
 	hasTriggerIter := !i.batchOnlyIter
 	if hasTriggerIter {
-		numMergingLevels++ // TriggerIter
+		numMergingLevels++ // TriggerIter.
 	}
 	if i.batch != nil {
 		numMergingLevels++
@@ -1601,7 +1601,7 @@ func (i *Iterator) constructPointIterV2(
 		i.batch.pointInterleavingIter.Init(i.comparer,
 			&i.batch.pointIter,
 			rangeDelIter,
-			nil, nil, // startKey, endKey: unbounded
+			nil, nil, // startKey, endKey: unbounded.
 			i.opts.LowerBound, i.opts.UpperBound)
 		bld.AddLevel(&i.batch.pointInterleavingIter)
 	}
@@ -1621,7 +1621,7 @@ func (i *Iterator) constructPointIterV2(
 			rangeDelIter := mem.newRangeDelIter(&i.opts)
 			iiter := bld.InterleavingIter()
 			iiter.Init(i.comparer, pointIter, rangeDelIter,
-				nil, nil, // startKey, endKey: unbounded
+				nil, nil, // startKey, endKey: unbounded.
 				i.opts.LowerBound, i.opts.UpperBound)
 			bld.AddLevel(iiter)
 		}
@@ -2403,10 +2403,10 @@ func (d *DB) Metrics() *Metrics {
 
 // sstablesOptions hold the optional parameters to retrieve TableInfo for all sstables.
 type sstablesOptions struct {
-	// set to true will return the sstable properties in TableInfo
+	// set to true will return the sstable properties in TableInfo.
 	withProperties bool
 
-	// if set, return sstables that overlap the key range (end-exclusive)
+	// if set, return sstables that overlap the key range (end-exclusive).
 	start []byte
 	end   []byte
 
@@ -3086,7 +3086,7 @@ type LSMKeyStatistics struct {
 	// Levels contains statistics only for point keys. Range deletions and range keys will
 	// appear in Accumulated but not Levels.
 	Levels [numLevels]KeyStatistics
-	// BytesRead represents the logical, pre-compression size of keys and values read
+	// BytesRead represents the logical, pre-compression size of keys and values read.
 	BytesRead uint64
 }
 

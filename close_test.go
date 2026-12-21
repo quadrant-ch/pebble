@@ -92,7 +92,7 @@ type blockingRemoteStorage struct {
 
 	mu       sync.Mutex
 	blocking bool
-	blockCh  chan struct{} // closed when blocking is enabled
+	blockCh  chan struct{} // closed when blocking is enabled.
 }
 
 func newBlockingRemoteStorage() *blockingRemoteStorage {

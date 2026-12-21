@@ -47,26 +47,26 @@ func TestReaderLazyLoading(t *testing.T) {
 }
 
 func runBuildForLazyTest(t *testing.T, td *datadriven.TestData) *Reader {
-	// Build writer options with defaults
+	// Build writer options with defaults.
 	writerOpts := WriterOptions{
 		Comparer:       base.DefaultComparer,
 		MergerName:     base.DefaultMerger.Name,
-		TableFormat:    TableFormatMax, // allow any format
+		TableFormat:    TableFormatMax, // allow any format.
 		BlockSize:      4096,
 		IndexBlockSize: 2048,
 	}
 
-	// Parse command arguments
+	// Parse command arguments.
 	if err := ParseWriterOptions(&writerOpts, td.CmdArgs...); err != nil {
 		t.Fatal(err)
 	}
 
-	// Add bloom filter if specified
+	// Add bloom filter if specified.
 	if td.HasArg("bloom-filter") {
 		writerOpts.FilterPolicy = testFilterPolicy
 	}
 
-	// Build the table
+	// Build the table.
 	_, reader, err := runBuildCmd(td, &writerOpts, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func runIterLazyCmd(t *testing.T, td *datadriven.TestData, r *Reader) string {
 		return "build must be called before iter-lazy"
 	}
 
-	// Create new iterator
+	// Create new iterator.
 	iter, err := r.NewPointIter(context.Background(), IterOptions{
 		Transforms:           NoTransforms,
 		FilterBlockSizeLimit: AlwaysUseFilterBlock,
@@ -92,9 +92,9 @@ func runIterLazyCmd(t *testing.T, td *datadriven.TestData, r *Reader) string {
 	return runIterCmd(td, iter, true /* printValue */, runIterCmdShowCommands)
 }
 
-// isLazyIndexLoaded checks if the index block has been loaded for lazy iterators
+// isLazyIndexLoaded checks if the index block has been loaded for lazy iterators.
 func isLazyIndexLoaded(iter Iterator) bool {
-	// Try to detect if this is a single-level iterator with lazy loading
+	// Try to detect if this is a single-level iterator with lazy loading.
 	switch sli := iter.(type) {
 	case *singleLevelIteratorRowBlocks:
 		return sli.indexLoaded
@@ -102,7 +102,7 @@ func isLazyIndexLoaded(iter Iterator) bool {
 		return sli.indexLoaded
 	default:
 		// For other iterator types (e.g., two-level), assume index is loaded
-		// since they don't use the lazy loading mechanism
+		// since they don't use the lazy loading mechanism.
 		return true
 	}
 }
@@ -116,7 +116,7 @@ type testFilterDecoderImpl struct{}
 func (testFilterDecoderImpl) Family() base.TableFilterFamily { return "test.filter" }
 
 func (testFilterDecoderImpl) MayContain(filter, key []byte) bool {
-	// For the test, return false for keys starting with "nonexistent" to simulate bloom filter miss
+	// For the test, return false for keys starting with "nonexistent" to simulate bloom filter miss.
 	prefix := "nonexistent"
 	if len(key) >= len(prefix) && string(key[:len(prefix)]) == prefix {
 		return false

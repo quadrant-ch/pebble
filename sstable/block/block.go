@@ -258,7 +258,7 @@ const _ uint = -(MetadataSize % 8)
 //
 // We can only do this a few releases after introducing some slack into the
 // AllocationOverheadAllowance.
-// const _ uint = -((cache.ValueMetadataSize + MetadataSize) % 64)
+// const _ uint = -((cache.ValueMetadataSize + MetadataSize) % 64).
 
 // NoReadEnv is the empty ReadEnv which reports no stats and does not use a
 // buffer pool.

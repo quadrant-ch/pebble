@@ -217,7 +217,7 @@ func randomSerializedEngineKey(r *rand.Rand, maxUserKeyLen int) []byte {
 	versionLen := possibleVersionLens[r.IntN(len(possibleVersionLens))]
 	serializedLen := userKeyLen + versionLen + 1
 	if versionLen > 0 {
-		serializedLen++ // sentinel
+		serializedLen++ // sentinel.
 	}
 	k := testutils.RandBytes(r, serializedLen)
 	k[userKeyLen] = 0x00

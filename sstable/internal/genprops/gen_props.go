@@ -22,11 +22,11 @@ import (
 
 // Field represents a struct field tagged with `prop:"..."`.
 type Field struct {
-	Name        string // Go identifier
-	Tag         string // tag value
-	Kind        string // bool | uint8 | uint32 | uint64 | string
-	EncodeEmpty bool   // whether to encode empty a zero value
-	Intern      bool   // whether to intern the string value
+	Name        string // Go identifier.
+	Tag         string // tag value.
+	Kind        string // bool | uint8 | uint32 | uint64 | string.
+	EncodeEmpty bool   // whether to encode empty a zero value.
+	Intern      bool   // whether to intern the string value.
 }
 
 // Template for sstable/properties_gen.go.
@@ -161,7 +161,7 @@ const (
 {{- end }}
   _numPropBits = {{ len .Fields }}
 )
-` // end template
+` // end template.
 
 // zeroVal returns a literal zero value string for the given kind.
 func zeroVal(kind string) string {

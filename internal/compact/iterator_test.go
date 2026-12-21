@@ -130,7 +130,7 @@ func TestCompactionIter(t *testing.T) {
 
 				for _, kv := range parsed {
 					if kv.IsKeySpan() {
-						// Pre-fragmented range key span
+						// Pre-fragmented range key span.
 						if rangekey.IsRangeKey(kv.Span.Keys[0].Kind()) {
 							rangeKeys = append(rangeKeys, *kv.Span)
 						} else {
@@ -140,13 +140,13 @@ func TestCompactionIter(t *testing.T) {
 						continue
 					}
 
-					// Point key - check for range keys and range deletes
+					// Point key - check for range keys and range deletes.
 					if rangekey.IsRangeKey(kv.Key.Kind()) {
 						panic("range keys must be pre-fragmented and formatted as spans")
 					}
 
 					if kv.Key.Kind() == base.InternalKeyKindRangeDelete {
-						// Range delete in old format: key#seq,RANGEDEL = endKey
+						// Range delete in old format: key#seq,RANGEDEL = endKey.
 						rangeDelFragmenter.Add(keyspan.Span{
 							Start: kv.Key.UserKey,
 							End:   kv.Value,
@@ -320,7 +320,7 @@ func (mockBlobValueFetcher) FetchHandle(
 
 // decodeBlobReference decodes a blob reference from a debug string. It expects
 // a value of the form: blobref(<filenum>, blk<blocknum>, <offset>, <valLen>).
-// For example: blobref(000124, blk255, 10, 9235)
+// For example: blobref(000124, blk255, 10, 9235).
 func decodeBlobReference(t testing.TB, ref string) base.InternalValue {
 	fields := strings.FieldsFunc(strings.TrimSuffix(strings.TrimPrefix(ref, "blobref("), ")"),
 		func(r rune) bool { return r == ',' || unicode.IsSpace(r) })

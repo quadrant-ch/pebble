@@ -36,8 +36,8 @@ const (
 	invalidBatchCount = 1<<32 - 1
 	maxVarintLen32    = 5
 
-	defaultBatchInitialSize     = 1 << 10 // 1 KB
-	defaultBatchMaxRetainedSize = 1 << 20 // 1 MB
+	defaultBatchInitialSize     = 1 << 10 // 1 KB.
+	defaultBatchMaxRetainedSize = 1 << 20 // 1 MB.
 )
 
 // ErrNotIndexed means that a read operation on a batch failed because the
@@ -57,11 +57,11 @@ type batchKindCategory uint8
 
 const (
 	batchKindInvalid        batchKindCategory = iota
-	batchKindPoint                            // SET / DEL / MERGE / SINGLEDEL / SETWITHDEL / DELSIZED
-	batchKindRangeDel                         // RANGEDEL
-	batchKindRangeKey                         // RANGEKEY{SET,UNSET,DEL}
-	batchKindLogData                          // LOGDATA — no counters, no memtable size, no index
-	batchKindIngestOrExcise                   // INGESTSST{,WithBlobs} / EXCISE — no memtable size; not legal in Batch.Apply
+	batchKindPoint                            // SET / DEL / MERGE / SINGLEDEL / SETWITHDEL / DELSIZED.
+	batchKindRangeDel                         // RANGEDEL.
+	batchKindRangeKey                         // RANGEKEY{SET,UNSET,DEL}.
+	batchKindLogData                          // LOGDATA — no counters, no memtable size, no index.
+	batchKindIngestOrExcise                   // INGESTSST{,WithBlobs} / EXCISE — no memtable size; not legal in Batch.Apply.
 )
 
 // batchKindInfo encodes per-kind facts the batch record walkers need.
@@ -607,7 +607,7 @@ func (b *Batch) refreshMemTableSize() error {
 		case batchKindLogData, batchKindIngestOrExcise:
 			// These kinds do not contribute to memtable size.
 			continue
-		default: // batchKindInvalid
+		default: // batchKindInvalid.
 			return errors.Wrapf(ErrInvalidBatch, "unrecognized kind %v", kind)
 		}
 		b.memTableSize += memTableEntrySize(len(key), len(value))
@@ -681,7 +681,7 @@ func (b *Batch) Apply(batch *Batch, _ *WriteOptions) error {
 				continue
 			case batchKindIngestOrExcise:
 				panic(errors.AssertionFailedf("pebble: invalid key kind for batch.Apply: %s", kind))
-			default: // batchKindInvalid
+			default: // batchKindInvalid.
 				return errors.Wrapf(ErrInvalidBatch, "unrecognized kind %v", kind)
 			}
 			if b.index != nil {
@@ -1157,7 +1157,7 @@ func (b *Batch) RangeKeyUnset(start, end, suffix []byte, _ *WriteOptions) error 
 		panic(errors.AssertionFailedf("unexpected internal value length mismatch"))
 	}
 
-	// Manually inline DeferredBatchOp.Finish()
+	// Manually inline DeferredBatchOp.Finish().
 	if deferredOp.index != nil {
 		if err := deferredOp.index.Add(deferredOp.offset); err != nil {
 			return err
@@ -1630,7 +1630,7 @@ func (b *Batch) init(size int) {
 		b.data = rawalloc.New(batchrepr.HeaderLen, n)
 	}
 	b.data = b.data[:batchrepr.HeaderLen]
-	clear(b.data) // Zero the sequence number in the header
+	clear(b.data) // Zero the sequence number in the header.
 }
 
 // Reset resets the batch for reuse. The underlying byte slice (that is
@@ -1740,7 +1740,7 @@ func (b *Batch) SyncWait() error {
 	now := crtime.NowMono()
 	b.fsyncWait.Wait()
 	if b.commitErr != nil {
-		b.db = nil // prevent batch reuse on error
+		b.db = nil // prevent batch reuse on error.
 	}
 	waitDuration := now.Elapsed()
 	b.commitStats.CommitWaitDuration += waitDuration
@@ -1788,7 +1788,7 @@ func (i *batchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV 
 		flags = flags.DisableTrySeekUsingNext()
 	}
 
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.SeekGE(key, flags)
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1819,7 +1819,7 @@ func (i *batchIter) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *ba
 }
 
 func (i *batchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.SeekLT(key)
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1835,7 +1835,7 @@ func (i *batchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV 
 }
 
 func (i *batchIter) First() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.First()
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1851,7 +1851,7 @@ func (i *batchIter) First() *base.InternalKV {
 }
 
 func (i *batchIter) Last() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.Last()
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -2292,7 +2292,7 @@ func (i *flushableBatchIter) String() string {
 // package. Ignore flags.TrySeekUsingNext() since we don't expect this
 // optimization to provide much benefit here at the moment.
 func (i *flushableBatchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := base.MakeSearchKey(key)
 	i.index = sort.Search(len(i.offsets), func(j int) bool {
@@ -2329,7 +2329,7 @@ func (i *flushableBatchIter) SeekPrefixGE(
 // SeekLT implements internalIterator.SeekLT, as documented in the pebble
 // package.
 func (i *flushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := base.MakeSearchKey(key)
 	i.index = sort.Search(len(i.offsets), func(j int) bool {
@@ -2350,7 +2350,7 @@ func (i *flushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.In
 // First implements internalIterator.First, as documented in the pebble
 // package.
 func (i *flushableBatchIter) First() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	if len(i.offsets) == 0 {
 		return nil
@@ -2367,7 +2367,7 @@ func (i *flushableBatchIter) First() *base.InternalKV {
 // Last implements internalIterator.Last, as documented in the pebble
 // package.
 func (i *flushableBatchIter) Last() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	if len(i.offsets) == 0 {
 		return nil
@@ -2526,7 +2526,7 @@ func (i *flushFlushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *ba
 }
 
 func (i *flushFlushableBatchIter) First() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	return i.flushableBatchIter.First()
 }
 

@@ -117,7 +117,7 @@ func (w *Writer) Raw() RawWriter { return w.rw }
 // DB. For a given Writer, the keys passed to Set must be in strictly increasing
 // order.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) Set(key, value []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -134,7 +134,7 @@ func (w *Writer) Set(key, value []byte) error {
 // 0. Intended for use to externally construct an sstable before ingestion into
 // a DB.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) Delete(key []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -155,7 +155,7 @@ func (w *Writer) Delete(key []byte) error {
 // Calls to DeleteRange must be made using already-fragmented (non-overlapping)
 // spans and in sorted order.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) DeleteRange(start, end []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -174,7 +174,7 @@ func (w *Writer) DeleteRange(start, end []byte) error {
 // operator. The sequence number is set to 0. Intended for use to externally
 // construct an sstable before ingestion into a DB.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) Merge(key, value []byte) error {
 	if err := w.Error(); err != nil {
 		return err

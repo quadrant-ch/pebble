@@ -1200,7 +1200,7 @@ func runCompactionTest(
 		case "validate-blob-reference-index-block":
 			var inputTables []*manifest.TableMetadata
 			for line := range crstrings.LinesSeq(td.Input) {
-				// Parse the file number from the filename
+				// Parse the file number from the filename.
 				fileName := strings.TrimSuffix(line, ".sst")
 				fileNum, err := strconv.ParseUint(fileName, 10, 64)
 				if err != nil {
@@ -1531,7 +1531,7 @@ func runCompactionTest(
 				if len(args) < 2 {
 					td.Fatalf(t, "expected span and policy, got: %s", line)
 				}
-				// First arg should be keys in the form <start>,<end>
+				// First arg should be keys in the form <start>,<end>.
 				keys := strings.Split(args[0], ",")
 				policy := base.SpanPolicy{
 					KeyRange: KeyRange{
@@ -1730,7 +1730,7 @@ func TestCompactionTombstones(t *testing.T) {
 		}
 	}()
 
-	var compactInfo []*CompactionInfo // protected by d.mu
+	var compactInfo []*CompactionInfo // protected by d.mu.
 
 	compactionString := func() string {
 		for d.mu.compact.compactProcesses > 0 {
@@ -1979,7 +1979,7 @@ func TestCompactionReadTriggered(t *testing.T) {
 		}
 	}()
 
-	var compactInfo *CompactionInfo // protected by d.mu
+	var compactInfo *CompactionInfo // protected by d.mu.
 
 	compactionString := func() string {
 		for d.mu.compact.compactingCount > 0 {
@@ -2261,14 +2261,14 @@ func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 func TestCompactionErrorCleanup(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// protected by d.mu
+	// protected by d.mu.
 	var (
 		initialSetupDone bool
 		tablesCreated    []base.DiskFileNum
 	)
 
 	mem := vfs.NewMem()
-	ii := errorfs.OnIndex(math.MaxInt32) // start disabled
+	ii := errorfs.OnIndex(math.MaxInt32) // start disabled.
 	opts := &Options{
 		FS: errorfs.Wrap(mem, errorfs.ErrInjected.If(ii)),
 		EventListener: &EventListener{
@@ -2613,7 +2613,7 @@ func TestFlushError(t *testing.T) {
 func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// 500MB in Lbase
+	// 500MB in Lbase.
 	var lbaseFiles []*manifest.TableMetadata
 	const lbaseSize = 5 << 20
 	for i := range 100 {
@@ -3292,7 +3292,7 @@ var _ errorfs.Injector = &WriteErrorInjector{}
 func TestCompactionErrorStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// protected by d.mu
+	// protected by d.mu.
 	var (
 		useInjector   bool
 		tablesCreated []base.DiskFileNum
@@ -3597,7 +3597,7 @@ func hasExternalFiles(d *DB) bool {
 // is optimized to a move when:
 // - There is a single input file with high tombstone density
 // - There are no overlapping files in the output level
-// - The grandparent overlap is below the threshold
+// - The grandparent overlap is below the threshold.
 func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3607,7 +3607,7 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 	)
 
 	opts := DefaultOptions()
-	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test
+	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test.
 	opts.NumDeletionsThreshold = 1
 	opts.CompactionScheduler = func() CompactionScheduler {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
@@ -3625,7 +3625,7 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 		NumEntries:              10,
 		NumDeletions:            8,
 		NumDataBlocks:           100,
-		NumTombstoneDenseBlocks: 90, // Above threshold
+		NumTombstoneDenseBlocks: 90, // Above threshold.
 	})
 	meta.PopulateStats(&manifest.TableStats{})
 	meta.ExtendPointKeyBounds(opts.Comparer.Compare,
@@ -3710,7 +3710,7 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 	)
 
 	opts := DefaultOptions()
-	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test
+	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test.
 	opts.NumDeletionsThreshold = 1
 	opts.CompactionScheduler = func() CompactionScheduler {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
@@ -3729,7 +3729,7 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 		NumDeletions: 8,
 
 		NumDataBlocks:           100,
-		NumTombstoneDenseBlocks: 90, // Above threshold
+		NumTombstoneDenseBlocks: 90, // Above threshold.
 	})
 	metaL4.PopulateStats(&manifest.TableStats{})
 	metaL4.ExtendPointKeyBounds(opts.Comparer.Compare,
@@ -3825,7 +3825,7 @@ func TestTombstoneDensityCompactionMoveOptimization_GrandparentOverlapTooLarge(t
 	// Large overlapping file in L6 (grandparent level).
 	metaL6 := &manifest.TableMetadata{
 		TableNum: 3,
-		Size:     1 << 30, // 1GB, exceeds overlap threshold
+		Size:     1 << 30, // 1GB, exceeds overlap threshold.
 	}
 	metaL6.ExtendPointKeyBounds(opts.Comparer.Compare,
 		base.ParseInternalKey("a#1,SET"),
@@ -3864,7 +3864,7 @@ func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *tes
 	)
 
 	opts := DefaultOptions()
-	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.9 } // Set high threshold
+	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.9 } // Set high threshold.
 	opts.NumDeletionsThreshold = 1
 	opts.CompactionScheduler = func() CompactionScheduler {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
@@ -3882,7 +3882,7 @@ func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *tes
 		NumDeletions: 5,
 
 		NumDataBlocks:           100,
-		NumTombstoneDenseBlocks: 50, // Below threshold
+		NumTombstoneDenseBlocks: 50, // Below threshold.
 	})
 	meta.PopulateStats(&manifest.TableStats{})
 	meta.ExtendPointKeyBounds(opts.Comparer.Compare,
@@ -3928,14 +3928,14 @@ func TestTombstoneDensityCompactionMoveOptimization_InvalidStats(t *testing.T) {
 	meta := &manifest.TableMetadata{
 		TableNum: 1,
 		Size:     1024,
-		// No stats set, or stats are invalid
+		// No stats set, or stats are invalid.
 	}
 	meta.ExtendPointKeyBounds(opts.Comparer.Compare,
 		base.ParseInternalKey("a#1,SET"),
 		base.ParseInternalKey("z#2,SET"),
 	)
 	meta.InitPhysicalBacking()
-	// meta.StatsMarkValid() is NOT called
+	// meta.StatsMarkValid() is NOT called.
 
 	var files [numLevels][]*manifest.TableMetadata
 	files[inputLevel] = []*manifest.TableMetadata{meta}

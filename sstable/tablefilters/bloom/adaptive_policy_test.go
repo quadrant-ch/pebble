@@ -199,11 +199,11 @@ func TestAdaptivePolicyFromName(t *testing.T) {
 		{"adaptive_bloom(10,1000)", true, 10, 1000},
 		{"adaptive_bloom(5,500)", true, 5, 500},
 		{"adaptive_bloom(20,999999)", true, 20, 999999},
-		{"adaptive_bloom(0,1000)", false, 0, 0},  // bitsPerKey must be > 0
-		{"adaptive_bloom(10,0)", false, 0, 0},    // maxSize must be > 0
-		{"adaptive_bloom(-1,1000)", false, 0, 0}, // negative bitsPerKey
-		{"adaptive_bloom(10)", false, 0, 0},      // missing maxSize
-		{"bloom(10)", true, 10, 0},               // regular bloom, not adaptive
+		{"adaptive_bloom(0,1000)", false, 0, 0},  // bitsPerKey must be > 0.
+		{"adaptive_bloom(10,0)", false, 0, 0},    // maxSize must be > 0.
+		{"adaptive_bloom(-1,1000)", false, 0, 0}, // negative bitsPerKey.
+		{"adaptive_bloom(10)", false, 0, 0},      // missing maxSize.
+		{"bloom(10)", true, 10, 0},               // regular bloom, not adaptive.
 		{"invalid", false, 0, 0},
 	}
 

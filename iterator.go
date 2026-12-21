@@ -331,7 +331,7 @@ type Iterator struct {
 	// Relates to the prefixOrFullSeekKey field above.
 	hasPrefix bool
 	// Used for deriving the value of SeekPrefixGE(..., trySeekUsingNext),
-	// and SeekGE/SeekLT optimizations
+	// and SeekGE/SeekLT optimizations.
 	lastPositioningOp lastPositioningOpKind
 	// Used for determining when it's safe to perform SeekGE optimizations that
 	// reuse the iterator state to avoid the cost of a full seek if the iterator
@@ -582,13 +582,13 @@ const (
 )
 
 // readSampling stores variables used to sample a read to trigger a read
-// compaction
+// compaction.
 type readSampling struct {
 	bytesUntilReadSampling uint64
 	initialSamplePassed    bool
 	pendingCompactions     readCompactionQueue
 	// forceReadSampling is used for testing purposes to force a read sample on every
-	// call to Iterator.maybeSampleRead()
+	// call to Iterator.maybeSampleRead().
 	forceReadSampling bool
 }
 
@@ -1078,7 +1078,7 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 			// Range key start boundary markers are interleaved with the maximum
 			// sequence number, so if there's a point key also at this key, we
 			// must've already iterated over it.
-			// This is the final entry at this user key, so we may return
+			// This is the final entry at this user key, so we may return.
 			i.rangeKey.rangeKeyOnly = i.iterValidityState != IterValid
 			if i.rangeKey.rangeKeyOnly {
 				// The point iterator is now invalid, so clear the point value.
@@ -1383,7 +1383,7 @@ func (i *Iterator) SeekGEWithLimit(key []byte, limit []byte) IterValidityState {
 	// position.
 	i.lastPositioningOp = unknownLastPositionOp
 	i.requiresReposition = false
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.hasPrefix = false
 	i.stats.ForwardSeekCount[InterfaceCall]++
 	if lowerBound := i.opts.GetLowerBound(); lowerBound != nil && i.cmp(key, lowerBound) < 0 {
@@ -1409,7 +1409,7 @@ func (i *Iterator) SeekGEWithLimit(key []byte, limit []byte) IterValidityState {
 				(i.iterValidityState == IterExhausted ||
 					(i.iterValidityState == IterValid && i.cmp(key, i.key) <= 0 &&
 						(limit == nil || i.cmp(i.key, limit) < 0))) {
-				// Noop
+				// Noop.
 				if i.forceEnableSeekOpt || !testingDisableSeekOpt(key, uintptr(unsafe.Pointer(i))) {
 					i.lastPositioningOp = seekGELastPositioningOp
 					return i.iterValidityState
@@ -1538,7 +1538,7 @@ func (i *Iterator) SeekPrefixGE(key []byte) bool {
 	// iterator position.
 	i.lastPositioningOp = unknownLastPositionOp
 	i.requiresReposition = false
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.stats.ForwardSeekCount[InterfaceCall]++
 	if i.comparer.ImmediateSuccessor == nil && i.opts.KeyTypes != IterKeyTypePointsOnly {
 		panic(errors.AssertionFailedf("pebble: ImmediateSuccessor must be provided for SeekPrefixGE with range keys"))
@@ -1680,7 +1680,7 @@ func (i *Iterator) SeekLTWithLimit(key []byte, limit []byte) IterValidityState {
 	i.lastPositioningOp = unknownLastPositionOp
 	i.batchJustRefreshed = false
 	i.requiresReposition = false
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.stats.ReverseSeekCount[InterfaceCall]++
 	if upperBound := i.opts.GetUpperBound(); upperBound != nil && i.cmp(key, upperBound) > 0 {
 		key = upperBound
@@ -1761,7 +1761,7 @@ func (i *Iterator) First() bool {
 		// key.
 		i.rangeKey.updated = i.rangeKey.hasRangeKey && !i.Valid() && i.opts.rangeKeys()
 	}
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.hasPrefix = false
 	i.batchJustRefreshed = false
 	i.lastPositioningOp = unknownLastPositionOp
@@ -1803,7 +1803,7 @@ func (i *Iterator) Last() bool {
 		// key.
 		i.rangeKey.updated = i.rangeKey.hasRangeKey && !i.Valid() && i.opts.rangeKeys()
 	}
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.hasPrefix = false
 	i.batchJustRefreshed = false
 	i.lastPositioningOp = unknownLastPositionOp
@@ -2484,7 +2484,7 @@ func (i *Iterator) Error() error {
 	return nil
 }
 
-const maxKeyBufCacheSize = 4 << 10 // 4 KB
+const maxKeyBufCacheSize = 4 << 10 // 4 KB.
 
 // maybeReuseKeyBuf saves buf into *save when buf is below the maximum cache
 // size. Used when returning iterAlloc/iterV2Alloc state to a pool.
@@ -2533,7 +2533,7 @@ func (i *Iterator) Close() error {
 
 	if i.readState != nil {
 		if i.readSampling.pendingCompactions.size > 0 {
-			// Copy pending read compactions using db.mu.Lock()
+			// Copy pending read compactions using db.mu.Lock().
 			i.readState.db.mu.Lock()
 			i.readState.db.mu.compact.readCompactions.combine(&i.readSampling.pendingCompactions, i.cmp)
 			reschedule := i.readState.db.mu.compact.rescheduleReadCompaction

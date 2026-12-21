@@ -242,7 +242,7 @@ const (
 	// hashSearchIndex               = 1
 	// A two-level index implementation. Both levels are binary search indexes.
 	twoLevelIndex = 2
-	// binarySearchWithFirstKeyIndex = 3
+	// binarySearchWithFirstKeyIndex = 3.
 )
 
 // footer formats. Note that much of the existing footer parsing code assumes

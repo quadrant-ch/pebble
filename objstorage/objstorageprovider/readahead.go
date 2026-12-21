@@ -134,7 +134,7 @@ func (rs *readaheadState) maybeReadaheadOrCacheHit(
 			//                    |+++++++++++++|=============|
 			//
 			//    |-------------|
-			// offset       currentReadEnd
+			// offset       currentReadEnd.
 			//
 			rs.numReads = 1
 			rs.limit = currentReadEnd

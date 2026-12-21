@@ -604,7 +604,7 @@ func (d *blockPropertiesDecoder) Done() bool {
 
 // Next returns the property for each shortID between 0 and numCollectedProps-1, in order.
 // Note that some properties might be empty.
-// REQUIRES: !Done()
+// REQUIRES: !Done().
 func (d *blockPropertiesDecoder) Next() (id shortID, prop []byte, err error) {
 	id = d.nextID
 	d.nextID++

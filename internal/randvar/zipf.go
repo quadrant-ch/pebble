@@ -100,7 +100,7 @@ func computeZetaIncrementally(oldMax, max uint64, theta float64, sum float64) fl
 }
 
 // The function zeta computes the value
-// zeta(n, theta) = (1/1)^theta + (1/2)^theta + (1/3)^theta + ... + (1/n)^theta
+// zeta(n, theta) = (1/1)^theta + (1/2)^theta + (1/3)^theta + ... + (1/n)^theta.
 func computeZetaFromScratch(n uint64, theta float64) float64 {
 	if n == defaultMax && theta == defaultTheta {
 		// Precomputed value, borrowed from ScrambledZipfianGenerator.java. This is

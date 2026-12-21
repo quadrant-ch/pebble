@@ -287,7 +287,7 @@ type tableCompaction struct {
 	outputLevel *compactionLevel
 
 	// extraLevels point to additional levels in between the input and output
-	// levels that get compacted in multilevel compactions
+	// levels that get compacted in multilevel compactions.
 	extraLevels []*compactionLevel
 
 	inputs []compactionLevel
@@ -946,7 +946,7 @@ func newFlush(
 
 func (c *tableCompaction) hasExtraLevelData() bool {
 	if len(c.extraLevels) == 0 {
-		// not a multi level compaction
+		// not a multi level compaction.
 		return false
 	} else if c.extraLevels[0].files.Empty() {
 		// a multi level compaction without data in the intermediate input level;

@@ -405,7 +405,7 @@ func TestConcurrentExcise(t *testing.T) {
 		var el EventListener
 		el.EnsureDefaults(testutils.Logger{T: t})
 		el.FlushBegin = func(info FlushInfo) {
-			// Don't block flushes
+			// Don't block flushes.
 		}
 		el.CompactionBegin = func(info CompactionInfo) {
 			if info.Reason == "move" {

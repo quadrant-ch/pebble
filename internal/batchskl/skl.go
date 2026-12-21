@@ -116,7 +116,7 @@ type Skiplist struct {
 	nodes          []byte
 	head           uint32
 	tail           uint32
-	height         uint32 // Current height: 1 <= height <= maxHeight
+	height         uint32 // Current height: 1 <= height <= maxHeight.
 	rand           rand.PCG
 }
 
@@ -150,7 +150,7 @@ func (s *Skiplist) Reset() {
 		nodes:  s.nodes[:0],
 		height: 1,
 	}
-	const batchMaxRetainedSize = 1 << 20 // 1 MB
+	const batchMaxRetainedSize = 1 << 20 // 1 MB.
 	if cap(s.nodes) > batchMaxRetainedSize {
 		s.nodes = nil
 	}

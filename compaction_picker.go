@@ -81,7 +81,7 @@ type pickedCompaction interface {
 	WaitingCompaction() WaitingCompaction
 }
 
-// readCompactionEnv is used to hold data required to perform read compactions
+// readCompactionEnv is used to hold data required to perform read compactions.
 type readCompactionEnv struct {
 	rescheduleReadCompaction *bool
 	readCompactions          *readCompactionQueue
@@ -173,7 +173,7 @@ func generateSublevelInfo(
 	return levelSlices
 }
 
-// pickedCompactionMetrics holds metrics related to the compaction picking process
+// pickedCompactionMetrics holds metrics related to the compaction picking process.
 type pickedCompactionMetrics struct {
 	// scores contains candidateLevelInfo.scores.
 	scores                      []float64
@@ -202,7 +202,7 @@ type pickedTableCompaction struct {
 	//    - in multilevel compaction, the output level is the lowest level involved in
 	//      the compaction
 	outputLevel *compactionLevel
-	// inputs contain levels involved in the compaction in ascending order
+	// inputs contain levels involved in the compaction in ascending order.
 	inputs []compactionLevel
 	// LBase at the time of compaction picking. Might be uninitialized for
 	// intra-L0 compactions.
@@ -326,7 +326,7 @@ func newPickedCompactionFromL0(
 ) *pickedTableCompaction {
 	outputLevel := baseLevel
 	if !isBase {
-		outputLevel = 0 // Intra L0
+		outputLevel = 0 // Intra L0.
 	}
 
 	pc := newPickedTableCompaction(opts, vers, l0Organizer, 0, outputLevel, baseLevel)
@@ -356,7 +356,7 @@ func (pc *pickedTableCompaction) String() string {
 	return builder.String()
 }
 
-// Clone creates a deep copy of the pickedCompaction
+// Clone creates a deep copy of the pickedCompaction.
 func (pc *pickedTableCompaction) clone() *pickedTableCompaction {
 
 	// Quickly copy over fields that do not require special deep copy care, and
@@ -367,7 +367,7 @@ func (pc *pickedTableCompaction) clone() *pickedTableCompaction {
 		baseLevel: pc.baseLevel,
 		bounds:    pc.bounds.Clone(),
 
-		// TODO(msbutler): properly clone picker metrics
+		// TODO(msbutler): properly clone picker metrics.
 		pickerMetrics: pc.pickerMetrics,
 
 		// Both copies see the same manifest, therefore, it's ok for them to share
@@ -597,7 +597,7 @@ func (pc *pickedTableCompaction) estimatedInputSize() uint64 {
 // outputLevel:       L3 [a-e]
 // L1:  |a-b  |   d--e
 // L2:  |a---c  d----f|
-// L3:  |a---------e  |
+// L3:  |a---------e  |.
 func (pc *pickedTableCompaction) setupMultiLevelCandidate(opts *Options, env compactionEnv) bool {
 	pc.inputs = append(pc.inputs, compactionLevel{level: pc.outputLevel.level + 1})
 
@@ -1477,7 +1477,7 @@ func (p *compactionPickerByScore) pickAutoScore(env compactionEnv) pickedCompact
 			continue
 		}
 
-		// info.level > 0
+		// info.level > 0.
 		var ok bool
 		info.file, ok = pickCompactionSeedFile(p.vers, &p.latestVersionState.virtualBackings, p.opts, info.level, info.outputLevel, env.earliestSnapshotSeqNum, env.problemSpans)
 		if !ok {
@@ -1953,7 +1953,7 @@ func (pc *pickedTableCompaction) maybeAddLevel(
 	}
 	targetFileSize := opts.TargetFileSize(pc.outputLevel.level, pc.baseLevel)
 	if pc.estimatedInputSize() > expandedCompactionByteSizeLimit(opts, targetFileSize, env.diskAvailBytes) {
-		// Don't add a level if the current compaction exceeds the compaction size limit
+		// Don't add a level if the current compaction exceeds the compaction size limit.
 		return pc
 	}
 	return opts.MultiLevelCompactionHeuristic().pick(pc, opts, env)
@@ -1964,7 +1964,7 @@ type MultiLevelHeuristic interface {
 	// Evaluate returns the preferred compaction.
 	pick(pc *pickedTableCompaction, opts *Options, env compactionEnv) *pickedTableCompaction
 
-	// Returns if the heuristic allows L0 to be involved in ML compaction
+	// Returns if the heuristic allows L0 to be involved in ML compaction.
 	allowL0() bool
 
 	// String implements fmt.Stringer.
@@ -2102,7 +2102,7 @@ func pickL0(
 			return pc.maybeAddLevel(opts, env)
 		}
 		// TODO(radu): investigate why this happens.
-		// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed"))
+		// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed")).
 	}
 
 	// Couldn't choose a base compaction. Try choosing an intra-L0
@@ -2123,7 +2123,7 @@ func pickL0(
 			}
 		} else {
 			// TODO(radu): investigate why this happens.
-			// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed"))
+			// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed")).
 		}
 	}
 	return nil
@@ -2162,7 +2162,7 @@ func newPickedManualCompaction(
 	manual.outputLevel = pc.outputLevel.level
 	pc.startLevel.files = vers.Overlaps(manual.level, base.UserKeyBoundsInclusive(manual.start, manual.end))
 	if pc.startLevel.files.Empty() {
-		// Nothing to do
+		// Nothing to do.
 		return nil, false
 	}
 	// We use nil problemSpans because we don't want problem spans to prevent
@@ -2316,7 +2316,7 @@ func outputKeyRangeAlreadyCompacting(
 	//     ↦ 000004* ↤
 	//     a b c d e f g h i j k l m n o p q r s t u v w x y z
 	//
-	// * - currently compacting
+	// * - currently compacting.
 	if pc.outputLevel != nil && pc.outputLevel.level != 0 {
 		for _, c := range inProgressCompactions {
 			if pc.outputLevel.level != c.outputLevel {

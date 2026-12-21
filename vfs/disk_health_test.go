@@ -304,7 +304,7 @@ func TestDiskHealthChecking_File(t *testing.T) {
 	}{
 		{
 			op:            OpTypeWrite,
-			writeSize:     5 * writeSizePrecision, // five KB
+			writeSize:     5 * writeSizePrecision, // five KB.
 			writeDuration: 100 * time.Millisecond,
 			fn:            func(f File) { f.Write(fiveKB) },
 		},
@@ -389,7 +389,7 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 		{
 			desc:          "delta negative",
 			delta:         -5,
-			writeSize:     5120, // 5 KB
+			writeSize:     5120, // 5 KB.
 			opType:        OpTypeWrite,
 			wantDelta:     0,
 			wantWriteSize: 5120,
@@ -402,16 +402,16 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 			writeSize:     2097152000, // too big!
 			opType:        OpTypeWrite,
 			wantDelta:     231 * time.Millisecond,
-			wantWriteSize: 1073740800, // (2^20-1) * writeSizePrecision ~= a bit less than one GB
+			wantWriteSize: 1073740800, // (2^20-1) * writeSizePrecision ~= a bit less than one GB.
 		},
 		// Write size in bytes is max representable less than the ceiling.
 		{
 			desc:          "write size barely not truncated",
 			delta:         231 * time.Millisecond,
-			writeSize:     1073739776, // max representable less than the ceiling
+			writeSize:     1073739776, // max representable less than the ceiling.
 			opType:        OpTypeWrite,
 			wantDelta:     231 * time.Millisecond,
-			wantWriteSize: 1073739776, // since can fit, unchanged
+			wantWriteSize: 1073739776, // since can fit, unchanged.
 		},
 	}
 	for _, tc := range testCases {
@@ -644,13 +644,13 @@ func TestDiskSlowInfo(t *testing.T) {
 
 	result := info.String()
 
-	// Essential information should be present
+	// Essential information should be present.
 	require.Contains(t, result, "disk slowness detected")
 	require.Contains(t, result, "write")
 	require.Contains(t, result, filepath.FromSlash(info.Path))
 	require.Contains(t, result, "(123 bytes)")
 	require.Contains(t, result, "5.0s")
 
-	// Should not contain just the filename without full path
+	// Should not contain just the filename without full path.
 	require.NotContains(t, result, " 000123.log ")
 }

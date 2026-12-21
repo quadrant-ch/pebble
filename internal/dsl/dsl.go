@@ -96,7 +96,7 @@ func (p *Parser[T]) ParseFromPos(s *Scanner, tok Token) T {
 		}
 		return p()
 	case token.LPAREN:
-		// Otherwise it's an expression, eg: (OnIndex 1)
+		// Otherwise it's an expression, eg: (OnIndex 1).
 		tok = s.Consume(token.IDENT)
 		fp, ok := p.funcs[tok.Lit]
 		if !ok {

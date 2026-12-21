@@ -186,7 +186,7 @@ func parseTableMeta(t *testing.T, s string, opts *Options) (*manifest.TableMetad
 }
 
 // parseCompactionLines parse in-progress compactions in the form of:
-// L0 000001 -> L2 000005
+// L0 000001 -> L2 000005.
 func parseCompactionLines(
 	t *testing.T, compactionLines []string, fileMetas [manifest.NumLevels][]*manifest.TableMetadata,
 ) ([]compactionInfo, error) {
@@ -207,7 +207,7 @@ func parseCompactionLines(
 					return nil, err
 				}
 				if len(info.inputs) > 0 && info.inputs[len(info.inputs)-1].level == level {
-					// eg, L0 -> L0 compaction or L6 -> L6 compaction
+					// eg, L0 -> L0 compaction or L6 -> L6 compaction.
 					continue
 				}
 				if info.outputLevel < level {
@@ -352,7 +352,7 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 				//
 				// init l-base-max-bytes=<LBaseMaxBytes>
 				// <level>: <size> [compensation]
-				// <level>: <size> [compensation]
+				// <level>: <size> [compensation].
 				var errMsg string
 				vers, latest, opts, errMsg = loadVersion(t, d)
 				// This test limits the count based on the L0 read amp, compaction
@@ -1687,9 +1687,9 @@ func checkClone(t *testing.T, pc *pickedTableCompaction) {
 	pcClone := pc.clone()
 	require.Equal(t, pc.String(), pcClone.String())
 
-	// ensure all input files are in new address
+	// ensure all input files are in new address.
 	for i := range pc.inputs {
-		// Len could be zero if setup inputs rejected a level
+		// Len could be zero if setup inputs rejected a level.
 		if pc.inputs[i].files.Len() > 0 {
 			require.NotEqual(t, &pc.inputs[i], &pcClone.inputs[i])
 		}

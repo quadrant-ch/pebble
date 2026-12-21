@@ -302,7 +302,7 @@ func (i *fragmentIter) Close() {
 	fragmentBlockIterPool.Put(i)
 }
 
-// First implements (keyspan.FragmentIterator).First
+// First implements (keyspan.FragmentIterator).First.
 func (i *fragmentIter) First() (*keyspan.Span, error) {
 	i.dir = +1
 	return i.gatherForward(i.blockIter.First())

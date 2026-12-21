@@ -112,7 +112,7 @@ func New(size int64) *Cache {
 	// In tests we can use large CPU machines with small cache sizes and have
 	// many caches in existence at a time. If sharding into m shards would
 	// produce too small shards, constrain the number of shards to 4.
-	const minimumShardSize = 4 << 20 // 4 MiB
+	const minimumShardSize = 4 << 20 // 4 MiB.
 	if m > 4 && int(size)/m < minimumShardSize {
 		m = 4
 	}
@@ -329,13 +329,13 @@ func (c *Handle) GetWithReadHandle(
 //
 // The cache takes a reference on the Value and holds it until it gets evicted.
 //
-// REQUIRES: value.refs() == 1
+// REQUIRES: value.refs() == 1.
 func (c *Handle) Set(fileNum base.DiskFileNum, offset uint64, value *Value) {
 	if n := value.refs(); n != 1 {
 		panic(errors.AssertionFailedf("pebble: Value has already been added to the cache: refs=%d", errors.Safe(n)))
 	}
 	k := makeKey(c.id, fileNum, offset)
-	c.cache.getShard(k).set(k, value, false /*markAccessed*/)
+	c.cache.getShard(k).set(k, value, false /*markAccessed.*/)
 }
 
 // Delete deletes the cached value for the specified file and offset.

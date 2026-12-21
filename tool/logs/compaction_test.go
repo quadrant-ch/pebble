@@ -473,7 +473,7 @@ func TestParseInputBytes(t *testing.T) {
 // This test will fail if a new compaction type is added to compaction.go
 // but not to this tool, preventing the tool from becoming out of date.
 func TestCompactionKindToolSupport(t *testing.T) {
-	// Get all compaction kinds from compaction.go via the helper function
+	// Get all compaction kinds from compaction.go via the helper function.
 	allKinds := pebble.AllCompactionKindStrings()
 
 	// These kinds use flush logging format, not compaction logging format.
@@ -486,14 +486,14 @@ func TestCompactionKindToolSupport(t *testing.T) {
 	var missingTypes []string
 	handledCount := 0
 
-	// Verify each non-flush kind is supported by the tool
+	// Verify each non-flush kind is supported by the tool.
 	for kindStr := range allKinds {
 		if reason, excluded := flushLoggedKinds[kindStr]; excluded {
 			t.Logf("Skipping %q: %s", kindStr, reason)
 			continue
 		}
 
-		// Special case: blob-file-rewrite logs as "blob-rewrite" in practice
+		// Special case: blob-file-rewrite logs as "blob-rewrite" in practice.
 		testStr := kindStr
 		if kindStr == "blob-file-rewrite" {
 			testStr = "blob-rewrite"
@@ -522,7 +522,7 @@ func TestCompactionKindToolSupport(t *testing.T) {
 			missingTypes)
 	}
 
-	// Verify we're handling the expected number of types
+	// Verify we're handling the expected number of types.
 	expectedHandled := len(allKinds) - len(flushLoggedKinds)
 	if handledCount != expectedHandled {
 		t.Errorf("Expected to handle %d compaction types but only handle %d", expectedHandled, handledCount)

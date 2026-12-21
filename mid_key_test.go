@@ -89,7 +89,7 @@ func TestApproximateMidKey(t *testing.T) {
 		name    string
 		kr      KeyRange
 		epsilon uint64
-		wantNil bool // true if we expect no mid key
+		wantNil bool // true if we expect no mid key.
 	}{
 		{
 			name:    "empty-span",

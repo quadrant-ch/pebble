@@ -369,7 +369,7 @@ func (rh ReadHandle) Valid() bool {
 // The cache takes a reference on the Value and holds it until it is evicted and
 // no longer needed by other readers.
 //
-// REQUIRES: v.refs() == 1
+// REQUIRES: v.refs() == 1.
 func (rh ReadHandle) SetReadValue(v *Value) {
 	rh.entry.setReadValue(v)
 }

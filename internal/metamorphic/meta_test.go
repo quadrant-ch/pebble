@@ -21,7 +21,7 @@ import (
 // - Add support for different comparers. In particular, allow reverse
 //   comparers and a comparer which supports Comparer.Split (by splitting off
 //   a variable length suffix).
-// - Add support for Writer.LogData
+// - Add support for Writer.LogData.
 
 var runOnceFlags, runFlags = metaflags.InitAllFlags()
 

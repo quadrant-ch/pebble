@@ -76,7 +76,7 @@ func runReplayTest(t *testing.T, path string) {
 			}
 
 			// Convert the testdata/replay:235 datadriven command position into
-			// a run directory suffixed with the line number: eg, 'run-235'
+			// a run directory suffixed with the line number: eg, 'run-235'.
 			lineOffset := strings.LastIndexByte(td.Pos, ':')
 			require.Positive(t, lineOffset)
 			runDir := fmt.Sprintf("run-%s", td.Pos[lineOffset+1:])
