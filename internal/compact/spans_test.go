@@ -29,7 +29,7 @@ func TestRangeDelSpanCompactor(t *testing.T) {
 		case "compact":
 			var snapshots []uint64
 			td.MaybeScanArgs(t, "snapshots", &snapshots)
-			var s Snapshots
+			s := make(Snapshots, 0, len(snapshots))
 			for _, v := range snapshots {
 				s = append(s, base.SeqNum(v))
 			}
@@ -65,7 +65,7 @@ func TestRangeKeySpanCompactor(t *testing.T) {
 		case "compact":
 			var snapshots []uint64
 			td.MaybeScanArgs(t, "snapshots", &snapshots)
-			var s Snapshots
+			s := make(Snapshots, 0, len(snapshots))
 			for _, v := range snapshots {
 				s = append(s, base.SeqNum(v))
 			}

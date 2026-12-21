@@ -987,7 +987,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 		mem = vfs.NewMem()
 		require.NoError(t, mem.MkdirAll("ext", 0755))
 
-		var bpCollectors []func() BlockPropertyCollector
+		bpCollectors := make([]func() BlockPropertyCollector, 0, len(collectors))
 		for _, c := range collectors {
 			coll := c
 			bpCollectors = append(bpCollectors, func() BlockPropertyCollector {
@@ -2234,7 +2234,7 @@ func BenchmarkIteratorSeqSeekPrefixGENotFound(b *testing.B) {
 	// match, and that mergingIter can avoid iterating over all the keys
 	// deleted by a range tombstone when there is no possibility of matching
 	// the prefix.
-	var keys [][]byte
+	keys := make([][]byte, 0, keyOffset)
 	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))
 	}
@@ -2418,7 +2418,7 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 	defer ch.Close()
 	readers, levelSlices, _ := buildLevelsForMergingIterSeqSeek(
 		b, ch, blockSize, restartInterval, levelCount, nil, keyOffset, false, false, false)
-	var keys [][]byte
+	keys := make([][]byte, 0, keyOffset)
 	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))
 	}
@@ -2529,7 +2529,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 
 	// Generate keyspace with point keys, and range keys which will
 	// mask the point keys.
-	var timestamps []int64
+	timestamps := make([]int64, 0, 101)
 	for range 101 {
 		timestamps = append(timestamps, rng.Int64N(1000))
 	}

@@ -464,7 +464,7 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 				fmt.Fprintf(&buf, "  %s\n", elem)
 			}
 			mapToSortedStrings := func(m map[base.FileNum]struct{}) []string {
-				var res []string
+				res := make([]string, 0, len(m))
 				for key := range m {
 					res = append(res, key.String())
 				}

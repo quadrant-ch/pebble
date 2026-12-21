@@ -182,7 +182,7 @@ func setupBloomFilterData(b *testing.B) (*Reader, []string) {
 
 	// Generate enough keys to force two-level index creation.
 	ks := testkeys.Alpha(5) // Use 5-character alphabet for more keys.
-	var keys []string
+	keys := make([]string, 0, 10000)
 
 	// Generate many more keys to ensure two-level index.
 	for i := range uint64(10000) {

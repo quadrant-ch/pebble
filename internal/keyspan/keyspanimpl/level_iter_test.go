@@ -410,7 +410,7 @@ func TestLevelIter(t *testing.T) {
 					f.meta.ExtendRangeKeyBounds(cmp, manifest.AnyRangeKeys, smallest, largest)
 				}
 			}
-			var strs []string
+			strs := make([]string, 0, len(files))
 			for i := range files {
 				strs = append(strs, files[i].meta.String())
 			}

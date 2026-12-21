@@ -193,7 +193,7 @@ func pickFileBoundaries(
 	numFiles int,
 ) [][]byte {
 	// Collect candidate user keys from points and spans.
-	var candidates [][]byte
+	candidates := make([][]byte, 0, len(points)+2*len(spans))
 	for _, p := range points {
 		candidates = append(candidates, p.K.UserKey)
 	}

@@ -45,7 +45,7 @@ func TestList(t *testing.T) {
 		buf.Reset()
 		switch td.Cmd {
 		case "list":
-			var dirs []Dir
+			dirs := make([]Dir, 0, len(td.CmdArgs))
 			for _, arg := range td.CmdArgs {
 				var dirname string
 				if len(arg.Vals) > 1 {

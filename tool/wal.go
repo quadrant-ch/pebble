@@ -187,6 +187,7 @@ func (w *walT) runDumpMerged(cmd *cobra.Command, args []string) {
 		}
 	}
 	logs := a.Finish()
+	//nolint:prealloc // The final size is only known after the loop.
 	var errs []error
 	for _, log := range logs {
 		_, _ = fmt.Fprintf(stdout, "log file %s contains %d segment files:\n", log.Num, log.NumSegments())

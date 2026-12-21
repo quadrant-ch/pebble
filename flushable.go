@@ -237,7 +237,7 @@ func newIngestedFlushable(
 			}
 		}
 	}
-	var physicalFiles []*manifest.TableMetadata
+	physicalFiles := make([]*manifest.TableMetadata, 0, len(files))
 	var hasRangeKeys bool
 	for _, f := range files {
 		if f.HasRangeKeys {

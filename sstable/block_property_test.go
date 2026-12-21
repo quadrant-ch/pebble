@@ -1213,7 +1213,7 @@ func parseIntervalFilter(cmd datadriven.CmdArg) (BlockPropertyFilter, error) {
 }
 
 func runCollectorsCmd(r *Reader, td *datadriven.TestData) string {
-	var lines []string
+	lines := make([]string, 0, len(r.UserProperties))
 	for k, v := range r.UserProperties {
 		lines = append(lines, fmt.Sprintf("%d: %s", v[0], k))
 	}

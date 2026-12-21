@@ -42,8 +42,8 @@ func TestBoundedIter(t *testing.T) {
 	datadriven.RunTest(t, "testdata/bounded_iter", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
-			var spans []Span
 			lines := strings.Split(strings.TrimSpace(td.Input), "\n")
+			spans := make([]Span, 0, len(lines))
 			for _, line := range lines {
 				spans = append(spans, ParseSpan(line))
 			}

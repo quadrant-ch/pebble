@@ -434,7 +434,7 @@ func TestScanInternal(t *testing.T) {
 				{
 					span, err := rangeKeys.First()
 					for ; span != nil; span, err = rangeKeys.Next() {
-						keys := []keyspan.Key{}
+						keys := make([]keyspan.Key, 0, len(span.Keys))
 						for i := range span.Keys {
 							keys = append(keys, span.Keys[i])
 							keys[i].Trailer = base.MakeTrailer(0, keys[i].Kind())

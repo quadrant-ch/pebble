@@ -35,11 +35,12 @@ import (
 )
 
 func testPrefixes() [][]byte {
-	prefixes := [][]byte{
+	prefixes := make([][]byte, 0, 13)
+	prefixes = append(prefixes,
 		EncodeMVCCKey(nil, []byte("abc"), 0, 0),
 		EncodeMVCCKey(nil, []byte("d"), 0, 0),
 		EncodeMVCCKey(nil, []byte("ef"), 0, 0),
-	}
+	)
 	for range 10 {
 		roachKey := make([]byte, 1+rand.IntN(100))
 		for i := range roachKey {
@@ -53,8 +54,8 @@ func testPrefixes() [][]byte {
 func testSuffixes(t *testing.T) [][]byte {
 	suffixes := [][]byte{{}}
 
-	wallTimes := []uint64{1, 2, 3}
-	logicalTimes := []uint32{0, 1, 2}
+	wallTimes := append(make([]uint64, 0, 8), 1, 2, 3)
+	logicalTimes := append(make([]uint32, 0, 8), 0, 1, 2)
 	for range 5 {
 		wallTimes = append(wallTimes, rand.Uint64())
 		logicalTimes = append(logicalTimes, rand.Uint32())
@@ -351,6 +352,7 @@ func TestKeySchema_KeySeeker(t *testing.T) {
 // TestKeySeekerIsLowerBound tests the key seeker's IsLowerBound against the
 // comparer.
 func TestKeySeekerIsLowerBound(t *testing.T) {
+	//nolint:prealloc // The final size is only known after the loop.
 	var keys [][]byte
 	for _, prefix := range testPrefixes() {
 		for _, suffix := range testSuffixes(t) {
@@ -699,6 +701,7 @@ func parseVersion(versionStr string) []byte {
 	}
 
 	// Parse as a hex-encoded version.
+	//nolint:prealloc // Sscanf allocates the slice.
 	var version []byte
 	if _, err := fmt.Sscanf(versionStr, "%X", &version); err != nil {
 		panic(errors.AssertionFailedf("invalid version string %q", versionStr))

@@ -44,8 +44,8 @@ func TestIter(t *testing.T) {
 				}
 			}
 
-			var spans []keyspan.Span
 			lines := strings.Split(strings.TrimSpace(td.Input), "\n")
+			spans := make([]keyspan.Span, 0, len(lines))
 			for _, line := range lines {
 				spans = append(spans, keyspan.ParseSpan(line))
 			}
@@ -376,7 +376,7 @@ func BenchmarkTransform(b *testing.B) {
 						suffixes[i], suffixes[j] = suffixes[j], suffixes[i]
 					})
 
-					var keys []keyspan.Key
+					keys := make([]keyspan.Key, 0, n)
 					for k := range n {
 						keys = append(keys, keyspan.Key{
 							Trailer: base.MakeTrailer(base.SeqNum(n-k), base.InternalKeyKindRangeKeySet),

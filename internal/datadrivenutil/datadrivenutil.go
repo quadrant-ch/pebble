@@ -89,6 +89,7 @@ func (fs Fields) MustKeyValue(key string) Value {
 // concatenated decoded bytes. It panics if any of the fields fail to parse as
 // hex-encoded bytes.
 func (fs Fields) HexBytes() []byte {
+	//nolint:prealloc // The final size is only known after the loop.
 	var b []byte
 	for _, f := range fs {
 		b = append(b, Value(f).HexBytes()...)

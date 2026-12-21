@@ -3123,8 +3123,8 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	}
 
 	// Create sstables to ingest.
-	var files []string
-	var fileBytes [][]byte
+	files := make([]string, 0, count)
+	fileBytes := make([][]byte, 0, count)
 	for i := range count {
 		name := fmt.Sprintf("ext%d", i)
 		f, err := fs.Create(fs.PathJoin(dir, name), vfs.WriteCategoryUnspecified)
@@ -3712,7 +3712,7 @@ func TestIngestValidation(t *testing.T) {
 			}
 
 			// Construct a set of keys to ingest.
-			var keyVals []keyVal
+			keyVals := make([]keyVal, 0, nKeys)
 			for range nKeys {
 				key := make([]byte, keySize)
 				for j := range key {
@@ -3800,7 +3800,7 @@ func TestDisableWALIngest(t *testing.T) {
 		}
 
 		// Write SST with non-overlapping keys in "a" range.
-		var sstKVs [][2]string
+		sstKVs := make([][2]string, 0, 5)
 		for i := range 5 {
 			sstKVs = append(sstKVs, [2]string{fmt.Sprintf("a%02d", i), "sstval"})
 		}
@@ -3812,7 +3812,7 @@ func TestDisableWALIngest(t *testing.T) {
 		require.Equal(t, 0, stats.MemtableOverlappingFiles)
 
 		// Expected: "a" keys from SST then "b" keys from memtable.
-		var expected [][2]string
+		expected := make([][2]string, 0, 10)
 		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("a%02d", i), "sstval"})
 		}

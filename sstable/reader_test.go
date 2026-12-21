@@ -1632,7 +1632,7 @@ func TestValidateBlockChecksums(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, seed))
 	t.Logf("using seed = %d", seed)
 
-	var allFiles []string
+	allFiles := make([]string, 0, len(TestFixtures))
 	for _, fixture := range TestFixtures {
 		allFiles = append(allFiles, fixture.Filename)
 	}
@@ -1914,7 +1914,7 @@ func buildBenchmarkTable(
 
 	w := NewRawWriter(objstorageprovider.NewFileWritable(f0), options)
 
-	var keys [][]byte
+	keys := make([][]byte, 0, 1e6)
 	var ikey InternalKey
 	for i := range uint64(1e6) {
 		key := make([]byte, 8)
@@ -2149,13 +2149,13 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 		c := cache.New(128 << 20)
 		ch := c.NewHandle()
 		reader, keys := buildBenchmarkTable(b, options, twoLevelIndex, offsetCount, ch)
-		var preKeys [][]byte
+		preKeys := make([][]byte, 0, offsetCount)
 		for i := range offsetCount {
 			key := make([]byte, 8)
 			binary.BigEndian.PutUint64(key, uint64(i))
 			preKeys = append(preKeys, key)
 		}
-		var postKeys [][]byte
+		postKeys := make([][]byte, 0, offsetCount)
 		for i := range offsetCount {
 			key := make([]byte, 8)
 			binary.BigEndian.PutUint64(key, uint64(i+offsetCount+len(keys)))

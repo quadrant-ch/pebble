@@ -350,9 +350,10 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 		value   func(*levelStats) string
 		divider bool // if true, a horizontal divider is placed before this row.
 	}
-	elems := []table.Element{
+	elems := make([]table.Element, 0, 1+2*manifest.NumLevels)
+	elems = append(elems,
 		table.String("", titleWidth, table.AlignCenter, func(r row) string { return r.title }),
-	}
+	)
 	for level := range manifest.NumLevels {
 		elems = append(elems,
 			table.Div(),

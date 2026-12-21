@@ -1547,7 +1547,7 @@ func TestRollManifest(t *testing.T) {
 	}
 
 	lastManifestNum := manifestFileNumber()
-	manifestNums := []base.DiskFileNum{lastManifestNum}
+	manifestNums := append(make([]base.DiskFileNum, 0, 6), lastManifestNum)
 	for i := range 5 {
 		// MaxManifestFileSize is 1, but the rollover logic also counts edits
 		// since the last snapshot to decide on rollover, so do as many flushes as

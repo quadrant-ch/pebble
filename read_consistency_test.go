@@ -42,7 +42,7 @@ func (c consistencyConfig) String() string {
 
 // consistencyConfigs returns every combination the tests cover.
 func consistencyConfigs() []consistencyConfig {
-	var configs []consistencyConfig
+	configs := make([]consistencyConfig, 0, 4)
 	for _, format := range []FormatMajorVersion{FormatMinSupported, FormatValueSeparation} {
 		for _, stack := range []IteratorStack{IteratorStackV1, IteratorStackV2} {
 			configs = append(configs, consistencyConfig{format: format, stack: stack})

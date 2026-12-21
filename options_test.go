@@ -850,7 +850,7 @@ func TestStaticSpanPolicyFunc(t *testing.T) {
 	var buf bytes.Buffer
 	datadriven.RunTest(t, "testdata/static_span_policy_func", func(t *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
-		var inputSpanPolicies []SpanPolicy
+		inputSpanPolicies := make([]SpanPolicy, 0, len(td.CmdArgs))
 		for _, cmdArg := range td.CmdArgs {
 			p := strparse.MakeParser("-:", cmdArg.String())
 			var sap SpanPolicy

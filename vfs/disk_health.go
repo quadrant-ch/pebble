@@ -157,6 +157,7 @@ func (d *DiskWriteStatsCollector) CreateStat(category DiskWriteCategory) *atomic
 
 // GetStats returns the aggregated metrics for all categories.
 func (d *DiskWriteStatsCollector) GetStats() []DiskWriteStatsAggregate {
+	//nolint:prealloc // Callers get a nil slice when nothing has been written.
 	var stats []DiskWriteStatsAggregate
 	d.mu.Lock()
 	for category, numBytes := range d.statsMap {

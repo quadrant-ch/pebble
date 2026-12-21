@@ -2642,7 +2642,7 @@ func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	// 500MB in Lbase.
-	var lbaseFiles []*manifest.TableMetadata
+	lbaseFiles := make([]*manifest.TableMetadata, 0, 100)
 	const lbaseSize = 5 << 20
 	for i := range 100 {
 		m := &manifest.TableMetadata{Size: lbaseSize, TableNum: base.TableNum(i)}

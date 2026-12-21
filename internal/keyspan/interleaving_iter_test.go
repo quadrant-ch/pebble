@@ -106,8 +106,8 @@ func runInterleavingIterTest(t *testing.T, filename string) {
 		buf.Reset()
 		switch td.Cmd {
 		case "define-spans":
-			var spans []Span
 			lines := strings.Split(strings.TrimSpace(td.Input), "\n")
+			spans := make([]Span, 0, len(lines))
 			for _, line := range lines {
 				spans = append(spans, ParseSpan(line))
 			}

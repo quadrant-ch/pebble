@@ -545,7 +545,7 @@ func cookWriteSummary(w *writeWorkload) writeWorkloadSummary {
 	}
 	sort.Strings(days)
 
-	var summary writeWorkloadSummary
+	summary := make(writeWorkloadSummary, 0, len(days))
 	for _, day := range days {
 		r := w.days[day]
 		summary = append(summary, r.summarize())

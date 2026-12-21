@@ -32,7 +32,7 @@ func TestCatalog(t *testing.T) {
 	datadriven.RunTest(t, "testdata/catalog", func(t *testing.T, td *datadriven.TestData) string {
 		toUInt64 := func(args ...string) []uint64 {
 			t.Helper()
-			var res []uint64
+			res := make([]uint64, 0, len(args))
 			for _, arg := range args {
 				n, err := strconv.Atoi(arg)
 				if err != nil {

@@ -686,7 +686,7 @@ func TestIterAllocs(t *testing.T) {
 	t.Run("LevelSlice", func(t *testing.T) {
 		var testLevelSlice = func() LevelSlice {
 			const n = 10
-			var tables []*TableMetadata
+			tables := make([]*TableMetadata, 0, n)
 			for i := range n {
 				tables = append(tables, &TableMetadata{
 					TableNum:     base.FileNum(i),
@@ -709,7 +709,7 @@ func TestIterAllocs(t *testing.T) {
 	t.Run("LevelMetadata", func(t *testing.T) {
 		var testLevelMetadata = func() LevelMetadata {
 			const n = 1000
-			var tables []*TableMetadata
+			tables := make([]*TableMetadata, 0, n)
 			for i := range n {
 				tables = append(tables, &TableMetadata{
 					TableNum:     base.FileNum(i),

@@ -144,6 +144,7 @@ func (c *Cache[K, V, InitOpts]) Evict(key K) {
 // keys that were evicted (note that some may have been "ghost" entries without
 // an associated value in the cache).
 func (c *Cache[K, V, InitOpts]) EvictAll(predicate func(K) bool) []K {
+	//nolint:prealloc // The final size is only known after the loop.
 	var keys []K
 	for i := range c.shards {
 		keys = append(keys, c.shards[i].EvictAll(predicate)...)

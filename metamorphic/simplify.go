@@ -53,7 +53,7 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 				k = k[:n]
 			}
 			idx := ordinals[string(k)]
-			newKey := []byte{'a' + byte(idx)}
+			newKey := append(make([]byte, 0, 1+len(suffix)), 'a'+byte(idx))
 			return append(newKey, suffix...)
 		})
 	}
@@ -61,7 +61,7 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 }
 
 func sortedKeys(cmp base.Compare, in map[string]struct{}) []string {
-	var sorted []string
+	sorted := make([]string, 0, len(in))
 	for k := range in {
 		sorted = append(sorted, k)
 	}

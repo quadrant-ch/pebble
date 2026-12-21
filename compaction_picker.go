@@ -153,13 +153,13 @@ func generateSublevelInfo(
 		sublevelMap[sl] = append(sublevelMap[sl], f)
 	}
 
-	var sublevels []int
+	sublevels := make([]int, 0, len(sublevelMap))
 	for level := range sublevelMap {
 		sublevels = append(sublevels, int(level))
 	}
 	sort.Ints(sublevels)
 
-	var levelSlices []sublevelInfo
+	levelSlices := make([]sublevelInfo, 0, len(sublevels))
 	for _, sublevel := range sublevels {
 		metas := sublevelMap[uint64(sublevel)]
 		levelSlices = append(

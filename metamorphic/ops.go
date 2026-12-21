@@ -206,7 +206,7 @@ func (o *checkpointOp) rewriteKeys(fn func(UserKey) UserKey) {
 }
 
 func (o *checkpointOp) diagramKeyRanges() []pebble.KeyRange {
-	var res []pebble.KeyRange
+	res := make([]pebble.KeyRange, 0, len(o.spans))
 	for i := range o.spans {
 		res = append(res, pebble.KeyRange{
 			Start: o.spans[i].Start,
@@ -259,7 +259,7 @@ func (o *downloadOp) rewriteKeys(fn func(UserKey) UserKey) {
 }
 
 func (o *downloadOp) diagramKeyRanges() []pebble.KeyRange {
-	var res []pebble.KeyRange
+	res := make([]pebble.KeyRange, 0, len(o.spans))
 	for i := range o.spans {
 		res = append(res, pebble.KeyRange{
 			Start: o.spans[i].StartKey,

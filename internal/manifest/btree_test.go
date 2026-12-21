@@ -853,7 +853,7 @@ func BenchmarkBTreeIterSeekGE(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
 		b.Helper()
 
-		var keys []InternalKey
+		keys := make([]InternalKey, 0, count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
 
@@ -889,7 +889,7 @@ func BenchmarkBTreeIterSeekLT(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
 		b.Helper()
 
-		var keys []InternalKey
+		keys := make([]InternalKey, 0, count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
 

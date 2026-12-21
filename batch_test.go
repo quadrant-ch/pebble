@@ -460,7 +460,7 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 	})
 	require.NoError(t, err)
 	defer func() { _ = db.Close() }()
-	var batches []*Batch
+	batches := make([]*Batch, 0, 10000)
 	options := &WriteOptions{Sync: true}
 	for i := range 10000 {
 		b := db.NewBatch()

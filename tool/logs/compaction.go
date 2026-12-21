@@ -729,7 +729,7 @@ func (s windowSummary) String() string {
 		bytesDel   uint64
 		duration   time.Duration
 	}
-	var pairs []fromToCount
+	pairs := make([]fromToCount, 0, len(s.compactionCounts))
 	for k, v := range s.compactionCounts {
 		pairs = append(pairs, fromToCount{
 			ft:         k,
@@ -823,7 +823,7 @@ func (s windowSummary) String() string {
 
 	// Print compactions statistics.
 	if len(s.compactionCounts) > 0 {
-		var compactionRows []compactionTableRow
+		compactionRows := make([]compactionTableRow, 0, len(pairs)+1)
 		var totalDef, totalMove, totalElision, totalDel, totalBlob, totalVirtual, totalCopy, totalTombstone, totalRewrite int
 		var totalBytesIn, totalBytesOut, totalBytesMoved, totalBytesDel uint64
 		var totalTime time.Duration

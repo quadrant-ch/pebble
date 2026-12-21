@@ -105,7 +105,7 @@ func TestBitmapFixed(t *testing.T) {
 
 // TestNextPrevBitInWord tests finding the next and previous set bits in a word.
 func TestNextPrevBitInWord(t *testing.T) {
-	words := []uint64{0, math.MaxUint64}
+	words := append(make([]uint64, 0, 1002), 0, math.MaxUint64)
 	for range 1000 {
 		words = append(words, rand.Uint64())
 	}

@@ -363,11 +363,11 @@ func TestBlobRewriteRandomized(t *testing.T) {
 		valueIndices      []int
 		referencingTables []*manifest.TableMetadata
 	}
-	files := []sourceFile{{
+	files := append(make([]sourceFile, 0, 1+numRewrites), sourceFile{
 		metadata:          originalBlobFile,
 		valueIndices:      originalValueIndices,
 		referencingTables: originalTables,
-	}}
+	})
 
 	var verboseBuffer bytes.Buffer
 	verboseBuffer.Grow(16 << 10 /* 16KiB */)

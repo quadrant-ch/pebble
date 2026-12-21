@@ -167,6 +167,7 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 		label  string
 		values []benchfmt.Value
 	}
+	//nolint:prealloc // The literal allocates the slice; preallocating would only add a copy.
 	groups := []benchmarkSection{
 		{label: "CompactionCounts", values: []benchfmt.Value{
 			{Value: float64(m.CompactionCounts.Total), Unit: "compactions"},

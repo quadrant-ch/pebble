@@ -272,7 +272,7 @@ func TestReadShardConcurrent(t *testing.T) {
 		}
 	}()
 
-	var differentReaders []*testSyncReaders
+	differentReaders := make([]*testSyncReaders, 0, 50)
 	// 50 blocks are read.
 	for range 50 {
 		valLen := rand.Intn(100) + 1

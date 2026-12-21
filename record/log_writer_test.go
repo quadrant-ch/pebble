@@ -861,7 +861,7 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 // TestWALSyncOffsetSimple tests the sync offsets that are written with records
 // that fill a block.
 func TestWALSyncOffsetSimple(t *testing.T) {
-	recordSizes := []int{}
+	recordSizes := make([]int, 0, 1000)
 	for range 1000 {
 		recordSizes = append(recordSizes, blockSize-walSyncHeaderSize)
 	}
@@ -872,7 +872,7 @@ func TestWALSyncOffsetSimple(t *testing.T) {
 // TestWALSyncOffsetRandom tests the sync offsets that are written with records
 // of random sizes.
 func TestWALSyncOffsetRandom(t *testing.T) {
-	recordSizes := []int{}
+	recordSizes := make([]int, 0, 1000)
 	for range 1000 {
 		recordSizes = append(recordSizes, 1+rand.IntN(blockSize-walSyncHeaderSize))
 	}
