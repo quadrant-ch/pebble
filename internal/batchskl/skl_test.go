@@ -342,7 +342,7 @@ func randomKey(rng *rand.Rand, b []byte) []byte {
 // Standard test. Some fraction is read. Some fraction is write. Writes have
 // to go through mutex lock.
 func BenchmarkReadWrite(b *testing.B) {
-	for i := 0; i <= 10; i++ {
+	for i := range 11 {
 		readFrac := float32(i) / 10.0
 		b.Run(fmt.Sprintf("frac_%d", i*10), func(b *testing.B) {
 			var buf [8]byte

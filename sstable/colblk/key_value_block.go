@@ -134,7 +134,7 @@ func (r *KeyValueBlockDecoder) ValueAt(i int) []byte {
 // All returns an iterator that ranges over all key-value pairs in the block.
 func (r *KeyValueBlockDecoder) All() iter.Seq2[[]byte, []byte] {
 	return func(yield func([]byte, []byte) bool) {
-		for i := 0; i < r.BlockDecoder().Rows(); i++ {
+		for i := range r.BlockDecoder().Rows() {
 			if !yield(r.KeyAt(i), r.ValueAt(i)) {
 				return
 			}

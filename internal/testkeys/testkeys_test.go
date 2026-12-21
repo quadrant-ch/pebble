@@ -227,7 +227,7 @@ func TestDivvy(t *testing.T) {
 func keyspaceToString(ks Keyspace) string {
 	var buf bytes.Buffer
 	b := make([]byte, ks.MaxLen())
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		n := ks.key(b, i)
 		if i > 0 {
 			buf.WriteRune(' ')
@@ -288,7 +288,7 @@ func TestRandomPrefixInRange(t *testing.T) {
 				// It is legal to return a.
 				continue
 			}
-			for k := range len(keys) {
+			for k := range keys {
 				v := Comparer.Compare(key, keys[k])
 				if k <= i && v <= 0 || k >= j && v >= 0 {
 					t.Fatalf("RandomPrefixInRange(%q, %q) = %q; but Compare(%q,%q) = %d\n", a, b, key, key, keys[k], v)

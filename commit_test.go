@@ -275,7 +275,7 @@ func TestCommitPipelineWALClose(t *testing.T) {
 	// operations can complete until syncDelayFile.done is closed.
 	errCh := make(chan error, cap(p.commitQueueSem))
 	walDone.Add(cap(errCh))
-	for i := 0; i < cap(errCh); i++ {
+	for i := range cap(errCh) {
 		go func(i int) {
 			b := &Batch{}
 			if err := b.LogData([]byte("foo"), nil); err != nil {
@@ -294,7 +294,7 @@ func TestCommitPipelineWALClose(t *testing.T) {
 
 	// Close the WAL. A "queue is full" panic means that something is broken.
 	require.NoError(t, wal.Close())
-	for i := 0; i < cap(errCh); i++ {
+	for range cap(errCh) {
 		require.NoError(t, <-errCh)
 	}
 }

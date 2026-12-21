@@ -14,7 +14,7 @@ import (
 )
 
 func writeBufferPool(w io.Writer, bp *BufferPool) {
-	for i := 0; i < cap(bp.pool); i++ {
+	for i := range cap(bp.pool) {
 		if i > 0 {
 			_, _ = fmt.Fprint(w, " ")
 		}

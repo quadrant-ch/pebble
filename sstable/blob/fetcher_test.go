@@ -218,7 +218,7 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
 		defer func() { _ = fetcher.Close() }()
-		for i := range len(handles) {
+		for i := range handles {
 			val, err := fetcher.retrieve(ctx, handles[i])
 			require.NoError(t, err)
 			require.Equal(t, values[i], val)

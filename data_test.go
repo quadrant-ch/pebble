@@ -1455,7 +1455,7 @@ func runPopulateCmd(t *testing.T, td *datadriven.TestData, b *Batch) {
 	buf := make([]byte, len(prefix)+ks.MaxLen()+testkeys.MaxSuffixLen)
 	copy(buf, prefix)
 	vbuf := make([]byte, valLength)
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		for _, ts := range timestamps {
 			n := testkeys.WriteKeyAt(buf[len(prefix):], ks, i, int64(ts))
 			key := buf[:len(prefix)+n]

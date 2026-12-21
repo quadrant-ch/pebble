@@ -517,7 +517,7 @@ func mangle(v reflect.Value, rng *rand.Rand) {
 		}
 
 	case reflect.Slice, reflect.Array:
-		for i := 0; i < v.Len(); i++ {
+		for i := range v.Len() {
 			mangle(v.Index(i), rng)
 		}
 	}

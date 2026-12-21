@@ -526,6 +526,7 @@ func TestIterStack(t *testing.T) {
 	var is iterStack[*TableMetadata]
 	for i := 1; i <= 2*len(iterStackArr[*TableMetadata]{}); i++ {
 		var j int
+		//nolint:intrange // The loop variable must equal the bound after the loop.
 		for j = 0; j < i; j++ {
 			is.push(f(j))
 		}

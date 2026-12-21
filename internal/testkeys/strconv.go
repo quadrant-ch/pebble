@@ -67,7 +67,7 @@ func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
 	cutoff = cutoff64(base)
 	maxVal = 1<<uint(bitSize) - 1
 
-	for i := range len(s) {
+	for i := range s {
 		var v byte
 		d := s[i]
 		switch {

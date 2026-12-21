@@ -222,7 +222,7 @@ func TestSyncRecord(t *testing.T) {
 func TestSyncRecordWithSignalChan(t *testing.T) {
 	f := &syncFile{}
 	semChan := make(chan struct{}, 5)
-	for i := 0; i < cap(semChan); i++ {
+	for range cap(semChan) {
 		semChan <- struct{}{}
 	}
 	w := NewLogWriter(f, 0, LogWriterConfig{

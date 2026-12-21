@@ -1016,14 +1016,14 @@ func assertZeroed(v reflect.Value) error {
 			return errors.AssertionFailedf("%s is not zeroed (%d len): %#v", errors.Safe(typ.Name()), errors.Safe(v.Len()), v)
 		}
 		resliced := v.Slice(0, v.Cap())
-		for i := 0; i < resliced.Len(); i++ {
+		for i := range resliced.Len() {
 			if err := assertZeroed(resliced.Index(i)); err != nil {
 				return errors.Wrapf(err, "[%d]", i)
 			}
 		}
 		return nil
 	case reflect.Struct:
-		for i := 0; i < typ.NumField(); i++ {
+		for i := range typ.NumField() {
 			if typ.Field(i).Tag.Get("invariants") == "reused" {
 				continue
 			}

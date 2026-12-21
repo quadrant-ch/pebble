@@ -140,6 +140,7 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 		// Pick a random operation based on weights.
 		r := rng.IntN(totalWeight)
 		var op TestOp
+		//nolint:intrange // The loop variable must equal the bound when no op is picked early.
 		for op = 0; op < NumTestOps-1; op++ {
 			r -= cfg.OpWeights[op]
 			if r < 0 {

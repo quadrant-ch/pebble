@@ -2011,7 +2011,7 @@ func TestBatchSpanCaching(t *testing.T) {
 
 	ks := testkeys.Alpha(1)
 	b := d.NewIndexedBatch()
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		k := testkeys.Key(ks, i)
 		require.NoError(t, b.Set(k, k, nil))
 	}

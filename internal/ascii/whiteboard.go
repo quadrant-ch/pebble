@@ -54,7 +54,7 @@ func (b *Board) String() string {
 // indent.
 func (b *Board) Render(indent string) string {
 	var buf bytes.Buffer
-	for r := 0; r < b.lines(); r++ {
+	for r := range b.lines() {
 		if r > 0 {
 			buf.WriteByte('\n')
 		}

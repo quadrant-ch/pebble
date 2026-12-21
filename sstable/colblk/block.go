@@ -239,7 +239,7 @@ func (e *BlockEncoder) Data() []byte {
 
 // Encode encodes w's columns to the block.
 func (e *BlockEncoder) Encode(rows int, w ColumnWriter) {
-	for i := 0; i < w.NumColumns(); i++ {
+	for i := range w.NumColumns() {
 		e.buf[e.headerOffset] = byte(w.DataType(i))
 		binary.LittleEndian.PutUint32(e.buf[e.headerOffset+1:], e.pageOffset)
 		e.headerOffset += columnHeaderSize

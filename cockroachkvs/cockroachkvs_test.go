@@ -215,7 +215,7 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 		case "finish":
 			b := crbytes.AllocAligned(int(kw.Size(row, 0) + 1))
 			offs := make([]uint32, kw.NumColumns()+1)
-			for i := 0; i < kw.NumColumns(); i++ {
+			for i := range kw.NumColumns() {
 				offs[i+1] = kw.Finish(i, row, offs[i], b)
 			}
 			roachKeys, _ := colblk.DecodePrefixBytes(b, uint64(offs[cockroachColRoachKey]), uint32(row))

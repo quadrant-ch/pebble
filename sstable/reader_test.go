@@ -2262,7 +2262,7 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 		w := NewWriter(objstorageprovider.NewFileWritable(f0), options)
 		val := make([]byte, 100)
 		rng := rand.New(rand.NewPCG(0, 100))
-		for i := uint64(0); i < keys.Count(); i++ {
+		for i := range keys.Count() {
 			for v := range versionCount {
 				n := testkeys.WriteKeyAt(keyBuf[sharedPrefixLen:], keys, i, int64(versionCount-v+1))
 				key := keyBuf[:n+sharedPrefixLen]
@@ -2422,7 +2422,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
 		w := NewWriter(objstorageprovider.NewFileWritable(f0), options)
-		for i := uint64(0); i < keys.Count(); i++ {
+		for i := range keys.Count() {
 			for v := range versCount {
 				n := testkeys.WriteKeyAt(keyBuf[sharedPrefixLen:], keys, i, int64(versCount-v+1))
 				key := keyBuf[:n+sharedPrefixLen]
@@ -2591,7 +2591,7 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 		w := NewRawWriter(objstorageprovider.NewFileWritable(f0), options)
 		val := make([]byte, 100)
 		rng := rand.New(rand.NewPCG(0, 100))
-		for i := uint64(0); i < keys.Count(); i++ {
+		for i := range keys.Count() {
 			n := testkeys.WriteKey(keyBuf, keys, i)
 			key := keyBuf[:n]
 			for j := range val {

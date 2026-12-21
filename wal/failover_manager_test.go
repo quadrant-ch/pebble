@@ -681,6 +681,7 @@ func TestFailoverManager_AllFilesDeletable(t *testing.T) {
 		// Create a new log file and write random data to it.
 		w, err := m.Create(NumWAL(i), i)
 		require.NoError(t, err)
+		//nolint:intrange // The bound is redrawn on every iteration; a range loop would change the random sequence.
 		for j := 0; j < testutils.RandIntInRange(rng, 1, 4); j++ {
 			data := testutils.RandBytes(rng, testutils.RandIntInRange(rng, 1, 1024))
 			_, err = w.WriteRecord(data, SyncOptions{}, nil)

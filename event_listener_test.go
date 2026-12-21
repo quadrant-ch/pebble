@@ -448,7 +448,7 @@ func TestTeeEventListenerSetsAllCallbacks(t *testing.T) {
 func testAllCallbacksSetInEventListener(t *testing.T, e EventListener) {
 	t.Helper()
 	v := reflect.ValueOf(e)
-	for i := 0; i < v.NumField(); i++ {
+	for i := range v.NumField() {
 		fType := v.Type().Field(i)
 		fVal := v.Field(i)
 		require.Equal(t, reflect.Func, fType.Type.Kind(), "unexpected non-func field: %s", fType.Name)

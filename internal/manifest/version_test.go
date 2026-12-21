@@ -614,6 +614,7 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 		}
 		var files [NumLevels][]*TableMetadata
 		for l := range NumLevels {
+			//nolint:intrange // The bound is redrawn on every iteration; a range loop would change the random sequence.
 			for i := 0; i < rand.IntN(10); i++ {
 				s := rng.IntN(endKeyspace)
 				maxWidth := rng.IntN(endKeyspace-s) + 1

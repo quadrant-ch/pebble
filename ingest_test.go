@@ -2610,7 +2610,7 @@ func TestConcurrentIngest(t *testing.T) {
 	}
 
 	// Perform N ingestions concurrently.
-	for i := 0; i < cap(errCh); i++ {
+	for i := range cap(errCh) {
 		go func(i int) {
 			err := d.Ingest(context.Background(), []string{src(i)})
 			if err == nil {
@@ -2621,7 +2621,7 @@ func TestConcurrentIngest(t *testing.T) {
 			errCh <- err
 		}(i)
 	}
-	for i := 0; i < cap(errCh); i++ {
+	for range cap(errCh) {
 		require.NoError(t, <-errCh)
 	}
 

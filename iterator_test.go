@@ -2086,7 +2086,7 @@ func newPointTestkeysDatabase(t *testing.T, ks testkeys.Keyspace) *DB {
 
 	b := d.NewBatch()
 	keyBuf := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(i))
 		require.NoError(t, b.Set(keyBuf[:n], keyBuf[:n], nil))
 	}
@@ -2956,7 +2956,7 @@ func BenchmarkIteratorScan(b *testing.B) {
 				// Portion the keys into `readAmp` overlapping key sets.
 				for _, ks := range testkeys.Divvy(keys, uint64(readAmp)) {
 					batch := d.NewBatch()
-					for i := uint64(0); i < ks.Count(); i++ {
+					for i := range ks.Count() {
 						n := testkeys.WriteKeyAt(keyBuf, ks, i, rng.Int64N(100))
 						if err := batch.Set(keyBuf[:n], keyBuf[:n], nil); err != nil {
 							b.Fatal(err)
@@ -3022,7 +3022,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 			}
 
 			batch := d.NewBatch()
-			for i := uint64(0); i < ks.Count(); i++ {
+			for i := range ks.Count() {
 				for v := range versCount {
 					n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(versCount-v+1))
 					if err := batch.Set(keyBuf[:n], keyBuf[:n], nil); err != nil {
@@ -3098,7 +3098,7 @@ func BenchmarkCombinedIteratorSeek(b *testing.B) {
 			defer func() { require.NoError(b, d.Close()) }()
 
 			keys := make([][]byte, ks.Count())
-			for i := uint64(0); i < ks.Count(); i++ {
+			for i := range ks.Count() {
 				keys[i] = testkeys.Key(ks, i)
 				var val [40]byte
 				for j := range val {
@@ -3204,10 +3204,10 @@ func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
 	require.NoError(b, err)
 
 	keys = make([][]byte, ks.Count())
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		keys[i] = testkeys.Key(ks, i)
 	}
-	for i := range len(keys) {
+	for i := range keys {
 		var val [40]byte
 		for j := range val {
 			val[j] = byte(rng.Uint32())
@@ -3398,7 +3398,7 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 				batch := d.NewBatch()
 				key := make([]byte, ks.MaxLen())
 				var val [valSize]byte
-				for i := uint64(0); i < loadKeyspaces[l].Count(); i++ {
+				for i := range loadKeyspaces[l].Count() {
 					for j := range val {
 						val[j] = byte(rng.Uint32())
 					}

@@ -2338,7 +2338,7 @@ func (d *DB) ingestApply(
 		// is possible for split files to appear twice in this list.
 		filesToSplit := make([]ingestSplitFile, 0)
 		checkCompactions := false
-		for i := 0; i < lr.sstCount(); i++ {
+		for i := range lr.sstCount() {
 			// Determine the lowest level in the LSM for which the sstable doesn't
 			// overlap any existing files in the level.
 			var m *manifest.TableMetadata

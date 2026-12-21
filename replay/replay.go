@@ -17,6 +17,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1044,12 +1045,8 @@ func findManifestStart(
 	if !dbDesc.Exists {
 		return 0, 0, nil
 	}
-	for index = 0; index < len(manifests); index++ {
-		if manifests[index] == dbManifest {
-			break
-		}
-	}
-	if index == len(manifests) {
+	index = slices.Index(manifests, dbManifest)
+	if index == -1 {
 		// The initial database state has a manifest that does not appear within
 		// the workload's set of manifests. This is possible if we began
 		// recording the workload at the same time as a manifest rotation, but

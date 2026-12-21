@@ -107,7 +107,7 @@ func TestPrefixBytes(t *testing.T) {
 			}
 			return out.String()
 		case "bundle-prefixes":
-			for i := 0; i < pb.BundleCount(); i++ {
+			for i := range pb.BundleCount() {
 				fmt.Fprintf(&out, "%d: %q\n", i, pb.BundlePrefix(i))
 			}
 			return out.String()

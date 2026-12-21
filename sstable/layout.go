@@ -280,7 +280,7 @@ func (l *Layout) Describe(
 					var decoder colblk.KeyValueBlockDecoder
 					decoder.Init(h.BlockData())
 					offset := 0
-					for i := 0; i < decoder.BlockDecoder().Rows(); i++ {
+					for i := range decoder.BlockDecoder().Rows() {
 						key := decoder.KeyAt(i)
 						value := decoder.ValueAt(i)
 						length := len(key) + len(value)
@@ -306,7 +306,7 @@ func (l *Layout) Describe(
 				if r.tableFormat >= TableFormatPebblev6 {
 					var decoder colblk.KeyValueBlockDecoder
 					decoder.Init(h.BlockData())
-					for i := 0; i < decoder.BlockDecoder().Rows(); i++ {
+					for i := range decoder.BlockDecoder().Rows() {
 						key := decoder.KeyAt(i)
 						value := decoder.ValueAt(i)
 						var bh block.Handle
@@ -795,7 +795,7 @@ func decodeColumnarMetaIndex(
 	decoder.Init(data)
 	var keysAlloc bytealloc.A
 	meta = map[string]block.Handle{}
-	for i := 0; i < decoder.BlockDecoder().Rows(); i++ {
+	for i := range decoder.BlockDecoder().Rows() {
 		key := decoder.KeyAt(i)
 		value := decoder.ValueAt(i)
 
