@@ -433,20 +433,18 @@ func (i *singleLevelIterator[I, PI, P, PD]) SetBounds(lower, upper []byte) {
 		i.endKeyInclusive, lower, upper = i.readEnv.Virtual.ConstrainBounds(
 			lower, upper, false, i.reader.Comparer.Compare,
 		)
-	} else {
+	} else if i.positionedUsingLatestBounds {
 		// TODO(bananabrick): Figure out the logic here to enable the boundsCmp
 		// optimization for virtual sstables.
-		if i.positionedUsingLatestBounds {
-			if i.upper != nil && lower != nil && i.cmp(i.upper, lower) <= 0 {
-				i.boundsCmp = +1
-				if testingDisableBoundsOpt(lower, uintptr(unsafe.Pointer(i))) {
-					i.boundsCmp = 0
-				}
-			} else if i.lower != nil && upper != nil && i.cmp(upper, i.lower) <= 0 {
-				i.boundsCmp = -1
-				if testingDisableBoundsOpt(upper, uintptr(unsafe.Pointer(i))) {
-					i.boundsCmp = 0
-				}
+		if i.upper != nil && lower != nil && i.cmp(i.upper, lower) <= 0 {
+			i.boundsCmp = +1
+			if testingDisableBoundsOpt(lower, uintptr(unsafe.Pointer(i))) {
+				i.boundsCmp = 0
+			}
+		} else if i.lower != nil && upper != nil && i.cmp(upper, i.lower) <= 0 {
+			i.boundsCmp = -1
+			if testingDisableBoundsOpt(upper, uintptr(unsafe.Pointer(i))) {
+				i.boundsCmp = 0
 			}
 		}
 	}
@@ -1458,7 +1456,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) firstInternal(
 			return kv, kvMeta
 		}
 		// Else fall through to skipForward.
-	} else {
+	} else if i.upper != nil && PI(&i.index).SeparatorGT(i.upper, !i.endKeyInclusive) {
 		// result == loadBlockIrrelevant. Enforce the upper bound here since
 		// don't want to bother moving to the next block if upper bound is
 		// already exceeded. Note that the next block may start with keys >=
@@ -1466,12 +1464,10 @@ func (i *singleLevelIterator[I, PI, D, PD]) firstInternal(
 		// same user key can span multiple blocks. If upper is exclusive we pass
 		// orEqual=true below, else we require the separator to be strictly
 		// greater than upper.
-		if i.upper != nil && PI(&i.index).SeparatorGT(i.upper, !i.endKeyInclusive) {
-			i.exhaustedBounds = exhaustedUpperBound
-			return nil, base.KVMeta{}
-		}
-		// Else fall through to skipForward.
+		i.exhaustedBounds = exhaustedUpperBound
+		return nil, base.KVMeta{}
 	}
+	// Else fall through to skipForward.
 
 	return i.skipForward(shouldReturnMeta)
 }

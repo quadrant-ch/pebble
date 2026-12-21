@@ -909,10 +909,8 @@ func (s *l0Sublevels) describe(verbose bool) string {
 				foundBaseCompactingIntervals = true
 			}
 			lastCompactingIntervalStart = -1
-		} else {
-			if lastCompactingIntervalStart == -1 {
-				lastCompactingIntervalStart = i
-			}
+		} else if lastCompactingIntervalStart == -1 {
+			lastCompactingIntervalStart = i
 		}
 	}
 	if lastCompactingIntervalStart != -1 {

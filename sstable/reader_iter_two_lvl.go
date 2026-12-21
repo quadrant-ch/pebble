@@ -934,7 +934,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 			return kv, kvMeta
 		}
 		// Else fall through to skipForward.
-	} else {
+	} else if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
+		i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
 		// result == loadBlockIrrelevant. Enforce the upper bound here since
 		// don't want to bother moving to the next entry in the top level index
 		// if upper bound is already exceeded. Note that the next entry starts
@@ -942,10 +943,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 		// block separator, the same user key can span multiple index blocks.
 		// If upper is exclusive we pass orEqual=true below, else we require the
 		// separator to be strictly greater than upper.
-		if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
-			i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
-			i.secondLevel.exhaustedBounds = exhaustedUpperBound
-		}
+		i.secondLevel.exhaustedBounds = exhaustedUpperBound
 	}
 	// NB: skipForward checks whether exhaustedBounds > 0 (upper or prefix).
 	return i.skipForward(shouldReturnMeta)
@@ -1234,7 +1232,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) skipForward(
 			}
 			// Next iteration will return if singleLevelIterator set
 			// exhaustedBounds = +1.
-		} else {
+		} else if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
+			i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
 			// result == loadBlockIrrelevant. Enforce the upper bound here since
 			// don't want to bother moving to the next entry in the top level
 			// index if upper bound is already exceeded. Note that the next
@@ -1243,11 +1242,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) skipForward(
 			// multiple index blocks. If upper is exclusive we pass orEqual=true
 			// below, else we require the separator to be strictly greater than
 			// upper.
-			if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
-				i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
-				i.secondLevel.exhaustedBounds = exhaustedUpperBound
-				// Next iteration will return.
-			}
+			i.secondLevel.exhaustedBounds = exhaustedUpperBound
+			// Next iteration will return.
 		}
 	}
 }
@@ -1281,17 +1277,15 @@ func (i *twoLevelIterator[I, PI, D, PD]) skipBackward() *base.InternalKV {
 
 			// Next iteration will return if singleLevelIterator set
 			// exhaustedBounds = -1.
-		} else {
+		} else if i.secondLevel.lower != nil && PI(&i.topLevelIndex).SeparatorLT(i.secondLevel.lower) {
 			// result == loadBlockIrrelevant. Enforce the lower bound here since
 			// don't want to bother moving to the previous entry in the top
 			// level index if lower bound is already exceeded. Note that the
 			// previous entry starts with keys <= i.topLevelIndex.Separator() since
 			// even though this is the current block's separator, the same user
 			// key can span multiple index blocks.
-			if i.secondLevel.lower != nil && PI(&i.topLevelIndex).SeparatorLT(i.secondLevel.lower) {
-				i.secondLevel.exhaustedBounds = exhaustedLowerBound
-				// Next iteration will return.
-			}
+			i.secondLevel.exhaustedBounds = exhaustedLowerBound
+			// Next iteration will return.
 		}
 	}
 }

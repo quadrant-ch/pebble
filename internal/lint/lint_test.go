@@ -392,11 +392,9 @@ func lintIgnore(ignore string) stream.FilterFunc {
 			if i%2 == 0 {
 				// Fist string in the pair is used as the filter. Store it.
 				prev = s
-			} else {
+			} else if !strings.Contains(prev, ignore) {
 				// Second string is emitted only if it _does not_ match the directive.
-				if !strings.Contains(prev, ignore) {
-					arg.Out <- s
-				}
+				arg.Out <- s
 			}
 			i++
 		}

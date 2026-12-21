@@ -2483,10 +2483,8 @@ func TestIngestError(t *testing.T) {
 					require.NoError(t, d.Set([]byte("d"), []byte("d3"), nil))
 					checkVal(t, "d3")
 					require.NoError(t, d.Flush())
-				} else {
-					if errWasInjected && !linkAndRemove {
-						t.Fatalf("error injected but not observed")
-					}
+				} else if errWasInjected && !linkAndRemove {
+					t.Fatalf("error injected but not observed")
 				}
 			})
 

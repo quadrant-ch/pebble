@@ -518,13 +518,11 @@ func (i *InterleavingIter) First() (kv *base.InternalKV) {
 	if i.spanIter != nil {
 		i.nextSpan(i.spanIter.First())
 		i.inSpan = i.span != nil && i.leEffectiveLower(i.span.Start)
-	} else {
-		if i.pointKV != nil {
-			// Fast path.
-			i.presentedSpan.BoundaryType = BoundaryEnd
-			i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
-			return i.pointKV
-		}
+	} else if i.pointKV != nil {
+		// Fast path.
+		i.presentedSpan.BoundaryType = BoundaryEnd
+		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
+		return i.pointKV
 	}
 	i.computeCurrentSpan()
 	return i.resolveForward()

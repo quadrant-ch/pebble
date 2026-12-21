@@ -907,12 +907,10 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 						lastWriter.metrics = record.LogWriterMetrics{}
 					}
 					// Else, ignore.
-				} else {
-					if !isLastWriter {
-						// Not last writer, so will close itself.
-						closeCalledCount = i + 1
-					}
-					// Else, last writer, so we may have to close it.
+				} else if !isLastWriter {
+					// Not last writer, so will close itself. We may have to close the
+					// last writer.
+					closeCalledCount = i + 1
 				}
 			}
 		}

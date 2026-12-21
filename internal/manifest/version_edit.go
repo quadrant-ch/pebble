@@ -393,15 +393,13 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 						return err
 					}
 					parsedPointBounds = true
-				} else {
+				} else if boundsMarker&maskSmallest != 0 || boundsMarker&maskLargest != 0 {
 					// The table does not have point keys.
 					// Sanity check: the bounds must be range keys.
-					if boundsMarker&maskSmallest != 0 || boundsMarker&maskLargest != 0 {
-						return base.CorruptionErrorf(
-							"new-file-4-range-keys: table without point keys has point key bounds: marker=%x",
-							boundsMarker,
-						)
-					}
+					return base.CorruptionErrorf(
+						"new-file-4-range-keys: table without point keys has point key bounds: marker=%x",
+						boundsMarker,
+					)
 				}
 				// Parse range key bounds.
 				smallestRangeKey, err = d.readBytesInto(&sb)
