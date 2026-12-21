@@ -435,7 +435,8 @@ func (f *findT) searchTables(stdout io.Writer, searchKey []byte, refs []findRef)
 			tf, err := f.opts.FS.Open(fl.path)
 			if err != nil {
 				_, _ = fmt.Fprintf(stdout, "%s\n", err)
-				return
+				//nolint:wrapcheck // The error is already printed and the caller discards it.
+				return err
 			}
 
 			m := f.tableMeta[base.PhysicalTableFileNum(fl.DiskFileNum)]
@@ -474,7 +475,7 @@ func (f *findT) searchTables(stdout io.Writer, searchKey []byte, refs []findRef)
 				f.errors = append(f.errors, fmt.Sprintf("Unable to decode sstable %s, %s", fl.path, err.Error()))
 				// Ensure the error only gets printed once.
 				err = nil
-				return
+				return err
 			}
 			defer func() { _ = r.Close() }()
 

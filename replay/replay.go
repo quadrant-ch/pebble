@@ -76,7 +76,7 @@ func waitForReadAmpLE(r *Runner, rAmp int) {
 // may be useful for examining performance under high read amplification.
 type Unpaced struct{}
 
-func (Unpaced) pace(*Runner, workloadStep) (d time.Duration) { return }
+func (Unpaced) pace(*Runner, workloadStep) (d time.Duration) { return d }
 
 // PaceByReferenceReadAmp implements Pacer by applying each new write following
 // the collected workloads read amplification.

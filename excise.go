@@ -489,7 +489,7 @@ func applyExciseToVersionEdit(
 		FileNum: originalTable.TableNum,
 	}] = originalTable
 	if leftTable == nil && rightTable == nil {
-		return
+		return newFiles
 	}
 	if !originalTable.Virtual {
 		// If the original table was virtual, then its file backing is already known

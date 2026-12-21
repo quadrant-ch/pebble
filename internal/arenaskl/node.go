@@ -88,12 +88,12 @@ func newNode(
 
 	nd, err = newRawNode(arena, height, uint32(keySize), uint32(valueSize))
 	if err != nil {
-		return
+		return nd, err
 	}
 	nd.keyTrailer = key.Trailer
 	copy(nd.getKeyBytes(arena), key.UserKey)
 	copy(nd.getValue(arena), value)
-	return
+	return nd, err
 }
 
 func newRawNode(arena *Arena, height uint32, keySize, valueSize uint32) (nd *node, err error) {
@@ -104,14 +104,14 @@ func newRawNode(arena *Arena, height uint32, keySize, valueSize uint32) (nd *nod
 
 	nodeOffset, err := arena.alloc(nodeSize+keySize+valueSize, nodeAlignment, unusedSize)
 	if err != nil {
-		return
+		return nd, err
 	}
 
 	nd = (*node)(arena.getPointer(nodeOffset))
 	nd.keyOffset = nodeOffset + nodeSize
 	nd.keySize = keySize
 	nd.valueSize = valueSize
-	return
+	return nd, err
 }
 
 func (n *node) getKeyBytes(arena *Arena) []byte {

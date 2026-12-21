@@ -40,7 +40,7 @@ func TestExtendBounds(t *testing.T) {
 			l, u := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
 			lower, upper = base.ParseInternalKey(l), base.ParseInternalKey(u)
 		}
-		return
+		return lower, upper
 	}
 	format := func(m *TableMetadata) string {
 		var b bytes.Buffer

@@ -329,7 +329,7 @@ func (s *Skiplist) newNode(
 	height = s.randomHeight()
 	nd, err = newNode(s.arena, height, key, value)
 	if err != nil {
-		return
+		return nd, height, err
 	}
 
 	// Try to increase s.height via CAS.
@@ -343,7 +343,7 @@ func (s *Skiplist) newNode(
 		listHeight = s.Height()
 	}
 
-	return
+	return nd, height, err
 }
 
 func (s *Skiplist) randomHeight() uint32 {
@@ -489,7 +489,7 @@ func (s *Skiplist) findSplice(key base.InternalKey, ins *Inserter) (found bool) 
 		ins.spl[level].init(prev, next)
 	}
 
-	return
+	return found
 }
 
 func (s *Skiplist) findSpliceForLevel(
@@ -529,7 +529,7 @@ func (s *Skiplist) findSpliceForLevel(
 		prev = next
 	}
 
-	return
+	return prev, next, found
 }
 
 func (s *Skiplist) keyIsAfterNode(nd *node, key base.InternalKey) bool {

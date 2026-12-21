@@ -1008,7 +1008,7 @@ func runCompactionTest(
 		}
 		d.mu.compact.inProgress[ongoingCompaction] = struct{}{}
 		d.mu.compact.compactingCount++
-		return
+		return ongoingCompaction
 	}
 
 	// d.mu must be held when calling.

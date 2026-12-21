@@ -51,7 +51,7 @@ func (q *commitQueue) unpack(ptrs uint64) (head, tail uint32) {
 	const mask = 1<<dequeueBits - 1
 	head = uint32((ptrs >> dequeueBits) & mask)
 	tail = uint32(ptrs & mask)
-	return
+	return head, tail
 }
 
 func (q *commitQueue) pack(head, tail uint32) uint64 {

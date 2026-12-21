@@ -383,7 +383,8 @@ func parseCompactionType(s string) (t compactionType, err error) {
 	default:
 		err = errors.Newf("unknown compaction type: %s", s)
 	}
-	return
+	//nolint:wrapcheck // The error is created above, not returned by another package.
+	return t, err
 }
 
 // compactionStart is a compaction start event.
@@ -1589,5 +1590,5 @@ func sumInputBytes(s string) (total uint64, _ error) {
 			}
 		}
 	}
-	return
+	return total, nil
 }

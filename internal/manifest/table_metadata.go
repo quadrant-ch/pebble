@@ -834,7 +834,7 @@ func (m *TableMetadata) boundsMarker() (sentinel uint8, err error) {
 	default:
 		return 0, base.CorruptionErrorf("file %s has neither point nor range key as largest key", m.TableNum)
 	}
-	return
+	return sentinel, err
 }
 
 // ScaleStatistic scales the given value by the table-size:backing-size ratio if

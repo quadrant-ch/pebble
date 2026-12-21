@@ -3698,7 +3698,7 @@ func TestIngestValidation(t *testing.T) {
 				if err != nil {
 					et.errLoc = errReportLocationIngest
 					et.err = err
-					return
+					return et
 				}
 
 				// Wait for the validation on the sstable to complete.
@@ -3712,7 +3712,7 @@ func TestIngestValidation(t *testing.T) {
 					et.errLoc = errReportLocationBackgroundError
 					et.err = backgroundErr
 				}
-				return
+				return et
 			}
 
 			// Construct a set of keys to ingest.

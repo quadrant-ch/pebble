@@ -216,5 +216,5 @@ func (it *Iterator) seekForBaseSplice(key []byte, abbreviatedKey uint64) (prev, 
 		}
 	}
 
-	return
+	return prev, next
 }

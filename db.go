@@ -2991,7 +2991,7 @@ func (d *DB) getInProgressCompactionInfoLocked(finishing compaction) (rv []compa
 			rv = append(rv, c.Info())
 		}
 	}
-	return
+	return rv
 }
 
 func inProgressL0Compactions(inProgress []compactionInfo) []manifest.L0Compaction {

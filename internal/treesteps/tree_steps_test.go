@@ -115,7 +115,7 @@ func (t *SegmentTree) Sum(x1, x2 int) int {
 func (t *SegmentTree) sum(nodeIdx int, x1, x2 int) (result int) {
 	n := &t.Nodes[nodeIdx]
 	if x2 < n.Start || n.End < x1 {
-		return
+		return result
 	}
 	if IsRecording(n) {
 		op := StartOpf(n, "sum(%d, %d)", x1, x2)

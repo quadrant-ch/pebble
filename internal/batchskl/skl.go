@@ -398,7 +398,7 @@ func (s *Skiplist) findSpliceForLevel(
 		next = nextNode.links[level].next
 	}
 
-	return
+	return prev, next
 }
 
 func (s *Skiplist) getKey(nd uint32) base.InternalKey {
