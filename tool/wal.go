@@ -225,7 +225,7 @@ func (w *walT) runDumpMergedOne(cmd *cobra.Command, ll wal.LogicalLog) []error {
 			// errors from EOF in order to recognize that the record was
 			// truncated and to avoid replaying subsequent WALs, but want
 			// to otherwise treat them like EOF.
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			} else if record.IsInvalidRecord(err) {
 				break

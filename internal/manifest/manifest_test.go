@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/errors/oserror"
 	"github.com/stretchr/testify/require"
 
@@ -119,7 +121,7 @@ func replayManifest(
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
 		r, err := rr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		require.NoError(t, err)

@@ -979,7 +979,7 @@ func TestBatchIncrement(t *testing.T) {
 		b.Repr()
 		return nil
 	}()
-	if err != ErrInvalidBatch {
+	if !errors.Is(err, ErrInvalidBatch) {
 		t.Fatalf("expected %v, but found %v", ErrInvalidBatch, err)
 	}
 }

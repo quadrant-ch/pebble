@@ -99,7 +99,7 @@ func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDe
 	// Check that nonsense words are not in the table.
 	for _, s := range hamletNonsenseWords {
 		// Check using Get.
-		if _, err := r.get([]byte(s)); err != base.ErrNotFound {
+		if _, err := r.get([]byte(s)); !errors.Is(err, base.ErrNotFound) {
 			return errors.Errorf("Get %q: got %v, want ErrNotFound", s, err)
 		}
 

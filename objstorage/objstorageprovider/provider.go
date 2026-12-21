@@ -457,6 +457,7 @@ func (p *provider) LinkOrCopyFromLocal(
 	buf := make([]byte, 64*1024)
 	for {
 		n, readErr := f.Read(buf)
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if readErr != nil && readErr != io.EOF {
 			w.Abort()
 			return objstorage.ObjectMetadata{}, readErr
@@ -469,6 +470,7 @@ func (p *provider) LinkOrCopyFromLocal(
 			}
 		}
 
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if readErr == io.EOF {
 			break
 		}

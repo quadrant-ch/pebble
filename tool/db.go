@@ -935,7 +935,7 @@ func (d *dbT) readCurrentVersion(dirname string) (*manifest.Version, error) {
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
 		r, err := rr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

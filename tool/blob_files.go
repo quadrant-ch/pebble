@@ -110,7 +110,7 @@ func newBlobFileMappings(
 			for {
 				r, err := rr.Next()
 				if err != nil {
-					if err != io.EOF {
+					if !errors.Is(err, io.EOF) {
 						return err
 					}
 					break

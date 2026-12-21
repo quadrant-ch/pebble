@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/stretchr/testify/require"
 
@@ -391,7 +393,7 @@ func BenchmarkCommitPipeline(b *testing.B) {
 						write: func(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*memTable, error) {
 							for {
 								err := mem.prepare(b)
-								if err == arenaskl.ErrArenaFull {
+								if errors.Is(err, arenaskl.ErrArenaFull) {
 									mem = newMemTable(memTableOptions{})
 									continue
 								}

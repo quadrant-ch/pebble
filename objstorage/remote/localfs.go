@@ -69,6 +69,7 @@ var _ ObjectReader = (*localFSReader)(nil)
 func (r *localFSReader) ReadAt(_ context.Context, p []byte, offset int64) error {
 	n, err := r.file.ReadAt(p, offset)
 	// https://pkg.go.dev/io#ReaderAt
+	//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 	if err == io.EOF && n == len(p) {
 		return nil
 	}

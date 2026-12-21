@@ -331,6 +331,7 @@ func recoverVersion(
 	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
 	for {
 		r, err := rr.Next()
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF || record.IsInvalidRecord(err) {
 			break
 		}
@@ -344,6 +345,7 @@ func recoverVersion(
 		if err != nil {
 			// Break instead of returning an error if the record is corrupted
 			// or invalid.
+			//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 			if err == io.EOF || record.IsInvalidRecord(err) {
 				break
 			}
@@ -633,16 +635,19 @@ func (d *DB) replayWAL(
 			d.mu.mem.queue = append(d.mu.mem.queue, entry)
 		} else {
 			ensureMem(seqNum)
+			//nolint:err113,errorlint // This runs for every replayed batch, and prepare returns the sentinel unwrapped.
 			if err = mem.prepare(&b); err != nil && err != arenaskl.ErrArenaFull {
 				return nil, 0, err
 			}
 			// We loop since DB.newMemTable() slowly grows the size of allocated memtables, so the
 			// batch may not initially fit, but will eventually fit (since it is smaller than
 			// largeBatchThreshold).
+			//nolint:err113,errorlint // This runs for every replayed batch, and prepare returns the sentinel unwrapped.
 			for err == arenaskl.ErrArenaFull {
 				flushMem()
 				ensureMem(seqNum)
 				err = mem.prepare(&b)
+				//nolint:err113,errorlint // This runs for every replayed batch, and prepare returns the sentinel unwrapped.
 				if err != nil && err != arenaskl.ErrArenaFull {
 					return nil, 0, err
 				}

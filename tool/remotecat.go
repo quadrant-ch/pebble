@@ -9,6 +9,8 @@ import (
 	"io"
 	"slices"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/spf13/cobra"
 
 	"github.com/quadrant-ch/pebble/v2"
@@ -77,7 +79,7 @@ func (m *remoteCatalogT) runDumpOne(stdout io.Writer, filename string) error {
 	for {
 		offset := rr.Offset()
 		r, err := rr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
 			return err

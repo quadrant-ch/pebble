@@ -81,7 +81,7 @@ func testGeneratorWriter(
 			t.Fatalf("got %q, want %q", short(string(x)), short(s))
 		}
 	}
-	if _, err := r.Next(); err != io.EOF {
+	if _, err := r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("got %v, want %v", err, io.EOF)
 	}
 }
@@ -608,7 +608,7 @@ func TestSeekRecordEndOfFile(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Seek past the end of a file didn't cause an error")
 	}
-	if err != ErrUnexpectedEOF {
+	if !errors.Is(err, ErrUnexpectedEOF) {
 		t.Fatalf("Seeking past EOF raised unexpected error: %v", err)
 	}
 }
@@ -646,13 +646,13 @@ func TestNoLastRecordOffset(t *testing.T) {
 	w := NewWriter(buf)
 	defer func() { _ = w.Close() }()
 
-	if _, err := w.LastRecordOffset(); err != ErrNoLastRecord {
+	if _, err := w.LastRecordOffset(); !errors.Is(err, ErrNoLastRecord) {
 		t.Fatalf("Expected ErrNoLastRecord, got: %v", err)
 	}
 
 	require.NoError(t, w.Flush())
 
-	if _, err := w.LastRecordOffset(); err != ErrNoLastRecord {
+	if _, err := w.LastRecordOffset(); !errors.Is(err, ErrNoLastRecord) {
 		t.Fatalf("LastRecordOffset: got: %v, want ErrNoLastRecord", err)
 	}
 
@@ -694,7 +694,7 @@ func TestInvalidLogNum(t *testing.T) {
 				t.Fatalf("expected %s, but found %s", s, x)
 			}
 		}
-		if _, err := r.Next(); err != io.EOF {
+		if _, err := r.Next(); !errors.Is(err, io.EOF) {
 			t.Fatalf("expected EOF, but found %s", err)
 		}
 	}
@@ -790,7 +790,7 @@ func TestRecycleLog(t *testing.T) {
 			rr, err := r.Next()
 			if err != nil {
 				// If we limited output then an EOF, zeroed, or invalid chunk is expected.
-				if limitedBuf.limit < 0 && (err == io.EOF || IsInvalidRecord(err)) {
+				if limitedBuf.limit < 0 && (errors.Is(err, io.EOF) || IsInvalidRecord(err)) {
 					break
 				}
 				t.Fatalf("%d/%d: %v", i, j, err)
@@ -798,7 +798,7 @@ func TestRecycleLog(t *testing.T) {
 			x, err := io.ReadAll(rr)
 			if err != nil {
 				// If we limited output then an EOF, zeroed, or invalid chunk is expected.
-				if limitedBuf.limit < 0 && (err == io.EOF || IsInvalidRecord(err)) {
+				if limitedBuf.limit < 0 && (errors.Is(err, io.EOF) || IsInvalidRecord(err)) {
 					break
 				}
 				t.Fatalf("%d/%d: %v", i, j, err)
@@ -807,7 +807,7 @@ func TestRecycleLog(t *testing.T) {
 				t.Fatalf("%d/%d: expected record %d, but found %d", i, j, sizes[j], len(x))
 			}
 		}
-		if _, err := r.Next(); err != io.EOF && err != ErrUnexpectedEOF && err != ErrZeroedChunk && err != ErrInvalidChunk {
+		if _, err := r.Next(); !errors.IsAny(err, io.EOF, ErrUnexpectedEOF, ErrZeroedChunk, ErrInvalidChunk) {
 			t.Fatalf("%d: expected EOF, but found %v", i, err)
 		}
 	}
@@ -858,7 +858,7 @@ func TestRecycleLogWithPartialBlock(t *testing.T) {
 	_, err = r.Next()
 	require.NoError(t, err)
 	// 4 bytes left, which are not enough for even the legacy header.
-	if _, err = r.Next(); err != io.EOF {
+	if _, err = r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -893,7 +893,7 @@ func TestRecycleLogNumberOverflow(t *testing.T) {
 	_, err = r.Next()
 	require.NoError(t, err)
 	// 4 bytes left, which are not enough for even the legacy header.
-	if _, err = r.Next(); err != io.EOF {
+	if _, err = r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

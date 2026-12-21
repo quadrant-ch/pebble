@@ -122,6 +122,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 	}
 	for {
 		tag, err := binary.ReadUvarint(br)
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF {
 			break
 		}
@@ -201,7 +202,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 		}
 
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return errCorruptCatalog
 			}
 			return err

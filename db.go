@@ -937,6 +937,7 @@ func (d *DB) commitWrite(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*mem
 		if b.flushable == nil {
 			err = d.mu.mem.mutable.prepare(b)
 		}
+		//nolint:err113,errorlint // This is the commit path, and prepare returns the sentinel unwrapped.
 		if b.flushable != nil || err == arenaskl.ErrArenaFull {
 			// Slow path.
 			// We need to acquire DB.mu and rotate the memtable.
@@ -2872,7 +2873,7 @@ func (d *DB) makeRoomForWrite(b *Batch) error {
 		// memtable rotation allocates a memtable sufficiently large. We also
 		// held d.commit.mu for the entirety of this function, ensuring that no
 		// other committers may have reserved memory in the new memtable yet.
-		if err == arenaskl.ErrArenaFull {
+		if errors.Is(err, arenaskl.ErrArenaFull) {
 			panic(errors.AssertionFailedf("memtable still full after rotation"))
 		}
 		return err

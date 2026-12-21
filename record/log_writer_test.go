@@ -163,7 +163,7 @@ func TestSyncError(t *testing.T) {
 		_, err = w.SyncRecord([]byte("hello"), &syncWG, &syncErr)
 		require.NoError(t, err)
 		syncWG.Wait()
-		if injectedErr != syncErr {
+		if !errors.Is(syncErr, injectedErr) {
 			t.Fatalf("expected %v but found %v", injectedErr, syncErr)
 		}
 	}
@@ -843,7 +843,7 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 	r := NewReader(bytes.NewBuffer(bufBytes), 1)
 	for {
 		rr, err := r.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

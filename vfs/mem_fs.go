@@ -355,9 +355,11 @@ func (y *MemFS) OpenReadWrite(
 	fullname string, category DiskWriteCategory, opts ...OpenOption,
 ) (File, error) {
 	f, err := y.open(fullname, true /* openForWrite */)
-	pathErr, ok := err.(*os.PathError)
-	if ok && pathErr.Err == oserror.ErrNotExist {
-		return y.Create(fullname, category)
+	if err != nil {
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) && errors.Is(pathErr.Err, oserror.ErrNotExist) {
+			return y.Create(fullname, category)
+		}
 	}
 	return f, err
 }
@@ -584,7 +586,8 @@ func (y *MemFS) List(dirname string) ([]string, error) {
 func (y *MemFS) Stat(name string) (FileInfo, error) {
 	f, err := y.Open(name)
 	if err != nil {
-		if pe, ok := err.(*os.PathError); ok {
+		var pe *os.PathError
+		if errors.As(err, &pe) {
 			pe.Op = "stat"
 		}
 		return nil, err

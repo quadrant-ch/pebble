@@ -20,6 +20,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
@@ -354,7 +356,7 @@ func TestVersionSetSeqNums(t *testing.T) {
 		var lastSeqNum base.SeqNum
 		for {
 			r, err := rr.Next()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			}
 			require.NoError(t, err)

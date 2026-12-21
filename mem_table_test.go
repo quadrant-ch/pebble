@@ -94,7 +94,7 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("0.count: got %v, want %v", got, want)
 	}
 	v, err := m.get([]byte("cherry"))
-	if len(v) != 0 || err != ErrNotFound {
+	if len(v) != 0 || !errors.Is(err, ErrNotFound) {
 		t.Fatalf("1.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Add some key/value pairs.
@@ -112,7 +112,7 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("6.get: got (%q, %v), want (%q, %v)", v, err, "purple", error(nil))
 	}
 	v, err = m.get([]byte("lychee"))
-	if len(v) != 0 || err != ErrNotFound {
+	if len(v) != 0 || !errors.Is(err, ErrNotFound) {
 		t.Fatalf("7.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Check an iterator.
@@ -483,7 +483,7 @@ func buildMemTable(b *testing.B) (*memTable, [][]byte) {
 		key := []byte(fmt.Sprintf("%08d", i))
 		keys = append(keys, key)
 		ikey = base.MakeInternalKey(key, 0, InternalKeyKindSet)
-		if m.set(ikey, nil) == arenaskl.ErrArenaFull {
+		if errors.Is(m.set(ikey, nil), arenaskl.ErrArenaFull) {
 			break
 		}
 	}

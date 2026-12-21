@@ -211,7 +211,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 	for i := 0; ; i++ {
 		r, err := rr.Next()
 		if err != nil {
-			if err != io.EOF {
+			if !errors.Is(err, io.EOF) {
 				_, _ = fmt.Fprintf(w, "%s\n", err)
 			}
 			break

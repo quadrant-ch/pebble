@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/stretchr/testify/require"
 
@@ -62,7 +64,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		defer func() { _ = failoverId.Close() }()
 		data := make([]byte, 100)
 		n, err := failoverId.Read(data)
-		if err != nil && err != io.EOF {
+		if err != nil && !errors.Is(err, io.EOF) {
 			t.Fatalf("failed to read identifier file: %v", err)
 		}
 

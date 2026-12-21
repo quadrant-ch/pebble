@@ -16,6 +16,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/stretchr/testify/require"
@@ -536,7 +538,7 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 	snap3 := d.NewSnapshot()
 	defer func() { _ = snap3.Close() }()
 
-	if _, _, err := d.Get([]byte("b")); err != ErrNotFound {
+	if _, _, err := d.Get([]byte("b")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, but found %v", err)
 	}
 
@@ -572,7 +574,7 @@ L5:
   000014:[c#13,SET-d#inf,RANGEDEL]
 `)
 
-	if _, _, err := d.Get([]byte("b")); err != ErrNotFound {
+	if _, _, err := d.Get([]byte("b")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, but found %v", err)
 	}
 
@@ -586,7 +588,7 @@ L5:
   000014:[c#13,SET-d#inf,RANGEDEL]
 `)
 
-	if v, _, err := d.Get([]byte("b")); err != ErrNotFound {
+	if v, _, err := d.Get([]byte("b")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, but found %v [%s]", err, v)
 	}
 }

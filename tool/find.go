@@ -256,7 +256,7 @@ func (f *findT) readManifests(stdout io.Writer) {
 			for {
 				r, err := rr.Next()
 				if err != nil {
-					if err != io.EOF {
+					if !errors.Is(err, io.EOF) {
 						_, _ = fmt.Fprintf(stdout, "%s: %s\n", fl.path, err)
 					}
 					break
@@ -342,6 +342,7 @@ func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) [
 			}
 			defer func() {
 				switch err {
+				//nolint:errorlint // A detected bit flip wraps ErrInvalidChunk and must not pass as the end of the log.
 				case record.ErrZeroedChunk:
 					if f.verbose {
 						_, _ = fmt.Fprintf(stdout, ": EOF [%s] (may be due to WAL preallocation)", err)
@@ -351,7 +352,7 @@ func (f *findT) searchLogs(stdout io.Writer, searchKey []byte, refs []findRef) [
 						_, _ = fmt.Fprintf(stdout, ": EOF [%s] (may be due to WAL recycling)", err)
 					}
 				default:
-					if err != io.EOF {
+					if !errors.Is(err, io.EOF) {
 						if f.verbose {
 							_, _ = fmt.Fprintf(stdout, ": %s", err)
 						} else {

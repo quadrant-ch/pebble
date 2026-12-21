@@ -156,7 +156,7 @@ func TestBasicReads(t *testing.T) {
 			}
 			for key, want := range tc.wantMap {
 				got, closer, err := d.Get([]byte(key))
-				if err != nil && err != ErrNotFound {
+				if err != nil && !errors.Is(err, ErrNotFound) {
 					t.Fatalf("%s: Get(%q) failed: %v", tc.dirname, key, err)
 				}
 				if string(got) != want {
@@ -291,7 +291,7 @@ func TestBasicWrites(t *testing.T) {
 		fail := false
 		for _, name := range names {
 			g, closer, err := d.Get([]byte(name))
-			if err != nil && err != ErrNotFound {
+			if err != nil && !errors.Is(err, ErrNotFound) {
 				t.Errorf("#%d %s: Get(%q): %v", i, tc, name, err)
 				fail = true
 			}
@@ -354,7 +354,7 @@ func TestRandomWrites(t *testing.T) {
 		for k := range keys {
 			got := -1
 			if v, closer, err := d.Get(keys[k]); err != nil {
-				if err != ErrNotFound {
+				if !errors.Is(err, ErrNotFound) {
 					t.Fatalf("Get: %v", err)
 				}
 			} else {
@@ -2666,7 +2666,7 @@ func verifyGet(t *testing.T, r Reader, key, expected []byte) {
 
 func verifyGetNotFound(t *testing.T, r Reader, key []byte) {
 	val, _, err := r.Get(key)
-	if err != base.ErrNotFound {
+	if !errors.Is(err, base.ErrNotFound) {
 		t.Fatalf("expected nil, but got %s", val)
 	}
 }

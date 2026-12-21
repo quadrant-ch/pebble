@@ -33,11 +33,9 @@ func dirCmd(t *testing.T, dir string, name string, args ...string) stream.Filter
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
-	switch err.(type) {
-	case nil:
-	case *exec.ExitError:
-		// Non-zero exit is expected.
-	default:
+	// Non-zero exit is expected.
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
 		require.NoError(t, err)
 	}
 	return stream.ReadLines(bytes.NewReader(out))
@@ -68,7 +66,8 @@ func importAllFiles(dir string) (*build.Package, error) {
 	buildContext := build.Default
 	buildContext.UseAllFiles = true
 	importPkg, err := buildContext.ImportDir(dir, 0)
-	if _, ok := err.(*build.MultiplePackageError); ok {
+	var multipleErr *build.MultiplePackageError
+	if errors.As(err, &multipleErr) {
 		buildContext.UseAllFiles = false
 		importPkg, err = buildContext.ImportDir(dir, 0)
 	}
@@ -326,20 +325,21 @@ func TestLint(t *testing.T) {
 		filter := stream.FilterFunc(func(arg stream.Arg) error {
 			for _, p := range pkgDirs {
 				importPkg, err := importAllFiles(p.dir)
-				switch err.(type) {
-				case nil:
-					for _, s := range importPkg.Imports {
-						arg.Out <- p.path + ": " + s
-					}
-					for _, s := range importPkg.TestImports {
-						arg.Out <- p.path + ": " + s
-					}
-					for _, s := range importPkg.XTestImports {
-						arg.Out <- p.path + ": " + s
-					}
-				case *build.NoGoError:
-				default:
+				var noGoErr *build.NoGoError
+				if errors.As(err, &noGoErr) {
+					continue
+				}
+				if err != nil {
 					return errors.Wrapf(err, "error loading package %s", p.path)
+				}
+				for _, s := range importPkg.Imports {
+					arg.Out <- p.path + ": " + s
+				}
+				for _, s := range importPkg.TestImports {
+					arg.Out <- p.path + ": " + s
+				}
+				for _, s := range importPkg.XTestImports {
+					arg.Out <- p.path + ": " + s
 				}
 			}
 			return nil

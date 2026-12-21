@@ -11,6 +11,8 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2"
@@ -123,7 +125,7 @@ func TestTracing(t *testing.T) {
 	require.NoError(t, err)
 	for _, k := range []string{"0", "a", "d", "ccc", "b"} {
 		_, closer, err := d.Get([]byte(k))
-		if err == pebble.ErrNotFound {
+		if errors.Is(err, pebble.ErrNotFound) {
 			continue
 		}
 		require.NoError(t, err)

@@ -142,7 +142,7 @@ func decodeRemoteObjectBacking(
 	br := bytes.NewReader(buf)
 	for {
 		tag, err := binary.ReadUvarint(br)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

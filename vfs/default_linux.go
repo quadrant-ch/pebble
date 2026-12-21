@@ -118,7 +118,7 @@ type syncFileRange func(fd int, off int64, n int64, flags int) (err error)
 // a test of sync_file_range, returning false on ENOSYS, and true otherwise.
 func syncRangeSmokeTest(fd uintptr, syncFn syncFileRange) bool {
 	err := syncFn(int(fd), 0 /* offset */, 0 /* nbytes */, 0 /* flags */)
-	return err != unix.ENOSYS
+	return !errors.Is(err, unix.ENOSYS)
 }
 
 func isSyncRangeSupported(fd uintptr) bool {

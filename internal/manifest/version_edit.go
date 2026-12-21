@@ -252,6 +252,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 		sb.Reset()
 
 		tag, err := binary.ReadUvarint(br)
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF {
 			break
 		}
@@ -1082,7 +1083,7 @@ func (d versionEditDecoder) readBytes() ([]byte, error) {
 	s := make([]byte, n)
 	_, err = io.ReadFull(d.byteReader, s)
 	if err != nil {
-		if err == io.ErrUnexpectedEOF {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, base.CorruptionErrorf("pebble: corrupt manifest: failed to read %d bytes", n)
 		}
 		return nil, err
@@ -1099,7 +1100,7 @@ func (d versionEditDecoder) readBytesInto(sb *scratchBuffer) ([]byte, error) {
 	}
 	buf := sb.New(int(n))
 	if _, err := io.ReadFull(d.byteReader, buf); err != nil {
-		if err == io.ErrUnexpectedEOF {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, base.CorruptionErrorf("pebble: corrupt manifest: failed to read %d bytes", n)
 		}
 		return nil, err
@@ -1129,7 +1130,7 @@ func (d versionEditDecoder) readFileNum() (base.FileNum, error) {
 func (d versionEditDecoder) readUvarint() (uint64, error) {
 	u, err := binary.ReadUvarint(d.byteReader)
 	if err != nil {
-		if err == io.EOF || err == io.ErrUnexpectedEOF {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			return 0, base.CorruptionErrorf("pebble: corrupt manifest: failed to read uvarint")
 		}
 		return 0, err

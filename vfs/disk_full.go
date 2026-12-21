@@ -461,7 +461,5 @@ func (f *enospcFile) Fd() uintptr {
 var _ FS = (*enospcFS)(nil)
 
 func isENOSPC(err error) bool {
-	err = errors.UnwrapAll(err)
-	e, ok := err.(syscall.Errno)
-	return ok && e == syscall.ENOSPC
+	return errors.Is(err, syscall.ENOSPC)
 }

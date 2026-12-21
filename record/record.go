@@ -243,6 +243,7 @@ var disableBitFlipCheckForTesting bool
 // returned for invalid records. These are treated in a way similar to [io.EOF]
 // in recovery code.
 func IsInvalidRecord(err error) bool {
+	//nolint:err113,errorlint // A detected bit flip wraps ErrInvalidChunk and must not pass as the end of the log.
 	return err == ErrZeroedChunk || err == ErrInvalidChunk || err == ErrUnexpectedEOF
 }
 
@@ -418,6 +419,7 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 			return io.EOF
 		}
 		n, err := io.ReadFull(r.r, r.buf[:])
+		//nolint:err113 // io.ReadFull returns the sentinel unwrapped, and this runs for every block.
 		if err != nil && err != io.ErrUnexpectedEOF {
 			if err == io.EOF && !wantFirst {
 				r.invalidOffset = uint64(r.blockNum)*blockSize + uint64(r.begin)
@@ -498,6 +500,7 @@ func (r *Reader) readAheadForCorruption() error {
 		// the last block when io.ReadFull returns io.ErrUnexpectedEOF.
 		// However, if the error is not ErrUnexpectedEOF, then this
 		// error should be surfaced.
+		//nolint:err113 // io.ReadFull returns the sentinel unwrapped, and this runs for every block.
 		if err != nil && err != io.ErrUnexpectedEOF {
 			if r.loggerForTesting != nil {
 				r.loggerForTesting.logf("\tError reading block %d: %v", r.blockNum, err)

@@ -277,6 +277,7 @@ func (c *Catalog) loadFromCatalogFile(filename string) error {
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
 		r, err := rr.Next()
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF || record.IsInvalidRecord(err) {
 			break
 		}

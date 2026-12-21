@@ -35,6 +35,7 @@ func BenchmarkCockroachKeysSeekPrefixGE(b *testing.B) {
 
 	var count int
 	for count = 0; ; count++ {
+		//nolint:errorlint // This runs in the measured loop, and Add returns the sentinel unwrapped.
 		if err := l.Add(base.InternalKey{UserKey: keys[count]}, vals[count]); err == arenaskl.ErrArenaFull {
 			break
 		}

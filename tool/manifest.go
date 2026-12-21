@@ -11,6 +11,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/HdrHistogram/hdrhistogram-go"
 	"github.com/spf13/cobra"
 
@@ -254,7 +256,7 @@ func (m *manifestT) runSummarizeOne(stdout io.Writer, arg string) error {
 	numHistErrors := 0
 	for i := 0; ; i++ {
 		r, err := rr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
 			return err
@@ -506,7 +508,7 @@ func (m *manifestT) runCheck(cmd *cobra.Command, args []string) {
 				offset := rr.Offset()
 				r, err := rr.Next()
 				if err != nil {
-					if err == io.EOF {
+					if errors.Is(err, io.EOF) {
 						break
 					}
 					_, _ = fmt.Fprintf(stdout, "%s: offset: %d err: %s\n", arg, offset, err)

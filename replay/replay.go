@@ -817,12 +817,14 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 			// Read the remaining of the manifests version edits, one-by-one.
 			for {
 				rec, err := rr.Next()
+				//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 				if err == io.EOF || record.IsInvalidRecord(err) {
 					break
 				} else if err != nil {
 					return err
 				}
 				var ve manifest.VersionEdit
+				//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 				if err = ve.Decode(rec); err == io.EOF || record.IsInvalidRecord(err) {
 					break
 				} else if err != nil {

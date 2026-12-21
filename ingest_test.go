@@ -3067,7 +3067,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	var largest *manifest.TableMetadata
 	for {
 		r, err := rr.Next()
-		if err == io.EOF || err == record.ErrInvalidChunk {
+		if errors.Is(err, io.EOF) || errors.Is(err, record.ErrInvalidChunk) {
 			break
 		}
 		require.NoError(t, err)

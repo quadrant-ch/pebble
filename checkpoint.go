@@ -606,6 +606,7 @@ func (d *DB) writeCheckpointManifest(
 		for {
 			rr, err := r.Next()
 			if err != nil {
+				//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 				if err == io.EOF {
 					break
 				}

@@ -30,6 +30,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -109,7 +111,7 @@ func TestFull(t *testing.T) {
 	foundArenaFull := false
 	for i := range 100 {
 		err := l.Add(makeIntKey(i), makeValue(i))
-		if err == ErrArenaFull {
+		if errors.Is(err, ErrArenaFull) {
 			foundArenaFull = true
 			break
 		}
@@ -817,7 +819,7 @@ func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
 		value := testutils.RandBytes(rng, rng.IntN(90)+10)
 		k := base.MakeInternalKey(keys[n], base.SeqNum(n), base.InternalKeyKindSet)
 		err := l.Add(k, value)
-		if err == ErrArenaFull {
+		if errors.Is(err, ErrArenaFull) {
 			break
 		} else if err != nil {
 			panic(err)
@@ -933,7 +935,7 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	b.ResetTimer()
 	for i := range b.N {
 		binary.BigEndian.PutUint64(buf, uint64(i))
-		if err := ins.Add(l, base.InternalKey{UserKey: buf}, nil); err == ErrArenaFull {
+		if err := ins.Add(l, base.InternalKey{UserKey: buf}, nil); errors.Is(err, ErrArenaFull) {
 			b.StopTimer()
 			l = NewSkiplist(newArena(uint32((b.N+2)*maxNodeSize)), bytes.Compare)
 			ins = Inserter{}
@@ -948,7 +950,7 @@ func BenchmarkIterNext(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	buf := make([]byte, 8)
 	for {
-		if err := l.Add(randomKey(rng, buf), nil); err == ErrArenaFull {
+		if err := l.Add(randomKey(rng, buf), nil); errors.Is(err, ErrArenaFull) {
 			break
 		}
 	}
@@ -970,7 +972,7 @@ func BenchmarkIterPrev(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	buf := make([]byte, 8)
 	for {
-		if err := l.Add(randomKey(rng, buf), nil); err == ErrArenaFull {
+		if err := l.Add(randomKey(rng, buf), nil); errors.Is(err, ErrArenaFull) {
 			break
 		}
 	}
@@ -995,7 +997,7 @@ func BenchmarkSeekPrefixGE(b *testing.B) {
 	var count int
 	// count was measured to be 1279.
 	for count = 0; ; count++ {
-		if err := l.Add(makeIntKey(count), makeValue(count)); err == ErrArenaFull {
+		if err := l.Add(makeIntKey(count), makeValue(count)); errors.Is(err, ErrArenaFull) {
 			break
 		}
 	}
