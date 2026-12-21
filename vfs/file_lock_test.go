@@ -33,7 +33,7 @@ func TestLock(t *testing.T) {
 	if child {
 		filename = *lockFilename
 	} else {
-		f, err := os.CreateTemp("", "golang-pebble-db-testlock-")
+		f, err := os.CreateTemp(t.TempDir(), "golang-pebble-db-testlock-")
 		require.NoError(t, err)
 
 		filename = f.Name()
@@ -83,7 +83,7 @@ func TestLock(t *testing.T) {
 }
 
 func TestLockSameProcess(t *testing.T) {
-	f, err := os.CreateTemp("", "pebble-testlocksameprocess-")
+	f, err := os.CreateTemp(t.TempDir(), "pebble-testlocksameprocess-")
 	require.NoError(t, err)
 	filename := f.Name()
 

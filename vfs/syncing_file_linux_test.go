@@ -52,7 +52,7 @@ func BenchmarkDirectIOWrite(b *testing.B) {
 
 	for _, wsize := range wsizes {
 		b.Run(fmt.Sprintf("wsize=%d", wsize), func(b *testing.B) {
-			tmpf, err := os.CreateTemp("", "pebble-db-syncing-file-")
+			tmpf, err := os.CreateTemp(b.TempDir(), "pebble-db-syncing-file-")
 			if err != nil {
 				b.Fatal(err)
 			}
