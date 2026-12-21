@@ -11,7 +11,6 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -2508,9 +2507,7 @@ func TestIngestIdempotence(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Use an on-disk filesystem, because Ingest with a MemFS will copy, not
 	// link the ingested file.
-	dir, err := os.MkdirTemp("", "ingest-idempotence")
-	require.NoError(t, err)
-	defer func() { _ = os.RemoveAll(dir) }()
+	dir := t.TempDir()
 	fs := vfs.Default
 
 	path := fs.PathJoin(dir, "ext")
@@ -3113,9 +3110,7 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	const count = 10
 	// Use an on-disk filesystem, because Ingest with a MemFS will copy, not
 	// link the ingested file.
-	dir, err := os.MkdirTemp("", "ingest-filenum-reuse")
-	require.NoError(t, err)
-	defer func() { _ = os.RemoveAll(dir) }()
+	dir := t.TempDir()
 	fs := vfs.Default
 
 	readFile := func(s string) []byte {

@@ -135,6 +135,7 @@ func makeReducer(
 func (r *reducer) setupRunDirs(
 	t *testing.T, ops []string,
 ) (testRootDir string, runSubdirs []string) {
+	//nolint:usetesting // A reduced failure must outlive the test.
 	testRootDir, err := os.MkdirTemp(r.testStateDir, "reduce-"+time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
 	// Write the ops file.

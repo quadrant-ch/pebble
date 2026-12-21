@@ -272,33 +272,21 @@ func TestVFS(t *testing.T) {
 	})
 	if runtime.GOOS != "windows" {
 		t.Run("disk", func(t *testing.T) {
-			dir, err := os.MkdirTemp("", "test-vfs")
-			require.NoError(t, err)
-			defer func() {
-				_ = os.RemoveAll(dir)
-			}()
-			runTestVFS(t, Default, dir)
+			runTestVFS(t, Default, t.TempDir())
 		})
 	}
 }
 
 // TestVFSGetDiskUsage tests that the default filesystem can report disk usage.
 func TestVFSGetDiskUsage(t *testing.T) {
-	dir, err := os.MkdirTemp("", "test-free-space")
-	require.NoError(t, err)
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-	_, err = Default.GetDiskUsage(dir)
+	_, err := Default.GetDiskUsage(t.TempDir())
 	require.NoError(t, err)
 }
 
 // TestVFSCreateLinkSemantics tests that creating a file does not modify other
 // links to the file that it replaces.
 func TestVFSCreateLinkSemantics(t *testing.T) {
-	dir, err := os.MkdirTemp("", "test-create-link")
-	require.NoError(t, err)
-	defer func() { _ = os.RemoveAll(dir) }()
+	dir := t.TempDir()
 
 	for _, fs := range []FS{Default, NewMem()} {
 		t.Run(fmt.Sprintf("%T", fs), func(t *testing.T) {

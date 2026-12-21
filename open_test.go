@@ -771,12 +771,7 @@ func TestOpenCloseOpenClose(t *testing.T) {
 			var dir string
 			switch fstype {
 			case "disk":
-				var err error
-				dir, err = os.MkdirTemp("", "open-close")
-				require.NoError(t, err)
-				defer func() {
-					_ = os.RemoveAll(dir)
-				}()
+				dir = t.TempDir()
 				fs = vfs.Default
 			case "mem":
 				dir = ""
@@ -1201,9 +1196,7 @@ func TestTwoWALReplayCorrupt(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Use the real filesystem so that we can seek and overwrite WAL data
 	// easily.
-	dir, err := os.MkdirTemp("", "wal-replay")
-	require.NoError(t, err)
-	defer func() { _ = os.RemoveAll(dir) }()
+	dir := t.TempDir()
 
 	d, err := Open(dir, testingRandomized(t, &Options{
 		MemTableStopWritesThreshold: 4,
