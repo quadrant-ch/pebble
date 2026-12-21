@@ -301,7 +301,8 @@ func makeFileSet(dbStorage dbStorage, rng *rand.Rand) (fileSet, error) {
 		dbStorage: dbStorage,
 		rng:       rng,
 	}
-	return s, s.Refresh()
+	err := s.Refresh()
+	return s, err
 }
 
 // generateSamplingKey generates a key for a file of a given size. When sorted
