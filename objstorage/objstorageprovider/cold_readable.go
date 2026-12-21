@@ -54,6 +54,7 @@ func (r *coldReadableWithHotMeta) readMetaAt(p []byte, off int64) error {
 		return r.meta.once.err
 	}
 	_, err := r.meta.once.file.ReadAt(p, off)
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 

@@ -73,6 +73,7 @@ func (r *localFSReader) ReadAt(_ context.Context, p []byte, offset int64) error 
 	if err == io.EOF && n == len(p) {
 		return nil
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
@@ -80,7 +81,7 @@ func (r *localFSReader) ReadAt(_ context.Context, p []byte, offset int64) error 
 func (r *localFSReader) Close() error {
 	err := r.file.Close()
 	r.file = nil
-	return err
+	return errors.Wrap(err, "closing object file")
 }
 
 func (s *localFSStore) sync() error {

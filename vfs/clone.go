@@ -8,6 +8,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 )
 
@@ -92,7 +93,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 				return false, err
 			}
 			if err := dir.Close(); err != nil {
-				return false, err
+				return false, errors.Wrapf(err, "closing %q", dstPath)
 			}
 		}
 
@@ -115,14 +116,14 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 
 	data, err := io.ReadAll(srcFile)
 	if err != nil {
-		return false, err
+		return false, errors.Wrapf(err, "reading %q", srcPath)
 	}
 	dstFile, err := dstFS.Create(dstPath, WriteCategoryUnspecified)
 	if err != nil {
 		return false, err
 	}
 	if _, err = dstFile.Write(data); err != nil {
-		return false, err
+		return false, errors.Wrapf(err, "writing %q", dstPath)
 	}
 	if o.sync {
 		if err := dstFile.Sync(); err != nil {
@@ -130,7 +131,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 		}
 	}
 	if err := dstFile.Close(); err != nil {
-		return false, err
+		return false, errors.Wrapf(err, "closing %q", dstPath)
 	}
 	return true, nil
 }

@@ -45,7 +45,7 @@ type linuxDir struct {
 func (d *linuxDir) Prefetch(_, _ int64) error                 { return nil }
 func (d *linuxDir) Preallocate(_, _ int64) error              { return nil }
 func (d *linuxDir) Stat() (FileInfo, error)                   { return maybeWrapFileInfo(d.File.Stat()) }
-func (d *linuxDir) SyncData() error                           { return d.Sync() }
+func (d *linuxDir) SyncData() error                           { return errors.WithStack(d.Sync()) }
 func (d *linuxDir) SyncTo(_ int64) (fullSync bool, err error) { return false, nil }
 
 type linuxFile struct {
@@ -56,23 +56,25 @@ type linuxFile struct {
 
 func (f *linuxFile) Prefetch(offset, length int64) error {
 	_, _, err := unix.Syscall(unix.SYS_READAHEAD, f.fd, uintptr(offset), uintptr(length))
+	//nolint:wrapcheck // The Errno converts to a non-nil error even on success, so wrapping would allocate on every call.
 	return err
 }
 
 func (f *linuxFile) Preallocate(offset, length int64) error {
-	return unix.Fallocate(int(f.fd), unix.FALLOC_FL_KEEP_SIZE, offset, length)
+	err := unix.Fallocate(int(f.fd), unix.FALLOC_FL_KEEP_SIZE, offset, length)
+	return errors.Wrap(err, "fallocate")
 }
 
 func (f *linuxFile) Stat() (FileInfo, error) {
 	fi, err := f.File.Stat()
 	if err != nil {
-		return nil, err
+		return nil, errors.WithStack(err)
 	}
 	return defaultFileInfo{fi}, nil
 }
 
 func (f *linuxFile) SyncData() error {
-	return unix.Fdatasync(int(f.fd))
+	return errors.Wrap(unix.Fdatasync(int(f.fd)), "fdatasync")
 }
 
 func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
@@ -90,7 +92,7 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 		// (st_size, as made by say ftruncate(2)), would require a metadata
 		// flush.
 		if err := unix.Fdatasync(int(f.fd)); err != nil {
-			return false, err
+			return false, errors.Wrap(err, "fdatasync")
 		}
 		return true, nil
 	}
@@ -108,7 +110,8 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 	// use of `waitBefore` is to limit how much dirty data is allowed to
 	// accumulate. Linux sometimes behaves poorly when a large amount of dirty
 	// data accumulates, impacting other I/O operations.
-	return false, unix.SyncFileRange(int(f.fd), 0, offset, write|waitBefore)
+	err = unix.SyncFileRange(int(f.fd), 0, offset, write|waitBefore)
+	return false, errors.Wrap(err, "sync_file_range")
 }
 
 type syncFileRange func(fd int, off int64, n int64, flags int) (err error)

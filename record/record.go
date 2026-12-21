@@ -427,6 +427,7 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				r.invalidOffset = uint64(r.blockNum)*blockSize + uint64(r.begin)
 				return ErrUnexpectedEOF
 			}
+			//nolint:wrapcheck // Callers compare io.EOF directly to tell a clean end of the log from corruption.
 			return err
 		}
 		r.begin, r.end, r.n = 0, 0, n
@@ -507,6 +508,7 @@ func (r *Reader) readAheadForCorruption() error {
 			if r.loggerForTesting != nil {
 				r.loggerForTesting.logf("\tError reading block %d: %v", r.blockNum, err)
 			}
+			//nolint:wrapcheck // Callers compare io.EOF directly to tell a clean end of the log from corruption.
 			return err
 		}
 
@@ -845,6 +847,7 @@ func (w *Writer) WriteRecord(p []byte) (int64, error) {
 		return -1, err
 	}
 	if _, err := t.Write(p); err != nil {
+		//nolint:wrapcheck // The writer returns the same sticky error from Next and Write.
 		return -1, err
 	}
 	w.writePending()

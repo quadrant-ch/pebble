@@ -988,5 +988,5 @@ func (l *memFileLock) Close() error {
 	}
 	l.y.lockedFiles.Delete(l.fullname)
 	l.y = nil
-	return l.f.Close()
+	return errors.Wrapf(l.f.Close(), "closing lock file %q", l.fullname)
 }

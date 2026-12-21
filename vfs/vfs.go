@@ -336,7 +336,7 @@ func (defaultFS) List(dir string) ([]string, error) {
 	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.Open(dir)
 	if err != nil {
-		return nil, err
+		return nil, errors.WithStack(err)
 	}
 	defer func() { _ = f.Close() }()
 	dirnames, err := f.Readdirnames(-1)
@@ -435,7 +435,7 @@ func copyToFile(src io.Reader, fs FS, newname string) (err error) {
 		err = errors.CombineErrors(err, dst.Close())
 	}()
 	if _, err = io.Copy(dst, src); err != nil {
-		return err
+		return errors.Wrapf(err, "copying to %q", newname)
 	}
 	return dst.Sync()
 }

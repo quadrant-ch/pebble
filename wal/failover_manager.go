@@ -100,7 +100,7 @@ func readSecondaryIdentifier(fs vfs.FS, identifierFile string) (string, error) {
 
 	data, err := io.ReadAll(f)
 	if err != nil {
-		return "", err
+		return "", errors.Wrapf(err, "reading %q", identifierFile)
 	}
 
 	// Trim whitespace and return the identifier.

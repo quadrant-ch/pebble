@@ -487,6 +487,7 @@ type errorFile struct {
 func (f *errorFile) Close() error {
 	// We don't inject errors during close as those calls should never fail in
 	// practice.
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.file.Close()
 }
 
@@ -494,6 +495,7 @@ func (f *errorFile) Read(p []byte) (int, error) {
 	if err := f.inj.MaybeError(Op{Kind: OpFileRead, Path: f.path}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.file.Read(p)
 }
 
@@ -505,6 +507,7 @@ func (f *errorFile) ReadAt(p []byte, off int64) (int, error) {
 	}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.file.ReadAt(p, off)
 }
 
@@ -512,6 +515,7 @@ func (f *errorFile) Write(p []byte) (int, error) {
 	if err := f.inj.MaybeError(Op{Kind: OpFileWrite, Path: f.path}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.file.Write(p)
 }
 
@@ -523,6 +527,7 @@ func (f *errorFile) WriteAt(p []byte, off int64) (int, error) {
 	}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.file.WriteAt(p, off)
 }
 

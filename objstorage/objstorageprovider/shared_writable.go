@@ -7,6 +7,8 @@ package objstorageprovider
 import (
 	"io"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
@@ -30,7 +32,7 @@ var _ objstorage.Writable = (*sharedWritable)(nil)
 // Write is part of the Writable interface.
 func (w *sharedWritable) Write(p []byte) error {
 	_, err := w.storageWriter.Write(p)
-	return err
+	return errors.Wrap(err, "writing shared object")
 }
 
 // StartMetadataPortion is part of the Writable interface.
@@ -42,7 +44,7 @@ func (w *sharedWritable) Finish() error {
 	w.storageWriter = nil
 	if err != nil {
 		w.Abort()
-		return err
+		return errors.Wrap(err, "finishing shared object")
 	}
 
 	// Create the marker object.

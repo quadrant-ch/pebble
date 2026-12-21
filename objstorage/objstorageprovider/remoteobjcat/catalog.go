@@ -169,7 +169,7 @@ func (c *Catalog) closeCatalogFile() error {
 	if err1 != nil {
 		return err1
 	}
-	return err2
+	return errors.Wrap(err2, "closing remote object catalog")
 }
 
 // Batch is used to perform multiple object additions/deletions at once.

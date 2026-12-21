@@ -297,11 +297,13 @@ func (d *diskHealthCheckingFile) Fd() uintptr {
 
 // Read implements (vfs.File).Read.
 func (d *diskHealthCheckingFile) Read(p []byte) (int, error) {
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return d.file.Read(p)
 }
 
 // ReadAt implements (vfs.File).ReadAt.
 func (d *diskHealthCheckingFile) ReadAt(p []byte, off int64) (int, error) {
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return d.file.ReadAt(p, off)
 }
 
@@ -311,6 +313,7 @@ func (d *diskHealthCheckingFile) Write(p []byte) (n int, err error) {
 		n, err = d.file.Write(p)
 	}, crtime.NowMono())
 	d.aggBytesWritten.Add(uint64(n))
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return n, err
 }
 
@@ -320,12 +323,14 @@ func (d *diskHealthCheckingFile) WriteAt(p []byte, ofs int64) (n int, err error)
 		n, err = d.file.WriteAt(p, ofs)
 	}, crtime.NowMono())
 	d.aggBytesWritten.Add(uint64(n))
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return n, err
 }
 
 // Close implements the [io.Closer] interface.
 func (d *diskHealthCheckingFile) Close() error {
 	d.stopTicker()
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return d.file.Close()
 }
 

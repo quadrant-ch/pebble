@@ -6,12 +6,15 @@
 
 package vfs
 
-import "golang.org/x/sys/unix"
+import (
+	"github.com/cockroachdb/errors"
+	"golang.org/x/sys/unix"
+)
 
 func (defaultFS) GetDiskUsage(path string) (DiskUsage, error) {
 	stat := unix.Statfs_t{}
 	if err := unix.Statfs(path, &stat); err != nil {
-		return DiskUsage{}, err
+		return DiskUsage{}, errors.Wrapf(err, "statfs %q", path)
 	}
 
 	// We use stat.Frsize here rather than stat.Bsize because on

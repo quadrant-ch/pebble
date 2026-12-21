@@ -514,12 +514,13 @@ func (s *SimpleReadable) ReadAt(_ context.Context, p []byte, off int64) error {
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
 // Close is part of the objstorage.Readable interface.
 func (s *SimpleReadable) Close() error {
-	return s.f.Close()
+	return errors.Wrap(s.f.Close(), "closing object file")
 }
 
 // Size is part of the objstorage.Readable interface.

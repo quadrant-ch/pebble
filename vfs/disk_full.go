@@ -365,14 +365,17 @@ type enospcFile struct {
 var _ File = (*enospcFile)(nil)
 
 func (f *enospcFile) Close() error {
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.inner.Close()
 }
 
 func (f *enospcFile) Read(p []byte) (n int, err error) {
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.inner.Read(p)
 }
 
 func (f *enospcFile) ReadAt(p []byte, off int64) (n int, err error) {
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.inner.ReadAt(p, off)
 }
 
@@ -387,6 +390,7 @@ func (f *enospcFile) Write(p []byte) (n int, err error) {
 		n2, err = f.inner.Write(p[n:])
 		n += n2
 	}
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return n, err
 }
 
@@ -401,6 +405,7 @@ func (f *enospcFile) WriteAt(p []byte, ofs int64) (n int, err error) {
 		n2, err = f.inner.WriteAt(p[n:], ofs+int64(n))
 		n += n2
 	}
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return n, err
 }
 

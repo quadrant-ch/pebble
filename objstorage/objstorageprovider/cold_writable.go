@@ -5,6 +5,8 @@
 package objstorageprovider
 
 import (
+	"github.com/cockroachdb/errors"
+
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/vfs"
@@ -110,7 +112,7 @@ func (w *coldWritable) StartMetadataPortion() error {
 // flushMeta writes w.meta.buf to the metadata file.
 func (w *coldWritable) flushMeta() error {
 	if _, err := w.meta.file.Write(w.meta.buf); err != nil {
-		return err
+		return errors.Wrap(err, "writing metadata of cold object")
 	}
 	w.meta.buf = w.meta.buf[:0]
 	return nil

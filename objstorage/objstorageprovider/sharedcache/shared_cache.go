@@ -482,7 +482,7 @@ func (s *shard) close() error {
 	defer func() {
 		s.file = nil
 	}()
-	return s.file.Close()
+	return errors.Wrap(s.file.Close(), "closing shared cache file")
 }
 
 // freePush pushes a block to the front of the free list.
@@ -606,14 +606,14 @@ func (s *shard) get(fileNum base.DiskFileNum, p []byte, ofs int64) (n int, _ err
 			numRead, err := s.file.ReadAt(p[n:], readAt)
 			s.cache.metrics.diskReadLatency.Observe(float64(start.Elapsed()))
 			s.dropReadLock(cacheBlockIdx)
-			return n + numRead, err
+			return n + numRead, errors.Wrap(err, "reading shared cache block")
 		}
 		start := crtime.NowMono()
 		numRead, err := s.file.ReadAt(p[n:n+readSize], readAt)
 		s.cache.metrics.diskReadLatency.Observe(float64(start.Elapsed()))
 		s.dropReadLock(cacheBlockIdx)
 		if err != nil {
-			return 0, err
+			return 0, errors.Wrap(err, "reading shared cache block")
 		}
 
 		// Note that numRead == readSize, since we checked for an error above.
@@ -719,7 +719,7 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 			s.lruUnlink(cacheBlockIdx)
 			s.freePush(cacheBlockIdx)
 			s.mu.Unlock()
-			return err
+			return errors.Wrap(err, "writing shared cache block")
 		}
 		s.dropWriteLock(cacheBlockIdx)
 		n += writeSize

@@ -148,6 +148,7 @@ func newLoggingFile(f File, name string, logFn LogFn) *loggingFile {
 
 func (f *loggingFile) Close() error {
 	f.logFn("close: %s", f.name)
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.File.Close()
 }
 
@@ -168,11 +169,13 @@ func (f *loggingFile) SyncTo(length int64) (fullSync bool, err error) {
 
 func (f *loggingFile) ReadAt(p []byte, offset int64) (int, error) {
 	f.logFn("read-at(%d, %d): %s", offset, len(p), f.name)
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.File.ReadAt(p, offset)
 }
 
 func (f *loggingFile) WriteAt(p []byte, offset int64) (int, error) {
 	f.logFn("write-at(%d, %d): %s", offset, len(p), f.name)
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.File.WriteAt(p, offset)
 }
 

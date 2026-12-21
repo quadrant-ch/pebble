@@ -158,5 +158,6 @@ func (f *openFile) Close() error {
 	f.parent.mu.Lock()
 	defer f.parent.mu.Unlock()
 	delete(f.parent.files, f)
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return err
 }

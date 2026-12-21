@@ -98,7 +98,9 @@ func (o *inMemWriter) Write(p []byte) (n int, err error) {
 	if o.store == nil {
 		panic(errors.AssertionFailedf("Write after Close"))
 	}
-	return o.buf.Write(p)
+	// Writes to a bytes.Buffer never fail.
+	o.buf.Write(p)
+	return len(p), nil
 }
 
 func (o *inMemWriter) Close() error {

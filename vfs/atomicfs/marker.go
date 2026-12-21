@@ -177,7 +177,7 @@ func parseMarkerFilename(s string) (name string, iter uint64, value string, err 
 
 // Close releases all resources in use by the marker.
 func (a *Marker) Close() error {
-	return a.dirFD.Close()
+	return errors.Wrap(a.dirFD.Close(), "closing marker directory")
 }
 
 // Move atomically moves the marker to a new value.
@@ -218,7 +218,7 @@ func (a *Marker) Move(newValue string) error {
 		return errors.CombineErrors(err, f.Close())
 	}
 	if err := f.Close(); err != nil {
-		return err
+		return errors.Wrapf(err, "closing marker %q", dstPath)
 	}
 
 	// Remove the now defunct file. If an error is surfaced, we record

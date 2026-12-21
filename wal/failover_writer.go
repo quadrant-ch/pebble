@@ -1100,5 +1100,6 @@ func (r *latencyAndErrorRecorder) Write(p []byte) (n int, err error) {
 	r.writeStart()
 	n, err = r.writerSyncerCloser.Write(p)
 	r.writeEnd(err)
+	//nolint:wrapcheck // The recorder returns exactly what the wrapped writer returns.
 	return n, err
 }

@@ -36,7 +36,7 @@ func (l lockCloser) Close() error {
 	}
 	delete(lockedFiles.mu.files, l.name)
 
-	return l.f.Close()
+	return errors.WithStack(l.f.Close())
 }
 
 func (defaultFS) Lock(name string) (io.Closer, error) {
@@ -52,7 +52,7 @@ func (defaultFS) Lock(name string) (io.Closer, error) {
 	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.Create(name)
 	if err != nil {
-		return nil, err
+		return nil, errors.WithStack(err)
 	}
 	spec := unix.Flock_t{
 		Type:   unix.F_WRLCK,
@@ -63,7 +63,7 @@ func (defaultFS) Lock(name string) (io.Closer, error) {
 	}
 	if err := unix.FcntlFlock(f.Fd(), unix.F_SETLK, &spec); err != nil {
 		_ = f.Close()
-		return nil, err
+		return nil, errors.Wrapf(err, "locking %q", name)
 	}
 	lockedFiles.mu.files[name] = true
 	return lockCloser{name, f}, nil

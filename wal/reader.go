@@ -300,6 +300,7 @@ func (r *virtualWALReader) nextRecord() (io.Reader, batchrepr.Header, Offset, er
 			}
 			continue
 		} else if err != nil {
+			//nolint:wrapcheck // Callers compare the record errors directly to tell a torn tail from corruption.
 			return nil, batchrepr.Header{}, r.off, err
 		}
 
@@ -351,7 +352,7 @@ func (r *virtualWALReader) nextRecord() (io.Reader, batchrepr.Header, Offset, er
 func (r *virtualWALReader) Close() error {
 	if r.currFile != nil {
 		if err := r.currFile.Close(); err != nil {
-			return err
+			return errors.Wrap(err, "closing WAL segment")
 		}
 	}
 	return nil
@@ -363,7 +364,7 @@ func (r *virtualWALReader) nextFile() error {
 		err := r.currFile.Close()
 		r.currFile = nil
 		if err != nil {
-			return err
+			return errors.Wrap(err, "closing WAL segment")
 		}
 	}
 	r.currIndex++

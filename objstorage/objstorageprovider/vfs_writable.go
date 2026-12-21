@@ -44,6 +44,7 @@ func (w *fileBufferedWritable) Write(p []byte) error {
 			p[i] = 0xFF
 		}
 	}
+	//nolint:wrapcheck // This runs for every block, and the file's error already names the operation and path.
 	return err
 }
 

@@ -857,7 +857,7 @@ func (w *LogWriter) flushBlock(b *block) error {
 		w.flusher.walFileOpHistogram.Observe(float64(writeStart.Elapsed()))
 	}
 	if err != nil {
-		return err
+		return errors.Wrap(err, "writing WAL block")
 	}
 	b.written.Store(0)
 	b.flushed = 0

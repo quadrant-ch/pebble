@@ -71,13 +71,14 @@ func (r *fileReadable) ReadAt(_ context.Context, p []byte, off int64) error {
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
 // Close is part of the objstorage.Readable interface.
 func (r *fileReadable) Close() error {
 	defer func() { r.file = nil }()
-	return r.file.Close()
+	return errors.Wrap(r.file.Close(), "closing object file")
 }
 
 // Size is part of the objstorage.Readable interface.
@@ -137,7 +138,7 @@ func (rh *vfsReadHandle) init(r *fileReadable) {
 func (rh *vfsReadHandle) Close() error {
 	var err error
 	if rh.sequentialFile != nil {
-		err = rh.sequentialFile.Close()
+		err = errors.Wrap(rh.sequentialFile.Close(), "closing sequential read handle")
 	}
 	*rh = vfsReadHandle{}
 	readHandlePool.Put(rh)
@@ -152,6 +153,7 @@ func (rh *vfsReadHandle) ReadAt(_ context.Context, p []byte, offset int64) error
 		if invariants.Enabled && err == nil && n != len(p) {
 			panic(errors.AssertionFailedf("short read"))
 		}
+		//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 		return err
 	}
 	if rh.readaheadMode != NoReadahead {
@@ -169,6 +171,7 @@ func (rh *vfsReadHandle) ReadAt(_ context.Context, p []byte, offset int64) error
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
@@ -236,7 +239,7 @@ type PreallocatedReadHandle struct {
 func (rh *PreallocatedReadHandle) Close() error {
 	var err error
 	if rh.sequentialFile != nil {
-		err = rh.sequentialFile.Close()
+		err = errors.Wrap(rh.sequentialFile.Close(), "closing sequential read handle")
 	}
 	rh.vfsReadHandle = vfsReadHandle{}
 	return err

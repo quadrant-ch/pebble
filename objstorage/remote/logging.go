@@ -31,6 +31,7 @@ var _ Storage = (*loggingStore)(nil)
 
 func (l *loggingStore) Close() error {
 	l.logf("close")
+	//nolint:wrapcheck // The logging wrapper returns exactly what the wrapped storage returns.
 	return l.wrapped.Close()
 }
 
@@ -94,11 +95,13 @@ type loggingWriter struct {
 func (l *loggingWriter) Write(p []byte) (n int, err error) {
 	n, err = l.WriteCloser.Write(p)
 	l.bytesWritten += int64(n)
+	//nolint:wrapcheck // The logging wrapper returns exactly what the wrapped storage returns.
 	return n, err
 }
 
 func (l *loggingWriter) Close() error {
 	l.l.logf("close writer for %q after %d bytes", l.name, l.bytesWritten)
+	//nolint:wrapcheck // The logging wrapper returns exactly what the wrapped storage returns.
 	return l.WriteCloser.Close()
 }
 

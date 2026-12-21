@@ -111,7 +111,7 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 		buf = binary.AppendUvarint(buf, uint64(v.CreatorID))
 	}
 	_, err := w.Write(buf)
-	return err
+	return errors.Wrap(err, "writing remote object catalog edit")
 }
 
 // Decode decodes an edit from the specified reader.
@@ -127,7 +127,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 			break
 		}
 		if err != nil {
-			return err
+			return errors.Wrap(err, "decoding tag")
 		}
 
 		switch tag {
@@ -219,14 +219,17 @@ func encodeString(buf []byte, s string) []byte {
 
 func decodeString(br io.ByteReader) (string, error) {
 	length, err := binary.ReadUvarint(br)
-	if err != nil || length == 0 {
-		return "", err
+	if err != nil {
+		return "", errors.Wrap(err, "decoding string length")
+	}
+	if length == 0 {
+		return "", nil
 	}
 	buf := make([]byte, length)
 	for i := range buf {
 		buf[i], err = br.ReadByte()
 		if err != nil {
-			return "", err
+			return "", errors.Wrap(err, "decoding string")
 		}
 	}
 	return string(buf), nil

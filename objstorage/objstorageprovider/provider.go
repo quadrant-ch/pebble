@@ -460,7 +460,7 @@ func (p *provider) LinkOrCopyFromLocal(
 		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if readErr != nil && readErr != io.EOF {
 			w.Abort()
-			return objstorage.ObjectMetadata{}, readErr
+			return objstorage.ObjectMetadata{}, errors.Wrapf(readErr, "reading %q", srcFilePath)
 		}
 
 		if n > 0 {
