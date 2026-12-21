@@ -5,11 +5,9 @@
 package binaryfuse
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"sync/atomic"
 
-	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtersim"
@@ -49,10 +47,5 @@ func SimulateFPR(avgSize, fpBits int) (fprMean, fprStdDev, avgBitsPerKey float64
 		return float64(positives) / float64(queries)
 	})
 	avgBitsPerKey = float64(filterSizeSum.Load()) / float64(sizeSum.Load()) * 8
-	fmt.Printf("%d bits per fingerprint, %s size: bpk %.1f  FPR %s\n",
-		fpBits, crhumanize.Count(avgSize, crhumanize.Compact),
-		avgBitsPerKey,
-		filtersim.FormatFPRWithStdDev(fprMean, fprStdDev),
-	)
 	return fprMean, fprStdDev, avgBitsPerKey
 }

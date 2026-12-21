@@ -28,6 +28,7 @@ func main() {
 	for bpk := 1; bpk <= maxBitsPerKey; bpk++ {
 		for p := 1; p <= bpk && p <= maxProbes; p++ {
 			fpr[bpk][p], fprStr[bpk][p] = bloom.SimulateFPR(bpk, p)
+			fmt.Printf("%d bits per key, %d probes: FPR %s\n", bpk, p, fprStr[bpk][p])
 			if best[bpk] == 0 || fpr[bpk][p] < fpr[bpk][best[bpk]] {
 				best[bpk] = p
 			}

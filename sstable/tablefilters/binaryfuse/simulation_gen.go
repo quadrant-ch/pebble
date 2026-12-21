@@ -17,7 +17,7 @@ import (
 
 	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
-	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtersim"
 )
 
 func main() {
@@ -37,11 +37,10 @@ func main() {
 		}
 		for _, avgSize := range avgSizes {
 			fprMean, fprStdDev, avgBitsPerKey := binaryfuse.SimulateFPR(avgSize, b)
-			cur = cur.Printf("| %16d |  %4s  |   %4.1f   | %-26s |\n",
-				b, crhumanize.Count(avgSize, crhumanize.Compact),
-				avgBitsPerKey,
-				testutils.FormatFPRWithStdDev(fprMean, fprStdDev),
-			)
+			size := crhumanize.Count(avgSize, crhumanize.Compact)
+			fpr := filtersim.FormatFPRWithStdDev(fprMean, fprStdDev)
+			fmt.Printf("%d bits per fingerprint, %s size: bpk %.1f  FPR %s\n", b, size, avgBitsPerKey, fpr)
+			cur = cur.Printf("| %16d |  %4s  |   %4.1f   | %-26s |\n", b, size, avgBitsPerKey, fpr)
 		}
 	}
 	fmt.Println(board.String())

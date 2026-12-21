@@ -5,7 +5,6 @@
 package bloom
 
 import (
-	"fmt"
 	"math/rand/v2"
 
 	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtersim"
@@ -42,7 +41,5 @@ func SimulateFPR(bitsPerKey, numProbes int) (fprMean float64, summary string) {
 		return positiveRate - truePositiveRate
 	})
 
-	str := filtersim.FormatFPRWithStdDev(mean, stdDev)
-	fmt.Printf("%d bits per key, %d probes: FPR %s\n", bitsPerKey, numProbes, str)
-	return mean, str
+	return mean, filtersim.FormatFPRWithStdDev(mean, stdDev)
 }
