@@ -66,6 +66,7 @@ linters:
     wrapcheck:
       ignore-package-globs:
         # Errors from this module's own packages already carry their context.
+        - github.com/quadrant-ch/pebble/v2
         - github.com/quadrant-ch/pebble/v2/*
         # The error library is the wrapping mechanism itself.
         - github.com/cockroachdb/errors
@@ -131,6 +132,11 @@ linters:
       - path: ^scripts/
         linters: [forbidigo]
         text: "`(fmt\\.Print(f|ln)?|print|println)`"
+      # These programs and harnesses measure, timestamp or time out on real
+      # elapsed time, so an injectable clock would defeat their purpose.
+      - path: ^(bench|cmd|tool|replay|metamorphic|internal/pacertoy)/
+        linters: [forbidigo]
+        text: (use an injectable time source|use a controllable timer or deadline)
       # Command-line programs write their output to stdout.
       - path: ^(bench|cmd|tool|internal/pacertoy)/
         linters: [forbidigo]
