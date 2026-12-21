@@ -20,7 +20,8 @@ import (
 // arguments, but transforms a zero sum into a non-existent entry.
 func NewDeletableSumValueMerger(_, value []byte) (ValueMerger, error) {
 	m := &deletableSumValueMerger{}
-	return m, m.MergeNewer(value)
+	err := m.MergeNewer(value)
+	return m, err
 }
 
 type deletableSumValueMerger struct {

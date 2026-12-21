@@ -496,7 +496,8 @@ func (es *EventuallyFileOnlySnapshot) Get(key []byte) (value []byte, closer io.C
 	if !es.db.equal(iter.Key(), key) {
 		return nil, nil, firstError(iter.Close(), ErrNotFound)
 	}
-	return iter.Value(), iter, nil
+	value = iter.Value()
+	return value, iter, nil
 }
 
 // NewIter returns an iterator that is unpositioned (Iterator.Valid() will

@@ -239,7 +239,8 @@ func NewIter(
 	transforms blockiter.Transforms,
 ) (*Iter, error) {
 	i := &Iter{}
-	return i, i.Init(cmp, suffixCmp, split, blk, transforms)
+	err := i.Init(cmp, suffixCmp, split, blk, transforms)
+	return i, err
 }
 
 // Init initializes the block iterator from the provided block.
@@ -1780,7 +1781,8 @@ type RawIter struct {
 // NewRawIter constructs a new raw block iterator.
 func NewRawIter(cmp base.Compare, blk []byte) (*RawIter, error) {
 	i := &RawIter{}
-	return i, i.Init(cmp, blk)
+	err := i.Init(cmp, blk)
+	return i, err
 }
 
 // Init initializes the raw block iterator.

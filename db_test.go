@@ -1080,7 +1080,8 @@ func TestMergerClosing(t *testing.T) {
 		FS: vfs.NewMem(),
 		Merger: &Merger{
 			Merge: func(_, value []byte) (base.ValueMerger, error) {
-				return m, m.MergeNewer(value)
+				err := m.MergeNewer(value)
+				return m, err
 			},
 		},
 	}))
