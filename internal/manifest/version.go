@@ -536,6 +536,7 @@ func (v *Version) CalculateInuseKeyRanges(
 				// Extend curAccum with any overlapping (or touching) input intervals or
 				// files. Note that we will always consume at least input[inputIdx].
 				for {
+					//nolint:gocritic // ifElseChain: the last branch breaks out of the for loop, which a switch would capture.
 					if inputIdx < len(input) && cmp(input[inputIdx].Start, currAccum.End.Key) <= 0 {
 						if currAccum.End.CompareUpperBounds(cmp, input[inputIdx].End) < 0 {
 							currAccum.End = input[inputIdx].End

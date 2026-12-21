@@ -423,12 +423,13 @@ func (s *BlobFileSet) LookupPhysical(fileID base.BlobFileID) (*PhysicalBlobFile,
 			h = int(uint(i+j) >> 1) // avoid overflow when computing h.
 			// i ≤ h < j.
 			v := stdcmp.Compare(fileID, n.items[h].FileID)
-			if v == 0 {
+			switch {
+			case v == 0:
 				// Found the sought blob file.
 				return n.items[h].Physical, true
-			} else if v > 0 {
+			case v > 0:
 				i = h + 1
-			} else {
+			default:
 				j = h
 			}
 		}

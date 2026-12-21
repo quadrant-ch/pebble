@@ -852,16 +852,17 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekGEHelper(
 		}
 	}
 	if !dontSeekWithinBlock {
-		if i.prefix != nil {
+		switch {
+		case i.prefix != nil:
 			var prefixDidNotMatch bool
 			kv, prefixDidNotMatch = PD(&i.data).SeekPrefixGE(key, flags.DisableTrySeekUsingNext())
 			if prefixDidNotMatch {
 				i.exhaustedBounds = exhaustedPrefix
 				return nil, base.KVMeta{}
 			}
-		} else if shouldReturnMeta {
+		case shouldReturnMeta:
 			kv, kvMeta = PD(&i.data).SeekGEWithMeta(key, flags.DisableTrySeekUsingNext())
-		} else {
+		default:
 			kv = PD(&i.data).SeekGE(key, flags.DisableTrySeekUsingNext())
 		}
 		if kv != nil {
@@ -1598,7 +1599,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 		// encountered, the iterator must be re-seeked.
 		return nil, base.KVMeta{}
 	}
-	if i.prefix != nil {
+	switch {
+	case i.prefix != nil:
 		if invariants.Enabled && shouldReturnMeta {
 			panic(errors.AssertionFailedf("NextWithMeta is not supported during prefix iteration"))
 		}
@@ -1608,9 +1610,9 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 			i.exhaustedBounds = exhaustedPrefix
 			return nil, base.KVMeta{}
 		}
-	} else if shouldReturnMeta {
+	case shouldReturnMeta:
 		kv, kvMeta = PD(&i.data).NextWithMeta()
-	} else {
+	default:
 		kv = PD(&i.data).Next()
 	}
 	if kv != nil {

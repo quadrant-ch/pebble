@@ -862,7 +862,8 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 				// Is the current index the last writer. If yes, this is also the last
 				// loop iteration.
 				isLastWriter := i == lastWriter.index
-				if w != nil {
+				switch {
+				case w != nil:
 					// Can close it, so extend closeCalledCount.
 					closeCalledCount = i + 1
 					size := uint64(w.Size())
@@ -898,7 +899,7 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 							_ = w.CloseWithLastQueuedRecord(record.PendingSyncIndex{Index: record.NoSyncIndex})
 						})
 					}
-				} else if cErr != nil {
+				case cErr != nil:
 					// Have processed it, so extend closeCalledCount.
 					closeCalledCount = i + 1
 					if isLastWriter {
@@ -907,7 +908,7 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 						lastWriter.metrics = record.LogWriterMetrics{}
 					}
 					// Else, ignore.
-				} else if !isLastWriter {
+				case !isLastWriter:
 					// Not last writer, so will close itself. We may have to close the
 					// last writer.
 					closeCalledCount = i + 1

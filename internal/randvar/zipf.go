@@ -137,11 +137,12 @@ func (z *Zipf) Uint64(rng *rand.Rand) uint64 {
 	z.mu.RLock()
 	uz := u * z.mu.zetaN
 	var result uint64
-	if uz < 1.0 {
+	switch {
+	case uz < 1.0:
 		result = z.min
-	} else if uz < z.halfPowTheta {
+	case uz < z.halfPowTheta:
 		result = z.min + 1
-	} else {
+	default:
 		spread := float64(z.mu.max + 1 - z.min)
 		result = z.min + uint64(spread*math.Pow(z.mu.eta*u-z.mu.eta+1.0, z.alpha))
 	}

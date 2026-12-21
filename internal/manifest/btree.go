@@ -374,11 +374,12 @@ func (n *node[M]) find(bcmp btreeCmp[M], item M) (index int16, found bool) {
 		h := int16(uint(i+j) >> 1)
 		// i ≤ h < j.
 		v := bcmp(item, n.items[h])
-		if v == 0 {
+		switch {
+		case v == 0:
 			return h, true
-		} else if v > 0 {
+		case v > 0:
 			i = h + 1
-		} else {
+		default:
 			j = h
 		}
 	}
@@ -864,14 +865,15 @@ type iterFrame[M fileMetadata] struct {
 }
 
 func (is *iterStack[M]) push(f iterFrame[M]) {
-	if is.aLen == -1 {
+	switch {
+	case is.aLen == -1:
 		is.s = append(is.s, f)
-	} else if int(is.aLen) == len(is.a) {
+	case int(is.aLen) == len(is.a):
 		is.s = make([]iterFrame[M], int(is.aLen)+1, 2*int(is.aLen))
 		copy(is.s, is.a[:])
 		is.s[int(is.aLen)] = f
 		is.aLen = -1
-	} else {
+	default:
 		is.a[is.aLen] = f
 		is.aLen++
 	}

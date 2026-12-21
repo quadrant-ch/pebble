@@ -1414,13 +1414,14 @@ func (i *Iter) saveValue() {
 	}
 
 	v, callerOwned, err := i.iterKV.Value(i.valueBuf[:0])
-	if err != nil {
+	switch {
+	case err != nil:
 		i.err = err
 		i.kv.V = base.InternalValue{}
-	} else if !callerOwned {
+	case !callerOwned:
 		i.valueBuf = append(i.valueBuf[:0], v...)
 		i.kv.V = base.MakeInPlaceValue(i.valueBuf)
-	} else {
+	default:
 		i.kv.V = base.MakeInPlaceValue(v)
 	}
 }

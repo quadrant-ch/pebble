@@ -211,13 +211,14 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 				require.NoError(t, err)
 				for _, kv := range kvs {
 					if kv.IsKeySpan() {
-						if writeUnfragmented {
+						switch {
+						case writeUnfragmented:
 							if err = w.EncodeSpan(*kv.Span); err != nil {
 								return err.Error()
 							}
-						} else if kv.Span.Keys[0].Kind() == base.InternalKeyKindRangeDelete {
+						case kv.Span.Keys[0].Kind() == base.InternalKeyKindRangeDelete:
 							frag.Add(*kv.Span)
-						} else {
+						default:
 							t.Fatalf("unexpected span: %s", kv.Span.Pretty(testkeys.Comparer.FormatKey))
 						}
 						continue

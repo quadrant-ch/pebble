@@ -1335,13 +1335,14 @@ func TestIterLeakSharedCache(t *testing.T) {
 						}
 					}
 
-					if !leak {
+					switch {
+					case !leak:
 						fc.Unref()
-					} else if flush {
+					case flush:
 						require.Panics(t, func() {
 							fc.Unref()
 						})
-					} else {
+					default:
 						// When we're not flushing and we leak an iterator, Unref might or
 						// might not panic, depending on whether there was a file involved.
 						func() {

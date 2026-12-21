@@ -1143,7 +1143,8 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 			continue
 
 		case InternalKeyKindMerge:
-			if i.iterValidityState == IterExhausted {
+			switch {
+			case i.iterValidityState == IterExhausted:
 				i.keyBuf = append(i.keyBuf[:0], key.UserKey...)
 				i.key = i.keyBuf
 				i.saveRangeKey()
@@ -1157,7 +1158,7 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 					return
 				}
 				i.iterValidityState = IterValid
-			} else if valueMerger == nil {
+			case valueMerger == nil:
 				// Extract value before iterValue since we use value before iterValue
 				// and the underlying iterator is not required to provide backing
 				// memory for both simultaneously.
@@ -1187,7 +1188,7 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 					i.iterValidityState = IterExhausted
 					return
 				}
-			} else {
+			default:
 				var iterValue []byte
 				iterValue, _, i.err = i.iterKV.Value(nil)
 				if i.err != nil {

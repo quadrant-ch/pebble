@@ -115,13 +115,14 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 	for {
 		remainingFiles, remainingBytes := files.Remaining()
 		var percentage float64
-		if remainingFiles == 0 {
+		switch {
+		case remainingFiles == 0:
 			percentage = 100
-		} else if isRemote {
+		case isRemote:
 			// We don't obtain the sizes of all remote objects, so we use the number
 			// of files.
 			percentage = float64(sampledFiles) * 100 / float64(sampledFiles+remainingFiles)
-		} else {
+		default:
 			percentage = float64(sampledBytes) * 100 / float64(sampledBytes+remainingBytes)
 		}
 		shouldStop := percentage >= float64(d.analyzeData.samplePercent) ||

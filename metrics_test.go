@@ -510,9 +510,10 @@ func TestMetrics(t *testing.T) {
 			var buf bytes.Buffer
 			for i := range lines {
 				line := lines[i]
-				if line == "virtual-size" {
+				switch {
+				case line == "virtual-size":
 					fmt.Fprintf(&buf, "%s\n", humanize.Bytes.Uint64(m.VirtualSize()))
-				} else if strings.HasPrefix(line, "num-virtual") {
+				case strings.HasPrefix(line, "num-virtual"):
 					splits := strings.Split(line, " ")
 					if len(splits) == 1 {
 						fmt.Fprintf(&buf, "%d\n", m.NumVirtual())
@@ -527,13 +528,13 @@ func TestMetrics(t *testing.T) {
 						t.Fatalf("invalid level %d", l)
 					}
 					fmt.Fprintf(&buf, "%d\n", m.Levels[l].VirtualTables.Count)
-				} else if line == "remote-count" {
+				case line == "remote-count":
 					cs := m.RemoteTablesTotal()
 					fmt.Fprintf(&buf, "%d\n", cs.Count)
-				} else if line == "remote-size" {
+				case line == "remote-size":
 					cs := m.RemoteTablesTotal()
 					fmt.Fprintf(&buf, "%s\n", humanize.Bytes.Uint64(cs.Bytes))
-				} else {
+				default:
 					t.Fatalf("invalid field: %s", line)
 				}
 			}

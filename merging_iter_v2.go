@@ -764,7 +764,8 @@ func (m *mergingIterV2) advanceSlabForward() {
 		level := &m.levels[levelIdx]
 		wasParked := level.parked
 		level.parked = parked
-		if parked {
+		switch {
+		case parked:
 			if !wasParked {
 				// Note that advanceSlabForward is only used when the iterator is
 				// already in forward mode; the last operation on any non-parked
@@ -773,7 +774,7 @@ func (m *mergingIterV2) advanceSlabForward() {
 				level.iterKV = nil
 			}
 			level.atBoundary = false
-		} else if level.atBoundary {
+		case level.atBoundary:
 			// Cross the boundary via Next(). This updates the level's
 			// stashed span pointer in place.
 			level.atBoundary = false
@@ -782,7 +783,7 @@ func (m *mergingIterV2) advanceSlabForward() {
 			if level.iterKV == nil && m.levelHasError(level) {
 				return
 			}
-		} else if wasParked {
+		case wasParked:
 			// Unpark: seek to slab boundary. If the merging iterator has only moved
 			// forward since the level was parked, use TrySeekUsingNext.
 			flags := base.SeekGEFlagsNone
@@ -1120,11 +1121,12 @@ func (m *mergingIterV2) advanceSlabBackward() {
 			panic(errors.AssertionFailedf("onlyFwdSinceParked set in reverse iteration mode"))
 		}
 		level.parked = parked
-		if parked {
+		switch {
+		case parked:
 			level.onlyFwdSinceParked = false
 			level.iterKV = nil
 			level.atBoundary = false
-		} else if level.atBoundary {
+		case level.atBoundary:
 			// Cross the boundary via Prev(). This updates the level's
 			// stashed span pointer in place.
 			level.atBoundary = false
@@ -1133,7 +1135,7 @@ func (m *mergingIterV2) advanceSlabBackward() {
 			if level.iterKV == nil && m.levelHasError(level) {
 				return
 			}
-		} else if wasParked {
+		case wasParked:
 			// Unpark: seek to before slab boundary.
 			if invariants.Enabled && boundaryKeyCopy == nil {
 				panic(errors.AssertionFailedf("unpark seek without copied boundary key"))
@@ -1303,11 +1305,12 @@ func (m *mergingIterV2) SetContext(ctx context.Context) {
 func (m *mergingIterV2) String() string {
 	var buf strings.Builder
 	buf.WriteString("merging-v2(")
-	if m.err != nil {
+	switch {
+	case m.err != nil:
 		fmt.Fprintf(&buf, "err: %s", m.err)
-	} else if m.dir == 0 {
+	case m.dir == 0:
 		buf.WriteString("not positioned")
-	} else {
+	default:
 		if m.dir > 0 {
 			buf.WriteString("fwd")
 		} else {

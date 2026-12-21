@@ -2105,11 +2105,12 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 			BlockReadDuration:      loadResult.blockReadStats.BlockReadDuration,
 			BlockReadBytes:         loadResult.blockReadStats.BlockBytes - loadResult.blockReadStats.BlockBytesInCache,
 		}
-		if len(loadResult.local) > 0 {
+		switch {
+		case len(loadResult.local) > 0:
 			info.GlobalSeqNum = loadResult.local[0].SeqNums.Low
-		} else if len(loadResult.shared) > 0 {
+		case len(loadResult.shared) > 0:
 			info.GlobalSeqNum = loadResult.shared[0].SeqNums.Low
-		} else {
+		default:
 			info.GlobalSeqNum = loadResult.external[0].SeqNums.Low
 		}
 		if ve != nil {
@@ -2352,17 +2353,18 @@ func (d *DB) ingestApply(
 			specifiedLevel := -1
 			isShared := false
 			isExternal := false
-			if i < len(lr.local) {
+			switch {
+			case i < len(lr.local):
 				// local file.
 				m = lr.local[i].TableMetadata
 				ve.NewBlobFiles = append(ve.NewBlobFiles, lr.local[i].blobFiles...)
-			} else if (i - len(lr.local)) < len(lr.shared) {
+			case (i - len(lr.local)) < len(lr.shared):
 				// shared file.
 				isShared = true
 				sharedIdx := i - len(lr.local)
 				m = lr.shared[sharedIdx].TableMetadata
 				specifiedLevel = int(lr.shared[sharedIdx].shared.Level)
-			} else {
+			default:
 				// external file.
 				isExternal = true
 				externalIdx := i - (len(lr.local) + len(lr.shared))

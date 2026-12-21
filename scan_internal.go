@@ -162,12 +162,13 @@ func (d *DB) newInternalIter(
 	var vers *manifest.Version
 	seqNum := sOpts.seqNum
 	if sOpts.vers == nil {
-		if sOpts.readState != nil {
+		switch {
+		case sOpts.readState != nil:
 			readState = sOpts.readState
 			readState.ref()
-		} else if seqNum == 0 {
+		case seqNum == 0:
 			readState, seqNum = d.loadReadStateAndSeqNum()
-		} else {
+		default:
 			readState = d.loadReadState()
 		}
 		vers = readState.current

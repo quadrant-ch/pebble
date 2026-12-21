@@ -909,11 +909,12 @@ func (s windowSummary) String() string {
 			if e.compaction != nil {
 				c := e.compaction
 				kind := "compact"
-				if c.fromLevel == -1 {
+				switch {
+				case c.fromLevel == -1:
 					kind = "flush"
-				} else if c.fromLevel == -2 {
+				case c.fromLevel == -2:
 					kind = "blob"
-				} else if c.cType == compactionTypeVirtualRewrite {
+				case c.cType == compactionTypeVirtualRewrite:
 					kind = "virtual"
 				}
 				longRunningRows = append(longRunningRows, longRunningTableRow{

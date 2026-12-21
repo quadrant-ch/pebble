@@ -655,17 +655,18 @@ func prefixBytesToBinFormatter(
 	// prefixes and using dots to indicate elided data.
 	for i := range k - 1 {
 		endOff := pb.rawBytes.offsets.At(i + 1)
-		if i%(1+(1<<pb.bundleShift)) == 0 {
+		switch {
+		case i%(1+(1<<pb.bundleShift)) == 0:
 			// This is a bundle prefix.
 			dots = strings.Repeat(".", int(blockPrefixLen))
 			f.HexBytesln(int(endOff-startOff), "data[%02d]: %s%s (bundle prefix)", i+1, dots, sliceFormatter(pb.rawBytes.At(i)))
 			dots = strings.Repeat(".", int(endOff-startOff+blockPrefixLen))
 			prevLen = endOff - startOff + blockPrefixLen
-		} else if startOff == endOff {
+		case startOff == endOff:
 			// An empty slice that's not a block or bundle prefix indicates a
 			// repeat key.
 			f.HexBytesln(0, "data[%02d]: %s", i+1, strings.Repeat(".", int(prevLen)))
-		} else {
+		default:
 			f.HexBytesln(int(endOff-startOff), "data[%02d]: %s%s", i+1, dots, sliceFormatter(pb.rawBytes.At(i)))
 			prevLen = uint32(len(dots)) + endOff - startOff
 		}

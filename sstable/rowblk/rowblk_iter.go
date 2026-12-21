@@ -685,15 +685,16 @@ func (i *Iter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 				ptr = unsafe.Add(ptr, 5)
 			}
 
-			if *((*uint8)(ptr)) < 128 {
+			switch {
+			case *((*uint8)(ptr)) < 128:
 				ptr = unsafe.Add(ptr, 1)
-			} else if *((*uint8)(unsafe.Add(ptr, 1))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 1))) < 128:
 				ptr = unsafe.Add(ptr, 2)
-			} else if *((*uint8)(unsafe.Add(ptr, 2))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 2))) < 128:
 				ptr = unsafe.Add(ptr, 3)
-			} else if *((*uint8)(unsafe.Add(ptr, 3))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 3))) < 128:
 				ptr = unsafe.Add(ptr, 4)
-			} else {
+			default:
 				ptr = unsafe.Add(ptr, 5)
 			}
 
@@ -772,12 +773,13 @@ func (i *Iter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 
 	if !hiddenPoint && i.cmp(i.ikv.K.UserKey, key) >= 0 {
 		// Initialize i.lazyValue.
-		if !i.lazyValueHandling.hasValuePrefix ||
-			i.ikv.K.Kind() != base.InternalKeyKindSet {
+		switch {
+		case !i.lazyValueHandling.hasValuePrefix ||
+			i.ikv.K.Kind() != base.InternalKeyKindSet:
 			i.ikv.V = base.MakeInPlaceValue(i.val)
-		} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+		case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 			i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-		} else {
+		default:
 			i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 		}
 		return &i.ikv
@@ -861,15 +863,16 @@ func (i *Iter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 				ptr = unsafe.Add(ptr, 5)
 			}
 
-			if *((*uint8)(ptr)) < 128 {
+			switch {
+			case *((*uint8)(ptr)) < 128:
 				ptr = unsafe.Add(ptr, 1)
-			} else if *((*uint8)(unsafe.Add(ptr, 1))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 1))) < 128:
 				ptr = unsafe.Add(ptr, 2)
-			} else if *((*uint8)(unsafe.Add(ptr, 2))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 2))) < 128:
 				ptr = unsafe.Add(ptr, 3)
-			} else if *((*uint8)(unsafe.Add(ptr, 3))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 3))) < 128:
 				ptr = unsafe.Add(ptr, 4)
-			} else {
+			default:
 				ptr = unsafe.Add(ptr, 5)
 			}
 
@@ -1051,12 +1054,13 @@ func (i *Iter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	if !i.Valid() {
 		return nil
 	}
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1088,12 +1092,13 @@ func (i *Iter) First() *base.InternalKV {
 		return i.Next()
 	}
 	i.maybeReplaceSuffix()
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1135,6 +1140,7 @@ func (i *Iter) Last() *base.InternalKV {
 		return i.Prev()
 	}
 	i.maybeReplaceSuffix()
+	//nolint:gocritic // ifElseChain: a switch would add a branch to the complexity of Last.
 	if !i.lazyValueHandling.hasValuePrefix ||
 		i.ikv.K.Kind() != base.InternalKeyKindSet {
 		i.ikv.V = base.MakeInPlaceValue(i.val)
@@ -1202,12 +1208,13 @@ start:
 		i.ikv.K.Trailer = base.InternalKeyTrailer(base.InternalKeyKindInvalid)
 		i.ikv.K.UserKey = nil
 	}
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1494,11 +1501,12 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 			if invariants.Enabled && !i.lazyValueHandling.hasValuePrefix {
 				panic(errors.AssertionFailedf("nextPrefixV3 being run for non-v3 sstable"))
 			}
-			if i.ikv.K.Kind() != base.InternalKeyKindSet {
+			switch {
+			case i.ikv.K.Kind() != base.InternalKeyKindSet:
 				i.ikv.V = base.MakeInPlaceValue(i.val)
-			} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+			case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 				i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-			} else {
+			default:
 				i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 			}
 			return &i.ikv
@@ -1552,12 +1560,13 @@ start:
 			i.ikv.K.UserKey = nil
 		}
 		i.cached = i.cached[:n]
-		if !i.lazyValueHandling.hasValuePrefix ||
-			i.ikv.K.Kind() != base.InternalKeyKindSet {
+		switch {
+		case !i.lazyValueHandling.hasValuePrefix ||
+			i.ikv.K.Kind() != base.InternalKeyKindSet:
 			i.ikv.V = base.MakeInPlaceValue(i.val)
-		} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+		case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 			i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-		} else {
+		default:
 			i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 		}
 		return &i.ikv
@@ -1634,12 +1643,13 @@ start:
 		i.synthSuffixBuf = append(i.synthSuffixBuf, i.transforms.SyntheticSuffix()...)
 		i.ikv.K.UserKey = i.synthSuffixBuf
 	}
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv

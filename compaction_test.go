@@ -2404,7 +2404,8 @@ func TestCompactionCheckOrdering(t *testing.T) {
 				}
 
 				for data := range crstrings.LinesSeq(d.Input) {
-					if data[0] == 'L' && len(data) == 4 {
+					switch {
+					case data[0] == 'L' && len(data) == 4:
 						// Format L0.{sublevel}.
 						switchSublevel()
 						level, err := strconv.Atoi(data[1:2])
@@ -2424,25 +2425,26 @@ func TestCompactionCheckOrdering(t *testing.T) {
 							files = &startFiles
 						}
 						parsingSublevel = true
-					} else if data[0] == 'L' {
+					case data[0] == 'L':
 						switchSublevel()
 						level, err := strconv.Atoi(data[1:])
 						if err != nil {
 							return err.Error()
 						}
-						if c.startLevel.level == -1 {
+						switch {
+						case c.startLevel.level == -1:
 							c.startLevel.level = level
 							files = &startFiles
-						} else if c.outputLevel.level == -1 {
+						case c.outputLevel.level == -1:
 							if c.startLevel.level >= level {
 								return fmt.Sprintf("startLevel=%d >= outputLevel=%d\n", c.startLevel.level, level)
 							}
 							c.outputLevel.level = level
 							files = &outputFiles
-						} else {
+						default:
 							return "outputLevel already set\n"
 						}
-					} else {
+					default:
 						meta := parseMeta(data)
 						meta.TableNum = tableNum
 						tableNum++

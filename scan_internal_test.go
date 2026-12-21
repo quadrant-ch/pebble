@@ -466,7 +466,8 @@ func TestScanInternal(t *testing.T) {
 			}
 
 			var err error
-			if commit {
+			switch {
+			case commit:
 				func() {
 					defer func() {
 						if r := recover(); r != nil {
@@ -475,13 +476,13 @@ func TestScanInternal(t *testing.T) {
 					}()
 					err = b.Commit(nil)
 				}()
-			} else if ingest {
+			case ingest:
 				points, rangeDels, rangeKeys := batchSort(b)
 				file, err := d.opts.FS.Create("temp0.sst", vfs.WriteCategoryUnspecified)
 				require.NoError(t, err)
 				writeSST(points, rangeDels, rangeKeys, objstorageprovider.NewFileWritable(file))
 				require.NoError(t, d.Ingest(context.Background(), []string{"temp0.sst"}))
-			} else if ingestExternal {
+			case ingestExternal:
 				points, rangeDels, rangeKeys := batchSort(b)
 				largestUnsafe := points.Last()
 				largest := largestUnsafe.K.Clone()
@@ -505,7 +506,7 @@ func TestScanInternal(t *testing.T) {
 				}
 				_, err = d.IngestExternalFiles(context.Background(), []ExternalFile{ef})
 				require.NoError(t, err)
-			} else if name != "" {
+			case name != "":
 				batches[name] = b
 			}
 			if err != nil {

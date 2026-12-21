@@ -307,12 +307,13 @@ func (n Node) childLine(text string) Node {
 	}
 	rowIdx := t.addRow(n.level, text)
 	edgePos := (n.level - 1) * len(t.edgeLast)
-	if n.level == 0 {
+	switch {
+	case n.level == 0:
 		// Case 1: root.
 		if len(t.stack) != 0 {
 			panic(errors.AssertionFailedf("multiple root nodes"))
 		}
-	} else if len(t.stack) <= n.level {
+	case len(t.stack) <= n.level:
 		// Case 2: first child. Connect to parent.
 		if len(t.stack) != n.level {
 			panic(errors.AssertionFailedf("misuse of node"))
@@ -322,7 +323,7 @@ func (n Node) childLine(text string) Node {
 			t.set(i, edgePos, t.edgeLink)
 		}
 		t.set(rowIdx, edgePos, t.edgeLast)
-	} else {
+	default:
 		// Case 3: non-first child. Connect to sibling.
 		siblingRow := t.stack[n.level].nextSiblingConnectRow
 		t.set(siblingRow, edgePos, t.edgeMid)

@@ -441,12 +441,13 @@ func (m *failoverMonitor) monitorLoop(shouldQuiesce <-chan struct{}) {
 			if (lastWriter.errorCounts[secondaryDirIndex] < highSecondaryErrorCountThreshold ||
 				dirIndex != primaryDirIndex) && failoverEnabled {
 				// Switching heuristics. Subject to change based on real world experience.
-				if writerErr != nil {
+				switch {
+				case writerErr != nil:
 					// An error causes an immediate switch, since a LogWriter with an
 					// error is useless.
 					lastWriter.errorCounts[dirIndex]++
 					switchDir = true
-				} else if writerOngoingLatency > unhealthyThreshold {
+				case writerOngoingLatency > unhealthyThreshold:
 					// Arbitrary value.
 					const switchImmediatelyCountThreshold = 2
 					// High latency. Switch immediately if the number of switches that
@@ -460,7 +461,7 @@ func (m *failoverMonitor) monitorLoop(shouldQuiesce <-chan struct{}) {
 						lastWriter.ongoingLatencyAtSwitch = writerOngoingLatency
 					}
 					// Else high latency, but not high enough yet to motivate switch.
-				} else if dirIndex == secondaryDirIndex {
+				case dirIndex == secondaryDirIndex:
 					// The writer looks healthy. We can still switch if the writer is using the
 					// secondary dir and the primary is healthy again.
 					primaryMean, primaryMax := m.prober.getMeanMax(m.opts.HealthyInterval)

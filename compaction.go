@@ -3253,14 +3253,15 @@ func validateVersionEdit(
 }
 
 func getDiskWriteCategoryForCompaction(opts *Options, kind compactionKind) vfs.DiskWriteCategory {
-	if opts.EnableSQLRowSpillMetrics {
+	switch {
+	case opts.EnableSQLRowSpillMetrics:
 		// In the scenario that the Pebble engine is used for SQL row spills the
 		// data written to the memtable will correspond to spills to disk and
 		// should be categorized as such.
 		return "sql-row-spill"
-	} else if kind == compactionKindFlush {
+	case kind == compactionKindFlush:
 		return "pebble-memtable-flush"
-	} else if kind == compactionKindBlobFileRewrite {
+	case kind == compactionKindBlobFileRewrite:
 		return "pebble-blob-file-rewrite"
 	}
 	return "pebble-compaction"

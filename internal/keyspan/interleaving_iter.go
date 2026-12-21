@@ -586,15 +586,16 @@ func (i *InterleavingIter) NextPrefix(succKey []byte) *base.InternalKV {
 		return nil
 	case posPointKey:
 		i.savePoint(i.pointIter.NextPrefix(succKey))
-		if i.err != nil {
+		switch {
+		case i.err != nil:
 			i.pos = posExhausted
-		} else if i.withinSpan {
+		case i.withinSpan:
 			if i.pointKV == nil || i.cmp(i.span.End, i.pointKV.K.UserKey) <= 0 {
 				i.pos = posKeyspanEnd
 			} else {
 				i.pos = posPointKey
 			}
-		} else {
+		default:
 			i.computeSmallestPos()
 		}
 	case posKeyspanStart, posKeyspanEnd:

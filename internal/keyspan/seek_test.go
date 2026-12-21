@@ -53,11 +53,12 @@ func TestSeek(t *testing.T) {
 				}
 				seq := base.ParseSeqNum(parts[1])
 				span, err := seek(cmp, iter, []byte(parts[0]))
-				if err != nil {
+				switch {
+				case err != nil:
 					fmt.Fprintf(&buf, "<nil> <err=%q>\n", err)
-				} else if span == nil {
+				case span == nil:
 					fmt.Fprintln(&buf, "<nil>")
-				} else {
+				default:
 					visible := span.Visible(seq)
 					span = &visible
 					fmt.Fprintln(&buf, span)

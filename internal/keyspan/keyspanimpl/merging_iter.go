@@ -310,15 +310,16 @@ func (m *MergingIter) Init(
 
 	// Invariant: cap(levels) >= cap(items)
 	// Invariant: cap(alloc.levels) == cap(alloc.items).
-	if len(iters) <= len(m.alloc.levels) {
+	switch {
+	case len(iters) <= len(m.alloc.levels):
 		// The slices allocated on the MergingIter struct are large enough.
 		m.levels = m.alloc.levels[:len(iters)]
 		m.heap.items = m.alloc.items[:0]
-	} else if len(iters) <= cap(levels) {
+	case len(iters) <= cap(levels):
 		// The existing heap-allocated slices are large enough, so reuse them.
 		m.levels = levels[:len(iters)]
 		m.heap.items = items[:0]
-	} else {
+	default:
 		// Heap allocate new slices.
 		m.levels = make([]mergingIterLevel, len(iters))
 		m.heap.items = make([]mergingIterItem, 0, len(iters))

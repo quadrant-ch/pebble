@@ -551,11 +551,10 @@ func (d *DB) replayWAL(
 			// (strictWALTail=true), indicating that the WAL should have been
 			// closed cleanly, and we should interpret the
 			// `record.ErrUnexpectedEOF` as corruption and stop recovery.
-			if errors.Is(err, io.EOF) {
+			if errors.Is(err, io.EOF) || (errors.Is(err, record.ErrUnexpectedEOF) && !strictWALTail) {
 				break
-			} else if errors.Is(err, record.ErrUnexpectedEOF) && !strictWALTail {
-				break
-			} else if (errors.Is(err, record.ErrUnexpectedEOF) && strictWALTail) ||
+			}
+			if (errors.Is(err, record.ErrUnexpectedEOF) && strictWALTail) ||
 				errors.Is(err, record.ErrInvalidChunk) || errors.Is(err, record.ErrZeroedChunk) {
 				// If a read-ahead returns record.ErrInvalidChunk or
 				// record.ErrZeroedChunk, then there's definitively corruption.

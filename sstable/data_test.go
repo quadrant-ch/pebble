@@ -378,14 +378,15 @@ func runIterCmd(
 		if opts.showCommands {
 			fmt.Fprintf(&b, "%*s: ", min(maxCmdLen, 40), line)
 		}
-		if err != nil {
+		switch {
+		case err != nil:
 			fmt.Fprintf(&b, "<err=%v>", err)
-		} else if kv != nil && checkValidPrefix(prefix, kv.K.UserKey) {
+		case kv != nil && checkValidPrefix(prefix, kv.K.UserKey):
 			fmt.Fprintf(&b, "<%s:%d>", kv.K.UserKey, kv.K.SeqNum())
 			if printValue {
 				fmt.Fprintf(&b, ":%s", string(v))
 			}
-		} else {
+		default:
 			fmt.Fprintf(&b, ".")
 		}
 		b.WriteString("\n")

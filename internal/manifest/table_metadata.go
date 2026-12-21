@@ -661,11 +661,12 @@ func (m *TableMetadata) ExtendPointKeyBounds(
 	} else {
 		isSmallestPoint := base.InternalCompare(cmp, smallest, m.PointKeyBounds.Smallest()) < 0
 		isLargestPoint := base.InternalCompare(cmp, largest, m.PointKeyBounds.Largest()) > 0
-		if isSmallestPoint && isLargestPoint {
+		switch {
+		case isSmallestPoint && isLargestPoint:
 			m.PointKeyBounds.SetInternalKeyBounds(smallest, largest)
-		} else if isSmallestPoint {
+		case isSmallestPoint:
 			m.PointKeyBounds.SetSmallest(smallest)
-		} else if isLargestPoint {
+		case isLargestPoint:
 			m.PointKeyBounds.SetLargest(largest)
 		}
 	}
@@ -703,11 +704,12 @@ func (m *TableMetadata) ExtendRangeKeyBounds(
 		}
 		isSmallestRange := base.InternalCompare(cmp, smallest, m.RangeKeyBounds.Smallest()) < 0
 		isLargestRange := base.InternalCompare(cmp, largest, m.RangeKeyBounds.Largest()) > 0
-		if isSmallestRange && isLargestRange {
+		switch {
+		case isSmallestRange && isLargestRange:
 			m.RangeKeyBounds.SetInternalKeyBounds(smallest, largest)
-		} else if isSmallestRange {
+		case isSmallestRange:
 			m.RangeKeyBounds.SetSmallest(smallest)
-		} else if isLargestRange {
+		case isLargestRange:
 			m.RangeKeyBounds.SetLargest(largest)
 		}
 	}

@@ -253,11 +253,12 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 			}
 			iter = clonedIter
 		case "is-using-combined":
-			if iter.opts.KeyTypes != IterKeyTypePointsAndRanges {
+			switch {
+			case iter.opts.KeyTypes != IterKeyTypePointsAndRanges:
 				fmt.Fprintln(&b, "not configured for combined iteration")
-			} else if iter.lazyCombinedIter.combinedIterState.initialized {
+			case iter.lazyCombinedIter.combinedIterState.initialized:
 				fmt.Fprintln(&b, "using combined (non-lazy) iterator")
-			} else {
+			default:
 				fmt.Fprintln(&b, "using lazy iterator")
 			}
 			continue
@@ -972,13 +973,14 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 		largestSeqNum := d.mu.versions.logSeqNum.Load()
 		ve.NewBlobFiles = append(ve.NewBlobFiles, newVE.NewBlobFiles...)
 		for _, f := range newVE.NewTables {
-			if start != nil && end != nil {
+			switch {
+			case start != nil && end != nil:
 				f.Meta.PointKeyBounds.SetInternalKeyBounds(*start, *end)
 				f.Meta.ExtendPointKeyBounds(DefaultComparer.Compare, *start, *end)
-			} else if start != nil {
+			case start != nil:
 				f.Meta.PointKeyBounds.SetSmallest(*start)
 				f.Meta.ExtendPointKeyBounds(DefaultComparer.Compare, *start, *start)
-			} else if end != nil {
+			case end != nil:
 				f.Meta.PointKeyBounds.SetLargest(*end)
 				f.Meta.ExtendPointKeyBounds(DefaultComparer.Compare, *end, *end)
 			}
