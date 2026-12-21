@@ -494,7 +494,7 @@ type LoggingRawWriter struct {
 func (w *LoggingRawWriter) Add(
 	key base.InternalKey, value []byte, forceObsolete bool, meta base.KVMeta,
 ) error {
-	fmt.Fprintf(w.LogWriter, "RawWriter.Add(%q, %q, %t)\n", key, value, forceObsolete)
+	_, _ = fmt.Fprintf(w.LogWriter, "RawWriter.Add(%q, %q, %t)\n", key, value, forceObsolete)
 	return w.RawWriter.Add(key, value, forceObsolete, meta)
 }
 
@@ -506,6 +506,6 @@ func (w *LoggingRawWriter) AddWithBlobHandle(
 	forceObsolete bool,
 	meta base.KVMeta,
 ) error {
-	fmt.Fprintf(w.LogWriter, "RawWriter.AddWithBlobHandle(%q, %q, %x, %t)\n", key, h, attr, forceObsolete)
+	_, _ = fmt.Fprintf(w.LogWriter, "RawWriter.AddWithBlobHandle(%q, %q, %x, %t)\n", key, h, attr, forceObsolete)
 	return w.RawWriter.AddWithBlobHandle(key, h, attr, forceObsolete, meta)
 }

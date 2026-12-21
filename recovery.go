@@ -326,7 +326,7 @@ func recoverVersion(
 		return nil, errors.Wrapf(err, "pebble: could not open manifest file %q for DB %q",
 			errors.Safe(manifestFilename), dirname)
 	}
-	defer manifestFile.Close()
+	defer func() { _ = manifestFile.Close() }()
 	rr := record.NewReader(manifestFile, 0 /* logNum */)
 	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
 	for {

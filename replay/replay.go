@@ -791,7 +791,7 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 
 			rr := record.NewReader(f, 0 /* logNum */)
 			// A manifest's first record always holds the initial version state.
@@ -1107,7 +1107,7 @@ func loadFlushedSSTableKeys(
 			}
 			readable, err := objstorage.NewSimpleReadable(f)
 			if err != nil {
-				f.Close()
+				_ = f.Close()
 				return err
 			}
 			r, err := sstable.NewReader(context.Background(), readable, readOpts)

@@ -621,20 +621,20 @@ func prepareOpenAndLockDirs(dirname string, opts *Options) (dirs *resolvedDirs, 
 		if err != nil {
 			return dirs, err
 		}
-		f.Close()
+		_ = f.Close()
 		if dirs.WALPrimary.Dirname != dirname {
 			f, err := mkdirAllAndSyncParents(opts.FS, dirs.WALPrimary.Dirname)
 			if err != nil {
 				return dirs, err
 			}
-			f.Close()
+			_ = f.Close()
 		}
 		if opts.WALFailover != nil {
 			f, err := mkdirAllAndSyncParents(opts.WALFailover.Secondary.FS, dirs.WALSecondary.Dirname)
 			if err != nil {
 				return dirs, err
 			}
-			f.Close()
+			_ = f.Close()
 		}
 	}
 
@@ -651,7 +651,7 @@ func prepareOpenAndLockDirs(dirname string, opts *Options) (dirs *resolvedDirs, 
 		if err != nil {
 			return dirs, err
 		}
-		walDir.Close()
+		_ = walDir.Close()
 	}
 
 	// Lock the database directory.
@@ -724,7 +724,7 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 				return "", err
 			}
 			data, err := io.ReadAll(f)
-			f.Close()
+			_ = f.Close()
 
 			if err != nil {
 				return "", err
@@ -756,7 +756,7 @@ func readOptionsFile(opts *Options, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	data, err := io.ReadAll(f)
 	if err != nil {

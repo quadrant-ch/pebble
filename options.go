@@ -3094,7 +3094,7 @@ func (o *Options) validateWALRecoveryDirIdentifier(d wal.Dir) error {
 		}
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	existingIdentifier, err := io.ReadAll(f)
 	if err != nil {

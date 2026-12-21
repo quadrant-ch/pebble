@@ -417,7 +417,7 @@ func (p FormatBytes) Format(s fmt.State, c rune) {
 		buf = append(buf, lowerhex[b>>4])
 		buf = append(buf, lowerhex[b&0xF])
 	}
-	s.Write(buf)
+	_, _ = s.Write(buf)
 }
 
 // MakeAssertComparer creates a Comparer that is the same with the given

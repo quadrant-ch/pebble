@@ -999,7 +999,7 @@ func setupInitialState(dataDir string, testOpts *TestOptions) error {
 		return err
 	}
 	data, err := io.ReadAll(f)
-	f.Close()
+	_ = f.Close()
 	if err != nil {
 		return err
 	}

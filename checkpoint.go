@@ -518,7 +518,7 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(f)
 	if err != nil {
 		return err
@@ -587,7 +587,7 @@ func (d *DB) writeCheckpointManifest(
 		if err != nil {
 			return err
 		}
-		defer src.Close()
+		defer func() { _ = src.Close() }()
 
 		dst, err := fs.Create(destPath, vfs.WriteCategoryUnspecified)
 		if err != nil {

@@ -1163,7 +1163,7 @@ func (o *getOp) run(t *Test, h historyRecorder) {
 	})
 	h.Recordf("%s // [%q] %v", o.formattedString(t.testOpts.KeyFormat), val, err)
 	if closer != nil {
-		closer.Close()
+		_ = closer.Close()
 	}
 }
 
