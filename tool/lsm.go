@@ -37,10 +37,13 @@ type lsmVersionEdit struct {
 	// Reason for the edit: flushed, ingested, compacted, added.
 	Reason string
 	// Map from level to files added to the level.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Added map[int][]base.FileNum `json:",omitempty"`
 	// Map from level to files deleted from the level.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Deleted map[int][]base.FileNum `json:",omitempty"`
 	// L0 sublevels for any files with changed sublevels so far.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Sublevels map[base.FileNum]int `json:",omitempty"`
 }
 
@@ -51,10 +54,13 @@ type lsmKey struct {
 }
 
 type lsmState struct {
-	Manifest  string
-	Edits     []lsmVersionEdit                  `json:",omitempty"`
-	Files     map[base.FileNum]lsmTableMetadata `json:",omitempty"`
-	Keys      []lsmKey                          `json:",omitempty"`
+	Manifest string
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	Edits []lsmVersionEdit `json:",omitempty"`
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	Files map[base.FileNum]lsmTableMetadata `json:",omitempty"`
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	Keys      []lsmKey `json:",omitempty"`
 	StartEdit int64
 }
 

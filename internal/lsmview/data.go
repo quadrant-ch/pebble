@@ -16,6 +16,7 @@ type Data struct {
 
 // Level contains the data for a level of the LSM.
 type Level struct {
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Name   string  `json:"level_name"`
 	Tables []Table `json:"tables"`
 }
@@ -25,7 +26,9 @@ type Table struct {
 	Label string `json:"label"`
 	Size  uint64 `json:"size"`
 	// SmallestKey, LargestKey are indexes into the Data.Keys list.
-	SmallestKey int      `json:"smallest_key"`
-	LargestKey  int      `json:"largest_key"`
-	Details     []string `json:"details"`
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	SmallestKey int `json:"smallest_key"`
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	LargestKey int      `json:"largest_key"`
+	Details    []string `json:"details"`
 }

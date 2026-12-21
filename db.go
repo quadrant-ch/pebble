@@ -2509,6 +2509,7 @@ type SSTableInfo struct {
 	// ApproximateSpanBytes describes the approximate number of bytes within the
 	// sstable that fall within a particular span. It's populated only when the
 	// ApproximateSpanBytes option is passed into DB.SSTables.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	ApproximateSpanBytes uint64 `json:"ApproximateSpanBytes,omitempty"`
 
 	// Properties is the sstable properties of this table. If Virtual is true,
