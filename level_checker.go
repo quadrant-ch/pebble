@@ -776,20 +776,21 @@ func gatherBlobHandles(
 		referenced[i] = make(map[blob.BlockID]valuesInfo)
 	}
 	for kv := pointIter.First(); kv != nil; kv = pointIter.Next() {
-		if kv.V.IsBlobValueHandle() {
-			lv := kv.V.LazyValue()
-			handleSuffix := blob.DecodeHandleSuffix(lv.ValueOrHandle)
-			refID, ok := blobRefs.IDByBlobFileID(lv.Fetcher.BlobFileID)
-			if !ok {
-				return nil, errors.Errorf("blob file ID %d not found in blob references", lv.Fetcher.BlobFileID)
-			}
-			blockID := handleSuffix.BlockID
-			valueID := int(handleSuffix.ValueID)
-			vi := referenced[refID][blockID]
-			vi.valueIDs = append(vi.valueIDs, valueID)
-			vi.totalSize += lv.Len()
-			referenced[refID][blockID] = vi
+		if !kv.V.IsBlobValueHandle() {
+			continue
 		}
+		lv := kv.V.LazyValue()
+		handleSuffix := blob.DecodeHandleSuffix(lv.ValueOrHandle)
+		refID, ok := blobRefs.IDByBlobFileID(lv.Fetcher.BlobFileID)
+		if !ok {
+			return nil, errors.Errorf("blob file ID %d not found in blob references", lv.Fetcher.BlobFileID)
+		}
+		blockID := handleSuffix.BlockID
+		valueID := int(handleSuffix.ValueID)
+		vi := referenced[refID][blockID]
+		vi.valueIDs = append(vi.valueIDs, valueID)
+		vi.totalSize += lv.Len()
+		referenced[refID][blockID] = vi
 	}
 	return referenced, nil
 }

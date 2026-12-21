@@ -642,14 +642,15 @@ func (d *diskHealthCheckingFS) timeFilesystemOp(
 		}
 
 		for i := range len(d.mu.inflight) {
-			if d.mu.inflight[i].startTime.Load() == 0 {
-				// This slot is not in use. Claim it.
-				s = d.mu.inflight[i]
-				s.name = name
-				s.opType = opType
-				s.startTime.Store(start)
-				break
+			if d.mu.inflight[i].startTime.Load() != 0 {
+				continue
 			}
+			// This slot is not in use. Claim it.
+			s = d.mu.inflight[i]
+			s.name = name
+			s.opType = opType
+			s.startTime.Store(start)
+			break
 		}
 		// If we didn't find any unused slots, create a new slot and append it.
 		// This slot will exist forever. The number of slots will grow to the

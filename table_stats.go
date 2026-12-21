@@ -919,19 +919,17 @@ func pointDeletionsBytesEstimate(
 	// 2b. Calculate the contribution of the KV entries shadowed by ordinary DEL
 	// keys.
 	numUnsizedDels := invariants.SafeSub(numPointDels, props.NumSizedDeletions)
-	{
-		// The shadowed keys have the same exact user keys as the tombstones
-		// themselves, so we can use the `tombstonesLogicalSize` we computed
-		// earlier as an estimate. There's a complication that
-		// `tombstonesLogicalSize` may include DELSIZED keys we already
-		// accounted for.
-		shadowedLogicalSize += tombstonesLogicalSize / float64(numPointDels) * float64(numUnsizedDels)
+	// The shadowed keys have the same exact user keys as the tombstones
+	// themselves, so we can use the `tombstonesLogicalSize` we computed
+	// earlier as an estimate. There's a complication that
+	// `tombstonesLogicalSize` may include DELSIZED keys we already
+	// accounted for.
+	shadowedLogicalSize += tombstonesLogicalSize / float64(numPointDels) * float64(numUnsizedDels)
 
-		// Calculate the contribution of the deleted values. The caller has
-		// already computed an average logical size (possibly computed across
-		// many sstables).
-		shadowedLogicalSize += float64(numUnsizedDels) * avgValLogicalSize
-	}
+	// Calculate the contribution of the deleted values. The caller has
+	// already computed an average logical size (possibly computed across
+	// many sstables).
+	shadowedLogicalSize += float64(numUnsizedDels) * avgValLogicalSize
 
 	// Scale both tombstone and shadowed totals by logical:physical ratios to
 	// account for compression, metadata overhead, etc.

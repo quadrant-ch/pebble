@@ -390,18 +390,19 @@ func (d *DB) Checkpoint(
 					includedBlobFiles = make(map[base.BlobFileID]struct{})
 				}
 				for _, ref := range f.BlobReferences {
-					if _, ok := includedBlobFiles[ref.FileID]; !ok {
-						includedBlobFiles[ref.FileID] = struct{}{}
+					if _, ok := includedBlobFiles[ref.FileID]; ok {
+						continue
+					}
+					includedBlobFiles[ref.FileID] = struct{}{}
 
-						// Map the BlobFileID to a DiskFileNum in the current version.
-						obj, ok := current.BlobFiles.Lookup(ref.FileID)
-						if !ok {
-							return errors.Errorf("blob file %s not found", ref.FileID)
-						}
-						ckErr = copyFile(obj.FileInfo())
-						if ckErr != nil {
-							return ckErr
-						}
+					// Map the BlobFileID to a DiskFileNum in the current version.
+					obj, ok := current.BlobFiles.Lookup(ref.FileID)
+					if !ok {
+						return errors.Errorf("blob file %s not found", ref.FileID)
+					}
+					ckErr = copyFile(obj.FileInfo())
+					if ckErr != nil {
+						return ckErr
 					}
 				}
 			}

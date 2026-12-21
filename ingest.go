@@ -1036,19 +1036,21 @@ func (d *DB) findExistingBackingsForExternalObjects(metas []ingestExternalMeta) 
 		// exists in a previous version. In that case, that object could be removed
 		// at any time so we cannot reuse it.
 		for _, n := range diskFileNums {
-			if backing, ok := d.mu.versions.latest.virtualBackings.Get(n); ok {
-				// Protect this backing from being removed from the latest version. We
-				// will unprotect in ingestUnprotectExternalBackings.
-				d.mu.versions.latest.virtualBackings.Protect(n)
-				metas[i].usedExistingBacking = true
-				metas[i].AttachVirtualBacking(backing)
-
-				// We can't update the size of the backing here, so make sure the
-				// virtual size is sane.
-				// TODO(radu): investigate what would it take to update the backing size.
-				metas[i].Size = min(metas[i].Size, backing.Size)
-				break
+			backing, ok := d.mu.versions.latest.virtualBackings.Get(n)
+			if !ok {
+				continue
 			}
+			// Protect this backing from being removed from the latest version. We
+			// will unprotect in ingestUnprotectExternalBackings.
+			d.mu.versions.latest.virtualBackings.Protect(n)
+			metas[i].usedExistingBacking = true
+			metas[i].AttachVirtualBacking(backing)
+
+			// We can't update the size of the backing here, so make sure the
+			// virtual size is sane.
+			// TODO(radu): investigate what would it take to update the backing size.
+			metas[i].Size = min(metas[i].Size, backing.Size)
+			break
 		}
 	}
 }

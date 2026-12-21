@@ -60,22 +60,23 @@ func TestTracing(t *testing.T) {
 
 		var events []Event
 		for _, f := range list {
-			if strings.HasPrefix(f, "IOTRACES-") {
-				file, err := fs.Open(f)
-				require.NoError(t, err)
-				data, err := io.ReadAll(file)
-				require.NoError(t, file.Close())
-				require.NoError(t, err)
-				// Remove the file so we don't read these events again later.
-				require.NoError(t, fs.Remove(f))
-				if len(data) == 0 {
-					continue
-				}
-				require.Equal(t, 0, len(data)%eventSize)
-				p := unsafe.Pointer(&data[0])
-				asEvents := unsafe.Slice((*Event)(p), len(data)/eventSize)
-				events = append(events, asEvents...)
+			if !strings.HasPrefix(f, "IOTRACES-") {
+				continue
 			}
+			file, err := fs.Open(f)
+			require.NoError(t, err)
+			data, err := io.ReadAll(file)
+			require.NoError(t, file.Close())
+			require.NoError(t, err)
+			// Remove the file so we don't read these events again later.
+			require.NoError(t, fs.Remove(f))
+			if len(data) == 0 {
+				continue
+			}
+			require.Equal(t, 0, len(data)%eventSize)
+			p := unsafe.Pointer(&data[0])
+			asEvents := unsafe.Slice((*Event)(p), len(data)/eventSize)
+			events = append(events, asEvents...)
 		}
 		if testing.Verbose() {
 			t.Logf("collected events:")

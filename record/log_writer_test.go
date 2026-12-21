@@ -644,18 +644,19 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	popDone.Go(func() {
 		var poppedIndex int64
 		for poppedIndex != highestIndex {
-			if !q.empty() {
-				snap := q.snapshotForPop()
-				require.False(t, snap.empty())
-				poppedIndex = testutils.CheckedCast[*PendingSyncIndex](t, snap).Index
-				require.NotEqual(t, int64(NoSyncIndex), poppedIndex)
-				var err error
-				// Inject error for all even index pops.
-				if poppedIndex%2 == 0 {
-					err = testErr
-				}
-				require.NoError(t, q.pop(snap, err))
+			if q.empty() {
+				continue
 			}
+			snap := q.snapshotForPop()
+			require.False(t, snap.empty())
+			poppedIndex = testutils.CheckedCast[*PendingSyncIndex](t, snap).Index
+			require.NotEqual(t, int64(NoSyncIndex), poppedIndex)
+			var err error
+			// Inject error for all even index pops.
+			if poppedIndex%2 == 0 {
+				err = testErr
+			}
+			require.NoError(t, q.pop(snap, err))
 		}
 	})
 	// Goroutine that pushes.

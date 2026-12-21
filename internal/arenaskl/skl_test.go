@@ -515,53 +515,49 @@ func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	require.Nil(t, it.SeekGE(makeKey("99999"), base.SeekGEFlagsNone))
 
 	// Test SeekGE with trySeekUsingNext optimization.
-	{
-		mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
+	mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
 
-		// Seeking to the same key.
-		mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
+	// Seeking to the same key.
+	mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
 
-		// Seeking to a nearby key that can be reached using Next.
-		mustSeekGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
+	// Seeking to a nearby key that can be reached using Next.
+	mustSeekGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
 
-		// Seeking to a key that cannot be reached using Next.
-		mustSeekGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
+	// Seeking to a key that cannot be reached using Next.
+	mustSeekGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
 
-		// Seeking to an earlier key, but the caller lies. Incorrect result.
-		mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
+	// Seeking to an earlier key, but the caller lies. Incorrect result.
+	mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
 
-		// Telling the truth works.
-		mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
-	}
+	// Telling the truth works.
+	mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
 
 	// Test SeekPrefixGE with trySeekUsingNext optimization. With base.DefaultSplit
 	// the prefix is the whole key, so strict prefix iteration is equivalent to
 	// exact-match iteration.
-	{
-		mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
+	mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
 
-		// Seeking to the same key.
-		mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
+	// Seeking to the same key.
+	mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
 
-		// Seeking to a nearby key that can be reached using Next.
-		mustSeekPrefixGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
+	// Seeking to a nearby key that can be reached using Next.
+	mustSeekPrefixGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
 
-		// Seeking to a key that cannot be reached using Next.
-		mustSeekPrefixGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
+	// Seeking to a key that cannot be reached using Next.
+	mustSeekPrefixGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
 
-		// Seeking to an earlier key, but the caller lies. Under strict prefix
-		// iteration, the result key "01200" doesn't match the prefix "01100",
-		// so SeekPrefixGE returns nil.
-		require.Nil(t, it.SeekPrefixGE(makeKey("01100"), makeKey("01100"),
-			base.SeekGEFlagsNone.EnableTrySeekUsingNext()))
+	// Seeking to an earlier key, but the caller lies. Under strict prefix
+	// iteration, the result key "01200" doesn't match the prefix "01100",
+	// so SeekPrefixGE returns nil.
+	require.Nil(t, it.SeekPrefixGE(makeKey("01100"), makeKey("01100"),
+		base.SeekGEFlagsNone.EnableTrySeekUsingNext()))
 
-		// Telling the truth works.
-		mustSeekPrefixGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
+	// Telling the truth works.
+	mustSeekPrefixGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
 
-		// After SeekPrefixGE("01100"), Next() returns nil because the next key
-		// "01110" has a different prefix under DefaultSplit.
-		require.Nil(t, it.Next())
-	}
+	// After SeekPrefixGE("01100"), Next() returns nil because the next key
+	// "01110" has a different prefix under DefaultSplit.
+	require.Nil(t, it.Next())
 
 	// Test seek for empty key.
 	require.NoError(t, ins.Add(l, base.InternalKey{}, nil))
