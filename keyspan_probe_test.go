@@ -137,6 +137,8 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 				default:
 					panic(errors.Newf("unrecognized return value %q", tok.Lit))
 				}
+			default:
+				panic(errors.Newf("unexpected token %s in Return", tok.Kind))
 			}
 			s.Consume(token.RPAREN)
 			return ret

@@ -139,6 +139,8 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 					op = "seekge"
 				case seekLTLastPositioningOp:
 					op = "seeklt"
+				case internalNextOp:
+					// Printed as "?".
 				}
 				fmt.Fprintf(&b, "%s=%q\n", field, op)
 			case "value.Len()":

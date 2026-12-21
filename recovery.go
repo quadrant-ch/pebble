@@ -148,6 +148,8 @@ func (rs *recoveredState) init(opts *Options, dirname string) error {
 			}
 		case base.FileTypeTemp, base.FileTypeOldTemp:
 			rs.obsoleteTempFilenames = append(rs.obsoleteTempFilenames, filename)
+		default:
+			// The other file types only count towards maxFilenumUsed.
 		}
 	}
 

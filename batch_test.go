@@ -140,6 +140,8 @@ func testBatch(t *testing.T, size int) {
 			_ = b.RangeKeyDelete([]byte(tc.key), []byte(tc.value), nil)
 		case InternalKeyKindIngestSST:
 			b.ingestSST(decodeTableNum([]byte(tc.key)), nil /* blob file ids */)
+		default:
+			t.Fatalf("no batch operation for kind %s", tc.kind)
 		}
 	}
 	verifyTestCases(b, testCases, false /* indexedKindsOnly */)
@@ -189,6 +191,8 @@ func testBatch(t *testing.T, size int) {
 			copy(d.Key, key)
 			copy(d.Value, value)
 			require.NoError(t, d.Finish())
+		default:
+			t.Fatalf("no batch operation for kind %s", tc.kind)
 		}
 	}
 	verifyTestCases(b, testCases, false /* indexedKindsOnly */)
@@ -1542,6 +1546,8 @@ func TestFlushableBatch(t *testing.T) {
 					require.NoError(t, batch.RangeKeySet(kv.K.UserKey, value, value, value, nil))
 				case InternalKeyKindRangeKeyUnset:
 					require.NoError(t, batch.RangeKeyUnset(kv.K.UserKey, value, value, nil))
+				default:
+					d.Fatalf(t, "unsupported key kind %s", kv.K.Kind())
 				}
 			}
 			var err error

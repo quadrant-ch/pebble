@@ -524,6 +524,9 @@ func mangle(v reflect.Value, rng *rand.Rand) {
 		for i := range v.Len() {
 			mangle(v.Index(i), rng)
 		}
+
+	default:
+		// Values of other kinds only change as a whole, above.
 	}
 }
 

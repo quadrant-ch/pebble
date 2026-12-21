@@ -525,6 +525,8 @@ func (cm *CompressionMetrics) Add(stats *block.CompressionStats) {
 			cm.MinLZ.Add(cs)
 		case compression.Zstd:
 			cm.Zstd.Add(cs)
+		default:
+			// Other values are not real algorithms and have no counter.
 		}
 	}
 }

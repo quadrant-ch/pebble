@@ -298,6 +298,8 @@ func (m *memTable) newRangeDelIter(*IterOptions) keyspan.FragmentIterator {
 				case InternalKeyKindRangeKeySet, InternalKeyKindRangeKeyUnset, InternalKeyKindRangeKeyDelete:
 					panic(errors.Newf("memTable.newRangeDelIter: tombstones contain range key kind: %s in span [%s, %s)",
 						tombstones[i].Keys[j].Kind(), tombstones[i].Start, tombstones[i].End))
+				default:
+					// Any other kind is fine here.
 				}
 			}
 		}

@@ -1039,8 +1039,9 @@ func assertZeroed(v reflect.Value) error {
 			}
 		}
 		return nil
+	default:
+		return errors.AssertionFailedf("%s (%s) is not zeroed: %#v", errors.Safe(typ.Name()), typ.Kind(), v)
 	}
-	return errors.AssertionFailedf("%s (%s) is not zeroed: %#v", errors.Safe(typ.Name()), typ.Kind(), v)
 }
 
 func newIterAlloc() *iterAlloc {

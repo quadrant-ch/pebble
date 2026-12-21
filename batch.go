@@ -2475,6 +2475,8 @@ func (i *flushableBatchIter) extractValue() []byte {
 			i.err = base.CorruptionErrorf("corrupted batch")
 			return nil
 		}
+	default:
+		// The other kinds have no value.
 	}
 	return value
 }

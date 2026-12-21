@@ -102,6 +102,8 @@ func deleteObsoleteFile(
 			FileNum: of.FileNum,
 			Err:     err,
 		})
+	default:
+		// The other file types have no deletion event.
 	}
 }
 

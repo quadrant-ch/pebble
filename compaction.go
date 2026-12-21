@@ -2816,8 +2816,9 @@ func (d *DB) runCompaction(
 		return d.runCopyCompaction(c)
 	case compactionKindIngestedFlushable:
 		panic(errors.AssertionFailedf("pebble: runCompaction cannot handle compactionKindIngestedFlushable."))
+	default:
+		return d.runDefaultTableCompaction(jobID, c)
 	}
-	return d.runDefaultTableCompaction(jobID, c)
 }
 
 func (d *DB) runDefaultTableCompaction(
