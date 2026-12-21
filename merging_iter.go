@@ -418,6 +418,7 @@ func (m *mergingIter) initMaxRangeDelIters(oldTopLevel int) error {
 	return nil
 }
 
+//nolint:dupl // The mirrored direction stays separate: sharing the loop adds a call or branch per key.
 func (m *mergingIter) switchToMinHeap() error {
 	if m.heap.len() == 0 {
 		if m.lower != nil {
@@ -472,6 +473,7 @@ func (m *mergingIter) switchToMinHeap() error {
 	return m.initMinHeap()
 }
 
+//nolint:dupl // The mirrored direction stays separate: sharing the loop adds a call or branch per key.
 func (m *mergingIter) switchToMaxHeap() error {
 	if m.heap.len() == 0 {
 		if m.upper != nil {

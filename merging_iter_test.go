@@ -472,9 +472,10 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 	}
 }
 
-// BenchmarkMergingIterNext measures the performance of Next on a merging
-// iterator.
-func BenchmarkMergingIterNext(b *testing.B) {
+// benchmarkMergingIter measures run on merging iterators over one to five
+// tables. The loop is part of run, so the measured steps are direct calls.
+func benchmarkMergingIter(b *testing.B, run func(b *testing.B, m *mergingIter)) {
+	b.Helper()
 	const blockSize = 32 << 10
 
 	for _, restartInterval := range []int{16} {
@@ -502,13 +503,7 @@ func BenchmarkMergingIterNext(b *testing.B) {
 								func(a []byte) int { return len(a) }, iters...)
 
 							b.ResetTimer()
-							for range b.N {
-								kv := m.Next()
-								if kv == nil {
-									kv = m.First()
-								}
-								_ = kv
-							}
+							run(b, m)
 							if err := m.Close(); err != nil {
 								b.Fatal(err)
 							}
@@ -518,50 +513,34 @@ func BenchmarkMergingIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkMergingIterNext measures the performance of Next on a merging
+// iterator.
+func BenchmarkMergingIterNext(b *testing.B) {
+	benchmarkMergingIter(b, func(b *testing.B, m *mergingIter) {
+		b.Helper()
+		for range b.N {
+			kv := m.Next()
+			if kv == nil {
+				kv = m.First()
+			}
+			_ = kv
+		}
+	})
+}
+
 // BenchmarkMergingIterPrev measures the performance of Prev on a merging
 // iterator.
 func BenchmarkMergingIterPrev(b *testing.B) {
-	const blockSize = 32 << 10
-
-	for _, restartInterval := range []int{16} {
-		b.Run(fmt.Sprintf("restart=%d", restartInterval),
-			func(b *testing.B) {
-				for _, count := range []int{1, 2, 3, 4, 5} {
-					b.Run(fmt.Sprintf("count=%d", count),
-						func(b *testing.B) {
-							c := NewCache(128 << 20 /* 128MB */)
-							defer c.Unref()
-							ch := c.NewHandle()
-							defer ch.Close()
-							readers, _, cleanup := buildMergingIterTables(b, ch, blockSize, restartInterval, count)
-							defer cleanup()
-							iters := make([]internalIterator, len(readers))
-							for i := range readers {
-								var err error
-								iters[i], err = readers[i].NewIter(
-									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
-								)
-								require.NoError(b, err)
-							}
-							var stats base.InternalIteratorStats
-							m := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
-								func(a []byte) int { return len(a) }, iters...)
-
-							b.ResetTimer()
-							for range b.N {
-								kv := m.Prev()
-								if kv == nil {
-									kv = m.Last()
-								}
-								_ = kv
-							}
-							if err := m.Close(); err != nil {
-								b.Fatal(err)
-							}
-						})
-				}
-			})
-	}
+	benchmarkMergingIter(b, func(b *testing.B, m *mergingIter) {
+		b.Helper()
+		for range b.N {
+			kv := m.Prev()
+			if kv == nil {
+				kv = m.Last()
+			}
+			_ = kv
+		}
+	})
 }
 
 // Builds levels for BenchmarkMergingIterSeqSeekGEWithBounds. The lowest level,

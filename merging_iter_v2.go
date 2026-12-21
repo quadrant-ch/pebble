@@ -705,6 +705,7 @@ func (m *mergingIterV2) advanceSlabForward() {
 
 	// Optimization: when a single level has a spurious boundary here (span keys
 	// don't change), advance without rebuilding the slab.
+	//nolint:dupl // The mirrored direction stays separate: sharing the step adds a call or branch.
 	if !m.heap.MultipleLevelsAtSameBoundary() {
 		if m.anyLevelParkedBelow(top.index) {
 			// Advancing this level could cause other levels to become unparked, in
@@ -1057,6 +1058,7 @@ func (m *mergingIterV2) advanceSlabBackward() {
 
 	// Optimization: when a single level has a spurious boundary here (span keys
 	// don't change), advance without rebuilding the slab.
+	//nolint:dupl // The mirrored direction stays separate: sharing the step adds a call or branch.
 	if !m.heap.MultipleLevelsAtSameBoundary() {
 		if m.anyLevelParkedBelow(top.index) {
 			// Advancing this level could cause other levels to become unparked, in

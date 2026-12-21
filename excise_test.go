@@ -20,7 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
-	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
@@ -335,25 +334,7 @@ func TestExcise(t *testing.T) {
 			}
 
 		case "move-remote-object":
-			if len(td.CmdArgs) < 2 {
-				td.Fatalf(t, "build <path> <new-path> argument missing")
-			}
-			before := td.CmdArgs[0].String()
-			after := td.CmdArgs[1].String()
-			ctx := context.Background()
-			reader, objSize, err := remoteStorage.ReadObject(ctx, before)
-			require.NoError(t, err)
-			buf := make([]byte, objSize)
-			require.NoError(t, reader.ReadAt(ctx, buf, 0))
-			require.NoError(t, reader.Close())
-			require.NoError(t, remoteStorage.Delete(before))
-			writer, err := remoteStorage.CreateObject(after)
-			require.NoError(t, err)
-			n, err := writer.Write(buf)
-			require.NoError(t, err)
-			require.Equal(t, len(buf), n)
-			require.NoError(t, writer.Close())
-			return fmt.Sprintf("%s -> %s", before, after)
+			return runMoveRemoteObjectCmd(t, td, remoteStorage)
 
 		default:
 			td.Fatalf(t, "unknown command: %s", td.Cmd)
@@ -561,77 +542,19 @@ func TestConcurrentExcise(t *testing.T) {
 			return ""
 
 		case "replicate":
-			if len(td.CmdArgs) != 4 {
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			var from, to *DB
-			switch td.CmdArgs[0].Key {
-			case "1":
-				from = d1
-			case "2":
-				from = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			switch td.CmdArgs[1].Key {
-			case "1":
-				to = d1
-			case "2":
-				to = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			startKey := []byte(td.CmdArgs[2].Key)
-			endKey := []byte(td.CmdArgs[3].Key)
-
-			writeOpts := d.opts.MakeWriterOptions(0 /* level */, to.TableFormat())
-			sstPath := fmt.Sprintf("ext/replicate%d.sst", replicateCounter)
-			f, err := to.opts.FS.Create(sstPath, vfs.WriteCategoryUnspecified)
-			require.NoError(t, err)
-			replicateCounter++
-			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writeOpts)
-
 			var sharedSSTs []SharedSSTMeta
-			err = from.ScanInternal(context.TODO(), ScanInternalOptions{
-				IterOptions: IterOptions{
-					KeyTypes:   IterKeyTypePointsAndRanges,
-					LowerBound: startKey,
-					UpperBound: endKey,
-				},
-				VisitPointKey: func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
-					val, _, err := value.Value(nil)
-					require.NoError(t, err)
-					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val,
-						false /* forceObsolete */, base.KVMeta{}))
-					return nil
-				},
-				VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start: start,
-						End:   end,
-						Keys:  []keyspan.Key{{Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeDelete)}},
-					}))
-					return nil
-				},
-				VisitRangeKey: func(start, end []byte, keys []keyspan.Key) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start:     start,
-						End:       end,
-						Keys:      keys,
-						KeysOrder: 0,
-					}))
-					return nil
-				},
+			r, err := runReplicateScan(t, td, d, d1, d2, replicateCounter, ScanInternalOptions{
 				VisitSharedFile: func(sst *SharedSSTMeta) error {
 					sharedSSTs = append(sharedSSTs, *sst)
 					return nil
 				},
 			})
-			require.NoError(t, err)
-			require.NoError(t, w.Close())
-
-			_, err = to.IngestAndExcise(
-				context.Background(), []string{sstPath}, sharedSSTs, nil, KeyRange{Start: startKey, End: endKey},
+			if err != nil {
+				return err.Error()
+			}
+			replicateCounter++
+			_, err = r.to.IngestAndExcise(
+				context.Background(), []string{r.sstPath}, sharedSSTs, nil /* external */, r.span,
 			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d shared SSTs", len(sharedSSTs))
@@ -675,38 +598,10 @@ func TestConcurrentExcise(t *testing.T) {
 			return runWaitForTableStatsCmd(td, d)
 
 		case "excise":
-			ve := &manifest.VersionEdit{
-				DeletedTables: map[manifest.DeletedTableEntry]*manifest.TableMetadata{},
+			ve, err := runExciseDryRunCmd(td, d)
+			if err != nil {
+				return err.Error()
 			}
-			var exciseSpan KeyRange
-			if len(td.CmdArgs) != 2 {
-				panic("insufficient args for excise command")
-			}
-			exciseSpan.Start = []byte(td.CmdArgs[0].Key)
-			exciseSpan.End = []byte(td.CmdArgs[1].Key)
-
-			d.mu.Lock()
-			d.mu.versions.logLock()
-			d.mu.Unlock()
-			current := d.mu.versions.currentVersion()
-			exciseBounds := exciseSpan.UserKeyBounds()
-			for level := range current.Levels {
-				iter := current.Levels[level].Iter()
-				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil &&
-					d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
-					leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, level, tightExciseBounds)
-					if err != nil {
-						d.mu.Lock()
-						d.mu.versions.logUnlock()
-						d.mu.Unlock()
-						return fmt.Sprintf("error when excising %s: %s", m.TableNum, err.Error())
-					}
-					applyExciseToVersionEdit(ve, m, leftTable, rightTable, level)
-				}
-			}
-			d.mu.Lock()
-			d.mu.versions.logUnlock()
-			d.mu.Unlock()
 			return fmt.Sprintf("would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables), ve.String())
 
 		case "file-only-snapshot":

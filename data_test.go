@@ -2040,3 +2040,102 @@ func (vs *defineDBValueSeparator) FinishOutput() (valsep.ValueSeparationMetadata
 	m.BlobReferenceDepth = manifest.BlobReferenceDepth(len(m.BlobReferences))
 	return m, nil
 }
+
+// runMoveRemoteObjectCmd renames an object in the remote storage. Its arguments
+// are the old and the new object name.
+func runMoveRemoteObjectCmd(t *testing.T, td *datadriven.TestData, storage remote.Storage) string {
+	t.Helper()
+	if len(td.CmdArgs) < 2 {
+		td.Fatalf(t, "build <path> <new-path> argument missing")
+	}
+	before := td.CmdArgs[0].String()
+	after := td.CmdArgs[1].String()
+	ctx := context.Background()
+	reader, objSize, err := storage.ReadObject(ctx, before)
+	require.NoError(t, err)
+	buf := make([]byte, objSize)
+	require.NoError(t, reader.ReadAt(ctx, buf, 0))
+	require.NoError(t, reader.Close())
+	require.NoError(t, storage.Delete(before))
+	writer, err := storage.CreateObject(after)
+	require.NoError(t, err)
+	n, err := writer.Write(buf)
+	require.NoError(t, err)
+	require.Equal(t, len(buf), n)
+	require.NoError(t, writer.Close())
+	return fmt.Sprintf("%s -> %s", before, after)
+}
+
+// replicateScan describes the result of runReplicateScan.
+type replicateScan struct {
+	// The database that receives the replicated keys.
+	to *DB
+	// The table in the file system of to that holds the scanned keys.
+	sstPath string
+	// The replicated key span.
+	span KeyRange
+}
+
+// runReplicateScan runs the scan of a replicate command, which copies a key span
+// from one of the databases d1 and d2 to another. It writes the keys that the
+// scan visits to a new table, named after counter, that the caller can ingest.
+// The caller sets the visitors for shared or external files in opts; the
+// function fills in the other options. An error describes a malformed command.
+func runReplicateScan(
+	t *testing.T, td *datadriven.TestData, d, d1, d2 *DB, counter int, opts ScanInternalOptions,
+) (replicateScan, error) {
+	t.Helper()
+	errUsage := errors.New("usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>")
+	if len(td.CmdArgs) != 4 {
+		return replicateScan{}, errUsage
+	}
+	dbs := map[string]*DB{"1": d1, "2": d2}
+	from, ok := dbs[td.CmdArgs[0].Key]
+	if !ok {
+		return replicateScan{}, errUsage
+	}
+	to, ok := dbs[td.CmdArgs[1].Key]
+	if !ok {
+		return replicateScan{}, errUsage
+	}
+	span := KeyRange{Start: []byte(td.CmdArgs[2].Key), End: []byte(td.CmdArgs[3].Key)}
+
+	writeOpts := d.opts.MakeWriterOptions(0 /* level */, to.TableFormat())
+	sstPath := fmt.Sprintf("ext/replicate%d.sst", counter)
+	f, err := to.opts.FS.Create(sstPath, vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writeOpts)
+
+	opts.IterOptions = IterOptions{
+		KeyTypes:   IterKeyTypePointsAndRanges,
+		LowerBound: span.Start,
+		UpperBound: span.End,
+	}
+	opts.VisitPointKey = func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
+		val, _, err := value.Value(nil)
+		require.NoError(t, err)
+		require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val,
+			false /* forceObsolete */, base.KVMeta{}))
+		return nil
+	}
+	opts.VisitRangeDel = func(start, end []byte, _ base.SeqNum) error {
+		require.NoError(t, w.EncodeSpan(keyspan.Span{
+			Start: start,
+			End:   end,
+			Keys:  []keyspan.Key{{Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeDelete)}},
+		}))
+		return nil
+	}
+	opts.VisitRangeKey = func(start, end []byte, keys []keyspan.Key) error {
+		require.NoError(t, w.EncodeSpan(keyspan.Span{
+			Start:     start,
+			End:       end,
+			Keys:      keys,
+			KeysOrder: 0,
+		}))
+		return nil
+	}
+	require.NoError(t, from.ScanInternal(context.TODO(), opts))
+	require.NoError(t, w.Close())
+	return replicateScan{to: to, sstPath: sstPath, span: span}, nil
+}
