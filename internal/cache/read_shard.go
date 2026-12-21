@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/swiss"
 
@@ -151,7 +152,7 @@ type readEntry struct {
 		ch        chan struct{}
 		// Total duration of reads and semaphore waiting that resulted in error.
 		errorDuration time.Duration
-		readStart     time.Time
+		readStart     crtime.Mono
 	}
 	// Count of ReadHandles that refer to this readEntry. Protected by readShard.mu.
 	refCount int32
@@ -211,7 +212,7 @@ func (e *readEntry) waitForReadPermissionOrHandle(
 			default:
 			}
 		}
-		e.mu.readStart = time.Now()
+		e.mu.readStart = crtime.NowMono()
 	}
 
 	for {
@@ -338,7 +339,7 @@ func (e *readEntry) setReadError() {
 			panic(errors.AssertionFailedf("channel is not empty"))
 		}
 	}
-	e.mu.errorDuration += time.Since(e.mu.readStart)
+	e.mu.errorDuration += e.mu.readStart.Elapsed()
 	e.mu.Unlock()
 	e.unrefAndTryRemoveFromMap()
 }

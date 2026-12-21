@@ -106,6 +106,7 @@ func NewPollingTracker(
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	//nolint:forbidigo // Tests run the tracker in a synctest bubble, which controls this timer.
 	t.mu.timer = time.AfterFunc(pollInterval, func() {
 		t.mu.Lock()
 		defer t.mu.Unlock()

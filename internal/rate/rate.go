@@ -67,6 +67,7 @@ func (l *Limiter) Wait(n float64) {
 		if l.sleepFn != nil {
 			l.sleepFn(d)
 		} else {
+			//nolint:forbidigo // NewLimiterWithCustomTime injects the time source.
 			time.Sleep(d)
 		}
 	}

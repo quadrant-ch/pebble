@@ -150,6 +150,7 @@ func (dp *DeletePacer) Close() {
 func (dp *DeletePacer) mainLoop() {
 	defer dp.waitGroup.Done()
 
+	//nolint:forbidigo // Tests run the pacer in a synctest bubble, which controls this timer.
 	timer := time.NewTimer(time.Duration(0))
 	defer timer.Stop()
 

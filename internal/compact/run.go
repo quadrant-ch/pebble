@@ -196,6 +196,7 @@ func (r *Runner) WriteTable(
 	tw.SetValueSeparationProps(uint64(config.MinimumSize), config.DisableValueSeparationBySuffix)
 
 	r.tables = append(r.tables, OutputTable{
+		//nolint:forbidigo // The manifest stores the wall clock time of the creation.
 		CreationTime: time.Now(),
 		ObjMeta:      objMeta,
 	})
