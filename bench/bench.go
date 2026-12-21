@@ -250,7 +250,9 @@ func startCPUProfile() func() {
 			if err := p.WriteTo(f, 0); err != nil {
 				log.Fatal(err)
 			}
-			f.Close()
+			if err := f.Close(); err != nil {
+				log.Fatal(err)
+			}
 		}
 		if p := pprof.Lookup("mutex"); p != nil {
 			f, err := os.Create("mutex.prof")
@@ -260,7 +262,9 @@ func startCPUProfile() func() {
 			if err := p.WriteTo(f, 0); err != nil {
 				log.Fatal(err)
 			}
-			f.Close()
+			if err := f.Close(); err != nil {
+				log.Fatal(err)
+			}
 		}
 	}
 }
@@ -278,14 +282,18 @@ func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc fun
 		defer func() {
 			if current != nil {
 				stopFunc()
-				current.Close()
+				if err := current.Close(); err != nil {
+					log.Printf("unable to close cpu profile: %s", err)
+				}
 			}
 		}()
 
 		for {
 			if current != nil {
 				stopFunc()
-				current.Close()
+				if err := current.Close(); err != nil {
+					log.Printf("unable to close cpu profile: %s", err)
+				}
 				current = nil
 			}
 			path := fmt.Sprintf(fmtStr, int(time.Since(start).Seconds()+0.5))
@@ -296,7 +304,7 @@ func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc fun
 			}
 			if err := startFunc(f); err != nil {
 				log.Fatalf("unable to start cpu profile: %v", err)
-				f.Close()
+				_ = f.Close()
 				return
 			}
 			current = f

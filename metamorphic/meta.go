@@ -588,7 +588,7 @@ func RunOnce(t TestingT, runDir string, seed uint64, historyPath string, rOpts .
 
 	historyFile, err := os.Create(historyPath)
 	require.NoError(t, err)
-	defer historyFile.Close()
+	defer func() { require.NoError(t, historyFile.Close()) }()
 	writers := []io.Writer{historyFile}
 
 	if testing.Verbose() {
