@@ -794,8 +794,8 @@ func (asn *AtomicSeqNum) Add(delta SeqNum) SeqNum {
 }
 
 // CompareAndSwap executes the compare-and-swap operation.
-func (asn *AtomicSeqNum) CompareAndSwap(old, new SeqNum) bool {
-	return asn.value.CompareAndSwap(uint64(old), uint64(new))
+func (asn *AtomicSeqNum) CompareAndSwap(old, updated SeqNum) bool {
+	return asn.value.CompareAndSwap(uint64(old), uint64(updated))
 }
 
 // InternalKeyBounds represents set of keys (smallest, largest) used for the

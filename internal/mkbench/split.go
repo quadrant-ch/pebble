@@ -43,11 +43,11 @@ func findOptimalSplit(pass, fail []int) int {
 	slices.Sort(f)
 
 	// Find the global min and max.
-	min, max := p[0], f[len(fail)-1]
+	minValue, maxValue := p[0], f[len(fail)-1]
 
 	// Iterate over the range in increments.
 	var result [][]int
-	for x := min; x <= max; x = x + increment {
+	for x := minValue; x <= maxValue; x = x + increment {
 		// Reduce the count of incorrect passes as x increases (i.e. fewer pass
 		// values are incorrect as x increases).
 		for len(p) > 0 && p[0] <= x {

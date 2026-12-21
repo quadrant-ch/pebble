@@ -741,12 +741,12 @@ func (w *limitedWriter) Write(p []byte) (n int, err error) {
 // TestRecycleLog tests that records from the previous use of a recycled log are
 // not returned.
 func TestRecycleLog(t *testing.T) {
-	const min = 16
-	const max = 4096
+	const minSize = 16
+	const maxSize = 4096
 
 	rnd := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	randBlock := func() []byte {
-		data := make([]byte, rand.IntN(max-min)+min)
+		data := make([]byte, rand.IntN(maxSize-minSize)+minSize)
 		tmp := data
 		for len(tmp) >= 8 {
 			binary.LittleEndian.PutUint64(tmp, rand.Uint64())

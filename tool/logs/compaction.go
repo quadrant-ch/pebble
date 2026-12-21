@@ -834,10 +834,10 @@ func (s windowSummary) String() string {
 			del := p.counts[compactionTypeDeleteOnly]
 			blob := p.counts[compactionTypeBlobRewrite]
 			virtual := p.counts[compactionTypeVirtualRewrite]
-			copy := p.counts[compactionTypeCopy]
+			copied := p.counts[compactionTypeCopy]
 			tombstone := p.counts[compactionTypeTombstoneDensity]
 			rewrite := p.counts[compactionTypeRewrite]
-			total := def + move + elision + del + blob + virtual + copy + tombstone + rewrite
+			total := def + move + elision + del + blob + virtual + copied + tombstone + rewrite
 
 			compactionRows = append(compactionRows, compactionTableRow{
 				Kind:       "compact",
@@ -849,7 +849,7 @@ func (s windowSummary) String() string {
 				Delete:     del,
 				Blob:       blob,
 				Virtual:    virtual,
-				Copy:       copy,
+				Copy:       copied,
 				Tombstone:  tombstone,
 				Rewrite:    rewrite,
 				Count:      total,
@@ -866,7 +866,7 @@ func (s windowSummary) String() string {
 			totalDel += del
 			totalBlob += blob
 			totalVirtual += virtual
-			totalCopy += copy
+			totalCopy += copied
 			totalTombstone += tombstone
 			totalRewrite += rewrite
 			totalBytesIn += p.bytesIn

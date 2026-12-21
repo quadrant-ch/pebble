@@ -73,7 +73,7 @@ type DeletableValueMerger interface {
 
 	// DeletableFinish enables a value merger to indicate that the result of a merge operation
 	// is non-existent. See Finish for a description of includesBase.
-	DeletableFinish(includesBase bool) (value []byte, delete bool, closer io.Closer, err error)
+	DeletableFinish(includesBase bool) (value []byte, deleted bool, closer io.Closer, err error)
 }
 
 // Merger defines an associative merge operation. The merge operation merges

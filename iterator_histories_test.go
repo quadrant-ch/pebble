@@ -364,16 +364,16 @@ func TestIterHistories(t *testing.T) {
 						if len(arg.Vals) != 2 {
 							return fmt.Sprintf("blockprop-filter expects 2 arguments, received %d", len(arg.Vals))
 						}
-						min, err := strconv.ParseUint(arg.Vals[0], 10, 64)
+						minValue, err := strconv.ParseUint(arg.Vals[0], 10, 64)
 						if err != nil {
 							return err.Error()
 						}
-						max, err := strconv.ParseUint(arg.Vals[1], 10, 64)
+						maxValue, err := strconv.ParseUint(arg.Vals[1], 10, 64)
 						if err != nil {
 							return err.Error()
 						}
 						o.PointKeyFilters = []sstable.BlockPropertyFilter{
-							sstable.NewTestKeysBlockPropertyFilter(min, max),
+							sstable.NewTestKeysBlockPropertyFilter(minValue, maxValue),
 						}
 						o.SkipPoint = func(k []byte) bool {
 							i := testkeys.Comparer.Split(k)
@@ -384,7 +384,7 @@ func TestIterHistories(t *testing.T) {
 							if err != nil {
 								return false
 							}
-							return uint64(v) < min || uint64(v) >= max
+							return uint64(v) < minValue || uint64(v) >= maxValue
 						}
 					case "snapshot":
 						s := base.ParseSeqNum(arg.Vals[0])

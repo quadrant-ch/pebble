@@ -1435,9 +1435,9 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	// min's. Under testkeys.Comparer, keys are compared by prefix bytewise
 	// first, so any byte appended to min's prefix yields a strictly greater
 	// key regardless of suffix choice.
-	strictlyGreaterKey := func(min []byte) []byte {
-		split := testkeys.Comparer.Split(min)
-		k := append(slices.Clone(min[:split]), byte('a')+byte(rng.IntN(8)))
+	strictlyGreaterKey := func(minKey []byte) []byte {
+		split := testkeys.Comparer.Split(minKey)
+		k := append(slices.Clone(minKey[:split]), byte('a')+byte(rng.IntN(8)))
 		if rng.IntN(2) == 0 {
 			return k
 		}

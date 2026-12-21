@@ -259,16 +259,14 @@ func (p *dirProber) getMeanMax(interval time.Duration) (time.Duration, time.Dura
 		return failedProbeDuration, failedProbeDuration
 	}
 	offset := numSamples - samplesNeeded
-	var sum, max time.Duration
+	var sum, maxDur time.Duration
 	for i := p.mu.firstProbeIndex + offset; i < p.mu.nextProbeIndex; i++ {
 		sampleDur := p.mu.history[i%probeHistoryLength]
 		sum += sampleDur
-		if max < sampleDur {
-			max = sampleDur
-		}
+		maxDur = max(maxDur, sampleDur)
 	}
 	mean := sum / time.Duration(samplesNeeded)
-	return mean, max
+	return mean, maxDur
 }
 
 type dirIndex int

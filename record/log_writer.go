@@ -766,15 +766,15 @@ func (w *LogWriter) flushLoop(context.Context) {
 		if synced && f.minSyncInterval != nil {
 			// A sync was performed. Make sure we've waited for the min sync
 			// interval before syncing again.
-			if min := f.minSyncInterval(); min > 0 {
+			if interval := f.minSyncInterval(); interval > 0 {
 				f.pendingSyncs.setBlocked()
 				if syncTimer == nil {
-					syncTimer = w.afterFunc(min, func() {
+					syncTimer = w.afterFunc(interval, func() {
 						f.pendingSyncs.clearBlocked()
 						f.ready.Signal()
 					})
 				} else {
-					syncTimer.Reset(min)
+					syncTimer.Reset(interval)
 				}
 			}
 		}

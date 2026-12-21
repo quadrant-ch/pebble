@@ -50,13 +50,13 @@ func (f *Flag) Set(spec string) error {
 		return errors.Errorf("invalid random var spec: %s", errors.Safe(spec))
 	}
 
-	min, err := strconv.Atoi(m[2])
+	minValue, err := strconv.Atoi(m[2])
 	if err != nil {
 		return err
 	}
-	max := min
+	maxValue := minValue
 	if m[3] != "" {
-		max, err = strconv.Atoi(m[3])
+		maxValue, err = strconv.Atoi(m[3])
 		if err != nil {
 			return err
 		}
@@ -64,15 +64,15 @@ func (f *Flag) Set(spec string) error {
 
 	switch strings.ToLower(m[1]) {
 	case "", "uniform":
-		f.Static = NewUniform(uint64(min), uint64(max))
+		f.Static = NewUniform(uint64(minValue), uint64(maxValue))
 	case "latest":
-		f.Static, err = NewSkewedLatest(uint64(min), uint64(max), 0.99)
+		f.Static, err = NewSkewedLatest(uint64(minValue), uint64(maxValue), 0.99)
 		if err != nil {
 			return err
 		}
 	case "zipf":
 		var err error
-		f.Static, err = NewZipf(uint64(min), uint64(max), 0.99)
+		f.Static, err = NewZipf(uint64(minValue), uint64(maxValue), 0.99)
 		if err != nil {
 			return err
 		}

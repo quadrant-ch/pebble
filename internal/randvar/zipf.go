@@ -65,36 +65,37 @@ func NewDefaultZipf() (*Zipf, error) {
 
 // NewZipf constructs a new Zipf generator with the given parameters.  Returns
 // an error if the parameters are outside the accepted range.
-func NewZipf(min, max uint64, theta float64) (*Zipf, error) {
-	if min > max {
-		return nil, errors.Errorf("min %d > max %d", errors.Safe(min), errors.Safe(max))
+func NewZipf(minValue, maxValue uint64, theta float64) (*Zipf, error) {
+	if minValue > maxValue {
+		return nil, errors.Errorf("min %d > max %d", errors.Safe(minValue), errors.Safe(maxValue))
 	}
 	if theta < 0.0 || theta == 1.0 {
 		return nil, errors.New("0 < theta, and theta != 1")
 	}
 
 	z := &Zipf{
-		min:   min,
+		min:   minValue,
 		theta: theta,
 	}
-	z.mu.max = max
+	z.mu.max = maxValue
 
 	// Compute hidden parameters.
 	z.zeta2 = computeZetaFromScratch(2, theta)
 	z.halfPowTheta = 1.0 + math.Pow(0.5, z.theta)
-	z.mu.zetaN = computeZetaFromScratch(max+1-min, theta)
+	z.mu.zetaN = computeZetaFromScratch(maxValue+1-minValue, theta)
 	z.alpha = 1.0 / (1.0 - theta)
 	z.mu.eta = (1 - math.Pow(2.0/float64(z.mu.max+1-z.min), 1.0-theta)) / (1.0 - z.zeta2/z.mu.zetaN)
 	return z, nil
 }
 
-// computeZetaIncrementally recomputes zeta(max, theta), assuming that sum =
-// zeta(oldMax, theta). Returns zeta(max, theta), computed incrementally.
-func computeZetaIncrementally(oldMax, max uint64, theta float64, sum float64) float64 {
-	if max < oldMax {
+// computeZetaIncrementally recomputes zeta(maxValue, theta), assuming
+// that sum = zeta(oldMax, theta). Returns zeta(maxValue, theta), computed
+// incrementally.
+func computeZetaIncrementally(oldMax, maxValue uint64, theta float64, sum float64) float64 {
+	if maxValue < oldMax {
 		panic(errors.AssertionFailedf("unable to decrement max!"))
 	}
-	for i := oldMax + 1; i <= max; i++ {
+	for i := oldMax + 1; i <= maxValue; i++ {
 		sum += 1.0 / math.Pow(float64(i), theta)
 	}
 	return sum

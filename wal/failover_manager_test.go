@@ -248,9 +248,9 @@ func TestDirProber(t *testing.T) {
 				require.True(t, ok)
 				dur, err := time.ParseDuration(durArg.Vals[0])
 				require.NoError(t, err)
-				mean, max := prober.getMeanMax(dur)
+				mean, maxDur := prober.getMeanMax(dur)
 				return fmt.Sprintf("mean: %s, max: %s, state:%s",
-					mean.String(), max.String(), prober.printStateForTesting())
+					mean.String(), maxDur.String(), prober.printStateForTesting())
 
 			case "advance-time":
 				durArg, ok := td.Arg("dur")

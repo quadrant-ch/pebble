@@ -26,14 +26,14 @@ import (
 func dumpSamples(x []int) {
 	sort.Ints(x)
 
-	max := x[len(x)-1]
-	step := max / 20
+	maxValue := x[len(x)-1]
+	step := maxValue / 20
 	if step == 0 {
 		step = 1
 	}
 	index := 0
 	count := 0
-	for i := 0; i <= max; i += step {
+	for i := 0; i <= maxValue; i += step {
 		count = 0
 		for index < len(x) {
 			if x[index] >= i+step {
@@ -71,18 +71,18 @@ func TestSkewedLatest(t *testing.T) {
 
 // TestSkewedLatestMax tests increasing the maximum of SkewedLatest.
 func TestSkewedLatestMax(t *testing.T) {
-	const min, max uint64 = 10, 99
-	z, err := NewSkewedLatest(min, max, 0.99)
+	const minValue, maxValue uint64 = 10, 99
+	z, err := NewSkewedLatest(minValue, maxValue, 0.99)
 	require.NoError(t, err)
-	require.Equal(t, max, z.Max())
+	require.Equal(t, maxValue, z.Max())
 
 	z.IncMax(50)
-	require.Equal(t, max+50, z.Max())
+	require.Equal(t, maxValue+50, z.Max())
 
 	rng := NewRand()
 	for range 1000 {
 		v := z.Uint64(rng)
-		require.GreaterOrEqual(t, v, min)
+		require.GreaterOrEqual(t, v, minValue)
 		require.LessOrEqual(t, v, z.Max())
 	}
 }

@@ -379,7 +379,7 @@ type KeyFormat struct {
 	ParseFormattedKeySuffix      func(string) UserKeySuffix
 	NewGenerator                 func(*keyManager, *rand.Rand, OpConfig) KeyGenerator
 	NewSuffixFilterMask          func() pebble.BlockPropertyFilterMask
-	NewSuffixBlockPropertyFilter func(min []byte, max []byte) sstable.BlockPropertyFilter
+	NewSuffixBlockPropertyFilter func(minSuffix []byte, maxSuffix []byte) sstable.BlockPropertyFilter
 }
 
 func (kf KeyFormat) apply(ro *runAndCompareOptions) { ro.keyFormat = kf }

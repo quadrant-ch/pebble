@@ -62,7 +62,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 	var d *DB
 	var snapshots map[string]Reader
 
-	close := func() {
+	closeAll := func() {
 		for _, s := range snapshots {
 			require.NoError(t, s.Close())
 		}
@@ -72,7 +72,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 			d = nil
 		}
 	}
-	defer close()
+	defer closeAll()
 
 	randVersion := func() FormatMajorVersion {
 		return FormatMinSupported + FormatMajorVersion(rand.IntN(int(internalFormatNewest-FormatMinSupported)+1))
@@ -80,7 +80,7 @@ func testSnapshotImpl(t *testing.T, newSnapshot func(d *DB) Reader) {
 	datadriven.RunTest(t, "testdata/snapshot", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
-			close()
+			closeAll()
 
 			var err error
 			options := &Options{

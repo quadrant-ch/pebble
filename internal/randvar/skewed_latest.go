@@ -40,10 +40,10 @@ func NewDefaultSkewedLatest() (*SkewedLatest, error) {
 // NewSkewedLatest constructs a new SkewedLatest generator with the given
 // parameters. It returns an error if the parameters are outside the accepted
 // range.
-func NewSkewedLatest(min, max uint64, theta float64) (*SkewedLatest, error) {
+func NewSkewedLatest(minValue, maxValue uint64, theta float64) (*SkewedLatest, error) {
 	z := &SkewedLatest{}
-	z.mu.max = max
-	zipf, err := NewZipf(0, max-min, theta)
+	z.mu.max = maxValue
+	zipf, err := NewZipf(0, maxValue-minValue, theta)
 	if err != nil {
 		return nil, err
 	}

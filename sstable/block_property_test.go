@@ -1199,15 +1199,15 @@ func (sr testingBlockIntervalSuffixReplacer) ApplySuffixReplacement(
 func parseIntervalFilter(cmd datadriven.CmdArg) (BlockPropertyFilter, error) {
 	name := cmd.Vals[0]
 	minS, maxS := cmd.Vals[1], cmd.Vals[2]
-	min, err := strconv.ParseUint(minS, 10, 64)
+	minValue, err := strconv.ParseUint(minS, 10, 64)
 	if err != nil {
 		return nil, err
 	}
-	max, err := strconv.ParseUint(maxS, 10, 64)
+	maxValue, err := strconv.ParseUint(maxS, 10, 64)
 	if err != nil {
 		return nil, err
 	}
-	return NewBlockIntervalFilter(name, min, max, testingBlockIntervalSuffixReplacer{}), nil
+	return NewBlockIntervalFilter(name, minValue, maxValue, testingBlockIntervalSuffixReplacer{}), nil
 }
 
 func runCollectorsCmd(r *Reader, td *datadriven.TestData) string {

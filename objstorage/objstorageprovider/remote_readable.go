@@ -239,11 +239,11 @@ func (r *remoteReadHandle) ReadAt(ctx context.Context, p []byte, offset int64) e
 	return r.readable.readInternal(ctx, p, offset, r.forCompaction)
 }
 
-func (r *remoteReadHandle) maybeReadahead(offset int64, len int) int {
+func (r *remoteReadHandle) maybeReadahead(offset int64, length int) int {
 	if r.forCompaction {
 		return remoteReadaheadSizeForCompaction
 	}
-	return int(r.readAheadState.maybeReadahead(offset, int64(len)))
+	return int(r.readAheadState.maybeReadahead(offset, int64(length)))
 }
 
 func (r *remoteReadHandle) readToBuffer(ctx context.Context, offset int64, length int) error {
