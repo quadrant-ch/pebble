@@ -1430,8 +1430,8 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	iter.forceEnableSeekOpt = true
 
 	// strictlyGreaterKey returns a key with a strictly greater prefix than
-	// min's. Under testkeys.Comparer, keys are compared by prefix bytewise
-	// first, so any byte appended to min's prefix yields a strictly greater
+	// minKey's. Under testkeys.Comparer, keys are compared by prefix bytewise
+	// first, so any byte appended to minKey's prefix yields a strictly greater
 	// key regardless of suffix choice.
 	strictlyGreaterKey := func(minKey []byte) []byte {
 		split := testkeys.Comparer.Split(minKey)
