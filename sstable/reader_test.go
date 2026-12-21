@@ -1526,7 +1526,7 @@ func TestReaderChecksumErrors(t *testing.T) {
 								require.NoError(t, err)
 								layout, err = r.Layout()
 								require.NoError(t, err)
-								require.EqualValues(t, 3, len(layout.Data))
+								require.Len(t, layout.Data, 3)
 								require.NoError(t, r.Close())
 							}
 

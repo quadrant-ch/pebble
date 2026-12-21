@@ -59,9 +59,9 @@ func TestGaugeSampleMetric(t *testing.T) {
 	g2 := GaugeSampleMetric{}
 	g2.Merge(g1)
 	g2.AddSample(60)
-	require.EqualValues(t, 30, g2.Mean())
+	require.InDelta(t, 30, g2.Mean(), 0)
 	require.EqualValues(t, 3, g2.count)
-	require.EqualValues(t, 15, g1.Mean())
+	require.InDelta(t, 15, g1.Mean(), 0)
 	require.EqualValues(t, 2, g1.count)
 }
 

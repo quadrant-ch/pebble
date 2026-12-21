@@ -17,9 +17,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
@@ -293,9 +294,9 @@ func TestReadShardConcurrent(t *testing.T) {
 		for j := range r.numReaders {
 			go func(r *testSyncReaders, index int) {
 				v, rh, _, _, _, err := r.handle.GetWithReadHandle(context.Background(), r.fileNum, r.offset, base.MakeLevel(0), CategorySSTableData)
-				require.NoError(t, err)
+				assert.NoError(t, err)
 				if v != nil {
-					require.Equal(t, r.val, v.RawBuffer())
+					assert.Equal(t, r.val, v.RawBuffer())
 					v.Release()
 					r.wg.Done()
 					return

@@ -30,6 +30,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/errors"
 
 	"github.com/stretchr/testify/require"
@@ -410,8 +412,7 @@ func TestConcurrentAdd(t *testing.T) {
 						key := makeIntKey(i)
 						if add(key, nil) == nil {
 							kv := it.SeekGE(key.UserKey, base.SeekGEFlagsNone)
-							require.NotNil(t, kv)
-							require.Equal(t, key, kv.K)
+							_ = assert.NotNil(t, kv) && assert.Equal(t, key, kv.K)
 						}
 
 						end[i].Done()

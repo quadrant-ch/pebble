@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
@@ -229,9 +231,9 @@ func testFlushWaitsForPublish(
 		switch writer {
 		case "batch", "large-batch":
 			b := d.NewBatch()
-			require.NoError(t, b.Set([]byte("k"), []byte("new"), nil))
+			assert.NoError(t, b.Set([]byte("k"), []byte("new"), nil))
 			if writer == "large-batch" {
-				require.NoError(t, b.Set([]byte("pad"), make([]byte, o.MemTableSize), nil))
+				assert.NoError(t, b.Set([]byte("pad"), make([]byte, o.MemTableSize), nil))
 			}
 			commitDone <- b.Commit(nil)
 		case "flushable-ingest":

@@ -69,7 +69,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		}
 
 		identifier := strings.TrimSpace(string(data[:n]))
-		require.NotEqual(t, identifier, "", "expected identifier to be written to file")
+		require.NotEmpty(t, identifier, "expected identifier to be written to file")
 		t.Logf("identifier from stable_identifier file: %q", identifier)
 
 		// Check that the identifier is written to the OPTIONS file.

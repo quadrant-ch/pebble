@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/datadriven"
 	"github.com/stretchr/testify/require"
 
@@ -179,13 +181,13 @@ func TestSharedCacheRandomized(t *testing.T) {
 
 							got := make([]byte, size-offset)
 							err := cache.ReadAt(ctx, base.DiskFileNum(1), got, offset, readable, readable.Size(), sharedcache.ReadFlags{})
-							require.NoError(t, err)
-							require.Equal(t, objData[int(offset):], got)
+							assert.NoError(t, err)
+							assert.Equal(t, objData[int(offset):], got)
 
 							got = make([]byte, size-offset)
 							err = cache.ReadAt(ctx, base.DiskFileNum(1), got, offset, readable, readable.Size(), sharedcache.ReadFlags{})
-							require.NoError(t, err)
-							require.Equal(t, objData[int(offset):], got)
+							assert.NoError(t, err)
+							assert.Equal(t, objData[int(offset):], got)
 						}(rng.Int64N(size))
 						// If concurrent reads, only wait 50% of loop iterations on average.
 						if concurrentReads && rng.Int64N(2) == 0 {

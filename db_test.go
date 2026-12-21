@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
@@ -2872,7 +2874,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 		// After ~8 writes, the default write stall threshold is exceeded.
 		// It is observed by the above goroutine, which removes the stall.
 		for i := range 50 {
-			require.NoError(t, d.Set([]byte(strconv.Itoa(i)), value, nil))
+			assert.NoError(t, d.Set([]byte(strconv.Itoa(i)), value, nil))
 		}
 		done <- struct{}{}
 	}()

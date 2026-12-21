@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
@@ -452,22 +454,26 @@ func TestEFOSAndExciseRace(t *testing.T) {
 	go func() {
 		snap := d.NewEventuallyFileOnlySnapshot([]KeyRange{{Start: []byte("a"), End: []byte("d")}})
 		defer func() {
-			require.NoError(t, snap.Close())
+			assert.NoError(t, snap.Close())
 			snapDone <- struct{}{}
 		}()
 		checkIter := func() {
 			iter, err := snap.NewIter(nil)
 			// The iter only sees a, since it comes after the excise.
-			require.NoError(t, err)
-			require.True(t, iter.First())
-			require.Equal(t, []byte("a"), iter.Key())
-			require.False(t, iter.Next())
-			require.NoError(t, iter.Close())
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if assert.True(t, iter.First()) {
+				assert.Equal(t, []byte("a"), iter.Key())
+			}
+			assert.False(t, iter.Next())
+			assert.NoError(t, iter.Close())
 		}
 		checkIter()
 		// Flush and transition to FOS.
-		require.NoError(t, d.Flush())
-		require.NoError(t, snap.WaitForFileOnlySnapshot(context.Background(), 0))
+		assert.NoError(t, d.Flush())
+		assert.NoError(t, snap.WaitForFileOnlySnapshot(context.Background(), 0))
 		checkIter()
 	}()
 	time.Sleep(100 * time.Millisecond)
@@ -705,7 +711,7 @@ func runIngestSnapshotRace(t *testing.T, useEFOS bool) {
 	ingestDone := make(chan struct{})
 	go func() {
 		defer close(ingestDone)
-		require.NoError(t, d.Ingest(context.Background(), []string{"ext"}))
+		assert.NoError(t, d.Ingest(context.Background(), []string{"ext"}))
 	}()
 	<-blocker.entered
 
@@ -794,7 +800,7 @@ func TestNewSnapshotCommitFlushRace(t *testing.T) {
 	commitDone := make(chan struct{})
 	go func() {
 		defer close(commitDone)
-		require.NoError(t, d.Set([]byte("a"), []byte("new"), nil))
+		assert.NoError(t, d.Set([]byte("a"), []byte("new"), nil))
 	}()
 	<-blocker.entered
 

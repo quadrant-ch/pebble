@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
@@ -2116,7 +2118,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 			go func(n, count uint64) {
 				defer wg.Done()
 				transitionState(n, count, kvMaybeSet)
-				require.NoError(t, b.Commit(maybeSync))
+				assert.NoError(t, b.Commit(maybeSync))
 				if maybeSync == Sync {
 					transitionState(n, count, kvSet)
 				}
