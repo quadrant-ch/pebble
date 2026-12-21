@@ -126,7 +126,7 @@ func mkdirAllAndSyncParents(fs vfs.FS, destDir string) (vfs.File, error) {
 		}
 		err = parentDir.Close()
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrap(err, "closing the parent of the checkpoint directory")
 		}
 	}
 	return fs.OpenDir(destDir)
@@ -505,7 +505,7 @@ func (d *DB) Checkpoint(
 	if ckErr != nil {
 		return ckErr
 	}
-	ckErr = dir.Close()
+	ckErr = errors.Wrap(dir.Close(), "closing the checkpoint directory")
 	dir = nil
 	return ckErr
 }
@@ -524,7 +524,7 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(f)
 	if err != nil {
-		return err
+		return errors.Wrapf(err, "reading options file %q", srcPath)
 	}
 	// Copy the OPTIONS file verbatim, but commenting out the [WAL Failover]
 	// section.
@@ -559,7 +559,7 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 		err = errors.CombineErrors(err, nf.Close())
 	}()
 	if _, err = io.Copy(nf, &buf); err != nil {
-		return err
+		return errors.Wrap(err, "writing the checkpoint options file")
 	}
 	return errors.WithStack(nf.Sync())
 }
@@ -619,7 +619,7 @@ func (d *DB) writeCheckpointManifest(
 				return err
 			}
 			if _, err := io.Copy(rw, rr); err != nil {
-				return err
+				return errors.Wrap(err, "copying a manifest record")
 			}
 		}
 

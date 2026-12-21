@@ -2087,6 +2087,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 		select {
 		case <-mem.flushed:
 		case <-ctx.Done():
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 		}
 	}
@@ -2191,6 +2192,7 @@ func (d *DB) manualCompact(
 		select {
 		case <-ctx.Done():
 			cancelPendingCompactions()
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 		case err := <-compaction.done:
 			if err != nil {

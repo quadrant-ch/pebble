@@ -126,6 +126,7 @@ func (d *DB) waitForDownloadTasks(ctx context.Context, tasks []*downloadSpanTask
 		select {
 		case <-ctx.Done():
 			d.removeDownloadTasks(tasks)
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 
 		case err := <-tasks[i].taskCompletedChan:

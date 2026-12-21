@@ -464,7 +464,7 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 			return nil, errors.CombineErrors(err, optionsFile.Close())
 		}
 		if err := optionsFile.Close(); err != nil {
-			return nil, err
+			return nil, errors.Wrap(err, "closing the options file")
 		}
 		// Atomically rename to the OPTIONS-XXXXXX path. This rename is
 		// guaranteed to be atomic because the destination path does not
@@ -732,7 +732,7 @@ func GetVersion(dir string, fs vfs.FS) (string, error) {
 		_ = f.Close()
 
 		if err != nil {
-			return "", err
+			return "", errors.Wrap(err, "reading an options file")
 		}
 		err = parseOptions(string(data), parseOptionsFuncs{
 			visitKeyValue: func(_, _ int, section, key, value string) error {
@@ -763,7 +763,7 @@ func readOptionsFile(opts *Options, path string) (string, error) {
 
 	data, err := io.ReadAll(f)
 	if err != nil {
-		return "", err
+		return "", errors.Wrap(err, "reading the options file")
 	}
 	return string(data), nil
 }

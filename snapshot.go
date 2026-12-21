@@ -405,6 +405,7 @@ func (es *EventuallyFileOnlySnapshot) waitForFlush(ctx context.Context, dur time
 		case <-es.closed:
 			return ErrClosed
 		case <-ctx.Done():
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 		default:
 		}

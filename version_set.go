@@ -290,7 +290,7 @@ func (vs *versionSet) initRecoveredDB(
 func (vs *versionSet) close() error {
 	if vs.manifestFile != nil {
 		if err := vs.manifestFile.Close(); err != nil {
-			return err
+			return errors.Wrap(err, "closing the manifest file")
 		}
 	}
 	if vs.manifestMarker != nil {
@@ -940,7 +940,7 @@ func (vs *versionSet) createManifest(
 	}
 	if vs.manifestFile != nil {
 		if err := vs.manifestFile.Close(); err != nil {
-			return err
+			return errors.Wrap(err, "closing the manifest file")
 		}
 		vs.manifestFile = nil
 	}

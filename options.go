@@ -2503,7 +2503,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 
 		case section == "Value Separation":
 			valSepPolicySet = true
@@ -2539,7 +2539,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 
 		case section == walFailoverSection:
 			if o.WALFailover == nil {
@@ -2578,7 +2578,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 
 		case strings.HasPrefix(section, "Level "):
 			m := regexp.MustCompile(`Level\s*"?(\d+)"?\s*$`).FindStringSubmatch(section)
@@ -2636,7 +2636,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 		}
 		if hooks != nil && hooks.OnUnknown != nil {
 			hooks.OnUnknown(section+"."+key, value)
@@ -3113,7 +3113,7 @@ func (o *Options) validateWALRecoveryDirIdentifier(d wal.Dir) error {
 
 	existingIdentifier, err := io.ReadAll(f)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading the WAL directory identifier")
 	}
 	trimmedIdentifier := strings.TrimSpace(string(existingIdentifier))
 	if trimmedIdentifier != d.ID {
