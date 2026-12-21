@@ -17,6 +17,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
+// TestkeysKeyFormat is the KeyFormat for keys that use the testkeys comparer.
 var TestkeysKeyFormat = KeyFormat{
 	Name:     "testkeys",
 	Comparer: testkeys.Comparer,

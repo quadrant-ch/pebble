@@ -28,7 +28,7 @@ import (
 
 // New constructs a new metamorphic test that runs the provided operations
 // against a database using the provided TestOptions and outputs the history of
-// events to an io.Writer.
+// events to an [io.Writer].
 //
 // Note that the test aliases the TestOptions and can change the filesystems.
 //

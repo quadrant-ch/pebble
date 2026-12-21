@@ -518,6 +518,8 @@ const (
 	cockroachColCount
 )
 
+// KeySchema is the columnar block key schema for the versioned keys defined by
+// this package. It stores the key prefix and the version in separate columns.
 var KeySchema = colblk.KeySchema{
 	Name:       "crdb1",
 	HeaderSize: 1,

@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package valsep implements the separation of values into blob files.
 package valsep
 
 import (
@@ -91,6 +92,7 @@ var _ ValueSeparation = NeverSeparateValues{}
 // SetNextOutputConfig implements the ValueSeparation interface.
 func (NeverSeparateValues) SetNextOutputConfig(config ValueSeparationOutputConfig) {}
 
+// OutputConfig implements the ValueSeparation interface.
 func (NeverSeparateValues) OutputConfig() ValueSeparationOutputConfig {
 	return ValueSeparationOutputConfig{}
 }

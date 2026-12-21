@@ -337,7 +337,7 @@ func makeMerger(name string) (*pebble.Merger, error) {
 	}
 }
 
-// PacerFlag implements pflag.Value (and the standard flag.Value) so cmd/pebble
+// PacerFlag implements pflag.Value (and the standard [flag.Value]) so cmd/pebble
 // can bind a --pacer flag directly into a ReplayConfig.
 type PacerFlag struct {
 	replay.Pacer
@@ -346,9 +346,13 @@ type PacerFlag struct {
 
 var _ flag.Value = (*PacerFlag)(nil)
 
+// String implements [fmt.Stringer].
 func (f *PacerFlag) String() string { return f.spec }
-func (f *PacerFlag) Type() string   { return "pacer" }
 
+// Type implements pflag.Value.
+func (f *PacerFlag) Type() string { return "pacer" }
+
+// Set implements pflag.Value. It parses spec and sets the pacer accordingly.
 func (f *PacerFlag) Set(spec string) error {
 	f.spec = spec
 	switch {

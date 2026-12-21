@@ -727,7 +727,7 @@ func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ..
 	}
 }
 
-// TestingT is an interface wrapper around *testing.T.
+// TestingT is an interface wrapper around [*testing.T].
 type TestingT interface {
 	require.TestingT
 	Failed() bool

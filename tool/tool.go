@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package tool implements introspection commands for Pebble files and
+// databases.
 package tool
 
 import (

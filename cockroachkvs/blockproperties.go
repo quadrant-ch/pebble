@@ -74,6 +74,8 @@ var _ sstable.BlockIntervalSuffixReplacer = MVCCBlockIntervalSuffixReplacer{}
 // sstable.BlockIntervalSuffixReplacer interface for MVCC timestamp intervals.
 type MVCCBlockIntervalSuffixReplacer struct{}
 
+// ApplySuffixReplacement implements the sstable.BlockIntervalSuffixReplacer
+// interface.
 func (MVCCBlockIntervalSuffixReplacer) ApplySuffixReplacement(
 	interval sstable.BlockInterval, newSuffix []byte,
 ) (sstable.BlockInterval, error) {
@@ -145,6 +147,8 @@ func mapSuffixToInterval(b []byte) (sstable.BlockInterval, error) {
 	return sstable.BlockInterval{}, nil
 }
 
+// MaxMVCCTimestampProperty finds the maximum MVCC timestamp in a table from its
+// MVCC wall time block property.
 type MaxMVCCTimestampProperty struct{}
 
 // Name implements pebble.MaximumSuffixProperty interface.

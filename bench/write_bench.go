@@ -17,8 +17,9 @@ import (
 
 // The following constants match the values that Cockroach uses in Admission
 // Control at the time of writing.
-// See: https://github.com/cockroachdb/cockroach/blob/cb5d5108a7705eac7be82bc7f0f8b6f4dc825b96/pkg/util/admission/granter.go#L1212-L1229
 const (
+	// See: https://github.com/cockroachdb/cockroach/blob/cb5d5108a7705eac7be82bc7f0f8b6f4dc825b96/pkg/util/admission/granter.go#L1212-L1229
+
 	defaultL0FileLimit     = 1000
 	defaultL0SubLevelLimit = 20
 )

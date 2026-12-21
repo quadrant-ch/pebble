@@ -44,6 +44,7 @@ func (cs *CountAndSize) Deduct(other CountAndSize) {
 	cs.Bytes = invariants.SafeSub(cs.Bytes, other.Bytes)
 }
 
+// IsZero returns true if both the count and the size are zero.
 func (cs CountAndSize) IsZero() bool {
 	return cs.Count == 0 && cs.Bytes == 0
 }
@@ -56,6 +57,7 @@ func (cs CountAndSize) Sum(other CountAndSize) CountAndSize {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (cs CountAndSize) String() string {
 	return redact.StringWithoutMarkers(cs)
 }

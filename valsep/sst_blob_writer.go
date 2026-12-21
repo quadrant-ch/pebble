@@ -36,10 +36,12 @@ type SSTBlobWriter struct {
 	blobFilesMeta []blob.FileWriterStats
 }
 
+// NewBlobFile creates a new blob file and returns a writable for it.
 type NewBlobFile func() (objstorage.Writable, error)
 
 var neverSeparateValues = &NeverSeparateValues{}
 
+// SSTBlobWriterOptions configures an SSTBlobWriter.
 type SSTBlobWriterOptions struct {
 	SSTWriterOpts  sstable.WriterOptions
 	BlobWriterOpts blob.FileWriterOptions

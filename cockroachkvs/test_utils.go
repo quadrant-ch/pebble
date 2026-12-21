@@ -25,6 +25,7 @@ type KeyGenConfig struct {
 	PercentLockSuffix  int    // Percent of keys with lock suffix.
 }
 
+// String implements [fmt.Stringer].
 func (cfg KeyGenConfig) String() string {
 	return fmt.Sprintf(
 		"AlphaLen=%d,Prefix=%d,Shared=%d,KeysPerPrefix=%d%s",

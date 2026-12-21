@@ -254,7 +254,10 @@ var (
 
 	// flushable ingestions
 	//
-	// I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226] flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) + L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) + L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s.
+	// I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226]
+	// flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) +
+	// L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) +
+	// L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s.
 	flushableIngestedPattern = regexp.MustCompile(
 		`^.*` +
 			/* Job ID.           */ `\[JOB (?P<job>\d+)]\s` +
@@ -325,7 +328,7 @@ const (
 	compactionTypeVirtualRewrite
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c compactionType) String() string {
 	switch c {
 	case compactionTypeDefault:
@@ -671,7 +674,7 @@ func (c *logEventCollector) saveContext(ctx logContext) {
 // level is a level in the LSM. The WAL is level -1.
 type level int
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (l level) String() string {
 	if l == -1 {
 		return "WAL"
@@ -714,7 +717,7 @@ type windowSummary struct {
 	longRunning          []event
 }
 
-// String implements fmt.Stringer, returning a formatted window summary.
+// String implements [fmt.Stringer], returning a formatted window summary.
 func (s windowSummary) String() string {
 	type fromToCount struct {
 		ft         fromTo

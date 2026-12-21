@@ -105,6 +105,9 @@ type blobTierState struct {
 
 var _ ValueSeparation = &ValueSeparator{}
 
+// NewPreserveAllHotBlobReferences returns a ValueSeparator that preserves
+// existing references to hot tier blob files and never separates hot values
+// into new blob files.
 func NewPreserveAllHotBlobReferences(
 	inputBlobPhysicalFiles map[base.BlobFileID]*manifest.PhysicalBlobFile,
 	outputBlobReferenceDepth manifest.BlobReferenceDepth,
@@ -124,6 +127,8 @@ func NewPreserveAllHotBlobReferences(
 	}
 }
 
+// WriteNewBlobFilesOptions contains optional configuration for
+// NewWriteNewBlobFiles.
 type WriteNewBlobFilesOptions struct {
 	// InputBlobPhysicalFiles holds the *PhysicalBlobFile for every unique blob
 	// file referenced by input sstables. This may be nil if there are no input
@@ -134,6 +139,9 @@ type WriteNewBlobFilesOptions struct {
 	DisableValueSeparationBySuffix bool
 }
 
+// NewWriteNewBlobFiles returns a ValueSeparator that separates eligible values
+// into new blob files, rewriting any existing references to hot tier blob
+// files.
 func NewWriteNewBlobFiles(
 	comparer *base.Comparer,
 	newBlobObject func() (objstorage.Writable, objstorage.ObjectMetadata, error),
@@ -178,6 +186,7 @@ func (vs *ValueSeparator) SetNextOutputConfig(config ValueSeparationOutputConfig
 	vs.currentConfig = config
 }
 
+// OutputConfig implements the ValueSeparation interface.
 func (vs *ValueSeparator) OutputConfig() ValueSeparationOutputConfig {
 	return vs.currentConfig
 }
