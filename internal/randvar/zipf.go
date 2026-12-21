@@ -27,6 +27,7 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
+//nolint:lll // The reference URL cannot be broken across lines.
 const (
 	// See https://github.com/brianfrankcooper/YCSB/blob/f886c1e7988f8f4965cb88a1fe2f6bad2c61b56d/core/src/main/java/com/yahoo/ycsb/generator/ScrambledZipfianGenerator.java#L33-L35
 

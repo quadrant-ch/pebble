@@ -72,6 +72,7 @@ func TestGenerateURL(t *testing.T) {
 	}
 	got, err := GenerateURL(d)
 	require.NoError(t, err)
+	//nolint:lll // The example URL cannot be broken across lines.
 	expected := `
 https://raduberinde.github.io/lsmview/decode.html#eJyE0NFqgzAUxvH7PYX8r89FjLZjeYa9wZByXE9LMZ1Q3aAbvvuYkxRF8O6EhN-X7_wQ7ctiR3ibxsOHXo3Aq0PotY42XWptkUCO0F2-jZA7XwrdVWO0rj80difkQtTbOZ29cLReL2MCp7ZFqPVGNciD9Iks3ct-SRYLcjcjpzHTuv3ss_G_maca_gNmhfL1QkVK9865rULlZnoxL1cmvljh9wv-eZPfjeUqobH7-Ej_VorwjnBEMIQTwhmhoRqefgMAAP__SwKZFA==
 `

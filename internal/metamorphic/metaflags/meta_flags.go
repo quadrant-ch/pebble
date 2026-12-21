@@ -356,7 +356,8 @@ func (r *RunFlags) MakeRunOptions() ([]metamorphic.RunOption, error) {
 		if r.InitialStatePath == "" {
 			return nil, errors.Newf("--previous-ops requires --initial-state")
 		}
-		opts = append(opts, metamorphic.ExtendPreviousRun(strings.Split(r.PreviousOps, ","), r.InitialStatePath, r.InitialStateDesc))
+		opts = append(opts, metamorphic.ExtendPreviousRun(
+			strings.Split(r.PreviousOps, ","), r.InitialStatePath, r.InitialStateDesc))
 	} else if r.InitialStatePath != "" {
 		return nil, errors.Newf("--initial-state requires --previous-ops")
 	}

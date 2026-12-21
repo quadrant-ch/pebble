@@ -218,8 +218,7 @@ func RunIngestAndExciseCmd(td *datadriven.TestData, d *pebble.DB) error {
 			exciseSpan.End = []byte(fields[1])
 		}
 	}
-	if _, err := d.IngestAndExcise(context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan); err != nil {
-		return err
-	}
-	return nil
+	_, err := d.IngestAndExcise(
+		context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan)
+	return err
 }

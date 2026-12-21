@@ -109,7 +109,9 @@ func TestFullKeyspaces(t *testing.T) {
 		},
 		{
 			alphabet{[]byte("abc"), 3, 0, 0, 1},
-			"a aa aaa aab aac ab aba abb abc ac aca acb acc b ba baa bab bac bb bba bbb bbc bc bca bcb bcc c ca caa cab cac cb cba cbb cbc cc cca ccb ccc",
+			"a aa aaa aab aac ab aba abb abc ac aca acb acc " +
+				"b ba baa bab bac bb bba bbb bbc bc bca bcb bcc " +
+				"c ca caa cab cac cb cba cbb cbc cc cca ccb ccc",
 		},
 		{
 			alphabet{[]byte("abc"), 3, 7, 10, 1},
@@ -342,5 +344,6 @@ func TestIgnorableSuffix(t *testing.T) {
 // TestExtractKVMeta tests extracting tiering metadata from values.
 func TestExtractKVMeta(t *testing.T) {
 	require.Equal(t, base.KVMeta{}, ExtractKVMeta([]byte("foo")))
-	require.Equal(t, base.KVMeta{TieringSpanID: 1, TieringAttribute: 123}, ExtractKVMeta([]byte("foo;tiering:span=1,attr=123")))
+	require.Equal(t, base.KVMeta{TieringSpanID: 1, TieringAttribute: 123},
+		ExtractKVMeta([]byte("foo;tiering:span=1,attr=123")))
 }

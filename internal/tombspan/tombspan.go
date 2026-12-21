@@ -433,7 +433,9 @@ func (fs *Set) PickCompaction(
 	// able to schedule new delete-only compactions in the future, it is
 	// recorded for clearing via the closure-captured clearSpans slice.
 	clearSpans := fs.scratch[:0]
-	pickCompactionForSpan := func(tombBounds base.UserKeyBounds, span tombstoneSeqNums) (picked DeleteOnlyCompaction, ok bool) {
+	pickCompactionForSpan := func(
+		tombBounds base.UserKeyBounds, span tombstoneSeqNums,
+	) (picked DeleteOnlyCompaction, ok bool) {
 		var skippedDueToCompacting bool
 		for level := manifest.NumLevels - 1; level > 0; level-- {
 			overlaps := v.Overlaps(level, tombBounds)

@@ -503,7 +503,8 @@ type AggregateBlobFileStats struct {
 
 // String implements [fmt.Stringer].
 func (s AggregateBlobFileStats) String() string {
-	return fmt.Sprintf("Files:{Count: %d, Size: %d, ValueSize: %d}, References:{ValueSize: %d, BackingValueSize: %d, Count: %d}",
+	return fmt.Sprintf("Files:{Count: %d, Size: %d, ValueSize: %d}, "+
+		"References:{ValueSize: %d, BackingValueSize: %d, Count: %d}",
 		s.Count, s.PhysicalSize, s.ValueSize, s.ReferencedValueSize, s.ReferencedBackingValueSize, s.ReferencesCount)
 }
 
@@ -732,9 +733,10 @@ func (s *CurrentBlobFileSet) Init(bve *BulkVersionEdit, h BlobRewriteHeuristic) 
 // stats for the rewrite heaps.
 func (s *CurrentBlobFileSet) Stats() (AggregateBlobFileStats, BlobRewriteHeuristicStats) {
 	rewriteStats := BlobRewriteHeuristicStats{
-		CountFilesTooRecent:       len(s.rewrite.recentlyCreated.items),
-		CountFilesEligible:        len(s.rewrite.candidates.items),
-		CountFilesFullyReferenced: int(s.stats.Count) - len(s.rewrite.candidates.items) - len(s.rewrite.recentlyCreated.items),
+		CountFilesTooRecent: len(s.rewrite.recentlyCreated.items),
+		CountFilesEligible:  len(s.rewrite.candidates.items),
+		CountFilesFullyReferenced: int(s.stats.Count) -
+			len(s.rewrite.candidates.items) - len(s.rewrite.recentlyCreated.items),
 	}
 	if len(s.rewrite.candidates.items) > 0 {
 		rewriteStats.NextRewrite = s.rewrite.candidates.items[0].metadata
@@ -1010,16 +1012,20 @@ func (s *CurrentBlobFileSet) maybeVerifyHeapStateInvariants() {
 	if invariants.Enabled {
 		for i, cbf := range s.rewrite.candidates.items {
 			if cbf.heapState.heap != &s.rewrite.candidates {
-				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.candidates)))
+				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+					errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.candidates)))
 			} else if cbf.heapState.index != i {
-				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d", errors.Safe(cbf.heapState.index), errors.Safe(i)))
+				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d",
+					errors.Safe(cbf.heapState.index), errors.Safe(i)))
 			}
 		}
 		for i, cbf := range s.rewrite.recentlyCreated.items {
 			if cbf.heapState.heap != &s.rewrite.recentlyCreated {
-				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.recentlyCreated)))
+				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+					errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.recentlyCreated)))
 			} else if cbf.heapState.index != i {
-				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d", errors.Safe(cbf.heapState.index), errors.Safe(i)))
+				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d",
+					errors.Safe(cbf.heapState.index), errors.Safe(i)))
 			}
 		}
 	}
@@ -1064,9 +1070,11 @@ func (s *currentBlobFileHeap[O]) Len() int { return len(s.items) }
 func (s *currentBlobFileHeap[O]) Less(i, j int) bool {
 	if invariants.Enabled {
 		if s.items[i].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
 		} else if s.items[j].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
 		}
 	}
 	return s.ordering.less(s.items[i], s.items[j])
@@ -1078,9 +1086,11 @@ func (s *currentBlobFileHeap[O]) Swap(i, j int) {
 	s.items[j].heapState.index = j
 	if invariants.Enabled {
 		if s.items[i].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
 		} else if s.items[j].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
 		}
 	}
 }

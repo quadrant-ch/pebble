@@ -306,7 +306,8 @@ func TestL0Sublevels(t *testing.T) {
 					} else {
 						sublevels = sublevels.addL0Files(files, int64(flushSplitMaxBytes), &levelMetadata)
 						// Check if the output matches a full initialization.
-						sublevels2 := newL0Sublevels(&levelMetadata, base.DefaultComparer.Compare, base.DefaultFormatter, int64(flushSplitMaxBytes))
+						sublevels2 := newL0Sublevels(
+							&levelMetadata, base.DefaultComparer.Compare, base.DefaultFormatter, int64(flushSplitMaxBytes))
 						require.Equal(t, sublevels.flushSplitUserKeys, sublevels2.flushSplitUserKeys)
 						require.Equal(t, sublevels.levelFiles, sublevels2.levelFiles)
 					}
@@ -382,10 +383,12 @@ func TestL0Sublevels(t *testing.T) {
 					// the compactor is expected to implement.
 					baseFiles := fileMetas[baseLevel]
 					firstFile := sort.Search(len(baseFiles), func(i int) bool {
-						return sublevels.cmp(baseFiles[i].Largest().UserKey, sublevels.orderedIntervals[lcf.minIntervalIndex].startKey.key) >= 0
+						return sublevels.cmp(baseFiles[i].Largest().UserKey,
+							sublevels.orderedIntervals[lcf.minIntervalIndex].startKey.key) >= 0
 					})
 					lastFile := sort.Search(len(baseFiles), func(i int) bool {
-						return sublevels.cmp(baseFiles[i].Smallest().UserKey, sublevels.orderedIntervals[lcf.maxIntervalIndex+1].startKey.key) >= 0
+						return sublevels.cmp(baseFiles[i].Smallest().UserKey,
+							sublevels.orderedIntervals[lcf.maxIntervalIndex+1].startKey.key) >= 0
 					})
 					startKey := base.InvalidInternalKey
 					endKey := base.InvalidInternalKey

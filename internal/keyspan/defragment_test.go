@@ -168,8 +168,10 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 	fragmented = fragment(cmp, formatKey, fragmented)
 
 	var referenceIter, fragmentedIter DefragmentingIter
-	referenceIter.Init(comparer, NewIter(cmp, original), DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
-	fragmentedIter.Init(comparer, NewIter(cmp, fragmented), DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
+	referenceIter.Init(comparer, NewIter(cmp, original),
+		DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
+	fragmentedIter.Init(comparer, NewIter(cmp, fragmented),
+		DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
 
 	// Generate 100 random operations and run them against both iterators.
 	const numIterOps = 100

@@ -585,7 +585,8 @@ func seekGT(levelIter *LevelIterator, cmp base.Compare, boundary base.UserKeyBou
 	// tolerate an equal largest key.
 	// Note: we know f.Largest.UserKey >= boundary.End.Key so this condition is
 	// equivalent to boundary.End.IsUpperBoundForInternalKey(cmp, f.Largest).
-	if (boundary.Kind == base.Inclusive || f.Largest().IsExclusiveSentinel()) && cmp(boundary.Key, f.Largest().UserKey) == 0 {
+	if (boundary.Kind == base.Inclusive || f.Largest().IsExclusiveSentinel()) &&
+		cmp(boundary.Key, f.Largest().UserKey) == 0 {
 		return levelIter.Next()
 	}
 	return f
@@ -933,7 +934,8 @@ func CheckOrdering(comparer *base.Comparer, level Layer, files LevelIterator) er
 				// prohibited, so both files cannot contain keys with the same user
 				// keys. If the bounds have the same user key, the previous file's
 				// boundary must have a InternalKeyTrailer indicating that it's exclusive.
-				if v := cmp(prev.Largest().UserKey, f.Smallest().UserKey); v > 0 || (v == 0 && !prev.Largest().IsExclusiveSentinel()) {
+				if v := cmp(prev.Largest().UserKey, f.Smallest().UserKey); v > 0 ||
+					(v == 0 && !prev.Largest().IsExclusiveSentinel()) {
 					return base.CorruptionErrorf("%s files %s and %s have overlapping ranges: [%s-%s] vs [%s-%s]",
 						errors.Safe(level), errors.Safe(prev.TableNum), errors.Safe(f.TableNum),
 						prev.Smallest().Pretty(format), prev.Largest().Pretty(format),

@@ -61,8 +61,8 @@ func (k *key) shardIdx(numShards int) int {
 	h ^= uint64(k.fileNum) * m
 	h ^= k.offset * m
 
-	// We need a 32-bit value below; we use the upper bits as per
-	// https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
+	// We need a 32-bit value below; we use the upper bits as per the article
+	// referenced in fibonacciHash.
 	h >>= 32
 
 	// This is a better alternative to (h % numShards); see
@@ -268,14 +268,20 @@ func (c *shard) checkConsistency() {
 	// See the comment above the count{Hot,Cold,Test} fields.
 	switch {
 	case c.sizeHot < 0 || c.sizeCold < 0 || c.sizeTest < 0 || c.countHot < 0 || c.countCold < 0 || c.countTest < 0:
-		panic(errors.AssertionFailedf("pebble: unexpected negative: %d (%d bytes) hot, %d (%d bytes) cold, %d (%d bytes) test",
-			errors.Safe(c.countHot), errors.Safe(c.sizeHot), errors.Safe(c.countCold), errors.Safe(c.sizeCold), errors.Safe(c.countTest), errors.Safe(c.sizeTest)))
+		panic(errors.AssertionFailedf(
+			"pebble: unexpected negative: %d (%d bytes) hot, %d (%d bytes) cold, %d (%d bytes) test",
+			errors.Safe(c.countHot), errors.Safe(c.sizeHot),
+			errors.Safe(c.countCold), errors.Safe(c.sizeCold),
+			errors.Safe(c.countTest), errors.Safe(c.sizeTest)))
 	case c.sizeHot > 0 && c.countHot == 0:
-		panic(errors.AssertionFailedf("pebble: mismatch %d hot size, %d hot count", errors.Safe(c.sizeHot), errors.Safe(c.countHot)))
+		panic(errors.AssertionFailedf("pebble: mismatch %d hot size, %d hot count",
+			errors.Safe(c.sizeHot), errors.Safe(c.countHot)))
 	case c.sizeCold > 0 && c.countCold == 0:
-		panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count", errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
+		panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count",
+			errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
 	case c.sizeTest > 0 && c.countTest == 0:
-		panic(errors.AssertionFailedf("pebble: mismatch %d test size, %d test count", errors.Safe(c.sizeTest), errors.Safe(c.countTest)))
+		panic(errors.AssertionFailedf("pebble: mismatch %d test size, %d test count",
+			errors.Safe(c.sizeTest), errors.Safe(c.countTest)))
 	}
 }
 
@@ -647,7 +653,8 @@ func (c *shard) runHandTest() {
 		// sizeCold is > 0, so assert that countCold > 0. See the
 		// comment above count{Hot,Cold,Test}.
 		if c.countCold == 0 {
-			panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count", errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
+			panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count",
+				errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
 		}
 
 		c.runHandCold(c.countCold, c.sizeCold)

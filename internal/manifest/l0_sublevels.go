@@ -696,7 +696,8 @@ func (s *l0Sublevels) addFileToSublevels(f *TableMetadata) {
 	}
 	fs.subLevel = subLevel
 	if subLevel > len(s.levelFiles) {
-		panic(errors.AssertionFailedf("chose a sublevel beyond allowed range of sublevels: %d vs 0-%d", errors.Safe(subLevel), errors.Safe(len(s.levelFiles))))
+		panic(errors.AssertionFailedf("chose a sublevel beyond allowed range of sublevels: %d vs 0-%d",
+			errors.Safe(subLevel), errors.Safe(len(s.levelFiles))))
 	}
 	if subLevel == len(s.levelFiles) {
 		s.levelFiles = append(s.levelFiles, []*TableMetadata{f})
@@ -870,7 +871,8 @@ func (s *l0Sublevels) describe(verbose bool) string {
 			}
 		}
 		fmt.Fprintf(&buf, "0.%d: file count: %d, bytes: %d, width (mean, max): %0.1f, %d, interval range: [%d, %d]\n",
-			i, len(s.levelFiles[i]), totalBytes, float64(sumIntervals)/float64(len(s.levelFiles[i])), maxIntervals, s.state(s.levelFiles[i][0]).minIntervalIndex,
+			i, len(s.levelFiles[i]), totalBytes, float64(sumIntervals)/float64(len(s.levelFiles[i])),
+			maxIntervals, s.state(s.levelFiles[i][0]).minIntervalIndex,
 			s.state(s.levelFiles[i][len(s.levelFiles[i])-1]).maxIntervalIndex)
 		for _, f := range s.levelFiles[i] {
 			fs := s.state(f)
@@ -1088,8 +1090,10 @@ func (s *l0Sublevels) checkCompaction(c *L0CompactionFiles) error {
 			}
 			if _, ok := includedFiles[f.TableNum]; !ok {
 				var buf strings.Builder
-				fmt.Fprintf(&buf, "bug %t, seed interval: %d: level %d, sl index %d, f.index %d, min %d, max %d, pre-min %d, pre-max %d, f.min %d, f.max %d, filenum: %d, isCompacting: %t\n%s\n",
-					c.isIntraL0, c.seedInterval, level, index, s.fileStateMap[f.TableNum], minIdx, maxIdx, c.preExtensionMinInterval, c.preExtensionMaxInterval,
+				fmt.Fprintf(&buf, "bug %t, seed interval: %d: level %d, sl index %d, f.index %d, "+
+					"min %d, max %d, pre-min %d, pre-max %d, f.min %d, f.max %d, filenum: %d, isCompacting: %t\n%s\n",
+					c.isIntraL0, c.seedInterval, level, index, s.fileStateMap[f.TableNum],
+					minIdx, maxIdx, c.preExtensionMinInterval, c.preExtensionMaxInterval,
 					fs.minIntervalIndex, fs.maxIntervalIndex,
 					f.TableNum, f.IsCompacting(), s)
 				fmt.Fprintf(&buf, "files included:\n")
@@ -2194,7 +2198,8 @@ func (o *L0Organizer) PerformUpdate(prepared L0PreparedUpdate, newVersion *Versi
 				// Add verbosity.
 				s1 := describeSublevels(o.formatKey, true /* verbose */, expectedSublevels.Levels)
 				s2 := describeSublevels(o.formatKey, true /* verbose */, newSublevels.Levels)
-				panic(errors.AssertionFailedf("incremental L0 sublevel generation produced different output than regeneration: %s != %s", s1, s2))
+				panic(errors.AssertionFailedf(
+					"incremental L0 sublevel generation produced different output than regeneration: %s != %s", s1, s2))
 			}
 		}
 		o.l0Sublevels = newSublevels

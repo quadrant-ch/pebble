@@ -155,7 +155,8 @@ func TestTombstoneElision(t *testing.T) {
 		case "elide":
 			var startLevel int
 			td.ScanArgs(t, "start-level", &startLevel)
-			del, _ := SetupTombstoneElision(testkeys.Comparer.Compare, v, l0Organizer, startLevel+1, base.UserKeyBoundsInclusive([]byte("a"), []byte("z")))
+			del, _ := SetupTombstoneElision(testkeys.Comparer.Compare, v, l0Organizer, startLevel+1,
+				base.UserKeyBoundsInclusive([]byte("a"), []byte("z")))
 			var p pointTombstoneElider
 			p.Init(testkeys.Comparer.Compare, del)
 			var r rangeTombstoneElider

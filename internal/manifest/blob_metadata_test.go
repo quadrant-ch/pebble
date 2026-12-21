@@ -75,8 +75,9 @@ func TestBlobFileMetadata_ParseRoundTrip(t *testing.T) {
 			input: "B000002 physical:{000001 size:[903530 (882KB)] vals:[39531 (39KB)]}",
 		},
 		{
-			name:   "whitespace is insignificant",
-			input:  "B000002          physical : {000001   size  : [ 903530 (882KB )] vals: [ 39531 ( 39KB ) ] creationTime:   1718851200  }",
+			name: "whitespace is insignificant",
+			input: "B000002          physical : {000001   size  : [ 903530 (882KB )] vals: [ 39531 ( 39KB ) ] " +
+				"creationTime:   1718851200  }",
 			output: "B000002 physical:{000001 size:[903530 (882KB)] vals:[39531 (39KB)]}",
 		},
 		{

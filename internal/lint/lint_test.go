@@ -242,7 +242,8 @@ func TestLint(t *testing.T) {
 				stream.GrepNot(`^internal/lint/lint_test.go`),
 				lintIgnore("lint:ignore PanicArgs"),
 			), func(s string) {
-				t.Errorf("\n%s <- please use \"panic(errors.AssertionFailedf(...))\" instead; wrap non-sensitive args with redact.Safe()", s)
+				t.Errorf("\n%s <- please use \"panic(errors.AssertionFailedf(...))\" instead; "+
+					"wrap non-sensitive args with redact.Safe()", s)
 			}); err != nil {
 			t.Error(err)
 		}

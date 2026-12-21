@@ -339,7 +339,8 @@ func AddDetailsToNotExistError(fs vfs.FS, filename string, err error) error {
 		}
 	}
 
-	return errors.WithDetailf(err, "filename: %s; directory contains %d files, %d unknown, %d tables, %d logs, %d manifests",
+	return errors.WithDetailf(err,
+		"filename: %s; directory contains %d files, %d unknown, %d tables, %d logs, %d manifests",
 		filename, total, unknown, tables, logs, manifests)
 }
 

@@ -72,7 +72,8 @@ func TestDefaultComparer_Successor(t *testing.T) {
 // TestDefaultComparer tests that DefaultComparer satisfies the comparer
 // contract.
 func TestDefaultComparer(t *testing.T) {
-	if err := CheckComparer(DefaultComparer, [][]byte{{}, []byte("abc"), []byte("d"), []byte("ef")}, [][]byte{{}}); err != nil {
+	prefixes := [][]byte{{}, []byte("abc"), []byte("d"), []byte("ef")}
+	if err := CheckComparer(DefaultComparer, prefixes, [][]byte{{}}); err != nil {
 		t.Error(err)
 	}
 }

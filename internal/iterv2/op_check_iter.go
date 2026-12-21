@@ -143,7 +143,8 @@ func (c *OpCheckIter) checkTrySeekUsingNext(opName string, key []byte, isPrefix 
 			panic(illegalOpf("%s(%s, TrySeekUsingNext): no valid seek boundary",
 				opName, c.cmp.FormatKey(key)))
 		}
-	} else if cmpVal := c.cmp.Compare(key, c.trySeekBound.Key); cmpVal < 0 || (cmpVal == 0 && c.trySeekBound.Kind == base.Exclusive) {
+	} else if cmpVal := c.cmp.Compare(key, c.trySeekBound.Key); cmpVal < 0 ||
+		(cmpVal == 0 && c.trySeekBound.Kind == base.Exclusive) {
 		panic(illegalOpf("%s(%s, TrySeekUsingNext): key must be %s boundary key %s",
 			opName, c.cmp.FormatKey(key),
 			map[base.BoundaryKind]string{base.Inclusive: ">=", base.Exclusive: ">"}[c.trySeekBound.Kind],

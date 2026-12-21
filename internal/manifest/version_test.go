@@ -557,7 +557,8 @@ func TestCalculateInuseKeyRanges(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if got := v.CalculateInuseKeyRanges(l0Organizer, tt.level, tt.depth, tt.smallest, tt.largest); !reflect.DeepEqual(got, tt.want) {
+			got := v.CalculateInuseKeyRanges(l0Organizer, tt.level, tt.depth, tt.smallest, tt.largest)
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("CalculateInuseKeyRanges() = %v, want %v", got, tt.want)
 			}
 		})

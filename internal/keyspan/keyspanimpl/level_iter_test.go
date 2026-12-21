@@ -301,11 +301,14 @@ func TestLevelIterEquivalence(t *testing.T) {
 				meta.RangeKeyBounds.SetInternalKeyBounds(
 					base.MakeInternalKey(file[0].Start, file[0].SmallestKey().SeqNum(), file[0].SmallestKey().Kind()),
 					base.MakeExclusiveSentinelKey(file[len(file)-1].LargestKey().Kind(), file[len(file)-1].End))
-				meta.ExtendRangeKeyBounds(base.DefaultComparer.Compare, manifest.AnyRangeKeys, meta.RangeKeyBounds.Smallest(), meta.RangeKeyBounds.Largest())
+				meta.ExtendRangeKeyBounds(base.DefaultComparer.Compare, manifest.AnyRangeKeys,
+					meta.RangeKeyBounds.Smallest(), meta.RangeKeyBounds.Largest())
 				metas = append(metas, meta)
 			}
 
-			tableNewIters := func(_ context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+			tableNewIters := func(
+				_ context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+			) (keyspan.FragmentIterator, error) {
 				return keyspan.NewIter(base.DefaultComparer.Compare, tc.levels[j][file.TableNum-1]), nil
 			}
 			// Add all the fileMetadatas to L6.
@@ -423,7 +426,9 @@ func TestLevelIter(t *testing.T) {
 					keyType = manifest.KeyTypePoint
 				}
 			}
-			tableNewIters := func(_ context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+			tableNewIters := func(
+				_ context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+			) (keyspan.FragmentIterator, error) {
 				f := files[file.TableNum-1]
 				if keyType == manifest.KeyTypePoint {
 					return keyspan.NewIter(cmp, f.rangeDels), nil
@@ -435,7 +440,8 @@ func TestLevelIter(t *testing.T) {
 				metas[i] = files[i].meta
 			}
 			lm := manifest.MakeLevelMetadata(cmp, 6, metas)
-			iter := NewLevelIter(context.Background(), keyspan.SpanIterOptions{}, cmp, tableNewIters, lm.Iter(), manifest.Level(6), keyType)
+			iter := NewLevelIter(context.Background(), keyspan.SpanIterOptions{}, cmp, tableNewIters, lm.Iter(),
+				manifest.Level(6), keyType)
 			extraInfo := func() string {
 				return iter.String()
 			}

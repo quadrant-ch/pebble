@@ -188,7 +188,8 @@ func runSimulation(t *testing.T, td *datadriven.TestData) string {
 			fmt.Fprintf(&output, "%s: rate=%s debt=0B\n", time.Duration(currentTime), rateStr)
 		} else {
 			waitTime := rc.DebtWaitTime().Round(time.Second)
-			fmt.Fprintf(&output, "%s: rate=%s debt=%s (wait %v)\n", time.Duration(currentTime), rateStr, crhumanize.Bytes(uint64(rc.debtBytes), crhumanize.Compact), waitTime)
+			fmt.Fprintf(&output, "%s: rate=%s debt=%s (wait %v)\n", time.Duration(currentTime), rateStr,
+				crhumanize.Bytes(uint64(rc.debtBytes), crhumanize.Compact), waitTime)
 		}
 	}
 

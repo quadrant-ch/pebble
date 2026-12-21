@@ -499,7 +499,8 @@ func (l *LevelIter) straddleSpansEnabled() bool {
 func (l *LevelIter) needStraddleSpan(file, nextFile *manifest.TableMetadata) bool {
 	// We directly use range key bounds because that is the current condition for
 	// straddleSpansEnabled.
-	return l.straddleSpansEnabled() && l.cmp(file.RangeKeyBounds.LargestUserKey(), nextFile.RangeKeyBounds.SmallestUserKey()) < 0
+	return l.straddleSpansEnabled() &&
+		l.cmp(file.RangeKeyBounds.LargestUserKey(), nextFile.RangeKeyBounds.SmallestUserKey()) < 0
 }
 
 // makeStraddleSpan returns a straddle span that covers the gap between file and

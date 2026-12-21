@@ -331,8 +331,10 @@ func (bv *VirtualBackings) String() string {
 		fmt.Fprintf(&buf, "%d virtual backings, total size %d:\n", stats.Count, stats.Bytes)
 		for _, n := range nums {
 			v := bv.m[n]
-			fmt.Fprintf(&buf, "  %s:  size=%d  refBlobValueSize=%d  useCount=%d  protectionCount=%d  virtualizedSize=%d",
-				n, v.backing.Size, v.backing.ReferencedBlobValueSizeTotal, len(v.virtualTables), v.protectionCount, v.virtualizedSize)
+			fmt.Fprintf(&buf, "  %s:  size=%d  refBlobValueSize=%d  useCount=%d  "+
+				"protectionCount=%d  virtualizedSize=%d",
+				n, v.backing.Size, v.backing.ReferencedBlobValueSizeTotal, len(v.virtualTables),
+				v.protectionCount, v.virtualizedSize)
 			if v.placement != base.Local {
 				fmt.Fprintf(&buf, "  (remote)")
 			}

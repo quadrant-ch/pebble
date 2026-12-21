@@ -140,7 +140,8 @@ func (l *DirLock) Close() error {
 	if v > 0 {
 		return nil
 	} else if v < 0 {
-		return errors.AssertionFailedf("pebble: unexpected %q DirLock reference count %d", errors.Safe(l.dirname), errors.Safe(v))
+		return errors.AssertionFailedf("pebble: unexpected %q DirLock reference count %d",
+			errors.Safe(l.dirname), errors.Safe(v))
 	}
 	defer func() { l.fileLock = nil }()
 	return l.fileLock.Close()

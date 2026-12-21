@@ -262,7 +262,8 @@ func (c *Comparer) EnsureDefaults() *Comparer {
 	if c.AbbreviatedKey == nil || c.Separator == nil || c.Successor == nil || c.Name == "" {
 		panic(errors.AssertionFailedf("invalid Comparer: mandatory field not set"))
 	}
-	if c.CompareRangeSuffixes != nil && c.ComparePointSuffixes != nil && c.Compare != nil && c.Equal != nil && c.Split != nil && c.FormatKey != nil {
+	if c.CompareRangeSuffixes != nil && c.ComparePointSuffixes != nil && c.Compare != nil && c.Equal != nil &&
+		c.Split != nil && c.FormatKey != nil {
 		return c
 	}
 	n := &Comparer{}

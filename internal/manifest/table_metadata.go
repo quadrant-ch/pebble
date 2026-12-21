@@ -407,7 +407,8 @@ func (b *TableBacking) IsUnused() bool {
 func (b *TableBacking) Unref() int32 {
 	v := b.refs.Add(-1)
 	if invariants.Enabled && v < 0 {
-		panic(errors.AssertionFailedf("pebble: invalid TableBacking refcounting: file %s has refcount %d", b.DiskFileNum, errors.Safe(v)))
+		panic(errors.AssertionFailedf("pebble: invalid TableBacking refcounting: file %s has refcount %d",
+			b.DiskFileNum, errors.Safe(v)))
 	}
 	return v
 }
@@ -507,7 +508,8 @@ func (b *TableBacking) PopulateProperties(props *sstable.Properties) *TableBacki
 	// to parse them back.
 	b.props.CompressionStats, err = block.ParseCompressionStats(props.CompressionStats)
 	if invariants.Enabled && err != nil {
-		panic(errors.AssertionFailedf("pebble: error parsing compression stats %q for table %s: %v", errors.Safe(b.props.CompressionStats), b.DiskFileNum, err))
+		panic(errors.AssertionFailedf("pebble: error parsing compression stats %q for table %s: %v",
+			errors.Safe(b.props.CompressionStats), b.DiskFileNum, err))
 	}
 	oldStatsValid := b.propsValid.Swap(true)
 	if invariants.Enabled && oldStatsValid {
@@ -1149,7 +1151,8 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 	// Assert that there's a nonzero blob reference depth if and only if the
 	// table has a nonzero count of blob references. Additionally, the file's
 	// blob reference depth should be bounded by the number of blob references.
-	if (len(m.BlobReferences) == 0) != (m.BlobReferenceDepth == 0) || m.BlobReferenceDepth > BlobReferenceDepth(len(m.BlobReferences)) {
+	if (len(m.BlobReferences) == 0) != (m.BlobReferenceDepth == 0) ||
+		m.BlobReferenceDepth > BlobReferenceDepth(len(m.BlobReferences)) {
 		return base.CorruptionErrorf("table %s with %d blob refs but %d blob ref depth",
 			m.TableNum, len(m.BlobReferences), m.BlobReferenceDepth)
 	}
@@ -1158,10 +1161,12 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 			return base.CorruptionErrorf("non-virtual file with synthetic prefix")
 		}
 		if !bytes.HasPrefix(m.Smallest().UserKey, m.SyntheticPrefixAndSuffix.Prefix()) {
-			return base.CorruptionErrorf("virtual file with synthetic prefix has smallest key with a different prefix: %s", m.Smallest().Pretty(formatKey))
+			return base.CorruptionErrorf(
+				"virtual file with synthetic prefix has smallest key with a different prefix: %s", m.Smallest().Pretty(formatKey))
 		}
 		if !bytes.HasPrefix(m.Largest().UserKey, m.SyntheticPrefixAndSuffix.Prefix()) {
-			return base.CorruptionErrorf("virtual file with synthetic prefix has largest key with a different prefix: %s", m.Largest().Pretty(formatKey))
+			return base.CorruptionErrorf(
+				"virtual file with synthetic prefix has largest key with a different prefix: %s", m.Largest().Pretty(formatKey))
 		}
 	}
 	if m.SyntheticPrefixAndSuffix.HasSuffix() {

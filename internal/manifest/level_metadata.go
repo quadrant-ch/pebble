@@ -279,7 +279,8 @@ func (ls LevelSlice) verifyInvariants() {
 			length++
 		}
 		if ls.length != length {
-			panic(errors.AssertionFailedf("LevelSlice %s has length %d value; actual length is %d", ls, errors.Safe(ls.length), errors.Safe(length)))
+			panic(errors.AssertionFailedf("LevelSlice %s has length %d value; actual length is %d",
+				ls, errors.Safe(ls.length), errors.Safe(length)))
 		}
 	}
 }

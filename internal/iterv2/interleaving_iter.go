@@ -397,7 +397,8 @@ func (i *InterleavingIter) seekGEHelper(
 		if i.span != nil {
 			spanStr = i.span.String()
 		}
-		panic(errors.AssertionFailedf("seekGEHelper returned %s below lower %q; inSpan=%v span=%s presentedBoundary=%q pointKV=%v",
+		panic(errors.AssertionFailedf(
+			"seekGEHelper returned %s below lower %q; inSpan=%v span=%s presentedBoundary=%q pointKV=%v",
 			r.K, i.lower, i.inSpan, spanStr, i.presentedSpan.Boundary, i.pointKV))
 	}
 	return r
@@ -895,7 +896,8 @@ func (i *InterleavingIter) checkPoint(kv *base.InternalKV) {
 		if i.upper != nil && i.cmp.Compare(kv.K.UserKey, i.upper) >= 0 {
 			panic(errors.AssertionFailedf("point %s returned despite upper bound %q", kv.K, i.upper))
 		}
-		if kind := kv.Kind(); kind == base.InternalKeyKindRangeDelete || (kind >= base.InternalKeyKindRangeKeyMin && kind <= base.InternalKeyKindRangeKeyMax) {
+		if kind := kv.Kind(); kind == base.InternalKeyKindRangeDelete ||
+			(kind >= base.InternalKeyKindRangeKeyMin && kind <= base.InternalKeyKindRangeKeyMax) {
 			panic(errors.AssertionFailedf("point %s has invalid kind", kv.K))
 		}
 	}
