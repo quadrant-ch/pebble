@@ -61,7 +61,7 @@ func (defaultFS) Lock(name string) (io.Closer, error) {
 		Pid:    int32(os.Getpid()),
 	}
 	if err := unix.FcntlFlock(f.Fd(), unix.F_SETLK, &spec); err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, err
 	}
 	lockedFiles.mu.files[name] = true

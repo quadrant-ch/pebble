@@ -273,7 +273,7 @@ func (c *Catalog) loadFromCatalogFile(filename string) error {
 			errors.Safe(filename), c.dirname,
 		)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
 		r, err := rr.Next()

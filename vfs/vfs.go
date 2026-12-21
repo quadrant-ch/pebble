@@ -328,7 +328,7 @@ func (defaultFS) List(dir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	dirnames, err := f.Readdirnames(-1)
 	return dirnames, errors.WithStack(err)
 }
@@ -398,7 +398,7 @@ func CopyAcrossFS(srcFS FS, oldname string, dstFS FS, newname string) error {
 	if err != nil {
 		return err
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 	return copyToFile(src, dstFS, newname)
 }
 
@@ -409,7 +409,7 @@ func LimitedCopy(fs FS, oldname, newname string, maxBytes int64) error {
 	if err != nil {
 		return err
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 	return copyToFile(&io.LimitedReader{R: src, N: maxBytes}, fs, newname)
 }
 

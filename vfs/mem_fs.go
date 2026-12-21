@@ -589,7 +589,7 @@ func (y *MemFS) Stat(name string) (FileInfo, error) {
 		}
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return f.Stat()
 }
 
@@ -645,7 +645,7 @@ func (y *MemFS) UnsafeGetFileDataBuffer(fullname string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return f.(*memFile).n.mu.data, nil
 }
 

@@ -95,7 +95,7 @@ func readSecondaryIdentifier(fs vfs.FS, identifierFile string) (string, error) {
 		}
 		return "", err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	data, err := io.ReadAll(f)
 	if err != nil {
@@ -190,7 +190,7 @@ func (p *dirProber) probeLoop() {
 				if err != nil {
 					return failedProbeDuration
 				}
-				defer f.Close()
+				defer func() { _ = f.Close() }()
 				n, err := f.Write(p.buf[:])
 				if err != nil {
 					return failedProbeDuration

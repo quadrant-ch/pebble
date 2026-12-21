@@ -453,7 +453,7 @@ func (p *provider) LinkOrCopyFromLocal(
 	if err != nil {
 		return objstorage.ObjectMetadata{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	buf := make([]byte, 64*1024)
 	for {
 		n, readErr := f.Read(buf)
