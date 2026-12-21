@@ -108,7 +108,7 @@ func (a *Arena) alloc(size, alignment, overflow uint32) (uint32, error) {
 	return offset, nil
 }
 
-func (a *Arena) getBytes(offset uint32, size uint32) []byte {
+func (a *Arena) getBytes(offset, size uint32) []byte {
 	if offset == 0 {
 		return nil
 	}

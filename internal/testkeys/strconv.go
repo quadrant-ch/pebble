@@ -26,7 +26,7 @@ import (
 // function avoids an allocation when parsing an integer out of a []byte.
 //
 // This function is copied from go4.org/strconv.
-func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
+func parseUintBytes(s []byte, base, bitSize int) (n uint64, err error) {
 	var cutoff, maxVal uint64
 
 	if bitSize == 0 {

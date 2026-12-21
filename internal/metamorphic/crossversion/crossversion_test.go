@@ -369,7 +369,7 @@ type dirsToSave struct {
 
 // add appends a directory to the list of directories to save on test failure.
 // The path is copied to the artifacts subdir with the given name.
-func (d *dirsToSave) add(path string, name string) {
+func (d *dirsToSave) add(path, name string) {
 	d.dirs = append(d.dirs, dirToSave{path: path, name: name})
 }
 

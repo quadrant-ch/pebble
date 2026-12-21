@@ -9,7 +9,7 @@ package bitflip
 // Returns the index and bit if successful.
 func CheckSliceForBitFlip(
 	data []byte, computeChecksum func([]byte) uint32, expectedChecksum uint32,
-) (found bool, indexFound int, bitFound int) {
+) (found bool, indexFound, bitFound int) {
 	// TODO(edward) This checking process likely can be made faster.
 	iterationLimit := 40 * (1 << 10) // 40KB.
 	for i := range min(len(data), iterationLimit) {

@@ -878,8 +878,8 @@ func (f *memFile) WriteAt(p []byte, ofs int64) (int, error) {
 	return len(p), nil
 }
 
-func (f *memFile) Prefetch(_ int64, _ int64) error { return nil }
-func (f *memFile) Preallocate(_, _ int64) error    { return nil }
+func (f *memFile) Prefetch(_, _ int64) error    { return nil }
+func (f *memFile) Preallocate(_, _ int64) error { return nil }
 
 func (f *memFile) Stat() (FileInfo, error) {
 	f.n.mu.Lock()

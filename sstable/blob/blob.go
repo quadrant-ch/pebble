@@ -638,7 +638,7 @@ func (p *FileProperties) String() string {
 	return buf.String()
 }
 
-func (p *FileProperties) set(key []byte, value []byte) {
+func (p *FileProperties) set(key, value []byte) {
 	switch string(key) {
 	case propertyKeyCompressionStats:
 		var err error

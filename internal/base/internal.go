@@ -533,7 +533,7 @@ func (k InternalKey) Visible(snapshot, batchSnapshot SeqNum) bool {
 
 // Visible returns true if a key with the provided sequence number is visible at
 // the specified snapshot sequence numbers.
-func Visible(seqNum SeqNum, snapshot, batchSnapshot SeqNum) bool {
+func Visible(seqNum, snapshot, batchSnapshot SeqNum) bool {
 	// There are two snapshot sequence numbers, one for committed keys and one
 	// for batch keys. If a seqNum is less than `snapshot`, then seqNum
 	// corresponds to a committed key that is visible. If seqNum has its batch

@@ -180,7 +180,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 
 // expectEqualFn verifies that both expected and actual are nil, or they are
 // both non-nil and return equal values.
-func expectEqualFn[T any](t *testing.T, expected func() T, actual func() T) {
+func expectEqualFn[T any](t *testing.T, expected, actual func() T) {
 	t.Helper()
 	if expected == nil {
 		require.Nil(t, actual)
@@ -191,7 +191,7 @@ func expectEqualFn[T any](t *testing.T, expected func() T, actual func() T) {
 	}
 }
 
-func expectEqualValue(t *testing.T, expected any, actual any) {
+func expectEqualValue(t *testing.T, expected, actual any) {
 	t.Helper()
 	typ := reflect.TypeOf(expected)
 	switch typ.Kind() {

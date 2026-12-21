@@ -121,7 +121,7 @@ func (bm *BufMangler) MaybeMangleLater(buf []byte) []byte {
 
 // CheckBounds panics if the index is not in the range [0, n). No-op in
 // non-invariant builds.
-func CheckBounds[T Integer](i T, n T) {
+func CheckBounds[T Integer](i, n T) {
 	if i < 0 || i >= n {
 		panic(errors.AssertionFailedf("index %d out of bounds [0, %d)", errors.Safe(i), errors.Safe(n)))
 	}

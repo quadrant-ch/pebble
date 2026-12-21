@@ -267,7 +267,7 @@ func (s *sizeEstimate) writtenWithTotal(newTotalSize uint64, inflightSize int) {
 	s.writtenWithDelta(finalEntrySize, inflightSize)
 }
 
-func (s *sizeEstimate) writtenWithDelta(finalEntrySize int, inflightSize int) {
+func (s *sizeEstimate) writtenWithDelta(finalEntrySize, inflightSize int) {
 	if inflightSize > 0 {
 		// This entry was previously inflight, so we should decrement inflight
 		// entries and update the "compression" stats for future estimation.
@@ -372,7 +372,7 @@ type dataBlockEstimates struct {
 // previously provided to addInflightDataBlock(). If addInflightDataBlock()
 // has not been called, this must be set to 0. compressedSize is the
 // compressed size of the block.
-func (d *dataBlockEstimates) dataBlockCompressed(compressedSize int, inflightSize int) {
+func (d *dataBlockEstimates) dataBlockCompressed(compressedSize, inflightSize int) {
 	d.estimate.writtenWithDelta(compressedSize+block.TrailerLen, inflightSize)
 }
 
@@ -587,7 +587,7 @@ func (w *RawRowWriter) getLastPointUserKey() []byte {
 // REQUIRES: w.tableFormat >= TableFormatPebblev3.
 func (w *RawRowWriter) makeAddPointDecisionV3(
 	key InternalKey, valueLen int,
-) (setHasSamePrefix bool, writeToValueBlock bool, isObsolete bool, err error) {
+) (setHasSamePrefix, writeToValueBlock, isObsolete bool, err error) {
 	prevPointKeyInfo := w.lastPointKeyInfo
 	w.lastPointKeyInfo.userKeyLen = len(key.UserKey)
 	w.lastPointKeyInfo.prefixLen = w.split(key.UserKey)

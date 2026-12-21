@@ -513,7 +513,7 @@ func createConcurrentTestSSTable(t *testing.T, keys [][]byte) *Reader {
 	return reader
 }
 
-func performConcurrentOps(reader *Reader, keys [][]byte, numOps int, goroutineID int) error {
+func performConcurrentOps(reader *Reader, keys [][]byte, numOps, goroutineID int) error {
 	iter, err := reader.NewPointIter(context.Background(), IterOptions{
 		Transforms:     NoTransforms,
 		Env:            NoReadEnv,

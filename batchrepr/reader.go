@@ -83,7 +83,7 @@ type Reader []byte
 // reached the end of the batch, Next returns ok=false and a nil error. If the
 // batch is corrupt and the next entry is illegible, Next returns ok=false and a
 // non-nil error.
-func (r *Reader) Next() (kind base.InternalKeyKind, ukey []byte, value []byte, ok bool, err error) {
+func (r *Reader) Next() (kind base.InternalKeyKind, ukey, value []byte, ok bool, err error) {
 	if len(*r) == 0 {
 		return 0, nil, nil, false, nil
 	}
@@ -112,7 +112,7 @@ func (r *Reader) Next() (kind base.InternalKeyKind, ukey []byte, value []byte, o
 //
 // TODO(jackson): This should be unexported once pebble package callers have
 // been updated to use appropriate abstractions.
-func DecodeStr(data []byte) (odata []byte, s []byte, ok bool) {
+func DecodeStr(data []byte) (odata, s []byte, ok bool) {
 	if len(data) <= 128 {
 		// Any valid varint here must be a single byte: a multi-byte varint
 		// encodes a value v >= 128, which would require at least 130 bytes of

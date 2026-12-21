@@ -305,7 +305,7 @@ func EncodedSetValueLen(endKey []byte, suffixValues []SuffixValue) int {
 // be greater than or equal to EncodedSetValueLen. EncodeSetValue returns the
 // number of bytes written, which should always equal the EncodedSetValueLen
 // with the same arguments.
-func EncodeSetValue(dst []byte, endKey []byte, suffixValues []SuffixValue) int {
+func EncodeSetValue(dst, endKey []byte, suffixValues []SuffixValue) int {
 	// First encode the end key as a varstring.
 	n := binary.PutUvarint(dst, uint64(len(endKey)))
 	n += copy(dst[n:], endKey)
@@ -396,7 +396,7 @@ func EncodedUnsetValueLen(endKey []byte, suffixes [][]byte) int {
 // must be greater than or equal to EncodedUnsetValueLen. EncodeUnsetValue
 // returns the number of bytes written, which should always equal the
 // EncodedUnsetValueLen with the same arguments.
-func EncodeUnsetValue(dst []byte, endKey []byte, suffixes [][]byte) int {
+func EncodeUnsetValue(dst, endKey []byte, suffixes [][]byte) int {
 	// First encode the end key as a varstring.
 	n := binary.PutUvarint(dst, uint64(len(endKey)))
 	n += copy(dst[n:], endKey)

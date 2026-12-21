@@ -84,7 +84,7 @@ func (b *Board) write(r, c int, s string) {
 	}
 }
 
-func (b *Board) repeat(r, c int, n int, ch rune) {
+func (b *Board) repeat(r, c, n int, ch rune) {
 	if c+n > b.width {
 		b.growWidth(c + n)
 	}

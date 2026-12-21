@@ -102,7 +102,7 @@ func MakeFlushGovernor(
 	return fg
 }
 
-func makeFlushGovernorNoSizeClasses(targetBlockSize int, blockSizeThreshold int) FlushGovernor {
+func makeFlushGovernorNoSizeClasses(targetBlockSize, blockSizeThreshold int) FlushGovernor {
 	return FlushGovernor{
 		lowWatermark:   (targetBlockSize*blockSizeThreshold + 99) / 100,
 		highWatermark:  targetBlockSize,
@@ -121,7 +121,7 @@ func (fg *FlushGovernor) LowWatermark() int {
 
 // ShouldFlush returns true if we should flush the current block of sizeBefore
 // instead of adding another KV that would increase the block to sizeAfter.
-func (fg *FlushGovernor) ShouldFlush(sizeBefore int, sizeAfter int) bool {
+func (fg *FlushGovernor) ShouldFlush(sizeBefore, sizeAfter int) bool {
 	// In rare cases it's possible for the size to stay the same (or even
 	// decrease) when we add a KV to the block; tolerate this by always accepting
 	// the new KV.

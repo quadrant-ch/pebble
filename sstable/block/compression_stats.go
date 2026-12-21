@@ -179,7 +179,7 @@ func (c *CompressionStats) Clone() CompressionStats {
 //
 // TODO(radu): the utility of this is questionable; we should only be reporting
 // the statistics for the backing.
-func (c *CompressionStats) Scale(size uint64, backingSize uint64) CompressionStats {
+func (c *CompressionStats) Scale(size, backingSize uint64) CompressionStats {
 	// Make sure the sizes are sane, just in case.
 	size = max(size, 1)
 	backingSize = max(backingSize, size)

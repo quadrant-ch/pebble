@@ -408,7 +408,7 @@ func (m *rangeKeyMasking) Intersects(prop []byte) (bool, error) {
 	return m.filter.Intersects(prop)
 }
 
-func (m *rangeKeyMasking) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (m *rangeKeyMasking) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	if m.maskSpan == nil {
 		// No span is actively masking.
 		return true, nil

@@ -48,7 +48,7 @@ func makeMethod(i any, tags ...objTag) *methodInfo {
 // The argument list returns pointers to operation fields that map to arguments
 // for the operation. The last argument can be a pointer to a slice,
 // corresponding to a variable number of arguments.
-func opArgs(op op) (receiverID *objID, targetID *objID, args []any) {
+func opArgs(op op) (receiverID, targetID *objID, args []any) {
 	switch t := op.(type) {
 	case *applyOp:
 		return &t.writerID, nil, []any{&t.batchID}

@@ -313,7 +313,7 @@ func (f *minSeqNumFilter) Intersects(prop []byte) (bool, error) {
 	return minSeqNum < f.seqNumUpperBound, nil
 }
 
-func (f *minSeqNumFilter) SyntheticSuffixIntersects(_ []byte, _ []byte) (bool, error) {
+func (f *minSeqNumFilter) SyntheticSuffixIntersects(_, _ []byte) (bool, error) {
 	panic("unimplemented")
 }
 

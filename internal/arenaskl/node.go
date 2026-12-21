@@ -96,7 +96,7 @@ func newNode(
 	return nd, err
 }
 
-func newRawNode(arena *Arena, height uint32, keySize, valueSize uint32) (nd *node, err error) {
+func newRawNode(arena *Arena, height, keySize, valueSize uint32) (nd *node, err error) {
 	// Compute the amount of the tower that will never be used, since the height
 	// is less than maxHeight.
 	unusedSize := uint32((maxHeight - int(height)) * linksSize)

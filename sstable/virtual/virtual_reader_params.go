@@ -16,7 +16,7 @@ type VirtualReaderParams struct {
 // inclusive.
 func (v *VirtualReaderParams) ConstrainBounds(
 	start, end []byte, endInclusive bool, compare func([]byte, []byte) int,
-) (lastKeyInclusive bool, first []byte, last []byte) {
+) (lastKeyInclusive bool, first, last []byte) {
 	first = start
 	if start == nil || compare(start, v.Lower.UserKey) < 0 {
 		first = v.Lower.UserKey

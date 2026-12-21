@@ -25,7 +25,7 @@ var SupportedBitsPerValue = []int{4, 8, 10, 12, 16}
 // using the specified bits-per-value (bpv).
 //
 // Supports bpv = 4, 8, 10, 12, 16.
-func EncodedSize(n int, bpv int) int {
+func EncodedSize(n, bpv int) int {
 	switch bpv {
 	case 4:
 		return (n + 1) / 2

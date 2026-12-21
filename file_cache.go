@@ -471,7 +471,7 @@ func optsFromBlockReadEnv(blockEnv block.ReadEnv) initFileOpts {
 // NewFileCache will create a new file cache with one outstanding reference. It
 // is the callers responsibility to call Unref if they will no longer hold a
 // reference to the file cache.
-func NewFileCache(numShards int, size int) *FileCache {
+func NewFileCache(numShards, size int) *FileCache {
 	if size == 0 {
 		panic(errors.AssertionFailedf("pebble: cannot create a file cache of size 0"))
 	} else if numShards == 0 {

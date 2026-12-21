@@ -90,7 +90,7 @@ func TestPickFileAggregator(t *testing.T) {
 	}
 }
 
-func bounds(i int, j int, exclusive bool) base.UserKeyBounds {
+func bounds(i, j int, exclusive bool) base.UserKeyBounds {
 	b := base.UserKeyBoundsEndExclusiveIf(key(i).UserKey, key(j).UserKey, exclusive)
 	return b
 }

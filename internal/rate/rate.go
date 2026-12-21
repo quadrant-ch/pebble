@@ -32,7 +32,7 @@ type Limiter struct {
 
 // NewLimiter returns a new Limiter that allows events up to rate r and permits
 // bursts of at most b tokens.
-func NewLimiter(r float64, b float64) *Limiter {
+func NewLimiter(r, b float64) *Limiter {
 	l := &Limiter{}
 	l.mu.tb.Init(tokenbucket.TokensPerSecond(r), tokenbucket.Tokens(b))
 	l.mu.rate = r

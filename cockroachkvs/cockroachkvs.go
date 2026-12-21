@@ -139,7 +139,7 @@ var Comparer = base.Comparer{
 }
 
 // EncodeMVCCKey encodes a MVCC key into dst, growing dst as necessary.
-func EncodeMVCCKey(dst []byte, key []byte, walltime uint64, logical uint32) []byte {
+func EncodeMVCCKey(dst, key []byte, walltime uint64, logical uint32) []byte {
 	if cap(dst) < len(key)+suffixLenWithSynthetic {
 		dst = make([]byte, 0, len(key)+suffixLenWithSynthetic)
 	}
@@ -804,7 +804,7 @@ func (ks *cockroachKeySeeker) init(
 }
 
 // IsLowerBound is part of the KeySeeker interface.
-func (ks *cockroachKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) bool {
+func (ks *cockroachKeySeeker) IsLowerBound(k, syntheticSuffix []byte) bool {
 	roachKey, version, ok := DecodeEngineKey(k)
 	if !ok {
 		panic(errors.AssertionFailedf("invalid key %q", k))
@@ -1271,7 +1271,7 @@ var uuidGroupIndices = [][2]int{
 	{10, 16},
 }
 
-func decodeUUID(dst []byte, s []byte) error {
+func decodeUUID(dst, s []byte) error {
 	for g, indices := range uuidGroupIndices {
 		if len(s) < indices[1] {
 			return errors.Errorf("invalid UUID string: %q", s)

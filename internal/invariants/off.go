@@ -75,7 +75,7 @@ func (bm *BufMangler) MaybeMangleLater(buf []byte) []byte {
 
 // CheckBounds panics if the index is not in the range [0, n). No-op in
 // non-invariant builds.
-func CheckBounds[T Integer](_ T, _ T) {}
+func CheckBounds[T Integer](_, _ T) {}
 
 // SafeSub returns a - b. If a < b, it panics in invariant builds and returns 0
 // in non-invariant builds.

@@ -53,7 +53,7 @@ func (f filterBits) probe(nProbes uint8, h uint32) bool {
 }
 
 //gcassert:inline
-func (f filterBits) set(nProbes uint32, h uint32) {
+func (f filterBits) set(nProbes, h uint32) {
 	delta := h>>17 | h<<15 // rotate right 17 bits.
 	line := f.cacheLine(h)
 	for range nProbes {

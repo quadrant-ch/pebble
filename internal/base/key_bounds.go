@@ -148,7 +148,7 @@ type UserKeyBounds struct {
 }
 
 // UserKeyBoundsInclusive creates the bounds [start, end].
-func UserKeyBoundsInclusive(start []byte, end []byte) UserKeyBounds {
+func UserKeyBoundsInclusive(start, end []byte) UserKeyBounds {
 	return UserKeyBounds{
 		Start: start,
 		End:   UserKeyInclusive(end),
@@ -156,7 +156,7 @@ func UserKeyBoundsInclusive(start []byte, end []byte) UserKeyBounds {
 }
 
 // UserKeyBoundsEndExclusive creates the bounds [start, end).
-func UserKeyBoundsEndExclusive(start []byte, end []byte) UserKeyBounds {
+func UserKeyBoundsEndExclusive(start, end []byte) UserKeyBounds {
 	return UserKeyBounds{
 		Start: start,
 		End:   UserKeyExclusive(end),
@@ -164,7 +164,7 @@ func UserKeyBoundsEndExclusive(start []byte, end []byte) UserKeyBounds {
 }
 
 // UserKeyBoundsEndExclusiveIf creates either [start, end] or [start, end) bounds.
-func UserKeyBoundsEndExclusiveIf(start []byte, end []byte, exclusive bool) UserKeyBounds {
+func UserKeyBoundsEndExclusiveIf(start, end []byte, exclusive bool) UserKeyBounds {
 	return UserKeyBounds{
 		Start: start,
 		End:   UserKeyExclusiveIf(end, exclusive),

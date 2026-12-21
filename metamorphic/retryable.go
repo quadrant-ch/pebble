@@ -148,7 +148,7 @@ func (i *retryableIter) SeekGE(key []byte) bool {
 	return valid
 }
 
-func (i *retryableIter) SeekGEWithLimit(key []byte, limit []byte) pebble.IterValidityState {
+func (i *retryableIter) SeekGEWithLimit(key, limit []byte) pebble.IterValidityState {
 	var validity pebble.IterValidityState
 	i.withRetry(func() { validity = i.iter.SeekGEWithLimit(key, limit) })
 	return validity
@@ -160,7 +160,7 @@ func (i *retryableIter) SeekLT(key []byte) bool {
 	return valid
 }
 
-func (i *retryableIter) SeekLTWithLimit(key []byte, limit []byte) pebble.IterValidityState {
+func (i *retryableIter) SeekLTWithLimit(key, limit []byte) pebble.IterValidityState {
 	var validity pebble.IterValidityState
 	i.withRetry(func() { validity = i.iter.SeekLTWithLimit(key, limit) })
 	return validity

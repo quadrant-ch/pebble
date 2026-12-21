@@ -1148,7 +1148,7 @@ func (bl *boundLimitedWrapper) Intersects(prop []byte) (bool, error) {
 	return v, err
 }
 
-func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	propString := hex.EncodeToString(prop)
 	i, err := DecodeBlockInterval(prop)
 	if err == nil {

@@ -350,7 +350,7 @@ func decodeBlobReference(tb testing.TB, ref string) base.InternalValue {
 	})
 }
 
-func encodeRemainingHandle(blockNum uint32, offsetInBlock uint32) []byte {
+func encodeRemainingHandle(blockNum, offsetInBlock uint32) []byte {
 	// TODO(jackson): Pull this into a common helper.
 	dst := make([]byte, valblk.HandleMaxLen)
 	n := valblk.EncodeHandle(dst, valblk.Handle{

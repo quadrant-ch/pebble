@@ -42,7 +42,7 @@ type token struct {
 // MakeParser constructs a new Parser that converts any instance of the runes
 // contained in [separators] into separate tokens, and consumes the provided
 // input string.
-func MakeParser(separators string, input string) Parser {
+func MakeParser(separators, input string) Parser {
 	p := Parser{original: input}
 
 	s := input

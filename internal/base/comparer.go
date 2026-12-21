@@ -503,7 +503,7 @@ func (v ValidateKey) MustValidate(key []byte) {
 //
 // It takes lists of valid prefixes and suffixes. It is recommended that both
 // lists have at least three elements.
-func CheckComparer(c *Comparer, prefixes [][]byte, suffixes [][]byte) error {
+func CheckComparer(c *Comparer, prefixes, suffixes [][]byte) error {
 	// Empty slice is always a valid suffix.
 	suffixes = append(suffixes, nil)
 

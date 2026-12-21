@@ -1349,7 +1349,7 @@ func (i *Iterator) SeekGE(key []byte) bool {
 // If the Iterator is configured to iterate over range keys, SeekGEWithLimit
 // guarantees it will surface any range keys with bounds overlapping the
 // keyspace [key, limit).
-func (i *Iterator) SeekGEWithLimit(key []byte, limit []byte) IterValidityState {
+func (i *Iterator) SeekGEWithLimit(key, limit []byte) IterValidityState {
 	if treesteps.Enabled && treesteps.IsRecording(i) {
 		var op *treesteps.Op
 		if limit == nil {
@@ -1645,7 +1645,7 @@ func (i *Iterator) SeekLT(key []byte) bool {
 // If the Iterator is configured to iterate over range keys, SeekLTWithLimit
 // guarantees it will surface any range keys with bounds overlapping the
 // keyspace up to limit.
-func (i *Iterator) SeekLTWithLimit(key []byte, limit []byte) IterValidityState {
+func (i *Iterator) SeekLTWithLimit(key, limit []byte) IterValidityState {
 	if treesteps.Enabled && treesteps.IsRecording(i) {
 		var op *treesteps.Op
 		if limit == nil {

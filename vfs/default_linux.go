@@ -41,7 +41,7 @@ type linuxDir struct {
 	*os.File
 }
 
-func (d *linuxDir) Prefetch(_ int64, _ int64) error           { return nil }
+func (d *linuxDir) Prefetch(_, _ int64) error                 { return nil }
 func (d *linuxDir) Preallocate(_, _ int64) error              { return nil }
 func (d *linuxDir) Stat() (FileInfo, error)                   { return maybeWrapFileInfo(d.File.Stat()) }
 func (d *linuxDir) SyncData() error                           { return d.Sync() }

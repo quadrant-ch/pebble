@@ -88,11 +88,11 @@ func (t *SegmentTree) Root() *SegmentNode {
 }
 
 // Add delta to the value for x.
-func (t *SegmentTree) Add(x int, delta int) {
+func (t *SegmentTree) Add(x, delta int) {
 	t.add(0, x, delta)
 }
 
-func (t *SegmentTree) add(nodeIdx int, x int, delta int) {
+func (t *SegmentTree) add(nodeIdx, x, delta int) {
 	n := &t.Nodes[nodeIdx]
 	if x < n.Start || n.End < x {
 		return
@@ -112,7 +112,7 @@ func (t *SegmentTree) Sum(x1, x2 int) int {
 	return t.sum(0, x1, x2)
 }
 
-func (t *SegmentTree) sum(nodeIdx int, x1, x2 int) (result int) {
+func (t *SegmentTree) sum(nodeIdx, x1, x2 int) (result int) {
 	n := &t.Nodes[nodeIdx]
 	if x2 < n.Start || n.End < x1 {
 		return result

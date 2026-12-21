@@ -302,7 +302,7 @@ func newPickedTableCompaction(
 // adjustedOutputLevel is the output level used for the purpose of
 // determining the target output file size, overlap bytes, and expanded
 // bytes, taking into account the base level.
-func adjustedOutputLevel(outputLevel int, baseLevel int) int {
+func adjustedOutputLevel(outputLevel, baseLevel int) int {
 	if outputLevel == 0 {
 		return 0
 	}

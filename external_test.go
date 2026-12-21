@@ -390,7 +390,7 @@ func TestDoubleRestart(t *testing.T) {
 }
 
 // getKVs retrieves and returns all keys and values from the database in order.
-func getKVs(t *testing.T, db *pebble.DB) (keys [][]byte, vals [][]byte) {
+func getKVs(t *testing.T, db *pebble.DB) (keys, vals [][]byte) {
 	t.Helper()
 	it, err := db.NewIter(&pebble.IterOptions{})
 	require.NoError(t, err)

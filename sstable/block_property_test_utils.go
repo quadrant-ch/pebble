@@ -91,7 +91,7 @@ func (f TestKeysMaskingFilter) Intersects(prop []byte) (bool, error) {
 }
 
 // SyntheticSuffixIntersects implements the BlockPropertyFilter interface.
-func (f TestKeysMaskingFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (f TestKeysMaskingFilter) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	return f.BlockIntervalFilter.SyntheticSuffixIntersects(prop, suffix)
 }
 

@@ -133,7 +133,7 @@ func NodeInfof(node Node, format string, args ...any) NodeInfo {
 }
 
 // AddPropf adds a property to the NodeInfo.
-func (ni *NodeInfo) AddPropf(key string, format string, args ...any) {
+func (ni *NodeInfo) AddPropf(key, format string, args ...any) {
 	ni.properties = append(ni.properties, [2]string{key, fmt.Sprintf(format, args...)})
 }
 

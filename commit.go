@@ -310,7 +310,7 @@ func (p *commitPipeline) directWrite(b *Batch) error {
 // WAL, and applying the batch to the memtable. Upon successful return the
 // batch's mutations will be visible for reading.
 // REQUIRES: noSyncWait => syncWAL.
-func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
+func (p *commitPipeline) Commit(b *Batch, syncWAL, noSyncWait bool) error {
 	if b.Empty() {
 		return nil
 	}
@@ -441,7 +441,7 @@ func (p *commitPipeline) AllocateSeqNum(
 	<-p.commitQueueSem
 }
 
-func (p *commitPipeline) prepare(b *Batch, syncWAL bool, noSyncWait bool) (*memTable, error) {
+func (p *commitPipeline) prepare(b *Batch, syncWAL, noSyncWait bool) (*memTable, error) {
 	n := uint64(b.Count())
 	if n == invalidBatchCount {
 		return nil, ErrInvalidBatch

@@ -140,7 +140,7 @@ func BenchmarkMayContainLarge(
 	}
 }
 
-func randKeys(numKeys int, keyLen int) [][]byte {
+func randKeys(numKeys, keyLen int) [][]byte {
 	buf := make([]byte, numKeys*keyLen)
 	_, _ = crand.Read(buf)
 	keys := make([][]byte, numKeys)

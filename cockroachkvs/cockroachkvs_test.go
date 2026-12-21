@@ -552,7 +552,7 @@ func testCockroachDataColBlock(t *testing.T, seed uint64, keyCfg KeyGenConfig) {
 // written.
 func generateDataBlock(
 	rng *rand.Rand, targetBlockSize int, cfg KeyGenConfig, valueLen int,
-) (data []byte, keys [][]byte, values [][]byte) {
+) (data []byte, keys, values [][]byte) {
 	keys, values = RandomKVs(rng, targetBlockSize/valueLen, cfg, valueLen)
 
 	var w colblk.DataBlockEncoder
@@ -736,7 +736,7 @@ func parseInternalKV(input string) (key base.InternalKey, value []byte) {
 	return parseInternalKey(keyStr), []byte(valStr)
 }
 
-func splitStringAt(str string, sep string) (before, after string) {
+func splitStringAt(str, sep string) (before, after string) {
 	if s := strings.SplitN(str, sep, 2); len(s) == 2 {
 		return s[0], s[1]
 	}

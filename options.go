@@ -1886,7 +1886,7 @@ func (o *Options) EnsureDefaults() {
 }
 
 // TargetFileSize computes the target file size for the given output level.
-func (o *Options) TargetFileSize(outputLevel int, baseLevel int) int64 {
+func (o *Options) TargetFileSize(outputLevel, baseLevel int) int64 {
 	if outputLevel == 0 {
 		return o.TargetFileSizes[0]
 	}
@@ -2707,7 +2707,7 @@ func (e ErrSecondaryIdentifierMismatch) Error() string {
 //
 // This function only looks at specific keys and does not error out if the
 // options are newer and contain unknown keys.
-func (o *Options) CheckCompatibility(storeDir string, previousOptions string) error {
+func (o *Options) CheckCompatibility(storeDir, previousOptions string) error {
 	previousWALDir := ""
 
 	visitKeyValue := func(_, _ int, section, key, value string) error {

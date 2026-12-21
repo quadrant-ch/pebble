@@ -129,7 +129,7 @@ func ParseCustomTestOption(name string, parseFn func(value string) (CustomOption
 // AddCustomRun adds an additional run of the metamorphic tests, using the
 // provided OPTIONS file contents. The default options will be used, except
 // those options that are overridden by the provided OPTIONS string.
-func AddCustomRun(name string, serializedOptions string) RunOption {
+func AddCustomRun(name, serializedOptions string) RunOption {
 	return closureOpt(func(ro *runAndCompareOptions) { ro.customRuns[name] = serializedOptions })
 }
 

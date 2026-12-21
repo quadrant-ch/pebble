@@ -211,7 +211,7 @@ type nodeInfo struct {
 
 // set copies the string of runes into a given row, at a specific position. The
 // row is extended with spaces if needed.
-func (t *tree) set(rowIdx int, colIdx int, what []rune) {
+func (t *tree) set(rowIdx, colIdx int, what []rune) {
 	// Extend the line if necessary.
 	for len(t.rows[rowIdx]) < colIdx+len(what) {
 		t.rows[rowIdx] = append(t.rows[rowIdx], ' ')

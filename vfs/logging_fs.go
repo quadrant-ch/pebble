@@ -176,7 +176,7 @@ func (f *loggingFile) WriteAt(p []byte, offset int64) (int, error) {
 	return f.File.WriteAt(p, offset)
 }
 
-func (f *loggingFile) Prefetch(offset int64, length int64) error {
+func (f *loggingFile) Prefetch(offset, length int64) error {
 	f.logFn("prefetch(%d, %d): %s", offset, length, f.name)
 	return f.File.Prefetch(offset, length)
 }

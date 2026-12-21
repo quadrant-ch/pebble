@@ -238,7 +238,7 @@ func (e *fsEnv) removeAll(dir string) {
 
 // Benchmarks ---------------------------------------------------------------.
 
-func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchmark {
+func (e *fsEnv) createBench(benchName, benchDescription string) FsBenchmark {
 	createBench := func(dirpath string) *fsBench {
 		bench := &fsBench{env: e}
 		e.mkDir(dirpath)

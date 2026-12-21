@@ -426,7 +426,7 @@ func (b *PrefixBytes) RowSuffix(row int) []byte {
 // rowSuffixOffsets finds the start and end offsets of the row's suffix slice,
 // accounting for duplicate keys. It takes the index of the row, and the value
 // of rowSuffixIndex(row).
-func (b *PrefixBytes) rowSuffixOffsets(row, i int) (low uint32, high uint32) {
+func (b *PrefixBytes) rowSuffixOffsets(row, i int) (low, high uint32) {
 	invariants.CheckBounds(i, b.rawBytes.slices)
 	// Retrieve the low and high offsets indicating the start and end of the
 	// row's suffix slice.

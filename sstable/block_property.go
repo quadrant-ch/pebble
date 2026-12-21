@@ -483,7 +483,7 @@ func (b *BlockIntervalFilter) Intersects(prop []byte) (bool, error) {
 }
 
 // SyntheticSuffixIntersects implements the BlockPropertyFilter interface.
-func (b *BlockIntervalFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (b *BlockIntervalFilter) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	if b.suffixReplacer == nil {
 		return false, base.AssertionFailedf("missing SuffixReplacer for SyntheticSuffixIntersects()")
 	}

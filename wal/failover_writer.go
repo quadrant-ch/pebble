@@ -208,7 +208,7 @@ func (q *recordQueue) length() int {
 }
 
 // Pops all entries. Must be called only after the last push returns.
-func (q *recordQueue) popAll(err error) (numRecords int, numSyncsPopped int) {
+func (q *recordQueue) popAll(err error) (numRecords, numSyncsPopped int) {
 	ht := q.headTail.Load()
 	h, t := unpackHeadTail(ht)
 	n := int(h - t)

@@ -107,7 +107,7 @@ func readSecondaryIdentifier(fs vfs.FS, identifierFile string) (string, error) {
 }
 
 // writeSecondaryIdentifier writes the identifier to the secondary directory.
-func writeSecondaryIdentifier(fs vfs.FS, identifierFile string, identifier string) error {
+func writeSecondaryIdentifier(fs vfs.FS, identifierFile, identifier string) error {
 	f, err := fs.Create(identifierFile, "pebble-wal")
 	if err != nil {
 		return err

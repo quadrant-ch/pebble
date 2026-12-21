@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func expect(t *testing.T, cs CountAndSize, expCount uint64, expBytes uint64) {
+func expect(t *testing.T, cs CountAndSize, expCount, expBytes uint64) {
 	t.Helper()
 	require.Equal(t, expCount, cs.Count)
 	require.Equal(t, expBytes, cs.Bytes)
