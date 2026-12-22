@@ -6,6 +6,8 @@ package tool
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/cockroachdb/errors"
@@ -40,6 +42,10 @@ func TestReportWriteError(t *testing.T) {
 
 // TestCommandWriteError checks that commands report a failed write to stdout.
 func TestCommandWriteError(t *testing.T) {
+	// Concurrent test processes must each lock their own database.
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS("../testdata/db-stage-4")))
+
 	run := func(args ...string) (stderr string, _ error) {
 		var buf bytes.Buffer
 		root := &cobra.Command{Use: "test", SilenceErrors: true, SilenceUsage: true}
@@ -51,14 +57,14 @@ func TestCommandWriteError(t *testing.T) {
 		return buf.String(), err
 	}
 	for _, args := range [][]string{
-		{"db", "lsm", "../testdata/db-stage-4"},
-		{"db", "properties", "../testdata/db-stage-4"},
+		{"db", "lsm", dir},
+		{"db", "properties", dir},
 	} {
 		stderr, err := run(args...)
 		require.NoError(t, err)
 		require.Equal(t, "error writing output: disk full\n", stderr)
 	}
 
-	_, err := run("lsm", "../testdata/db-stage-4/MANIFEST-000006")
+	_, err := run("lsm", filepath.Join(dir, "MANIFEST-000006"))
 	require.ErrorContains(t, err, "disk full")
 }
