@@ -6,24 +6,27 @@ package keyspanimpl
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestLevelIterEquivalence tests that merging level iterators returns the same
+// spans as merging file iterators.
 func TestLevelIterEquivalence(t *testing.T) {
 	type level [][]keyspan.Span
 	testCases := []struct {
 		name   string
 		levels []level
 	}{
+		//nolint:dupl // Spelled-out spans keep each table entry readable on its own.
 		{
 			"single level, no gaps, no overlaps",
 			[]level{
@@ -168,6 +171,7 @@ func TestLevelIterEquivalence(t *testing.T) {
 				},
 			},
 		},
+		//nolint:dupl // Spelled-out spans keep each table entry readable on its own.
 		{
 			"single level, gaps between files and range keys",
 			[]level{
@@ -282,7 +286,6 @@ func TestLevelIterEquivalence(t *testing.T) {
 		var levelIters []keyspan.FragmentIterator
 		var iter1, iter2 MergingIter
 		for j, level := range tc.levels {
-			j := j // Copy for use in closures down below.
 			var levelIter LevelIter
 			var metas []*manifest.TableMetadata
 			for k, file := range level {
@@ -300,11 +303,14 @@ func TestLevelIterEquivalence(t *testing.T) {
 				meta.RangeKeyBounds.SetInternalKeyBounds(
 					base.MakeInternalKey(file[0].Start, file[0].SmallestKey().SeqNum(), file[0].SmallestKey().Kind()),
 					base.MakeExclusiveSentinelKey(file[len(file)-1].LargestKey().Kind(), file[len(file)-1].End))
-				meta.ExtendRangeKeyBounds(base.DefaultComparer.Compare, manifest.AnyRangeKeys, meta.RangeKeyBounds.Smallest(), meta.RangeKeyBounds.Largest())
+				meta.ExtendRangeKeyBounds(base.DefaultComparer.Compare, manifest.AnyRangeKeys,
+					meta.RangeKeyBounds.Smallest(), meta.RangeKeyBounds.Largest())
 				metas = append(metas, meta)
 			}
 
-			tableNewIters := func(ctx context.Context, file *manifest.TableMetadata, iterOptions keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+			tableNewIters := func(
+				_ context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+			) (keyspan.FragmentIterator, error) {
 				return keyspan.NewIter(base.DefaultComparer.Compare, tc.levels[j][file.TableNum-1]), nil
 			}
 			// Add all the fileMetadatas to L6.
@@ -356,6 +362,7 @@ func TestLevelIterEquivalence(t *testing.T) {
 	}
 }
 
+// TestLevelIter runs data-driven tests of LevelIter.
 func TestLevelIter(t *testing.T) {
 	var cmp = base.DefaultComparer.Compare
 	type file struct {
@@ -408,7 +415,7 @@ func TestLevelIter(t *testing.T) {
 					f.meta.ExtendRangeKeyBounds(cmp, manifest.AnyRangeKeys, smallest, largest)
 				}
 			}
-			var strs []string
+			strs := make([]string, 0, len(files))
 			for i := range files {
 				strs = append(strs, files[i].meta.String())
 			}
@@ -421,7 +428,9 @@ func TestLevelIter(t *testing.T) {
 					keyType = manifest.KeyTypePoint
 				}
 			}
-			tableNewIters := func(ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+			tableNewIters := func(
+				_ context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+			) (keyspan.FragmentIterator, error) {
 				f := files[file.TableNum-1]
 				if keyType == manifest.KeyTypePoint {
 					return keyspan.NewIter(cmp, f.rangeDels), nil
@@ -433,7 +442,8 @@ func TestLevelIter(t *testing.T) {
 				metas[i] = files[i].meta
 			}
 			lm := manifest.MakeLevelMetadata(cmp, 6, metas)
-			iter := NewLevelIter(context.Background(), keyspan.SpanIterOptions{}, cmp, tableNewIters, lm.Iter(), manifest.Level(6), keyType)
+			iter := NewLevelIter(context.Background(), keyspan.SpanIterOptions{}, cmp, tableNewIters, lm.Iter(),
+				manifest.Level(6), keyType)
 			extraInfo := func() string {
 				return iter.String()
 			}
@@ -442,7 +452,7 @@ func TestLevelIter(t *testing.T) {
 			return keyspan.RunFragmentIteratorCmd(iter, d.Input, extraInfo)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

@@ -9,9 +9,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // A FileRewriter copies values from an input blob file, outputting a new blob
@@ -118,6 +119,6 @@ type inputFileMapping struct {
 // Assert that (*inputFileMapping) implements base.BlobFileMapping.
 var _ base.BlobFileMapping = inputFileMapping{}
 
-func (m inputFileMapping) Lookup(fileID base.BlobFileID) (base.ObjectInfo, bool) {
+func (m inputFileMapping) Lookup(_ base.BlobFileID) (base.ObjectInfo, bool) {
 	return m.info, true
 }

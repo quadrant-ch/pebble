@@ -7,16 +7,27 @@ package sstable
 import "strings"
 
 // Attributes is a bitset containing features in use in an sstable.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type Attributes uint32
 
 const (
+	// AttributeValueBlocks indicates that the table has value blocks.
 	AttributeValueBlocks Attributes = 1 << iota
+	// AttributeRangeKeySets indicates that the table has range key sets.
 	AttributeRangeKeySets
+	// AttributeRangeKeyUnsets indicates that the table has range key unsets.
 	AttributeRangeKeyUnsets
+	// AttributeRangeKeyDels indicates that the table has range key deletes.
 	AttributeRangeKeyDels
+	// AttributeRangeDels indicates that the table has range deletions.
 	AttributeRangeDels
+	// AttributeTwoLevelIndex indicates that the table has a two-level index.
 	AttributeTwoLevelIndex
+	// AttributeBlobValues indicates that the table references values in blob
+	// files.
 	AttributeBlobValues
+	// AttributePointKeys indicates that the table has point keys.
 	AttributePointKeys
 )
 
@@ -32,7 +43,7 @@ func (a Attributes) Has(attr Attributes) bool {
 
 // Add sets the bits in attr to a.
 func (a *Attributes) Add(attr Attributes) {
-	*a = *a | attr
+	*a |= attr
 }
 
 // String converts the Attributes fs to a string representation for testing.

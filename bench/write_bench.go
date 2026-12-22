@@ -10,15 +10,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/ackseq"
-	"github.com/cockroachdb/pebble/internal/randvar"
-	"github.com/cockroachdb/pebble/internal/rate"
+	"github.com/quadrant-ch/pebble/v2/internal/ackseq"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 // The following constants match the values that Cockroach uses in Admission
 // Control at the time of writing.
-// See: https://github.com/cockroachdb/cockroach/blob/cb5d5108a7705eac7be82bc7f0f8b6f4dc825b96/pkg/util/admission/granter.go#L1212-L1229
 const (
+	// See pkg/util/admission/granter.go, lines 1212 to 1229, at commit
+	// cb5d5108a7705eac7be82bc7f0f8b6f4dc825b96.
+
 	defaultL0FileLimit     = 1000
 	defaultL0SubLevelLimit = 20
 )
@@ -45,7 +47,7 @@ func DefaultWriteBenchConfig() WriteBenchConfig {
 	return WriteBenchConfig{
 		Batch:              randvar.NewFlag("1"),
 		Values:             randvar.NewBytesFlag("1000"),
-		Keys:               "zipf",
+		Keys:               keyDistZipf,
 		Concurrency:        1,
 		RateStart:          1000,
 		IncBase:            100,
@@ -175,7 +177,7 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 		r.passed = true
 		fmt.Println(r)
 
-		desiredRate = desiredRate + incBase*(1<<(streak-1))
+		desiredRate += incBase * (1 << (streak - 1))
 		setLimit(desiredRate)
 
 		rateAcc = 0
@@ -191,10 +193,10 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 		Init: func(db DB) {
 			y.db = db
 		},
-		Run: func(db DB, wg *sync.WaitGroup) {
+		Run: func(_ DB, wg *sync.WaitGroup) {
 			writersWg = wg
 
-			for i := 0; i < cfg.Concurrency; i++ {
+			for range cfg.Concurrency {
 				writer := newPauseWriter(y, float64(desiredRate))
 				writers = append(writers, writer)
 				writersWg.Add(1)
@@ -210,7 +212,8 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 				if cfg.Debug && i > 0 {
 					fmt.Printf("%s\n", m)
 				}
-				fmt.Println("___elapsed___clock___rate(desired)___rate(actual)___L0files___L0levels___levels______lsmBytes___writeAmp")
+				fmt.Println("___elapsed___clock___rate(desired)___rate(actual)" +
+					"___L0files___L0levels___levels______lsmBytes___writeAmp")
 			}
 
 			l0Files := m.Levels[0].Tables.Count
@@ -235,7 +238,7 @@ func RunWriteBench(dir string, common *CommonConfig, cfg *WriteBenchConfig) erro
 			rateAcc += currRate
 
 			failed := stalled ||
-				int(l0Files) > cfg.TargetL0Files ||
+				mustConvert[int](l0Files) > cfg.TargetL0Files ||
 				int(l0Sublevels) > cfg.TargetL0SubLevels
 
 			fmt.Printf("%10s %7s %15d %14.1f %9d %10d %8d %13d %10.2f\n",

@@ -20,15 +20,17 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/datadrivenutil"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/vfstest"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/datadrivenutil"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/vfstest"
 )
 
+// TestList runs data-driven tests of listing the logs in a set of directories.
 func TestList(t *testing.T) {
 	var buf bytes.Buffer
 	filesystems := map[string]*vfs.MemFS{}
@@ -43,7 +45,7 @@ func TestList(t *testing.T) {
 		buf.Reset()
 		switch td.Cmd {
 		case "list":
-			var dirs []Dir
+			dirs := make([]Dir, 0, len(td.CmdArgs))
 			for _, arg := range td.CmdArgs {
 				var dirname string
 				if len(arg.Vals) > 1 {
@@ -109,7 +111,7 @@ func TestReader(t *testing.T) {
 	var memFS *vfs.MemFS
 	setFS := func(mem *vfs.MemFS) {
 		memFS = mem
-		fs = vfs.WithLogging(mem, func(format string, args ...interface{}) {
+		fs = vfs.WithLogging(mem, func(format string, args ...any) {
 			s := fmt.Sprintf("# "+format, args...)
 			fmt.Fprintln(&buf, strings.TrimRightFunc(s, unicode.IsSpace))
 		})

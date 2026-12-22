@@ -33,17 +33,14 @@ func BenchmarkTracker(b *testing.B) {
 			tr := NewTracker()
 			var wg sync.WaitGroup
 			for range parallelism {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-
+				wg.Go(func() {
 					for numOps := range ch {
 						for range numOps {
 							h := tr.Start()
 							tr.Stop(h)
 						}
 					}
-				}()
+				})
 			}
 
 			numOps := int64(b.N) * int64(parallelism)

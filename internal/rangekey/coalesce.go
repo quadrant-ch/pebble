@@ -9,9 +9,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 )
 
 // Coalesce imposes range key semantics and coalesces range keys with the same

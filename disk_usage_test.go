@@ -10,12 +10,14 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
-// Test that the EstimateDiskUsage and EstimateDiskUsageByBackingType should panic when the DB is closed
+// TestEstimateDiskUsageClosedDB tests that EstimateDiskUsage and
+// EstimateDiskUsageByBackingType panic when the DB is closed.
 func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -23,16 +25,16 @@ func TestEstimateDiskUsageClosedDB(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, d.Set([]byte("key"), []byte("value"), nil))
 	require.NoError(t, d.Close())
-	// Attempting to estimate on closed DB should panic
+	// Attempting to estimate on closed DB should panic.
 	require.Panics(t, func() {
-		d.EstimateDiskUsage([]byte("a"), []byte("z"))
+		_, _ = d.EstimateDiskUsage([]byte("a"), []byte("z"))
 	})
 	require.Panics(t, func() {
-		d.EstimateDiskUsageByBackingType([]byte("a"), []byte("z"))
+		t.Log(d.EstimateDiskUsageByBackingType([]byte("a"), []byte("z")))
 	})
 }
 
-// Test the EstimateDiskUsage and EstimateDiskUsageByBackingType data driven tests
+// Test the EstimateDiskUsage and EstimateDiskUsageByBackingType data driven tests.
 func TestEstimateDiskUsageDataDriven(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -101,7 +103,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			}
 			return ""
 		case "ingest-external":
-			if err := runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"); err != nil {
+			if err := runIngestExternalCmd(t, td, d, remoteStorage); err != nil {
 				return err.Error()
 			}
 			return ""
@@ -112,7 +114,7 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			return runLSMCmd(td, d)
 
 		case "estimate-disk-usage":
-			// Parse range arguments, default to "a" and "z" if not specified
+			// Parse range arguments, default to "a" and "z" if not specified.
 			start := []byte("a")
 			end := []byte("z")
 			if len(td.CmdArgs) >= 2 {
@@ -126,24 +128,24 @@ func TestEstimateDiskUsageDataDriven(t *testing.T) {
 			return fmt.Sprintf("size: %d", size)
 
 		case "estimate-disk-usage-by-backing-type":
-			// Parse range arguments, default to "a" and "z" if not specified
+			// Parse range arguments, default to "a" and "z" if not specified.
 			start := []byte("a")
 			end := []byte("z")
 			if len(td.CmdArgs) >= 2 {
 				start = []byte(td.CmdArgs[0].Key)
 				end = []byte(td.CmdArgs[1].Key)
 			}
-			total, remote, external, err := d.EstimateDiskUsageByBackingType(start, end)
+			total, remoteSize, externalSize, err := d.EstimateDiskUsageByBackingType(start, end)
 			if err != nil {
 				return err.Error()
 			}
-			// remote and external should be less than or equal to total
-			require.LessOrEqual(t, remote, total)
-			require.LessOrEqual(t, external, remote)
-			return fmt.Sprintf("total: %d, remote: %d, external: %d", total, remote, external)
+			// remoteSize and externalSize should be less than or equal to total.
+			require.LessOrEqual(t, remoteSize, total)
+			require.LessOrEqual(t, externalSize, remoteSize)
+			return fmt.Sprintf("total: %d, remote: %d, external: %d", total, remoteSize, externalSize)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

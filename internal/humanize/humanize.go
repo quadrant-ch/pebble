@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package humanize formats counts and byte sizes for human consumption.
 package humanize
 
 import (
@@ -55,7 +56,7 @@ func (c *config) Uint64(s uint64) FormattedString {
 }
 
 // FormattedString represents a human readable representation of a value. It
-// implements the redact.SafeValue interface to signal that it represents a
+// implements the redact.SafeValue interface to signal that it represents
 // a string that does not need to be redacted.
 type FormattedString string
 
@@ -64,5 +65,5 @@ var _ redact.SafeValue = FormattedString("")
 // SafeValue implements redact.SafeValue.
 func (fs FormattedString) SafeValue() {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (fs FormattedString) String() string { return string(fs) }

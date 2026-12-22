@@ -5,8 +5,9 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
 )
 
 var writeBenchConfig = bench.DefaultWriteBenchConfig()
@@ -51,6 +52,7 @@ A typical invocation of the benchmark is as follows:
 	RunE: runWriteBenchmark,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	initWriteBench(writeBenchCmd)
 }

@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package wal implements write-ahead log management, including failover to a
+// secondary location.
 package wal
 
 import (
@@ -12,11 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TODO(sumeer): write a high-level comment describing the approach.
@@ -51,13 +54,13 @@ type Dir struct {
 // the contents of the directories.
 type NumWAL base.DiskFileNum
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s NumWAL) String() string { return base.DiskFileNum(s).String() }
 
 // LogNameIndex numbers log files within a WAL.
 type LogNameIndex uint32
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (li LogNameIndex) String() string {
 	return fmt.Sprintf("%03d", li)
 }
@@ -66,7 +69,7 @@ func (li LogNameIndex) String() string {
 func makeLogFilename(wn NumWAL, index LogNameIndex) string {
 	if index == 0 {
 		// Use a backward compatible name, for simplicity.
-		return fmt.Sprintf("%s.log", base.DiskFileNum(wn).String())
+		return base.DiskFileNum(wn).String() + ".log"
 	}
 	return fmt.Sprintf("%s-%s.log", base.DiskFileNum(wn).String(), index)
 }
@@ -135,7 +138,7 @@ type Options struct {
 	// MinSyncInterval is documented in Options.WALMinSyncInterval.
 	MinSyncInterval func() time.Duration
 
-	// WAL file operation latency histograms
+	// WAL file operation latency histograms.
 	PrimaryFileOpHistogram   record.WALFileOpHistogram
 	SecondaryFileOpHistogram record.WALFileOpHistogram
 	// QueueSemChan is the channel to pop from when popping from queued records
@@ -256,7 +259,7 @@ func (o *FailoverOptions) EnsureDefaults() {
 // EventListener is called on events, like log file creation.
 type EventListener interface {
 	// LogCreated informs the listener of a log file creation.
-	LogCreated(CreateInfo)
+	LogCreated(info CreateInfo)
 }
 
 // CreateInfo contains info about a log file creation event.
@@ -468,7 +471,7 @@ type Offset struct {
 	PreviousFilesBytes int64
 }
 
-// String implements fmt.Stringer, returning a string representation of the
+// String implements [fmt.Stringer], returning a string representation of the
 // offset.
 func (o Offset) String() string {
 	return redact.StringWithoutMarkers(o)
@@ -481,5 +484,4 @@ func (o Offset) SafeFormat(w redact.SafePrinter, _ rune) {
 		return
 	}
 	w.Printf("(%s: %d)", o.PhysicalFile, o.Physical)
-
 }

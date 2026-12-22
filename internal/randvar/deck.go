@@ -32,7 +32,7 @@ func NewDeck(rng *rand.Rand, weights ...int) *Deck {
 	}
 	deck := make([]int, 0, sum)
 	for i := range weights {
-		for j := 0; j < weights[i]; j++ {
+		for range weights[i] {
 			deck = append(deck, i)
 		}
 	}

@@ -18,20 +18,21 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 type panicLogger struct{}
 
-func (l panicLogger) Infof(format string, args ...interface{})  {}
-func (l panicLogger) Errorf(format string, args ...interface{}) {}
+func (l panicLogger) Infof(_ string, _ ...any)  {}
+func (l panicLogger) Errorf(_ string, _ ...any) {}
 
-func (l panicLogger) Fatalf(format string, args ...interface{}) {
+func (l panicLogger) Fatalf(format string, args ...any) {
 	panic(errors.Errorf("fatal: "+format, args...))
 }
 
@@ -87,7 +88,7 @@ func (f corruptFile) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
-func expectLSM(expected string, d *DB, t *testing.T) {
+func expectLSM(t *testing.T, d *DB, expected string) {
 	t.Helper()
 	expected = strings.TrimSpace(expected)
 	d.mu.Lock()
@@ -123,7 +124,7 @@ func TestErrors(t *testing.T) {
 		}
 		defer func() {
 			if d != nil {
-				d.Close()
+				_ = d.Close()
 			}
 		}()
 
@@ -140,7 +141,9 @@ func TestErrors(t *testing.T) {
 		}
 
 		iter, _ := d.NewIter(nil)
-		for valid := iter.First(); valid; valid = iter.Next() {
+		valid := iter.First()
+		for valid {
+			valid = iter.Next()
 		}
 		if err := iter.Close(); err != nil {
 			return err
@@ -213,12 +216,12 @@ func TestRequireReadError(t *testing.T) {
 		require.NoError(t, d.DeleteRange(key1, key2, nil))
 		require.NoError(t, d.Set(key1, value, nil))
 		require.NoError(t, d.Flush())
-		expectLSM(`
+		expectLSM(t, d, `
 L0.0:
   000007:[a1#13,SET-a2#inf,RANGEDEL]
 L6:
   000005:[a1#10,SET-a2#11,SET]
-`, d, t)
+`)
 
 		// Now perform foreground ops with error injection enabled.
 		ii.Store(index)
@@ -308,12 +311,12 @@ func TestCorruptReadError(t *testing.T) {
 		require.NoError(t, d.DeleteRange(key1, key2, nil))
 		require.NoError(t, d.Set(key1, value, nil))
 		require.NoError(t, d.Flush())
-		expectLSM(`
+		expectLSM(t, d, `
 L0.0:
   000007:[a1#13,SET-a2#inf,RANGEDEL]
 L6:
   000005:[a1#10,SET-a2#11,SET]
-`, d, t)
+`)
 
 		// Now perform foreground ops with corruption injection enabled.
 		fs.index.Store(index)
@@ -365,6 +368,8 @@ L6:
 	}
 }
 
+// TestDBWALRotationCrash tests recovery from crashes at various write
+// operations during WAL rotation.
 func TestDBWALRotationCrash(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memfs := vfs.NewCrashableMem()
@@ -395,7 +400,7 @@ func TestDBWALRotationCrash(t *testing.T) {
 		// syncs on the k-th write operation.
 		index.Store(k)
 		key := []byte("test")
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			v := []byte(strings.Repeat("b", i))
 			err = d.Set(key, v, nil)
 			if err != nil || triggered() {
@@ -430,6 +435,8 @@ func TestDBWALRotationCrash(t *testing.T) {
 	}
 }
 
+// TestDBCompactionCrash tests recovery from crashes at various write operations
+// during compactions.
 func TestDBCompactionCrash(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()
@@ -461,7 +468,7 @@ func TestDBCompactionCrash(t *testing.T) {
 
 	// run opens the store and performs some random writes, simulating a crash
 	// at the k-th write operation.
-	run := func(t *testing.T, fs vfs.FS, k int32, seed int64) (i int64, err error) {
+	run := func(t *testing.T, fs vfs.FS, k int32, seed int64) error {
 		// On windows, time.Sleep usually takes at least 15ms, which makes this test
 		// really slow. See https://github.com/golang/go/issues/61042,
 		// https://github.com/golang/go/issues/44343.
@@ -488,7 +495,7 @@ func TestDBCompactionCrash(t *testing.T) {
 		}
 		d, err := Open("", opts)
 		if err != nil || triggered() {
-			return 0, err
+			return err
 		}
 
 		// Set index to k so that the k-th write operation decrements it to zero
@@ -532,7 +539,7 @@ func TestDBCompactionCrash(t *testing.T) {
 			err = firstError(err, d.Apply(b, nil))
 		}
 		err = firstError(err, d.Close())
-		return i, err
+		return err
 	}
 
 	// Run the test with increasing values of k until a subtest runs to
@@ -544,7 +551,7 @@ func TestDBCompactionCrash(t *testing.T) {
 			// Run, simulating a crash by ignoring syncs after the k-th write
 			// operation after Open.
 			crashIndex.Store(math.MaxInt32)
-			i, err := run(t, mkFS(), k, seed)
+			err := run(t, mkFS(), k, seed)
 			if !triggered() {
 				// Stop when we reach a value of k greater than the number of
 				// write operations performed during `run`.
@@ -555,13 +562,13 @@ func TestDBCompactionCrash(t *testing.T) {
 				done = true
 				return
 			}
-			t.Logf("Simulated crash at write operation % 2d after writing %d keys, error: %v\n", k, i, err)
+			t.Logf("Simulated crash at write operation % 2d, error: %v\n", k, err)
 
 			// Reset the filesystem to its state right before the simulated
 			// "crash", restore syncs and run again without crashing. No errors
 			// should be encountered.
 			crashIndex.Store(math.MaxInt32)
-			_, err = run(t, crashFS, math.MaxInt32, seed)
+			err = run(t, crashFS, math.MaxInt32, seed)
 			require.False(t, triggered())
 			// TODO(jackson): Add assertions on the database keys.
 			require.NoError(t, err)

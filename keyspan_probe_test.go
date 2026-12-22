@@ -14,9 +14,10 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/dsl"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // This file contains testing facilities for Spans and FragmentIterators. It's
@@ -30,7 +31,7 @@ import (
 // span iterator behavior.
 type keyspanProbe interface {
 	// probe inspects, and possibly manipulates, iterator operations' results.
-	probe(*keyspanProbeContext)
+	probe(pctx *keyspanProbeContext)
 }
 
 func parseKeyspanProbes(probeDSLs ...string) []keyspanProbe {
@@ -83,7 +84,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 	valuerParser.DefineConstant("StartKey", func() valuer { return startKey{} })
 	valuerParser.DefineConstant("SeekKey", func() valuer { return seekKey{} })
 	valuerParser.DefineFunc("Bytes",
-		func(p *dsl.Parser[valuer], s *dsl.Scanner) valuer {
+		func(_ *dsl.Parser[valuer], s *dsl.Scanner) valuer {
 			v := bytesConstant{bytes: []byte(s.ConsumeString())}
 			s.Consume(token.RPAREN)
 			return v
@@ -91,7 +92,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 
 	predicateParser := dsl.NewPredicateParser[*keyspanProbeContext]()
 	predicateParser.DefineFunc("Equal",
-		func(p *dsl.Parser[dsl.Predicate[*keyspanProbeContext]], s *dsl.Scanner) dsl.Predicate[*keyspanProbeContext] {
+		func(_ *dsl.Parser[dsl.Predicate[*keyspanProbeContext]], s *dsl.Scanner) dsl.Predicate[*keyspanProbeContext] {
 			eq := equal{
 				valuerParser.ParseFromPos(s, s.Scan()),
 				valuerParser.ParseFromPos(s, s.Scan()),
@@ -110,7 +111,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 	probeParser.DefineConstant("ErrInjected", func() keyspanProbe { return errInjected })
 	probeParser.DefineConstant("noop", func() keyspanProbe { return noop{} })
 	probeParser.DefineFunc("If",
-		func(p *dsl.Parser[keyspanProbe], s *dsl.Scanner) keyspanProbe {
+		func(_ *dsl.Parser[keyspanProbe], s *dsl.Scanner) keyspanProbe {
 			probe := ifProbe{
 				predicateParser.ParseFromPos(s, s.Scan()),
 				probeParser.ParseFromPos(s, s.Scan()),
@@ -120,7 +121,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 			return probe
 		})
 	probeParser.DefineFunc("Return",
-		func(p *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
+		func(_ *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
 			switch tok := s.Scan(); tok.Kind {
 			case token.STRING:
 				str, err := strconv.Unquote(tok.Lit)
@@ -136,12 +137,14 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 				default:
 					panic(errors.Newf("unrecognized return value %q", tok.Lit))
 				}
+			default:
+				panic(errors.Newf("unexpected token %s in Return", tok.Kind))
 			}
 			s.Consume(token.RPAREN)
 			return ret
 		})
 	probeParser.DefineFunc("Log",
-		func(p *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
+		func(_ *dsl.Parser[keyspanProbe], s *dsl.Scanner) (ret keyspanProbe) {
 			ret = loggingProbe{prefix: s.ConsumeString()}
 			s.Consume(token.RPAREN)
 			return ret
@@ -149,7 +152,7 @@ var probeParser = func() *dsl.Parser[keyspanProbe] {
 	return probeParser
 }()
 
-// probe implementations
+// probe implementations.
 
 type errorProbe struct {
 	name string
@@ -159,8 +162,8 @@ type errorProbe struct {
 func (p *errorProbe) String() string { return p.name }
 func (p *errorProbe) Error() error   { return p.err }
 func (p *errorProbe) probe(pctx *keyspanProbeContext) {
-	pctx.keyspanOp.Err = p.err
-	pctx.keyspanOp.Span = nil
+	pctx.Err = p.err
+	pctx.Span = nil
 }
 
 // ifProbe is a conditional probe. If its predicate evaluates to true, it probes
@@ -193,14 +196,14 @@ func (p returnSpan) String() string {
 }
 
 func (p returnSpan) probe(pctx *keyspanProbeContext) {
-	pctx.keyspanOp.Span = p.s
-	pctx.keyspanOp.Err = nil
+	pctx.Span = p.s
+	pctx.Err = nil
 }
 
 type noop struct{}
 
-func (noop) String() string                  { return "Noop" }
-func (noop) probe(pctx *keyspanProbeContext) {}
+func (noop) String() string               { return "Noop" }
+func (noop) probe(_ *keyspanProbeContext) {}
 
 type loggingProbe struct {
 	prefix string
@@ -208,21 +211,21 @@ type loggingProbe struct {
 
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *keyspanProbeContext) {
-	opStr := strings.TrimPrefix(pctx.keyspanOp.Kind.String(), "Op")
-	fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
-	if pctx.keyspanOp.SeekKey != nil {
-		fmt.Fprintf(pctx.log, "%q", pctx.keyspanOp.SeekKey)
+	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
+	_, _ = fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
+	if pctx.SeekKey != nil {
+		_, _ = fmt.Fprintf(pctx.log, "%q", pctx.SeekKey)
 	}
-	fmt.Fprint(pctx.log, ") = ")
-	if pctx.keyspanOp.Span == nil {
-		fmt.Fprint(pctx.log, "nil")
-		if pctx.keyspanOp.Err != nil {
-			fmt.Fprintf(pctx.log, " <err=%q>", pctx.keyspanOp.Err)
+	_, _ = fmt.Fprint(pctx.log, ") = ")
+	if pctx.Span == nil {
+		_, _ = fmt.Fprint(pctx.log, "nil")
+		if pctx.Err != nil {
+			_, _ = fmt.Fprintf(pctx.log, " <err=%q>", pctx.Err)
 		}
 	} else {
-		fmt.Fprint(pctx.log, pctx.keyspanOp.Span.String())
+		_, _ = fmt.Fprint(pctx.log, pctx.Span.String())
 	}
-	fmt.Fprintln(pctx.log)
+	_, _ = fmt.Fprintln(pctx.log)
 }
 
 // dsl.Predicate[*probeContext] implementations.
@@ -251,7 +254,7 @@ const (
 )
 
 func (o keyspanOpKind) String() string                          { return opNames[o] }
-func (o keyspanOpKind) Evaluate(pctx *keyspanProbeContext) bool { return pctx.keyspanOp.Kind == o }
+func (o keyspanOpKind) Evaluate(pctx *keyspanProbeContext) bool { return pctx.Kind == o }
 
 var opNames = [numKeyspanOpKinds]string{
 	opSpanSeekGE: "opSpanSeekGE",
@@ -263,7 +266,7 @@ var opNames = [numKeyspanOpKinds]string{
 	opSpanClose:  "opSpanClose",
 }
 
-// valuer implementations
+// valuer implementations.
 
 type valuer interface {
 	fmt.Stringer
@@ -274,27 +277,27 @@ type bytesConstant struct {
 	bytes []byte
 }
 
-func (b bytesConstant) String() string                      { return fmt.Sprintf("%q", string(b.bytes)) }
-func (b bytesConstant) value(pctx *keyspanProbeContext) any { return b.bytes }
+func (b bytesConstant) String() string                   { return fmt.Sprintf("%q", string(b.bytes)) }
+func (b bytesConstant) value(_ *keyspanProbeContext) any { return b.bytes }
 
 type startKey struct{}
 
 func (s startKey) String() string { return "StartKey" }
 func (s startKey) value(pctx *keyspanProbeContext) any {
-	if pctx.keyspanOp.Span == nil {
+	if pctx.Span == nil {
 		return nil
 	}
-	return pctx.keyspanOp.Span.Start
+	return pctx.Span.Start
 }
 
 type seekKey struct{}
 
 func (s seekKey) String() string { return "SeekKey" }
 func (s seekKey) value(pctx *keyspanProbeContext) any {
-	if pctx.keyspanOp.SeekKey == nil {
+	if pctx.SeekKey == nil {
 		return nil
 	}
-	return pctx.keyspanOp.SeekKey
+	return pctx.SeekKey
 }
 
 type probeKeyspanIterator struct {
@@ -309,7 +312,7 @@ var _ keyspan.FragmentIterator = (*probeKeyspanIterator)(nil)
 func (p *probeKeyspanIterator) handleOp(preProbeOp keyspanOp) (*keyspan.Span, error) {
 	p.probeCtx.keyspanOp = preProbeOp
 	p.probe.probe(&p.probeCtx)
-	return p.probeCtx.keyspanOp.Span, p.probeCtx.keyspanOp.Err
+	return p.probeCtx.Span, p.probeCtx.Err
 }
 
 func (p *probeKeyspanIterator) SeekGE(key []byte) (*keyspan.Span, error) {

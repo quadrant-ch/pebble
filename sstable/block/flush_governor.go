@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/cockroachdb/pebble/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
 )
 
 // FlushGovernor is used to decide when to flush a block. It takes into
@@ -17,6 +17,8 @@ import (
 // When allocation size classes are used, we use the allocation class that is
 // closest to the target block size. We also take into account the next
 // allocation class and use it if it reduces internal fragmentation.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type FlushGovernor struct {
 	// We always add another KV to a block if its initial size is below
 	// lowWatermark (even if the block is very large after adding the KV). This is
@@ -100,7 +102,7 @@ func MakeFlushGovernor(
 	return fg
 }
 
-func makeFlushGovernorNoSizeClasses(targetBlockSize int, blockSizeThreshold int) FlushGovernor {
+func makeFlushGovernorNoSizeClasses(targetBlockSize, blockSizeThreshold int) FlushGovernor {
 	return FlushGovernor{
 		lowWatermark:   (targetBlockSize*blockSizeThreshold + 99) / 100,
 		highWatermark:  targetBlockSize,
@@ -119,7 +121,7 @@ func (fg *FlushGovernor) LowWatermark() int {
 
 // ShouldFlush returns true if we should flush the current block of sizeBefore
 // instead of adding another KV that would increase the block to sizeAfter.
-func (fg *FlushGovernor) ShouldFlush(sizeBefore int, sizeAfter int) bool {
+func (fg *FlushGovernor) ShouldFlush(sizeBefore, sizeAfter int) bool {
 	// In rare cases it's possible for the size to stay the same (or even
 	// decrease) when we add a KV to the block; tolerate this by always accepting
 	// the new KV.
@@ -142,6 +144,7 @@ func (fg *FlushGovernor) ShouldFlush(sizeBefore int, sizeAfter int) bool {
 	return false
 }
 
+// String implements [fmt.Stringer].
 func (fg FlushGovernor) String() string {
 	return fmt.Sprintf("low watermark: %d\nhigh watermark: %d\ntargetBoundary: %v\n",
 		fg.lowWatermark, fg.highWatermark, fg.targetBoundary)
@@ -152,6 +155,7 @@ func (fg FlushGovernor) String() string {
 func findClosestClass(allocatorSizeClasses []int, target int) int {
 	// Find the first class >= target.
 	i, _ := slices.BinarySearch(allocatorSizeClasses, target)
+	//nolint:gosec // The first operand rules out i == len, and i-1 >= 0 when i > 0.
 	if i == len(allocatorSizeClasses) || (i > 0 && target-allocatorSizeClasses[i-1] < allocatorSizeClasses[i]-target) {
 		i--
 	}

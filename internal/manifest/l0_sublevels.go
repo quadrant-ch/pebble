@@ -15,9 +15,10 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/problemspans"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/problemspans"
 )
 
 // Intervals are of the form [start, end) with no gap between intervals. Each
@@ -126,7 +127,7 @@ func sortAndSweep(keys []intervalKeyTemp, cmp Compare) []intervalKeyTemp {
 	i := 0
 	j := 0
 	for i < len(keys) {
-		// loop invariant: j <= i
+		// loop invariant: j <= i.
 		currKey := keys[i]
 		keys[j] = keys[i]
 
@@ -265,7 +266,7 @@ func (s *l0Sublevels) sortByMinIntervalIndex(files []*TableMetadata) {
 // instead.
 func newL0Sublevels(
 	levelMetadata *LevelMetadata, cmp Compare, formatKey base.FormatKey, flushSplitMaxBytes int64,
-) (*l0Sublevels, error) {
+) *l0Sublevels {
 	s := &l0Sublevels{cmp: cmp, formatKey: formatKey}
 	s.levelMetadata = *levelMetadata
 	n := s.levelMetadata.Len()
@@ -281,8 +282,7 @@ func newL0Sublevels(
 			fileMeta:    f,
 			fileState:   fs,
 			isEndKey:    false,
-		})
-		keys = append(keys, intervalKeyTemp{
+		}, intervalKeyTemp{
 			intervalKey: intervalKey{
 				key:                 f.Largest().UserKey,
 				isInclusiveEndBound: !f.Largest().IsExclusiveSentinel(),
@@ -322,7 +322,7 @@ func newL0Sublevels(
 
 	s.calculateFlushSplitKeys(flushSplitMaxBytes)
 	s.Check()
-	return s, nil
+	return s
 }
 
 // Helper function to merge new intervalKeys into an existing slice of old
@@ -331,7 +331,7 @@ func newL0Sublevels(
 // to be sorted; they get sorted and deduped in this function.
 func mergeIntervals(
 	old, result []fileInterval, added []intervalKeyTemp, compare Compare,
-) ([]fileInterval, []int) {
+) (merged []fileInterval, oldToNew []int) {
 	slices.SortFunc(added, func(a, b intervalKeyTemp) int {
 		return intervalKeyCompare(compare, a.intervalKey, b.intervalKey)
 	})
@@ -696,7 +696,8 @@ func (s *l0Sublevels) addFileToSublevels(f *TableMetadata) {
 	}
 	fs.subLevel = subLevel
 	if subLevel > len(s.levelFiles) {
-		panic(errors.AssertionFailedf("chose a sublevel beyond allowed range of sublevels: %d vs 0-%d", errors.Safe(subLevel), errors.Safe(len(s.levelFiles))))
+		panic(errors.AssertionFailedf("chose a sublevel beyond allowed range of sublevels: %d vs 0-%d",
+			errors.Safe(subLevel), errors.Safe(len(s.levelFiles))))
 	}
 	if subLevel == len(s.levelFiles) {
 		s.levelFiles = append(s.levelFiles, []*TableMetadata{f})
@@ -710,7 +711,7 @@ func (s *l0Sublevels) calculateFlushSplitKeys(flushSplitMaxBytes int64) {
 	// Multiply flushSplitMaxBytes by the number of sublevels. This prevents
 	// excessive flush splitting when the number of sublevels increases.
 	flushSplitMaxBytes *= int64(len(s.levelFiles))
-	for i := 0; i < len(s.orderedIntervals); i++ {
+	for i := range len(s.orderedIntervals) {
 		interval := &s.orderedIntervals[i]
 		if flushSplitMaxBytes > 0 && cumulativeBytes > uint64(flushSplitMaxBytes) &&
 			(len(s.flushSplitUserKeys) == 0 ||
@@ -791,16 +792,13 @@ func (s *l0Sublevels) InitCompactingFileInfo(inProgress []L0Compaction) {
 		}
 	}
 
-	min := 0
+	minInterval := 0
 	for i := range s.orderedIntervals {
 		interval := &s.orderedIntervals[i]
 		if interval.isBaseCompacting {
-			minIndex := interval.filesMinIntervalIndex
-			if minIndex < min {
-				minIndex = min
-			}
+			minIndex := max(interval.filesMinIntervalIndex, minInterval)
 			for j := minIndex; j <= interval.filesMaxIntervalIndex; j++ {
-				min = j
+				minInterval = j
 				s.orderedIntervals[j].intervalRangeIsBaseCompacting = true
 			}
 		}
@@ -856,11 +854,11 @@ func (s *l0Sublevels) describe(verbose bool) string {
 	}
 	fmt.Fprintln(&buf, "]")
 	numCompactingFiles := 0
-	for i := len(s.levelFiles) - 1; i >= 0; i-- {
+	for i, files := range slices.Backward(s.levelFiles) {
 		maxIntervals := 0
 		sumIntervals := 0
 		var totalBytes uint64
-		for _, f := range s.levelFiles[i] {
+		for _, f := range files {
 			fs := s.state(f)
 			intervals := fs.maxIntervalIndex - fs.minIntervalIndex + 1
 			if intervals > maxIntervals {
@@ -873,9 +871,10 @@ func (s *l0Sublevels) describe(verbose bool) string {
 			}
 		}
 		fmt.Fprintf(&buf, "0.%d: file count: %d, bytes: %d, width (mean, max): %0.1f, %d, interval range: [%d, %d]\n",
-			i, len(s.levelFiles[i]), totalBytes, float64(sumIntervals)/float64(len(s.levelFiles[i])), maxIntervals, s.state(s.levelFiles[i][0]).minIntervalIndex,
-			s.state(s.levelFiles[i][len(s.levelFiles[i])-1]).maxIntervalIndex)
-		for _, f := range s.levelFiles[i] {
+			i, len(files), totalBytes, float64(sumIntervals)/float64(len(files)),
+			maxIntervals, s.state(files[0]).minIntervalIndex,
+			s.state(files[len(files)-1]).maxIntervalIndex)
+		for _, f := range files {
 			fs := s.state(f)
 			intervals := fs.maxIntervalIndex - fs.minIntervalIndex + 1
 			if verbose {
@@ -911,10 +910,8 @@ func (s *l0Sublevels) describe(verbose bool) string {
 				foundBaseCompactingIntervals = true
 			}
 			lastCompactingIntervalStart = -1
-		} else {
-			if lastCompactingIntervalStart == -1 {
-				lastCompactingIntervalStart = i
-			}
+		} else if lastCompactingIntervalStart == -1 {
+			lastCompactingIntervalStart = i
 		}
 	}
 	if lastCompactingIntervalStart != -1 {
@@ -1079,7 +1076,7 @@ func (s *l0Sublevels) checkCompaction(c *L0CompactionFiles) error {
 		index, _ := slices.BinarySearchFunc(s.levelFiles[level], minIdx, func(a *TableMetadata, b int) int {
 			return stdcmp.Compare(s.state(a).maxIntervalIndex, b)
 		})
-		// start := index
+		// start := index.
 		for ; index < len(s.levelFiles[level]); index++ {
 			f := s.levelFiles[level][index]
 			fs := s.state(f)
@@ -1093,8 +1090,10 @@ func (s *l0Sublevels) checkCompaction(c *L0CompactionFiles) error {
 			}
 			if _, ok := includedFiles[f.TableNum]; !ok {
 				var buf strings.Builder
-				fmt.Fprintf(&buf, "bug %t, seed interval: %d: level %d, sl index %d, f.index %d, min %d, max %d, pre-min %d, pre-max %d, f.min %d, f.max %d, filenum: %d, isCompacting: %t\n%s\n",
-					c.isIntraL0, c.seedInterval, level, index, s.fileStateMap[f.TableNum], minIdx, maxIdx, c.preExtensionMinInterval, c.preExtensionMaxInterval,
+				fmt.Fprintf(&buf, "bug %t, seed interval: %d: level %d, sl index %d, f.index %d, "+
+					"min %d, max %d, pre-min %d, pre-max %d, f.min %d, f.max %d, filenum: %d, isCompacting: %t\n%s\n",
+					c.isIntraL0, c.seedInterval, level, index, s.fileStateMap[f.TableNum],
+					minIdx, maxIdx, c.preExtensionMinInterval, c.preExtensionMaxInterval,
 					fs.minIntervalIndex, fs.maxIntervalIndex,
 					f.TableNum, f.IsCompacting(), s)
 				fmt.Fprintf(&buf, "files included:\n")
@@ -1462,7 +1461,7 @@ func (s *l0Sublevels) PickBaseCompaction(
 				continue
 			}
 			// We chose a compaction seed file that should not be compacting; this
-			// indicates that the the internal state is inconsistent. Note that
+			// indicates that the internal state is inconsistent. Note that
 			// base.AssertionFailedf panics in invariant builds.
 			logger.Errorf("%v", base.AssertionFailedf("seed file %s should not be compacting", f.TableNum))
 			continue
@@ -1482,7 +1481,7 @@ func (s *l0Sublevels) PickBaseCompaction(
 			var baseCompacting bool
 			for ; m != nil && !baseCompacting; m = baseIter.Next() {
 				cmp := s.cmp(m.Smallest().UserKey, s.orderedIntervals[c.maxIntervalIndex+1].startKey.key)
-				// Compaction is ending at exclusive bound of c.maxIntervalIndex+1
+				// Compaction is ending at exclusive bound of c.maxIntervalIndex+1.
 				if cmp > 0 || (cmp == 0 && !s.orderedIntervals[c.maxIntervalIndex+1].startKey.isInclusiveEndBound) {
 					break
 				}
@@ -1519,7 +1518,7 @@ func (s *l0Sublevels) baseCompactionUsingSeed(
 	var lastCandidate *L0CompactionFiles
 	interval := &s.orderedIntervals[intervalIndex]
 
-	for i := 0; i < len(interval.files); i++ {
+	for i := range len(interval.files) {
 		f2 := interval.files[i]
 		f2s := s.state(f2)
 		sl := f2s.subLevel
@@ -1664,8 +1663,7 @@ func (s *l0Sublevels) PickIntraL0Compaction(
 		// sub-level.
 		seedFile := func() *TableMetadata {
 			stackDepthReduction := scoredInterval.score
-			for i := len(interval.files) - 1; i >= 0; i-- {
-				f := interval.files[i]
+			for _, f := range slices.Backward(interval.files) {
 				if f.IsCompacting() {
 					// This file could be in a concurrent intra-L0 or base compaction; we
 					// can't use this interval.
@@ -1708,7 +1706,7 @@ func (s *l0Sublevels) intraL0CompactionUsingSeed(
 ) *L0CompactionFiles {
 	// We know that all the files that overlap with intervalIndex have
 	// LargestSeqNum < earliestUnflushedSeqNum, but for other intervals
-	// we need to exclude files >= earliestUnflushedSeqNum
+	// we need to exclude files >= earliestUnflushedSeqNum.
 
 	fs := s.state(f)
 	c := &L0CompactionFiles{
@@ -1725,10 +1723,7 @@ func (s *l0Sublevels) intraL0CompactionUsingSeed(
 	var lastCandidate *L0CompactionFiles
 	interval := &s.orderedIntervals[intervalIndex]
 	slIndex := len(interval.files) - 1
-	for {
-		if interval.files[slIndex] == f {
-			break
-		}
+	for interval.files[slIndex] != f {
 		slIndex--
 	}
 	// The first iteration of this loop produces an intra-L0 compaction at the
@@ -2125,11 +2120,7 @@ func NewL0Organizer(comparer *base.Comparer, flushSplitBytes int64) *L0Organizer
 		flushSplitBytes: flushSplitBytes,
 		levelMetadata:   MakeLevelMetadata(comparer.Compare, 0, nil),
 	}
-	var err error
-	o.l0Sublevels, err = newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
-	if err != nil {
-		panic(errors.AssertionFailedf("error generating empty L0Sublevels: %s", err))
-	}
+	o.l0Sublevels = newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
 	return o
 }
 
@@ -2157,18 +2148,14 @@ func (o *L0Organizer) PrepareUpdate(bve *BulkVersionEdit, newVersion *Version) L
 	}
 
 	if len(deletedL0Tables) == 0 {
-		if files, ok := o.l0Sublevels.canUseAddL0Files(addedL0Tables, newLevelMeta); ok {
+		if files, ok := o.canUseAddL0Files(addedL0Tables, newLevelMeta); ok {
 			return L0PreparedUpdate{
 				generation: o.generation,
 				addL0Files: files,
 			}
 		}
 	}
-	newSublevels, err := newL0Sublevels(newLevelMeta, o.cmp, o.formatKey, o.flushSplitBytes)
-	if err != nil {
-		panic(errors.AssertionFailedf("error generating L0Sublevels: %s", err))
-	}
-
+	newSublevels := newL0Sublevels(newLevelMeta, o.cmp, o.formatKey, o.flushSplitBytes)
 	return L0PreparedUpdate{
 		generation:   o.generation,
 		newSublevels: newSublevels,
@@ -2198,29 +2185,27 @@ func (o *L0Organizer) PerformUpdate(prepared L0PreparedUpdate, newVersion *Versi
 	o.levelMetadata = newVersion.Levels[0]
 	o.generation++
 	if prepared.addL0Files != nil {
-		newSublevels := o.l0Sublevels.addL0Files(prepared.addL0Files, o.flushSplitBytes, &o.levelMetadata)
+		newSublevels := o.addL0Files(prepared.addL0Files, o.flushSplitBytes, &o.levelMetadata)
 		// In invariants mode, sometimes rebuild from scratch to verify that
 		// AddL0Files did the right thing. Note that NewL0Sublevels updates
 		// state in l0Sublevels, so we don't want to do this every time.
 		if invariants.Enabled && invariants.Sometimes(10) {
-			expectedSublevels, err := newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
-			if err != nil {
-				panic(errors.AssertionFailedf("error when regenerating sublevels: %s", err))
-			}
+			expectedSublevels := newL0Sublevels(&o.levelMetadata, o.cmp, o.formatKey, o.flushSplitBytes)
 			s1 := describeSublevels(o.formatKey, false /* verbose */, expectedSublevels.Levels)
 			s2 := describeSublevels(o.formatKey, false /* verbose */, newSublevels.Levels)
 			if s1 != s2 {
 				// Add verbosity.
 				s1 := describeSublevels(o.formatKey, true /* verbose */, expectedSublevels.Levels)
 				s2 := describeSublevels(o.formatKey, true /* verbose */, newSublevels.Levels)
-				panic(errors.AssertionFailedf("incremental L0 sublevel generation produced different output than regeneration: %s != %s", s1, s2))
+				panic(errors.AssertionFailedf(
+					"incremental L0 sublevel generation produced different output than regeneration: %s != %s", s1, s2))
 			}
 		}
 		o.l0Sublevels = newSublevels
 	} else {
 		o.l0Sublevels = prepared.newSublevels
 	}
-	newVersion.L0SublevelFiles = o.l0Sublevels.Levels
+	newVersion.L0SublevelFiles = o.Levels
 }
 
 // SubLevelOf returns the sublevel of the given L0 file.
@@ -2233,12 +2218,8 @@ func (o *L0Organizer) SubLevelOf(f *TableMetadata) int {
 func (o *L0Organizer) ResetForTesting(v *Version) {
 	o.levelMetadata = v.Levels[0]
 	o.generation = 0
-	var err error
-	o.l0Sublevels, err = newL0Sublevels(&v.Levels[0], o.cmp, o.formatKey, o.flushSplitBytes)
-	if err != nil {
-		panic(errors.AssertionFailedf("error generating L0Sublevels: %s", err))
-	}
-	v.L0SublevelFiles = o.l0Sublevels.Levels
+	o.l0Sublevels = newL0Sublevels(&v.Levels[0], o.cmp, o.formatKey, o.flushSplitBytes)
+	v.L0SublevelFiles = o.Levels
 }
 
 // verifyLevelMetadataTransition verifies that newLevel matches oldLevel after

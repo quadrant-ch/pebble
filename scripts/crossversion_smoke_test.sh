@@ -55,7 +55,7 @@ cleanup() {
     if [ "$PATCH_APPLIED" = true ]; then
         if ! git diff --quiet; then
             warn "Reverting patch changes..."
-            git checkout -- .
+            git apply --reverse "${PATCH_FILE}"
         fi
     fi
 }
@@ -90,36 +90,29 @@ fi
 
 log "Prerequisites OK"
 
-# Step 1: Find the latest release branch
-log "Finding latest release branch..."
-git fetch origin >/dev/null 2>&1 || warn "Could not fetch from origin (continuing anyway)"
-LATEST_RELEASE=$(git branch -r --list '*/crl-release-*' | grep -o 'crl-release-.*$' | sort | tail -1 || echo "")
-
-if [ -z "${LATEST_RELEASE}" ]; then
-    warn "No release branch found. Trying local branches..."
-    LATEST_RELEASE=$(git branch --list 'crl-release-*' | sed 's/^[* ]*//' | sort | tail -1 || echo "")
-fi
-
-if [ -z "${LATEST_RELEASE}" ]; then
-    error "Could not find any release branch (crl-release-*)"
-    error "The crossversion test requires at least one release branch to test against."
+# Step 1: Choose the release to test against. The fork's compatibility
+# baseline is the v2.1.7 reference tag.
+RELEASE_REF="${RELEASE_REF:-upstream/v2.1.7}"
+if ! git rev-parse --verify --quiet "${RELEASE_REF}^{commit}" >/dev/null; then
+    error "Could not find release ref ${RELEASE_REF}"
+    error "Set RELEASE_REF to a release tag or commit to test against."
     exit 1
 fi
+RELEASE_SHA=$(git rev-parse "${RELEASE_REF}^{commit}")
+RELEASE_NAME=${RELEASE_REF##*/}
+log "Using release ref: ${RELEASE_REF} (${RELEASE_SHA})"
 
-log "Using release branch: ${LATEST_RELEASE}"
-
-# Step 2: Build test binary from release branch
-log "Building test binary from ${LATEST_RELEASE}..."
-CURRENT_BRANCH=$(git rev-parse HEAD)
-git checkout "${LATEST_RELEASE}" >/dev/null 2>&1
-
-if ! go test -c ./internal/metamorphic -o "${CROSSVERSION_DIR}/release.test"; then
-    error "Failed to build test binary from ${LATEST_RELEASE}"
-    git checkout "${CURRENT_BRANCH}" >/dev/null 2>&1
+# Step 2: Build test binary from a snapshot of the release, without changing
+# the working tree.
+log "Building test binary from ${RELEASE_REF}..."
+RELEASE_SRC=$(mktemp -d)
+git archive "${RELEASE_REF}" | tar -x -C "${RELEASE_SRC}"
+if ! go test -C "${RELEASE_SRC}" -c ./internal/metamorphic -o "${CROSSVERSION_DIR}/release.test"; then
+    error "Failed to build test binary from ${RELEASE_REF}"
+    rm -rf "${RELEASE_SRC}"
     exit 1
 fi
-
-git checkout "${CURRENT_BRANCH}" >/dev/null 2>&1
+rm -rf "${RELEASE_SRC}"
 log "Release test binary built successfully"
 
 # Step 3: Build clean HEAD test binary
@@ -139,8 +132,8 @@ mkdir -p "${CROSSVERSION_DIR}/smoke-test-artifacts"
 set +e
 echo "::group::Phase 1: Crossversion test WITHOUT bug"
 go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
-    ./internal/metamorphic/crossversion \
-    --version "${LATEST_RELEASE},${LATEST_RELEASE},release.test" \
+    ./internal/metamorphic/crossversion -args \
+    --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
     --version 'HEAD,HEAD,head.test' \
     --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase1" \
     --seed 42 \
@@ -191,7 +184,7 @@ log ""
 set +e
 echo "::group::Phase 1.5: Buggy version by itself"
 go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
-    ./internal/metamorphic/crossversion \
+    ./internal/metamorphic/crossversion -args \
     --version 'HEAD-buggy-only,HEAD,head-buggy.test' \
     --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase1.5" \
     --seed 42 \
@@ -218,7 +211,7 @@ log ""
 
 # Step 8: Revert the patch
 log "Reverting patch..."
-git checkout -- .
+git apply --reverse "${PATCH_FILE}"
 PATCH_APPLIED=false
 log "Patch reverted"
 
@@ -238,9 +231,9 @@ for i in $(seq 1 ${MAX_ATTEMPTS}); do
 
     set +e
     echo "::group::Phase 2 Attempt $i: Crossversion test WITH bug (seed ${SEED})"
-    go test -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
-        ./internal/metamorphic/crossversion \
-        --version "${LATEST_RELEASE},${LATEST_RELEASE},release.test" \
+    go test -failfast -tags invariants -v -timeout 10m -run 'TestMetaCrossVersion' \
+        ./internal/metamorphic/crossversion -args \
+        --version "${RELEASE_NAME},${RELEASE_SHA},release.test" \
         --version 'HEAD-buggy,HEAD,head-buggy.test' \
         --artifacts "${CROSSVERSION_DIR}/smoke-test-artifacts/phase2-attempt${i}" \
         --seed ${SEED} \
@@ -252,6 +245,13 @@ for i in $(seq 1 ${MAX_ATTEMPTS}); do
     set -e
 
     if [ ${ATTEMPT_EXIT_CODE} -ne 0 ]; then
+        # Timeouts and setup failures are not evidence of incompatibility.
+        attempt_log="/tmp/crossversion_smoke_test_phase2_attempt${i}.log"
+        if ! grep -q 'Metamorphic test failed:' "$attempt_log" ||
+            ! grep -q -- '--- FAIL: TestMetaCrossVersion/execution-HEAD-buggy/' "$attempt_log"; then
+            error "Attempt $i failed without a cross-version mismatch. See $attempt_log"
+            exit 1
+        fi
         log "Attempt $i FAILED (as expected) with exit code: ${ATTEMPT_EXIT_CODE}"
         PHASE2_FAILED=true
         PHASE2_EXIT_CODE=${ATTEMPT_EXIT_CODE}
@@ -289,11 +289,11 @@ log "SMOKE TEST PASSED!"
 log "=============================================="
 log ""
 log "Summary:"
-log "  - Release branch: ${LATEST_RELEASE}"
+log "  - Release ref: ${RELEASE_REF}"
 log "  - Phase 1 (clean cross-version): PASSED"
 log "  - Phase 1.5 (buggy single-version): PASSED"
 log "  - Phase 2 (buggy cross-version): FAILED on attempt $i/$MAX_ATTEMPTS (as expected)"
-log "  - Intentional bug: Changed metaindex block encoding threshold from v6 to v7"
+log "  - Intentional bug: Inverted the v6 metaindex encoding condition"
 log ""
 log "The crossversion test infrastructure is working correctly and can detect"
 log "backwards compatibility issues while not breaking single-version tests."

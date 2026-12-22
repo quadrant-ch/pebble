@@ -92,6 +92,7 @@ func (l Layer) Sublevel() int {
 	return int(l.value)
 }
 
+// String implements [fmt.Stringer].
 func (l Layer) String() string {
 	switch l.kind {
 	case levelLayer:
@@ -106,7 +107,7 @@ func (l Layer) String() string {
 }
 
 // SafeFormat implements redact.SafeFormatter.
-func (l Layer) SafeFormat(s redact.SafePrinter, verb rune) {
+func (l Layer) SafeFormat(s redact.SafePrinter, _ rune) {
 	s.SafeString(redact.SafeString(l.String()))
 }
 

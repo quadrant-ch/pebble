@@ -7,11 +7,11 @@ package pebble
 import (
 	"context"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/overlap"
-	"github.com/cockroachdb/pebble/objstorage"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/overlap"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // An overlapChecker provides facilities for checking whether any keys within a

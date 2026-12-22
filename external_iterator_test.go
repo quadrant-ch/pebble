@@ -14,15 +14,18 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestExternalIterator runs data-driven tests of iterators over external
+// sstables.
 func TestExternalIterator(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -77,11 +80,11 @@ func TestExternalIterator(t *testing.T) {
 			opts, files := getOptsAndFiles(td)
 			it, err := NewExternalIter(o, &opts, files)
 			if err != nil {
-				return fmt.Sprintf("error: %s", err.Error())
+				return "error: " + err.Error()
 			}
 			return runIterCmd(td, it, true /* close iter */)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -102,12 +105,12 @@ func testExternalIteratorInitError(
 		}
 	}
 
-	for iter := 0; iter < 100; iter++ {
+	for range 100 {
 		it, err := NewExternalIter(o, iterOpts, files)
 		if err != nil {
 			require.Contains(t, err.Error(), "flaky file")
 		} else {
-			it.Close()
+			_ = it.Close()
 		}
 	}
 }
@@ -125,6 +128,8 @@ func (ff *flakyFile) ReadAt(p []byte, off int64) (n int, err error) {
 
 func (ff *flakyFile) Close() error { return nil }
 
+// BenchmarkExternalIter_NonOverlapping_Scan measures the performance of
+// scanning non-overlapping external sstables.
 func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 	ks := testkeys.Alpha(6)
 	opts := &Options{Comparer: testkeys.Comparer}
@@ -145,12 +150,12 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 					filenames := make([]string, fileCount)
 					var keys [][]byte
 
-					for i := 0; i < fileCount; i++ {
+					for i := range fileCount {
 						filename := fmt.Sprintf("%03d.sst", i)
 						wf, err := fs.Create(filename, vfs.WriteCategoryUnspecified)
 						require.NoError(b, err)
 						w := sstable.NewWriter(objstorageprovider.NewFileWritable(wf), writeOpts)
-						for j := 0; j < keyCount/fileCount; j++ {
+						for range keyCount / fileCount {
 							key := testkeys.Key(ks, uint64(len(keys)))
 							keys = append(keys, key)
 							for i := range valBuf {
@@ -164,10 +169,10 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 					}
 
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						func() {
 							files := make([][]objstorage.ReadableFile, fileCount)
-							for i := 0; i < fileCount; i++ {
+							for i := range fileCount {
 								f, err := fs.Open(filenames[i])
 								require.NoError(b, err)
 								files[i] = []objstorage.ReadableFile{f}
@@ -175,7 +180,7 @@ func BenchmarkExternalIter_NonOverlapping_Scan(b *testing.B) {
 
 							it, err := NewExternalIter(opts, iterOpts, files)
 							require.NoError(b, err)
-							defer it.Close()
+							defer func() { _ = it.Close() }()
 
 							k := 0
 							for valid := it.First(); valid; valid = it.NextPrefix() {

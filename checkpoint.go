@@ -11,12 +11,13 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
-	"github.com/cockroachdb/pebble/wal"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 // checkpointOptions hold the optional parameters to construct checkpoint
@@ -108,7 +109,7 @@ func mkdirAllAndSyncParents(fs vfs.FS, destDir string) (vfs.File, error) {
 		}
 	}
 	// Create destDir and any of its missing parents.
-	if err := fs.MkdirAll(destDir, 0755); err != nil {
+	if err := fs.MkdirAll(destDir, 0o755); err != nil {
 		return nil, err
 	}
 	// Sync all the parent directories up to the closest existing ancestor,
@@ -125,7 +126,7 @@ func mkdirAllAndSyncParents(fs vfs.FS, destDir string) (vfs.File, error) {
 		}
 		err = parentDir.Close()
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrap(err, "closing the parent of the checkpoint directory")
 		}
 	}
 	return fs.OpenDir(destDir)
@@ -137,6 +138,11 @@ func mkdirAllAndSyncParents(fs vfs.FS, destDir string) (vfs.File, error) {
 // space overhead for a checkpoint if hard links are disabled. Also beware that
 // even if hard links are used, the space overhead for the checkpoint will
 // increase over time as the DB performs compactions.
+//
+// If Checkpoint returns an error, including one from writing, syncing or
+// closing a file in destDir, it removes destDir. Parent directories it created
+// are kept. If removing destDir fails, the returned error says so, and destDir
+// holds an incomplete checkpoint that must be discarded.
 //
 // Note that shared files in a checkpoint could get deleted if the DB is
 // restarted after a checkpoint operation, as the reference for the checkpoint
@@ -191,7 +197,7 @@ func (d *DB) Checkpoint(
 	// we read, otherwise we might copy a versionEdit not reflected in the
 	// sstables we copy/link.
 	d.mu.versions.logLock()
-	// Get the the current version and the current manifest file number.
+	// Get the current version and the current manifest file number.
 	current := d.mu.versions.currentVersion()
 	formatVers := d.FormatMajorVersion()
 	manifestFileNum := d.mu.versions.manifestFileNum
@@ -290,8 +296,12 @@ func (d *DB) Checkpoint(
 			_ = dir.Close()
 		}
 		if ckErr != nil {
-			// Attempt to cleanup on error.
-			_ = fs.RemoveAll(destDir)
+			// Remove the partial checkpoint. If that fails, report it so the
+			// caller knows that destDir remains and must not be used.
+			if err := fs.RemoveAll(destDir); err != nil {
+				ckErr = errors.WithSecondaryError(errors.Wrapf(ckErr,
+					"incomplete checkpoint %q left behind, removing it failed: %v", destDir, err), err)
+			}
 		}
 	}()
 	dir, ckErr = mkdirAllAndSyncParents(fs, destDir)
@@ -380,18 +390,19 @@ func (d *DB) Checkpoint(
 					includedBlobFiles = make(map[base.BlobFileID]struct{})
 				}
 				for _, ref := range f.BlobReferences {
-					if _, ok := includedBlobFiles[ref.FileID]; !ok {
-						includedBlobFiles[ref.FileID] = struct{}{}
+					if _, ok := includedBlobFiles[ref.FileID]; ok {
+						continue
+					}
+					includedBlobFiles[ref.FileID] = struct{}{}
 
-						// Map the BlobFileID to a DiskFileNum in the current version.
-						obj, ok := current.BlobFiles.Lookup(ref.FileID)
-						if !ok {
-							return errors.Errorf("blob file %s not found", ref.FileID)
-						}
-						ckErr = copyFile(obj.FileInfo())
-						if ckErr != nil {
-							return ckErr
-						}
+					// Map the BlobFileID to a DiskFileNum in the current version.
+					obj, ok := current.BlobFiles.Lookup(ref.FileID)
+					if !ok {
+						return errors.Errorf("blob file %s not found", ref.FileID)
+					}
+					ckErr = copyFile(obj.FileInfo())
+					if ckErr != nil {
+						return ckErr
 					}
 				}
 			}
@@ -436,7 +447,9 @@ func (d *DB) Checkpoint(
 	// manifest is consistent.
 	var excludedBlobFiles map[manifest.DeletedBlobFileEntry]*manifest.PhysicalBlobFile
 	if len(includedBlobFiles) < len(versionBlobFiles) {
-		excludedBlobFiles = make(map[manifest.DeletedBlobFileEntry]*manifest.PhysicalBlobFile, len(versionBlobFiles)-len(includedBlobFiles))
+		excludedBlobFiles = make(
+			map[manifest.DeletedBlobFileEntry]*manifest.PhysicalBlobFile, len(versionBlobFiles)-len(includedBlobFiles),
+		)
 		for _, meta := range versionBlobFiles {
 			if _, ok := includedBlobFiles[meta.FileID]; !ok {
 				excludedBlobFiles[manifest.DeletedBlobFileEntry{
@@ -447,13 +460,6 @@ func (d *DB) Checkpoint(
 		}
 	}
 
-	ckErr = d.writeCheckpointManifest(
-		fs, formatVers, destDir, dir, manifestFileNum, manifestSize,
-		excludedTables, removeBackingTables, excludedBlobFiles,
-	)
-	if ckErr != nil {
-		return ckErr
-	}
 	if len(remoteFiles) > 0 {
 		ckErr = d.objProvider.CheckpointState(fs, destDir, remoteFiles)
 		if ckErr != nil {
@@ -480,11 +486,21 @@ func (d *DB) Checkpoint(
 	// WALs to aid corruption postmortem debugging should we need them.
 	for _, log := range allLogicalLogs {
 		ckErr = wal.Copy(fs, destDir, log, visibleSeqNum, record.LogWriterConfig{
-			WriteWALSyncOffsets: func() bool { return formatVers > FormatWALSyncChunks },
+			WriteWALSyncOffsets: func() bool { return formatVers >= FormatWALSyncChunks },
 		})
 		if ckErr != nil {
 			return ckErr
 		}
+	}
+
+	// Publish the manifest only after its dependencies, including the WALs,
+	// have been copied. The marker syncs the directory before it moves.
+	ckErr = d.writeCheckpointManifest(
+		fs, destDir, manifestFileNum, manifestSize,
+		excludedTables, removeBackingTables, excludedBlobFiles,
+	)
+	if ckErr != nil {
+		return ckErr
 	}
 
 	// Sync and close the checkpoint directory.
@@ -492,7 +508,7 @@ func (d *DB) Checkpoint(
 	if ckErr != nil {
 		return ckErr
 	}
-	ckErr = dir.Close()
+	ckErr = errors.Wrap(dir.Close(), "closing the checkpoint directory")
 	dir = nil
 	return ckErr
 }
@@ -502,35 +518,35 @@ func (d *DB) Checkpoint(
 // database. For example, the entire [WAL Failover] stanza is commented out
 // because Checkpoint will copy all WAL segment files from both the primary and
 // secondary WAL directories into the checkpoint.
-func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) error {
+func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) (err error) {
 	var buf bytes.Buffer
 	f, err := fs.Open(srcPath)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(f)
 	if err != nil {
-		return err
+		return errors.Wrapf(err, "reading options file %q", srcPath)
 	}
 	// Copy the OPTIONS file verbatim, but commenting out the [WAL Failover]
 	// section.
 	err = parseOptions(string(b), parseOptionsFuncs{
 		visitNewSection: func(startOff, endOff int, section string) error {
-			if section == "WAL Failover" {
+			if section == walFailoverSection {
 				buf.WriteString("# ")
 			}
 			buf.Write(b[startOff:endOff])
 			return nil
 		},
-		visitKeyValue: func(startOff, endOff int, section, key, value string) error {
-			if section == "WAL Failover" {
+		visitKeyValue: func(startOff, endOff int, section, _, _ string) error {
+			if section == walFailoverSection {
 				buf.WriteString("# ")
 			}
 			buf.Write(b[startOff:endOff])
 			return nil
 		},
-		visitCommentOrWhitespace: func(startOff, endOff int, line string) error {
+		visitCommentOrWhitespace: func(startOff, endOff int, _ string) error {
 			buf.Write(b[startOff:endOff])
 			return nil
 		},
@@ -542,18 +558,18 @@ func copyCheckpointOptions(fs vfs.FS, srcPath, dstPath string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(nf, &buf)
-	if err != nil {
-		return err
+	defer func() {
+		err = errors.CombineErrors(err, nf.Close())
+	}()
+	if _, err = io.Copy(nf, &buf); err != nil {
+		return errors.Wrap(err, "writing the checkpoint options file")
 	}
-	return errors.CombineErrors(nf.Sync(), nf.Close())
+	return errors.WithStack(nf.Sync())
 }
 
 func (d *DB) writeCheckpointManifest(
 	fs vfs.FS,
-	formatVers FormatMajorVersion,
 	destDirPath string,
-	destDir vfs.File,
 	manifestFileNum base.DiskFileNum,
 	manifestSize int64,
 	excludedTables map[manifest.DeletedTableEntry]*manifest.TableMetadata,
@@ -568,20 +584,22 @@ func (d *DB) writeCheckpointManifest(
 	// copy.
 	// If some files are excluded from the checkpoint, also append a block that
 	// records those files as deleted.
-	if err := func() error {
+	if err := func() (err error) {
 		srcPath := base.MakeFilepath(fs, d.dirname, base.FileTypeManifest, manifestFileNum)
 		destPath := fs.PathJoin(destDirPath, fs.PathBase(srcPath))
 		src, err := fs.Open(srcPath, vfs.SequentialReadsOption)
 		if err != nil {
 			return err
 		}
-		defer src.Close()
+		defer func() { _ = src.Close() }()
 
 		dst, err := fs.Create(destPath, vfs.WriteCategoryUnspecified)
 		if err != nil {
 			return err
 		}
-		defer dst.Close()
+		defer func() {
+			err = errors.CombineErrors(err, dst.Close())
+		}()
 
 		// Copy all existing records. We need to copy at the record level in case we
 		// need to append another record with the excluded files (we cannot simply
@@ -592,6 +610,7 @@ func (d *DB) writeCheckpointManifest(
 		for {
 			rr, err := r.Next()
 			if err != nil {
+				//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 				if err == io.EOF {
 					break
 				}
@@ -603,7 +622,7 @@ func (d *DB) writeCheckpointManifest(
 				return err
 			}
 			if _, err := io.Copy(rw, rr); err != nil {
-				return err
+				return errors.Wrap(err, "copying a manifest record")
 			}
 		}
 
@@ -643,7 +662,7 @@ func (d *DB) writeCheckpointManifest(
 	// creating a race where a crash could include the marker but not the
 	// MANIFEST on filesystems with unordered metadata updates.
 	if err := manifestMarker.SyncDir(); err != nil {
-		return err
+		return errors.CombineErrors(err, manifestMarker.Close())
 	}
 	if err := manifestMarker.Move(base.MakeFilename(base.FileTypeManifest, manifestFileNum)); err != nil {
 		_ = manifestMarker.Close()

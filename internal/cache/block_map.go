@@ -9,11 +9,13 @@ import (
 	"os"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manual"
 	"github.com/cockroachdb/swiss"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
 )
 
+//nolint:lll // The reference URL cannot be broken across lines.
 func fibonacciHash(k *key, seed uintptr) uintptr {
 	// See https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
 	const m = 11400714819323198485
@@ -54,7 +56,8 @@ func newBlockMap(initialCapacity int) *blockMap {
 	m.Init(initialCapacity)
 
 	// Note: this is a no-op if invariants are disabled or race is enabled.
-	invariants.SetFinalizer(m, func(obj interface{}) {
+	invariants.SetFinalizer(m, func(obj any) {
+		//nolint:forcetypeassert // The finalizer is set on a *blockMap.
 		m := obj.(*blockMap)
 		if !m.closed {
 			fmt.Fprintf(os.Stderr, "%p: block-map not closed\n", m)
@@ -75,7 +78,7 @@ func (m *blockMap) Close() {
 
 func (m *blockMap) findByValue(v *entry) bool {
 	var found bool
-	m.Map.All(func(_ key, e *entry) bool {
+	m.All(func(_ key, e *entry) bool {
 		if v == e {
 			found = true
 			return false

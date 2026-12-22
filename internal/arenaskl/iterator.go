@@ -22,8 +22,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 type splice struct {
@@ -74,7 +74,7 @@ type Iterator struct {
 var _ base.InternalIterator = (*Iterator)(nil)
 
 var iterPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &Iterator{}
 	},
 }
@@ -86,6 +86,7 @@ func (it *Iterator) Close() error {
 	return nil
 }
 
+// String implements [fmt.Stringer].
 func (it *Iterator) String() string {
 	return "memtable"
 }
@@ -164,7 +165,7 @@ func (it *Iterator) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *ba
 // key. Returns the KV pair if the iterator is pointing at a valid entry, and
 // nil otherwise. Note that SeekLT only checks the lower bound. It is up to the
 // caller to ensure that key is less than the upper bound.
-func (it *Iterator) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (it *Iterator) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	it.prefix = nil
 	// NB: the top-level Iterator has already adjusted key based on
 	// the upper-bound.
@@ -298,7 +299,6 @@ func (it *Iterator) decodeKey() {
 func (it *Iterator) seekForBaseSplice(key []byte) (prev, next *node) {
 	prev = it.list.head
 	for level := int(it.list.Height() - 1); level >= 0; level-- {
-
 		// Search this level for the key.
 		prevLevelNext := next
 		for {

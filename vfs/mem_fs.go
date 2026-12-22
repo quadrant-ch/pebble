@@ -2,7 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
-package vfs // import "github.com/cockroachdb/pebble/vfs"
+package vfs
 
 import (
 	"bytes"
@@ -22,7 +22,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 const sep = "/"
@@ -71,12 +72,16 @@ func NewMemFile(data []byte) File {
 	n := &memNode{}
 	n.refs.Store(1)
 	n.mu.data = data
+	//nolint:forbidigo // Like an operating system file, a new file is stamped with the wall clock.
 	n.mu.modTime = time.Now()
 	return &memFile{
 		n:    n,
 		read: true,
 	}
 }
+
+// opOpen is the operation that errors from opening a file report.
+const opOpen = "open"
 
 // MemFS implements FS.
 type MemFS struct {
@@ -179,7 +184,7 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 	// For memfs, the current working directory is the same as the root directory,
 	// so we strip off any leading "/"s to make fullname a relative path, and
 	// the walk starts at y.root.
-	for len(fullname) > 0 && fullname[0] == sep[0] {
+	for fullname != "" && fullname[0] == sep[0] {
 		fullname = fullname[1:]
 	}
 	if fullname == "." {
@@ -193,7 +198,7 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 		final := i < 0
 		if !final {
 			frag, remaining = fullname[:i], fullname[i+1:]
-			for len(remaining) > 0 && remaining[0] == sep[0] {
+			for remaining != "" && remaining[0] == sep[0] {
 				remaining = remaining[1:]
 			}
 		}
@@ -206,14 +211,14 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 		child := dir.children[frag]
 		if child == nil {
 			return &os.PathError{
-				Op:   "open",
+				Op:   opOpen,
 				Path: fullname,
 				Err:  oserror.ErrNotExist,
 			}
 		}
 		if !child.isDir {
 			return &os.PathError{
-				Op:   "open",
+				Op:   opOpen,
 				Path: fullname,
 				Err:  errors.New("not a directory"),
 			}
@@ -224,17 +229,17 @@ func (y *MemFS) walk(fullname string, f func(dir *memNode, frag string, final bo
 }
 
 // Create implements FS.Create.
-func (y *MemFS) Create(fullname string, category DiskWriteCategory) (File, error) {
+func (y *MemFS) Create(fullname string, _ DiskWriteCategory) (File, error) {
 	if y.crashable {
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()
 	}
-	return y.create(fullname, category)
+	return y.create(fullname)
 }
 
 // create is the lock-free internal implementation of Create. The caller must
 // hold cloneMu when crashable is true.
-func (y *MemFS) create(fullname string, category DiskWriteCategory) (File, error) {
+func (y *MemFS) create(fullname string) (File, error) {
 	var ret *memFile
 	err := y.walk(fullname, func(dir *memNode, frag string, final bool) error {
 		if final {
@@ -281,6 +286,7 @@ func (y *MemFS) Link(oldname, newname string) error {
 	}
 	if n == nil {
 		return &os.LinkError{
+			//nolint:goconst // The other uses of this string are unrelated.
 			Op:  "link",
 			Old: oldname,
 			New: newname,
@@ -312,7 +318,7 @@ func (y *MemFS) open(fullname string, openForWrite bool) (File, error) {
 		if final {
 			if frag == "" {
 				ret = &memFile{
-					name: sep, // this is the root directory
+					name: sep, // this is the root directory.
 					n:    dir,
 					fs:   y,
 				}
@@ -335,7 +341,7 @@ func (y *MemFS) open(fullname string, openForWrite bool) (File, error) {
 	}
 	if ret == nil {
 		return nil, &os.PathError{
-			Op:   "open",
+			Op:   opOpen,
 			Path: fullname,
 			Err:  oserror.ErrNotExist,
 		}
@@ -345,18 +351,20 @@ func (y *MemFS) open(fullname string, openForWrite bool) (File, error) {
 }
 
 // Open implements FS.Open.
-func (y *MemFS) Open(fullname string, opts ...OpenOption) (File, error) {
+func (y *MemFS) Open(fullname string, _ ...OpenOption) (File, error) {
 	return y.open(fullname, false /* openForWrite */)
 }
 
 // OpenReadWrite implements FS.OpenReadWrite.
 func (y *MemFS) OpenReadWrite(
-	fullname string, category DiskWriteCategory, opts ...OpenOption,
+	fullname string, category DiskWriteCategory, _ ...OpenOption,
 ) (File, error) {
 	f, err := y.open(fullname, true /* openForWrite */)
-	pathErr, ok := err.(*os.PathError)
-	if ok && pathErr.Err == oserror.ErrNotExist {
-		return y.Create(fullname, category)
+	if err != nil {
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) && errors.Is(pathErr.Err, oserror.ErrNotExist) {
+			return y.Create(fullname, category)
+		}
 	}
 	return f, err
 }
@@ -454,7 +462,7 @@ func (y *MemFS) rename(oldname, newname string) error {
 	}
 	if n == nil {
 		return &os.PathError{
-			Op:   "open",
+			Op:   opOpen,
 			Path: oldname,
 			Err:  oserror.ErrNotExist,
 		}
@@ -471,7 +479,7 @@ func (y *MemFS) rename(oldname, newname string) error {
 }
 
 // ReuseForWrite implements FS.ReuseForWrite.
-func (y *MemFS) ReuseForWrite(oldname, newname string, category DiskWriteCategory) (File, error) {
+func (y *MemFS) ReuseForWrite(oldname, newname string, _ DiskWriteCategory) (File, error) {
 	if y.crashable {
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()
@@ -486,6 +494,7 @@ func (y *MemFS) ReuseForWrite(oldname, newname string, category DiskWriteCategor
 	y.mu.Lock()
 	defer y.mu.Unlock()
 
+	//nolint:forcetypeassert // MemFS only returns files of this type.
 	mf := f.(*memFile)
 	mf.read = false
 	mf.write = true
@@ -493,7 +502,7 @@ func (y *MemFS) ReuseForWrite(oldname, newname string, category DiskWriteCategor
 }
 
 // MkdirAll implements FS.MkdirAll.
-func (y *MemFS) MkdirAll(dirname string, perm os.FileMode) error {
+func (y *MemFS) MkdirAll(dirname string, _ os.FileMode) error {
 	if y.crashable {
 		y.cloneMu.RLock()
 		defer y.cloneMu.RUnlock()
@@ -515,7 +524,7 @@ func (y *MemFS) MkdirAll(dirname string, perm os.FileMode) error {
 		}
 		if !child.isDir {
 			return &os.PathError{
-				Op:   "open",
+				Op:   opOpen,
 				Path: dirname,
 				Err:  errors.New("not a directory"),
 			}
@@ -545,7 +554,7 @@ func (y *MemFS) Lock(fullname string) (io.Closer, error) {
 	// directory. Create the path so that we have the normal detection of
 	// non-existent directory paths, and make the lock visible when listing
 	// directory entries.
-	f, err := y.create(fullname, WriteCategoryUnspecified)
+	f, err := y.create(fullname)
 	if err != nil {
 		// "Release" the lock since we failed.
 		y.lockedFiles.Delete(fullname)
@@ -583,12 +592,13 @@ func (y *MemFS) List(dirname string) ([]string, error) {
 func (y *MemFS) Stat(name string) (FileInfo, error) {
 	f, err := y.Open(name)
 	if err != nil {
-		if pe, ok := err.(*os.PathError); ok {
+		var pe *os.PathError
+		if errors.As(err, &pe) {
 			pe.Op = "stat"
 		}
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return f.Stat()
 }
 
@@ -644,7 +654,8 @@ func (y *MemFS) UnsafeGetFileDataBuffer(fullname string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
+	//nolint:forcetypeassert // MemFS only returns files of this type.
 	return f.(*memFile).n.mu.data, nil
 }
 
@@ -667,7 +678,7 @@ type memNode struct {
 	}
 
 	children       map[string]*memNode
-	syncedChildren map[string]*memNode // may be nil if never synced
+	syncedChildren map[string]*memNode // may be nil if never synced.
 }
 
 func newRootMemNode() *memNode {
@@ -685,7 +696,7 @@ func (f *memNode) dump(w *bytes.Buffer, level int, name string) {
 		fmt.Fprintf(w, "%8d  ", len(f.mu.data))
 		f.mu.Unlock()
 	}
-	for i := 0; i < level; i++ {
+	for range level {
 		w.WriteString("  ")
 	}
 	w.WriteString(name)
@@ -693,7 +704,7 @@ func (f *memNode) dump(w *bytes.Buffer, level int, name string) {
 		w.WriteByte('\n')
 		return
 	}
-	if level > 0 { // deal with the fact that the root's name is already "/"
+	if level > 0 { // deal with the fact that the root's name is already "/".
 		w.WriteByte(sep[0])
 	}
 	w.WriteByte('\n')
@@ -749,7 +760,7 @@ func (f *memNode) CrashClone(cfg *CrashCloneCfg) *memNode {
 type memFile struct {
 	name        string
 	n           *memNode
-	fs          *MemFS // nil for a standalone memFile
+	fs          *MemFS // nil for a standalone memFile.
 	pos         int
 	read, write bool
 }
@@ -815,6 +826,7 @@ func (f *memFile) Write(p []byte) (int, error) {
 	}
 	f.n.mu.Lock()
 	defer f.n.mu.Unlock()
+	//nolint:forbidigo // Like an operating system file, a write is stamped with the wall clock.
 	f.n.mu.modTime = time.Now()
 	if f.pos+len(p) <= len(f.n.mu.data) {
 		n := copy(f.n.mu.data[f.pos:f.pos+len(p)], p)
@@ -833,6 +845,8 @@ func (f *memFile) Write(p []byte) (int, error) {
 		// Mutate the input buffer to flush out bugs in Pebble which expect the
 		// input buffer to be unmodified.
 		for i := range p {
+			//nolint:staticcheck // SA1023: vfs.File.Write may modify its input, unlike io.Writer.Write. This tests callers.
+			//lint:ignore SA1023 vfs.File.Write may modify its input. This tests callers.
 			p[i] ^= 0xff
 		}
 	}
@@ -852,6 +866,7 @@ func (f *memFile) WriteAt(p []byte, ofs int64) (int, error) {
 	}
 	f.n.mu.Lock()
 	defer f.n.mu.Unlock()
+	//nolint:forbidigo // Like an operating system file, a write is stamped with the wall clock.
 	f.n.mu.modTime = time.Now()
 
 	for len(f.n.mu.data) < int(ofs)+len(p) {
@@ -866,8 +881,8 @@ func (f *memFile) WriteAt(p []byte, ofs int64) (int, error) {
 	return len(p), nil
 }
 
-func (f *memFile) Prefetch(offset int64, length int64) error { return nil }
-func (f *memFile) Preallocate(offset, length int64) error    { return nil }
+func (f *memFile) Prefetch(_, _ int64) error    { return nil }
+func (f *memFile) Preallocate(_, _ int64) error { return nil }
 
 func (f *memFile) Stat() (FileInfo, error) {
 	f.n.mu.Lock()
@@ -902,7 +917,7 @@ func (f *memFile) SyncData() error {
 	return f.Sync()
 }
 
-func (f *memFile) SyncTo(length int64) (fullSync bool, err error) {
+func (f *memFile) SyncTo(_ int64) (fullSync bool, err error) {
 	// NB: This SyncTo implementation lies, with its return values claiming it
 	// synced the data up to `length`. When fullSync=false, SyncTo provides no
 	// durability guarantees, so this can help surface bugs where we improperly
@@ -915,12 +930,12 @@ func (f *memFile) Fd() uintptr {
 }
 
 // Flush is a no-op and present only to prevent buffering at higher levels
-// (e.g. it prevents sstable.Writer from using a bufio.Writer).
+// (e.g. it prevents sstable.Writer from using a [bufio.Writer]).
 func (f *memFile) Flush() error {
 	return nil
 }
 
-// memFileInfo implements os.FileInfo for a memFile.
+// memFileInfo implements [os.FileInfo] for a memFile.
 type memFileInfo struct {
 	name    string
 	size    int64
@@ -944,9 +959,9 @@ func (f *memFileInfo) Size() int64 {
 
 func (f *memFileInfo) Mode() os.FileMode {
 	if f.isDir {
-		return os.ModeDir | 0755
+		return os.ModeDir | 0o755
 	}
-	return 0755
+	return 0o755
 }
 
 func (f *memFileInfo) ModTime() time.Time {
@@ -957,7 +972,7 @@ func (f *memFileInfo) IsDir() bool {
 	return f.isDir
 }
 
-func (f *memFileInfo) Sys() interface{} {
+func (f *memFileInfo) Sys() any {
 	return nil
 }
 
@@ -973,5 +988,5 @@ func (l *memFileLock) Close() error {
 	}
 	l.y.lockedFiles.Delete(l.fullname)
 	l.y = nil
-	return l.f.Close()
+	return errors.Wrapf(l.f.Close(), "closing lock file %q", l.fullname)
 }

@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 	"github.com/spf13/cobra"
 )
@@ -31,20 +32,20 @@ func getYCSBCommand() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "ycsb",
 		Short: "parse YCSB benchmark data",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			dataDir, err := cmd.Flags().GetString("dir")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --dir")
 			}
 
 			inFile, err := cmd.Flags().GetString("in")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --in")
 			}
 
 			outFile, err := cmd.Flags().GetString("out")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --out")
 			}
 
 			parseYCSB(dataDir, inFile, outFile)
@@ -74,12 +75,12 @@ func (r ycsbRun) formatCSV() string {
 }
 
 type ycsbWorkload struct {
-	days map[string][]ycsbRun // data -> runs
+	days map[string][]ycsbRun // data -> runs.
 }
 
 type ycsbLoader struct {
-	cookedDays map[string]bool          // set of already cooked days
-	data       map[string]*ycsbWorkload // workload name -> workload data
+	cookedDays map[string]bool          // set of already cooked days.
+	data       map[string]*ycsbWorkload // workload name -> workload data.
 }
 
 func newYCSBLoader() *ycsbLoader {
@@ -130,7 +131,7 @@ func (l *ycsbLoader) loadCooked(path string) {
 		s := bufio.NewScanner(strings.NewReader(data))
 		for s.Scan() {
 			line := s.Text()
-			line = strings.Replace(line, ",", " ", -1)
+			line = strings.ReplaceAll(line, ",", " ")
 
 			var r ycsbRun
 			var day string
@@ -146,12 +147,12 @@ func (l *ycsbLoader) loadCooked(path string) {
 }
 
 func (l *ycsbLoader) loadRaw(dir string) {
-	walkFn := func(path, pathRel string, info os.FileInfo) error {
+	walkFn := func(path, pathRel string, _ os.FileInfo) error {
 		// The directory structure is of the form:
 		//   $date/pebble/ycsb/$name/$run/$file
 		parts := strings.Split(pathRel, string(os.PathSeparator))
 		if len(parts) < 6 {
-			return nil // stumble forward on invalid paths
+			return nil // stumble forward on invalid paths.
 		}
 
 		// We're only interested in YCSB benchmark data.
@@ -167,9 +168,9 @@ func (l *ycsbLoader) loadRaw(dir string) {
 		f, err := os.Open(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%+v\n", err)
-			return nil // stumble forward on error
+			return nil // stumble forward on error.
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 
 		r := io.Reader(f)
 		if strings.HasSuffix(path, ".bz2") {
@@ -179,7 +180,7 @@ func (l *ycsbLoader) loadRaw(dir string) {
 			r, err = gzip.NewReader(f)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%+v\n", err)
-				return nil // stumble forward on error
+				return nil // stumble forward on error.
 			}
 		}
 
@@ -220,7 +221,8 @@ func (l *ycsbLoader) cook(path string) {
 	out := []byte("data = ")
 	out = append(out, prettyJSON(m)...)
 	out = append(out, []byte(";\n")...)
-	if err := os.WriteFile(path, out, 0644); err != nil {
+	//nolint:gosec // The benchmark site publishes this file, so other users must be able to read it.
+	if err := os.WriteFile(path, out, 0o644); err != nil {
 		log.Fatal(err)
 	}
 }

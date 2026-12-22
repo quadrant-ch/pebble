@@ -9,7 +9,7 @@ import (
 	"math/rand/v2"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/ewma"
+	"github.com/quadrant-ch/pebble/v2/internal/ewma"
 )
 
 // AdaptiveCompressor is a Compressor that automatically chooses between two
@@ -53,7 +53,10 @@ type AdaptiveCompressorParams struct {
 	SamplingSeed   uint64
 }
 
+// NewAdaptiveCompressor returns an AdaptiveCompressor with the given
+// parameters. It must be closed after use.
 func NewAdaptiveCompressor(p AdaptiveCompressorParams) *AdaptiveCompressor {
+	//nolint:forcetypeassert // adaptiveCompressorPool only holds *AdaptiveCompressor values.
 	ac := adaptiveCompressorPool.Get().(*AdaptiveCompressor)
 	ac.fast = GetCompressor(p.Fast)
 	ac.slow = GetCompressor(p.Slow)
@@ -70,6 +73,7 @@ var adaptiveCompressorPool = sync.Pool{
 	New: func() any { return &AdaptiveCompressor{} },
 }
 
+// Compress implements the Compressor interface.
 func (ac *AdaptiveCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 	estimate := ac.estimator.Estimate()
 	// TODO(radu): consider decreasing the sampling frequency if the estimate is
@@ -79,9 +83,8 @@ func (ac *AdaptiveCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 		ac.estimator.NoSample(int64(len(src)))
 		if estimate < ac.reductionCutoff {
 			return ac.fast.Compress(dst, src)
-		} else {
-			return ac.slow.Compress(dst, src)
 		}
+		return ac.slow.Compress(dst, src)
 	}
 	bufFast, fastSetting := ac.fast.Compress(ac.buf[:0], src)
 	ac.buf = bufFast[:0]
@@ -94,6 +97,7 @@ func (ac *AdaptiveCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 	return dst, slowSetting
 }
 
+// Close implements the Compressor interface.
 func (ac *AdaptiveCompressor) Close() {
 	ac.fast.Close()
 	ac.slow.Close()

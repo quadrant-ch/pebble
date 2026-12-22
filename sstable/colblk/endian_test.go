@@ -12,8 +12,9 @@ import (
 	"unsafe"
 )
 
+// TestReverseBytes16 tests ReverseBytes16 on random slices.
 func TestReverseBytes16(t *testing.T) {
-	for it := 0; it < 100; it++ {
+	for range 100 {
 		n := rand.IntN(100)
 		// Generate some numbers.
 		vals := make([]uint16, n)
@@ -38,8 +39,9 @@ func TestReverseBytes16(t *testing.T) {
 	}
 }
 
+// TestReverseBytes32 tests ReverseBytes32 on random slices.
 func TestReverseBytes32(t *testing.T) {
-	for it := 0; it < 100; it++ {
+	for range 100 {
 		n := rand.IntN(100)
 		// Generate some numbers.
 		vals := make([]uint32, n)
@@ -64,8 +66,9 @@ func TestReverseBytes32(t *testing.T) {
 	}
 }
 
+// TestReverseBytes64 tests ReverseBytes64 on random slices.
 func TestReverseBytes64(t *testing.T) {
-	for it := 0; it < 100; it++ {
+	for range 100 {
 		n := rand.IntN(100)
 		// Generate some numbers.
 		vals := make([]uint64, n)

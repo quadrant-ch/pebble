@@ -4,6 +4,7 @@ package datadrivenutil
 
 import (
 	"encoding/hex"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -38,31 +39,21 @@ func (l Line) Fields(delims ...rune) Fields {
 		if unicode.IsSpace(r) {
 			return true
 		}
-		for _, delim := range delims {
-			if delim == r {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(delims, r)
 	}))
 }
 
 // Fields wraps a []string with facilities for parsing out values.
 type Fields []string
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (fs Fields) String() string {
 	return strings.Join(fs, " ")
 }
 
 // HasValue searches for a field that is exactly the provided string.
 func (fs Fields) HasValue(value string) bool {
-	for i := range fs {
-		if fs[i] == value {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(fs, value)
 }
 
 // Index returns the field at index i, or the empty string if there are i or
@@ -98,6 +89,7 @@ func (fs Fields) MustKeyValue(key string) Value {
 // concatenated decoded bytes. It panics if any of the fields fail to parse as
 // hex-encoded bytes.
 func (fs Fields) HexBytes() []byte {
+	//nolint:prealloc // The final size is only known after the loop.
 	var b []byte
 	for _, f := range fs {
 		b = append(b, Value(f).HexBytes()...)

@@ -14,7 +14,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // SupportedBitsPerValue contains the bits-per-value supported by the encodings in this package.
@@ -24,7 +25,7 @@ var SupportedBitsPerValue = []int{4, 8, 10, 12, 16}
 // using the specified bits-per-value (bpv).
 //
 // Supports bpv = 4, 8, 10, 12, 16.
-func EncodedSize(n int, bpv int) int {
+func EncodedSize(n, bpv int) int {
 	switch bpv {
 	case 4:
 		return (n + 1) / 2
@@ -78,10 +79,10 @@ func encode4bpv(input []uint8, output []byte) {
 		for i, v := range in8 {
 			x := binary.LittleEndian.Uint64(v[:])
 			// Use SWAR to pack the nibbles into an uint32.
-			x &= 0x0F0F0F0F0F0F0F0F                              // keep the nibbles for each byte
-			x = (x | (x >> 4)) & 0x00FF00FF00FF00FF              // pack pairs of nibbles into even bytes
-			x = (x | (x >> 8)) & 0x0000FFFF0000FFFF              // pack even bytes into even 16-bit words
-			x |= x >> 16                                         // pack into low 32 bits
+			x &= 0x0F0F0F0F0F0F0F0F                              // keep the nibbles for each byte.
+			x = (x | (x >> 4)) & 0x00FF00FF00FF00FF              // pack pairs of nibbles into even bytes.
+			x = (x | (x >> 8)) & 0x0000FFFF0000FFFF              // pack even bytes into even 16-bit words.
+			x |= x >> 16                                         // pack into low 32 bits.
 			binary.LittleEndian.PutUint32(out4[i][:], uint32(x)) //gcassert:bce
 		}
 		input = input[len(in8)*8:]
@@ -184,7 +185,7 @@ func encode10bpv(input []uint16, output []byte) {
 		bitOff := uint(bitPos % 8)
 		// Write 10 bits starting at bitPos (may span 2 bytes).
 		out2 := (*[2]byte)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(output)), bytePos))
-		w := uint16(val&0x3FF) << bitOff
+		w := (val & 0x3FF) << bitOff
 		out2[0] |= byte(w)
 		out2[1] |= byte(w >> 8)
 		bitPos += 10
@@ -235,9 +236,9 @@ func encode12bpv(input []uint16, output []byte) {
 func encode16bpv(input []uint16, output []byte) {
 	// If we're little endian, we can just copy.
 	if v := [2]byte{1, 0}; binary.NativeEndian.Uint16(v[:]) == 1 {
-		if invariants.Enabled && invariants.Sometimes(10) {
-			// Sometimes skip the little-endian path to check the general path.
-		} else {
+		// In invariants builds, sometimes skip the little-endian path to check the
+		// general path.
+		if !invariants.Enabled || !invariants.Sometimes(10) {
 			inBytes := unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(input))), len(input)*2)
 			copy(output[:len(input)*2], inBytes)
 			return
@@ -286,7 +287,7 @@ func Decode(data []byte, i uint, bpv int) uint16 {
 		_ = data[base+1]
 		w := unsafeGet16(data, base)
 		shift := (i & 3) * 2
-		return uint16((w >> shift) & 0x3FF)
+		return (w >> shift) & 0x3FF
 	case 12:
 		base := (i >> 1) * 3
 		_ = data[base+3]
@@ -302,7 +303,7 @@ func Decode(data []byte, i uint, bpv int) uint16 {
 // it was encoded with the given bpv.
 //
 // Supports bpv = 4, 8, 10, 12, 16. Panics if bpv is not one of these values.
-func Decode3(data []byte, i1, i2, i3 uint, bpv int) (uint16, uint16, uint16) {
+func Decode3(data []byte, i1, i2, i3 uint, bpv int) (v1, v2, v3 uint16) {
 	maxIdx := max(max(i1, i2), i3)
 	switch bpv {
 	case 8:
@@ -328,9 +329,9 @@ func Decode3(data []byte, i1, i2, i3 uint, bpv int) (uint16, uint16, uint16) {
 		shift1 := (i1 & 3) * 2
 		shift2 := (i2 & 3) * 2
 		shift3 := (i3 & 3) * 2
-		return uint16((w1 >> shift1) & 0x3FF),
-			uint16((w2 >> shift2) & 0x3FF),
-			uint16((w3 >> shift3) & 0x3FF)
+		return (w1 >> shift1) & 0x3FF,
+			(w2 >> shift2) & 0x3FF,
+			(w3 >> shift3) & 0x3FF
 	case 12:
 		_ = data[(maxIdx>>1)*3+3]
 		base1 := (i1 >> 1) * 3

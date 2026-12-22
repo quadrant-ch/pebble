@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package filtertestutils provides tests and benchmarks shared by table filter
+// implementations.
 package filtertestutils
 
 import (
@@ -15,9 +17,12 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/crhumanize"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// BenchmarkWriter measures the performance of building filters, for various key
+// lengths and numbers of keys.
 func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {
 	for _, keyLen := range []int{6, 16, 128} {
 		for _, numKeys := range []int{10_000, 100_000, 1_000_000} {
@@ -27,7 +32,7 @@ func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {
 					keys[i] = randKey(keyLen)
 				}
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					w := policy.NewWriter()
 					for _, key := range keys {
 						w.AddKey(key)
@@ -40,6 +45,8 @@ func BenchmarkWriter(b *testing.B, policy base.TableFilterPolicy) {
 	}
 }
 
+// BenchmarkMayContain measures the performance of filter lookups, for various
+// key lengths and numbers of keys.
 func BenchmarkMayContain(
 	b *testing.B, policy base.TableFilterPolicy, decoder base.TableFilterDecoder,
 ) {
@@ -77,6 +84,8 @@ func BenchmarkMayContain(
 }
 
 // BenchmarkMayContainLarge should be run with -benchtime=100000000.
+//
+//nolint:gosec // The test data needs no secure random numbers.
 func BenchmarkMayContainLarge(
 	b *testing.B, policy base.TableFilterPolicy, decoder base.TableFilterDecoder,
 ) {
@@ -119,7 +128,7 @@ func BenchmarkMayContainLarge(
 							}
 						}
 					}
-					fmt.Fprint(io.Discard, hits)
+					_, _ = fmt.Fprint(io.Discard, hits) // io.Discard never fails.
 				}()
 			}
 			for n := b.N * p; n > 0; {
@@ -133,11 +142,11 @@ func BenchmarkMayContainLarge(
 	}
 }
 
-func randKeys(numKeys int, keyLen int) [][]byte {
+func randKeys(numKeys, keyLen int) [][]byte {
 	buf := make([]byte, numKeys*keyLen)
 	_, _ = crand.Read(buf)
 	keys := make([][]byte, numKeys)
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		keys[i] = buf[i*keyLen : (i+1)*keyLen]
 	}
 	return keys

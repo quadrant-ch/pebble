@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/manifest"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestParseOptionsStr tests that the options string of a replay configuration
+// is applied to the options.
 func TestParseOptionsStr(t *testing.T) {
 	type testCase struct {
 		c       ReplayConfig
@@ -54,7 +57,8 @@ func TestParseOptionsStr(t *testing.T) {
 			},
 		},
 		{
-			c: ReplayConfig{OptionsString: `[Options] lbase_max_bytes=10  max_open_files=20  [Level "0"] target_file_size=30 [Level "1"] index_block_size=40`},
+			c: ReplayConfig{OptionsString: `[Options] lbase_max_bytes=10  max_open_files=20  ` +
+				`[Level "0"] target_file_size=30 [Level "1"] index_block_size=40`},
 			options: &pebble.Options{
 				LBaseMaxBytes: 10,
 				MaxOpenFiles:  20,

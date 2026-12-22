@@ -9,10 +9,12 @@ import (
 	"os"
 	"testing"
 
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestOpenFiles tests tracking the files that are open.
 func TestOpenFiles(t *testing.T) {
 	var buf bytes.Buffer
 	fs, dumpOpenFiles := WithOpenFileTracking(vfs.NewMem())
@@ -57,7 +59,7 @@ func TestOpenFiles(t *testing.T) {
 				buf.Reset()
 				dumpOpenFiles(&buf)
 				t.Log(buf.String())
-				require.Greater(t, buf.Len(), 0)
+				require.Positive(t, buf.Len())
 				require.NoError(t, f.Close())
 				buf.Reset()
 				dumpOpenFiles(&buf)

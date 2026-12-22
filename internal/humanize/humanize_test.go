@@ -14,6 +14,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestHumanize runs data-driven tests of humanizing values.
 func TestHumanize(t *testing.T) {
 	datadriven.RunTest(t, "testdata/humanize", func(t *testing.T, td *datadriven.TestData) string {
 		var c config

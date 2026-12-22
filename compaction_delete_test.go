@@ -15,12 +15,15 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestCompactionDeleteOnlyHints runs data-driven tests of delete-only
+// compactions.
 func TestCompactionDeleteOnlyHints(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -64,7 +67,7 @@ func TestCompactionDeleteOnlyHints(t *testing.T) {
 			//		}
 			//		compactInfo = &info
 			//	},
-			// },
+			// },.
 			EventListener:              &el,
 			FormatMajorVersion:         internalFormatNewest,
 			Logger:                     testutils.Logger{T: t},
@@ -247,14 +250,14 @@ func TestCompactionDeleteOnlyHints(t *testing.T) {
 			case "describe-lsm":
 				// File numbers are nondeterministic in this test, so replace
 				// them with XXXXXX.
-				fileNumRegexp := regexp.MustCompile(`(?m)(^\s*)([0-9]*):`)
+				fileNumRegexp := regexp.MustCompile(`(?m)(^\s*)(\d*):`)
 				d.mu.Lock()
 				s := d.mu.versions.currentVersion().String()
 				d.mu.Unlock()
 				return fileNumRegexp.ReplaceAllString(s, "${1}XXXXXX:")
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }

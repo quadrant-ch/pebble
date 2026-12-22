@@ -15,23 +15,24 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/genericcache"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/objiotracing"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/valblk"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/genericcache"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/objiotracing"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // FileCacheMetrics contains metrics for the file cache. Note that the file
@@ -80,7 +81,9 @@ type tableNewIters func(
 // tableNewRangeDelIter takes a tableNewIters and returns a TableNewSpanIter
 // for the rangedel iterator returned by tableNewIters.
 func tableNewRangeDelIter(newIters tableNewIters) keyspanimpl.TableNewSpanIter {
-	return func(ctx context.Context, file *manifest.TableMetadata, iterOptions keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+	return func(
+		ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+	) (keyspan.FragmentIterator, error) {
 		iters, err := newIters(ctx, file, nil, internalIterOpts{}, iterRangeDeletions)
 		if err != nil {
 			return nil, err
@@ -92,7 +95,9 @@ func tableNewRangeDelIter(newIters tableNewIters) keyspanimpl.TableNewSpanIter {
 // tableNewRangeKeyIter takes a tableNewIters and returns a TableNewSpanIter
 // for the range key iterator returned by tableNewIters.
 func tableNewRangeKeyIter(newIters tableNewIters) keyspanimpl.TableNewSpanIter {
-	return func(ctx context.Context, file *manifest.TableMetadata, iterOptions keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+	return func(
+		ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+	) (keyspan.FragmentIterator, error) {
 		iters, err := newIters(ctx, file, nil, internalIterOpts{}, iterRangeKeys)
 		if err != nil {
 			return nil, err
@@ -138,6 +143,18 @@ type fileCacheHandle struct {
 
 // Assert that *fileCacheHandle implements blob.ReaderProvider.
 var _ blob.ReaderProvider = (*fileCacheHandle)(nil)
+
+// FileCache is a shareable cache for open files. Open files are exclusively
+// sstable files today.
+type FileCache struct {
+	refs   atomic.Int64
+	counts struct {
+		sstables  atomic.Int64
+		blobFiles atomic.Int64
+	}
+
+	c genericcache.Cache[fileCacheKey, fileCacheValue, initFileOpts]
+}
 
 // newHandle creates a handle for the FileCache which has its own options. Each
 // handle has its own set of files in the cache, separate from those of other
@@ -199,7 +216,7 @@ func (h *fileCacheHandle) Close() error {
 	h.fileCache.Unref()
 	// TODO(radu): we have to tolerate metrics() calls after close (see
 	// https://github.com/cockroachdb/cockroach/issues/140454).
-	// *h = fileCacheHandle{}
+	// *h = fileCacheHandle{}.
 	return err
 }
 
@@ -305,7 +322,7 @@ func (h *fileCacheHandle) SSTStatsCollector() *block.CategoryStatsCollector {
 // Metrics returns metrics for the file cache. Note that the CacheMetrics track
 // the global cache which is shared between multiple handles (stores). The
 // FilterMetrics are per-handle.
-func (h *fileCacheHandle) Metrics() (FileCacheMetrics, FilterMetrics) {
+func (h *fileCacheHandle) Metrics() (cacheMetrics FileCacheMetrics, filterMetrics FilterMetrics) {
 	m := h.fileCache.c.Metrics()
 
 	// The generic cache maintains a count of entries, but it doesn't know which
@@ -355,7 +372,8 @@ func createReader(
 	env := sstable.ReadEnv{}
 	if meta.Virtual {
 		if invariants.Enabled {
-			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil || meta.VirtualParams.Upper.UserKey == nil {
+			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil ||
+				meta.VirtualParams.Upper.UserKey == nil {
 				panic(errors.AssertionFailedf("virtual params not initialized"))
 			}
 		}
@@ -385,7 +403,8 @@ func (h *fileCacheHandle) withReader(
 	r := v.mustSSTableReader()
 	if meta.Virtual {
 		if invariants.Enabled {
-			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil || meta.VirtualParams.Upper.UserKey == nil {
+			if meta.VirtualParams.FileNum == 0 || meta.VirtualParams.Lower.UserKey == nil ||
+				meta.VirtualParams.Upper.UserKey == nil {
 				panic(errors.AssertionFailedf("virtual params not initialized"))
 			}
 		}
@@ -394,7 +413,6 @@ func (h *fileCacheHandle) withReader(
 	}
 
 	return fn(r, env)
-
 }
 
 func (h *fileCacheHandle) IterCount() int64 {
@@ -418,18 +436,6 @@ func (h *fileCacheHandle) GetValueReader(
 	// closure.
 	closeHook := h.addReference(v)
 	return r, closeHook, nil
-}
-
-// FileCache is a shareable cache for open files. Open files are exclusively
-// sstable files today.
-type FileCache struct {
-	refs   atomic.Int64
-	counts struct {
-		sstables  atomic.Int64
-		blobFiles atomic.Int64
-	}
-
-	c genericcache.Cache[fileCacheKey, fileCacheValue, initFileOpts]
 }
 
 // Ref adds a reference to the file cache. Once a file cache is constructed, the
@@ -471,7 +477,7 @@ func optsFromBlockReadEnv(blockEnv block.ReadEnv) initFileOpts {
 // NewFileCache will create a new file cache with one outstanding reference. It
 // is the callers responsibility to call Unref if they will no longer hold a
 // reference to the file cache.
-func NewFileCache(numShards int, size int) *FileCache {
+func NewFileCache(numShards, size int) *FileCache {
 	if size == 0 {
 		panic(errors.AssertionFailedf("pebble: cannot create a file cache of size 0"))
 	} else if numShards == 0 {
@@ -651,7 +657,7 @@ func (h *fileCacheHandle) newPointIter(
 	handle *fileCacheHandle,
 ) (internalIterator, error) {
 	var (
-		hideObsoletePoints bool = false
+		hideObsoletePoints = false
 		pointKeyFilters    []BlockPropertyFilter
 		filterer           *sstable.BlockPropertiesFilterer
 	)
@@ -688,6 +694,7 @@ func (h *fileCacheHandle) newPointIter(
 			return nil, err
 		} else if !ok {
 			// No point keys within the table match the filters.
+			//nolint:nilnil // A nil iterator means that no keys match the filters.
 			return nil, nil
 		}
 	}
@@ -716,7 +723,9 @@ func (h *fileCacheHandle) newPointIter(
 	transforms := file.IterTransforms()
 	transforms.HideObsoletePoints = hideObsoletePoints
 	if internalOpts.readEnv.Block.IterStats == nil && opts != nil {
-		internalOpts.readEnv.Block.IterStats = handle.SSTStatsCollector().Accumulator(uint64(uintptr(unsafe.Pointer(r))), opts.Category)
+		internalOpts.readEnv.Block.IterStats = handle.SSTStatsCollector().Accumulator(
+			uint64(uintptr(unsafe.Pointer(r))), opts.Category,
+		)
 	}
 	var blobReferences sstable.BlobReferences
 	if r.Attributes.Has(sstable.AttributeBlobValues) {
@@ -901,6 +910,7 @@ func newRangeKeyIter(
 		if err != nil {
 			return nil, err
 		} else if !ok {
+			//nolint:nilnil // A nil iterator means that no keys match the filters.
 			return nil, nil
 		}
 	}
@@ -995,7 +1005,7 @@ func (h *fileCacheHandle) getTableProperties(
 	file *manifest.TableMetadata,
 ) (*sstable.Properties, error) {
 	// Calling findOrCreateTable gives us the responsibility of decrementing v's
-	// refCount here
+	// refCount here.
 	v, err := h.findOrCreateTable(context.TODO(), file, initFileOpts{})
 	if err != nil {
 		return nil, err
@@ -1012,7 +1022,7 @@ func (h *fileCacheHandle) getTableProperties(
 
 type fileCacheValue struct {
 	closeHook func()
-	reader    io.Closer // *sstable.Reader or *blob.FileReader
+	reader    io.Closer // *sstable.Reader or *blob.FileReader.
 	isShared  bool
 
 	// readerProvider is embedded here so that we only allocate it once as long as
@@ -1026,12 +1036,14 @@ type fileCacheValue struct {
 // mustSSTable retrieves the value's *sstable.Reader. It panics if the cached
 // file is not a sstable (i.e., it is a blob file).
 func (v *fileCacheValue) mustSSTableReader() *sstable.Reader {
+	//nolint:forcetypeassert // The method is documented to panic for other files.
 	return v.reader.(*sstable.Reader)
 }
 
 // mustBlob retrieves the value's *blob.FileReader. It panics if the cached file
 // is not a blob file.
 func (v *fileCacheValue) mustBlob() *blob.FileReader {
+	//nolint:forcetypeassert // The method is documented to panic for other files.
 	return v.reader.(*blob.FileReader)
 }
 

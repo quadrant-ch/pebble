@@ -2,14 +2,15 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package valsep implements the separation of values into blob files.
 package valsep
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 )
 
 // ValueSeparationOutputConfig is used to configure value separation for an
@@ -89,8 +90,9 @@ type NeverSeparateValues struct{}
 var _ ValueSeparation = NeverSeparateValues{}
 
 // SetNextOutputConfig implements the ValueSeparation interface.
-func (NeverSeparateValues) SetNextOutputConfig(config ValueSeparationOutputConfig) {}
+func (NeverSeparateValues) SetNextOutputConfig(_ ValueSeparationOutputConfig) {}
 
+// OutputConfig implements the ValueSeparation interface.
 func (NeverSeparateValues) OutputConfig() ValueSeparationOutputConfig {
 	return ValueSeparationOutputConfig{}
 }

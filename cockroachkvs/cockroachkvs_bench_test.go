@@ -14,16 +14,19 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/require"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
+// BenchmarkRandSeekInSST measures the performance of random seeks in an
+// sstable, for various table sizes and formats.
 func BenchmarkRandSeekInSST(b *testing.B) {
 	configs := []struct {
 		name     string
@@ -34,49 +37,49 @@ func BenchmarkRandSeekInSST(b *testing.B) {
 		{
 			name:     "v4/single-level",
 			numKeys:  200 * 100, // ~100 data blocks.
-			valueLen: 128,       // ~200 KVs per data block
+			valueLen: 128,       // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev4,
 		},
 		{
 			name:     "v4/two-level",
-			numKeys:  200 * 5000, // ~5000 data blocks
-			valueLen: 128,        // ~200 KVs per data block
+			numKeys:  200 * 5000, // ~5000 data blocks.
+			valueLen: 128,        // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev4,
 		},
 		{
 			name:     "v5/single-level",
 			numKeys:  200 * 100, // ~100 data blocks.
-			valueLen: 128,       // ~200 KVs per data block
+			valueLen: 128,       // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev5,
 		},
 		{
 			name:     "v5/two-level",
-			numKeys:  200 * 5000, // ~5000 data blocks
-			valueLen: 128,        // ~200 KVs per data block
+			numKeys:  200 * 5000, // ~5000 data blocks.
+			valueLen: 128,        // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev5,
 		},
 		{
 			name:     "v6/single-level",
 			numKeys:  200 * 100, // ~100 data blocks.
-			valueLen: 128,       // ~200 KVs per data block
+			valueLen: 128,       // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev6,
 		},
 		{
 			name:     "v6/two-level",
-			numKeys:  200 * 5000, // ~5000 data blocks
-			valueLen: 128,        // ~200 KVs per data block
+			numKeys:  200 * 5000, // ~5000 data blocks.
+			valueLen: 128,        // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev6,
 		},
 		{
 			name:     "v7/single-level",
 			numKeys:  200 * 100, // ~100 data blocks.
-			valueLen: 128,       // ~200 KVs per data block
+			valueLen: 128,       // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev7,
 		},
 		{
 			name:     "v7/two-level",
-			numKeys:  200 * 5000, // ~5000 data blocks
-			valueLen: 128,        // ~200 KVs per data block
+			numKeys:  200 * 5000, // ~5000 data blocks.
+			valueLen: 128,        // ~200 KVs per data block.
 			version:  sstable.TableFormatPebblev7,
 		},
 	}
@@ -100,7 +103,6 @@ func BenchmarkRandSeekInSST(b *testing.B) {
 		b.Run(cfg.name, func(b *testing.B) {
 			benchmarkRandSeekInSST(b, rng, cfg.numKeys, keyCfg, cfg.valueLen, o)
 		})
-
 	}
 }
 
@@ -112,6 +114,8 @@ func benchmarkRandSeekInSST(
 	valueLen int,
 	writerOpts sstable.WriterOptions,
 ) {
+	b.Helper()
+
 	keys, values := RandomKVs(rng, numKeys, keyCfg, valueLen)
 	obj := &objstorage.MemObj{}
 	w := sstable.NewWriter(obj, writerOpts)
@@ -138,7 +142,7 @@ func benchmarkRandSeekInSST(
 	}
 	reader, err := sstable.NewReader(ctx, obj, readerOpts)
 	require.NoError(b, err)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	// Iterate through the entire table to warm up the cache.
 	var stats base.InternalIteratorStats
@@ -159,7 +163,7 @@ func benchmarkRandSeekInSST(
 	const numQueryKeys = 65536
 	queryKeys := randomQueryKeys(rng, numQueryKeys, keys, keyCfg.BaseWallTime)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		key := queryKeys[i%numQueryKeys]
 		iter, err := reader.NewPointIter(ctx, sstable.IterOptions{
 			FilterBlockSizeLimit: sstable.NeverUseFilterBlock,
@@ -178,6 +182,8 @@ func benchmarkRandSeekInSST(
 	b.StopTimer()
 }
 
+// BenchmarkCockroachDataColBlockWriter measures the performance of writing
+// columnar data blocks.
 func BenchmarkCockroachDataColBlockWriter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -187,6 +193,8 @@ func BenchmarkCockroachDataColBlockWriter(b *testing.B) {
 }
 
 func benchmarkCockroachDataColBlockWriter(b *testing.B, keyConfig KeyGenConfig, valueLen int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -196,7 +204,7 @@ func benchmarkCockroachDataColBlockWriter(b *testing.B, keyConfig KeyGenConfig, 
 	w.Init(&KeySchema, colblk.NoTieringColumns())
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		w.Reset()
 		var count int
 		for w.Size() < targetBlockSize {
@@ -243,6 +251,8 @@ var benchConfigs = []benchConfig{
 	},
 }
 
+// BenchmarkCockroachDataColBlockIter measures the performance of iterating over
+// columnar data blocks.
 func BenchmarkCockroachDataColBlockIter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -251,6 +261,8 @@ func BenchmarkCockroachDataColBlockIter(b *testing.B) {
 	}
 }
 
+// BenchmarkCockroachDataColBlockIterTransforms measures the performance of
+// iterating over columnar data blocks with block transforms.
 func BenchmarkCockroachDataColBlockIterTransforms(b *testing.B) {
 	transforms := []struct {
 		description string
@@ -307,6 +319,8 @@ func (cfg benchConfig) String() string {
 func benchmarkCockroachDataColBlockIter(
 	b *testing.B, cfg benchConfig, transforms blockiter.Transforms,
 ) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -334,7 +348,7 @@ func benchmarkCockroachDataColBlockIter(
 	b.Run("Next", func(b *testing.B) {
 		kv := it.First()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if kv == nil {
 				kv = it.First()
 			} else {
@@ -354,7 +368,7 @@ func benchmarkCockroachDataColBlockIter(
 			}
 			queryKeys := randomQueryKeys(rng, numQueryKeys, keys, baseWallTime)
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				k := queryKeys[i%numQueryKeys]
 				if kv := it.SeekGE(k, base.SeekGEFlagsNone); kv == nil {
 					// SeekGE should always end up finding a key if we are querying for the
@@ -370,6 +384,8 @@ func benchmarkCockroachDataColBlockIter(
 	}
 }
 
+// BenchmarkInitDataBlockMetadata measures the performance of initializing the
+// metadata of a columnar data block.
 func BenchmarkInitDataBlockMetadata(b *testing.B) {
 	const targetBlockSize = 32 << 10
 	seed := uint64(20250919)
@@ -396,6 +412,8 @@ func BenchmarkInitDataBlockMetadata(b *testing.B) {
 
 	b.ResetTimer()
 	for range b.N {
-		colblk.InitDataBlockMetadata(&KeySchema, &md, finished)
+		if err := colblk.InitDataBlockMetadata(&KeySchema, &md, finished); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

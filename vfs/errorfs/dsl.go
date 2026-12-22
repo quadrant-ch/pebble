@@ -12,7 +12,8 @@ import (
 	"strconv"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/dsl"
+
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
 )
 
 // Predicate encodes conditional logic that determines whether to inject an
@@ -31,7 +32,7 @@ func Not(operand Predicate) Predicate {
 }
 
 // PathMatch returns a predicate that returns true if an operation's file path
-// matches the provided pattern according to filepath.Match.
+// matches the provided pattern according to [filepath.Match].
 func PathMatch(pattern string) Predicate {
 	return &pathMatch{pattern: pattern}
 }
@@ -67,10 +68,10 @@ func (pm *pathMatch) Evaluate(op Op) bool {
 var (
 	// Reads is a predicate that returns true iff an operation is a read
 	// operation.
-	Reads Predicate = OpKindIn("Reads", ReadOps)
+	Reads = OpKindIn("Reads", ReadOps)
 	// Writes is a predicate that returns true iff an operation is a write
 	// operation.
-	Writes Predicate = OpKindIn("Writes", WriteOps)
+	Writes = OpKindIn("Writes", WriteOps)
 )
 
 // OpKindIn returns a predicate that evaluates to true if an operation's kind is
@@ -111,7 +112,7 @@ func (o *opFileReadAt) Evaluate(op Op) bool {
 // files.
 func Randomly(p float64, seed int64) Predicate {
 	rs := &randomSeed{p: p}
-	rs.keyedPrng.init(seed)
+	rs.init(seed)
 	return rs
 }
 
@@ -130,7 +131,7 @@ func (rs *randomSeed) String() string {
 
 func (rs *randomSeed) Evaluate(op Op) bool {
 	var ok bool
-	rs.keyedPrng.withKey(op.Path, func(prng *rand.Rand) {
+	rs.withKey(op.Path, func(prng *rand.Rand) {
 		ok = prng.Float64() < rs.p
 	})
 	return ok
@@ -189,19 +190,21 @@ func NewParser() *Parser {
 	}
 	p.predicates.DefineConstant("Reads", func() dsl.Predicate[Op] { return Reads })
 	p.predicates.DefineConstant("Writes", func() dsl.Predicate[Op] { return Writes })
-	p.predicates.DefineConstant("OpFileWrite", func() dsl.Predicate[Op] { return OpKindIn("OpFileWrite", MakeOpKinds(OpFileWrite)) })
+	p.predicates.DefineConstant("OpFileWrite", func() dsl.Predicate[Op] {
+		return OpKindIn("OpFileWrite", MakeOpKinds(OpFileWrite))
+	})
 	p.predicates.DefineFunc("PathMatch",
-		func(p *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
+		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			pattern := s.ConsumeString()
 			s.Consume(token.RPAREN)
 			return PathMatch(pattern)
 		})
 	p.predicates.DefineFunc("OpFileReadAt",
-		func(p *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
+		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			return parseFileReadAtOp(s)
 		})
 	p.predicates.DefineFunc("Randomly",
-		func(p *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
+		func(_ *dsl.Parser[dsl.Predicate[Op]], s *dsl.Scanner) dsl.Predicate[Op] {
 			return parseRandomly(s)
 		})
 	p.AddError(ErrInjected)
@@ -248,7 +251,7 @@ type LabelledError struct {
 	predicate Predicate
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (le LabelledError) String() string {
 	if le.predicate == nil {
 		return le.Label
@@ -271,6 +274,8 @@ func (le LabelledError) If(p Predicate) Injector {
 	return le
 }
 
+// parseFileReadAtOp parses the arguments of OpFileReadAt. It panics if they are
+// malformed; Parser.Parse recovers the panic and returns it as an error.
 func parseFileReadAtOp(s *dsl.Scanner) *opFileReadAt {
 	lit := s.Consume(token.INT).Lit
 	off, err := strconv.ParseInt(lit, 10, 64)
@@ -281,6 +286,8 @@ func parseFileReadAtOp(s *dsl.Scanner) *opFileReadAt {
 	return &opFileReadAt{offset: off}
 }
 
+// parseRandomly parses the arguments of Randomly. It panics if they are
+// malformed; Parser.Parse recovers the panic and returns it as an error.
 func parseRandomly(s *dsl.Scanner) Predicate {
 	lit := s.Consume(token.FLOAT).Lit
 	p, err := strconv.ParseFloat(lit, 64)

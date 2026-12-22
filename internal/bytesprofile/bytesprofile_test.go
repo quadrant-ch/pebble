@@ -10,12 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBytesProfile tests recording samples in a profile and formatting it.
 func TestBytesProfile(t *testing.T) {
 	p := NewProfile()
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		p.Record(int64(i))
 	}
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		p.Record(11 * int64(i))
 	}
 	s := p.String()
@@ -24,9 +25,9 @@ func TestBytesProfile(t *testing.T) {
 
 	stacks := p.Collect()
 	require.Len(t, stacks, 2)
-	require.Equal(t, stacks[0].Bytes, int64(4950))
-	require.Equal(t, stacks[0].Count, int64(100))
-	require.Equal(t, stacks[1].Bytes, int64(495))
-	require.Equal(t, stacks[1].Count, int64(10))
+	require.Equal(t, int64(4950), stacks[0].Bytes)
+	require.Equal(t, int64(100), stacks[0].Count)
+	require.Equal(t, int64(495), stacks[1].Bytes)
+	require.Equal(t, int64(10), stacks[1].Count)
 	t.Log(s)
 }

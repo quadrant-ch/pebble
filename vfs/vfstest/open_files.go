@@ -5,20 +5,20 @@
 package vfstest
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"runtime"
 	"sync"
 
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // WithOpenFileTracking wraps a FS, returning an FS that will monitor open
 // files. The second return value is a func that when invoked prints the stacks
 // that opened the currently open files. If no files are open, the func writes
 // nothing.
-func WithOpenFileTracking(inner vfs.FS) (vfs.FS, func(io.Writer)) {
+func WithOpenFileTracking(inner vfs.FS) (fs vfs.FS, dumpStacks func(io.Writer)) {
 	wrappedFS := &openFilesFS{
 		inner: inner,
 		files: make(map[*openFile]struct{}),
@@ -40,11 +40,13 @@ func (fs *openFilesFS) dumpStacks(w io.Writer) {
 	if len(fs.files) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "%d open files:\n", len(fs.files))
+	p := errprint.New(w)
+	p.Printf("%d open files:\n", len(fs.files))
 	for f := range fs.files {
-		f.dumpStack(w)
-		fmt.Fprintln(w)
+		f.dumpStack(p)
+		p.Println()
 	}
+	_ = p.Err() // dumpStacks has no way to return an error.
 }
 
 func (fs *openFilesFS) Create(name string, category vfs.DiskWriteCategory) (vfs.File, error) {
@@ -140,11 +142,11 @@ type openFile struct {
 	n      int
 }
 
-func (f *openFile) dumpStack(w io.Writer) {
+func (f *openFile) dumpStack(p *errprint.Printer) {
 	frames := runtime.CallersFrames(f.pcs[:f.n])
 	for {
 		frame, more := frames.Next()
-		fmt.Fprintf(w, "%s\n %s:%d\n", frame.Function, frame.File, frame.Line)
+		p.Printf("%s\n %s:%d\n", frame.Function, frame.File, frame.Line)
 		if !more {
 			break
 		}
@@ -156,5 +158,6 @@ func (f *openFile) Close() error {
 	f.parent.mu.Lock()
 	defer f.parent.mu.Unlock()
 	delete(f.parent.files, f)
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return err
 }

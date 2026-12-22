@@ -13,7 +13,8 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // btreeCmp is a comparator function used by the B-Tree implementation to
@@ -69,7 +70,7 @@ const (
 type fileMetadata interface {
 	String() string
 	Ref()
-	Unref(ObsoleteFilesSet)
+	Unref(obsolete ObsoleteFilesSet)
 }
 
 // Assert that TableMetadata implements fileMetadata.
@@ -145,10 +146,10 @@ func mut[M fileMetadata](n **node[M]) *node[M] {
 type ObsoleteFilesSet interface {
 	// AddBacking appends the provided TableBacking to the list of obsolete
 	// files.
-	AddBacking(*TableBacking)
+	AddBacking(backing *TableBacking)
 	// AddBlob appends the provided BlobFileMetadata to the list of obsolete
 	// files.
-	AddBlob(*PhysicalBlobFile)
+	AddBlob(blobFile *PhysicalBlobFile)
 }
 
 // assertNoObsoleteFiles is an obsoleteFiles implementation that panics if its
@@ -181,10 +182,10 @@ type ignoreObsoleteFiles struct{}
 var _ ObsoleteFilesSet = ignoreObsoleteFiles{}
 
 // AddBacking appends the provided TableBacking to the list of obsolete files.
-func (ignoreObsoleteFiles) AddBacking(fb *TableBacking) {}
+func (ignoreObsoleteFiles) AddBacking(_ *TableBacking) {}
 
 // AddBlob appends the provided BlobFileMetadata to the list of obsolete files.
-func (ignoreObsoleteFiles) AddBlob(bm *PhysicalBlobFile) {}
+func (ignoreObsoleteFiles) AddBlob(_ *PhysicalBlobFile) {}
 
 func (n *node[M]) isLeaf() bool {
 	return n.innerNodeMeta == nil
@@ -371,13 +372,14 @@ func (n *node[M]) find(bcmp btreeCmp[M], item M) (index int16, found bool) {
 	i, j := int16(0), n.count
 	for i < j {
 		h := int16(uint(i+j) >> 1)
-		// i ≤ h < j
+		// i ≤ h < j.
 		v := bcmp(item, n.items[h])
-		if v == 0 {
+		switch {
+		case v == 0:
 			return h, true
-		} else if v > 0 {
+		case v > 0:
 			i = h + 1
-		} else {
+		default:
 			j = h
 		}
 	}
@@ -443,7 +445,7 @@ func (n *node[M]) split(i int16) (M, *node[M]) {
 		n.adjustSubtreeCount(-int(next.count) - 1)
 		next.adjustSubtreeCount(int(next.count))
 	}
-	n.count = int16(i)
+	n.count = i
 	return out, next
 }
 
@@ -468,9 +470,9 @@ func (n *node[M]) Insert(bcmp btreeCmp[M], item M) error {
 
 		switch cmp := bcmp(item, n.items[i]); {
 		case cmp < 0:
-			// no change, we want first split node
+			// no change, we want first split node.
 		case cmp > 0:
-			i++ // we want second split node
+			i++ // we want second split node.
 		default:
 			// cmp provides a total ordering of the files within a level.
 			// If we're inserting a metadata that's equal to an existing item
@@ -785,14 +787,14 @@ func (t *btree[M]) Insert(item M) error {
 
 // All returns an iterator over all the items in the tree.
 func (t *btree[M]) All() iter.Seq[M] {
-	iter := iterator[M]{r: t.root, pos: -1, cmp: t.bcmp}
-	iter.first()
+	it := iterator[M]{r: t.root, pos: -1, cmp: t.bcmp}
+	it.first()
 	return func(yield func(M) bool) {
-		for iter.valid() {
-			if !yield(iter.cur()) {
+		for it.valid() {
+			if !yield(it.cur()) {
 				return
 			}
-			iter.next()
+			it.next()
 		}
 	}
 }
@@ -825,7 +827,7 @@ func (t *btree[M]) String() string {
 
 func (n *node[M]) writeString(b *strings.Builder) {
 	if n.isLeaf() {
-		for i := int16(0); i < n.count; i++ {
+		for i := range n.count {
 			if i != 0 {
 				b.WriteString(",")
 			}
@@ -850,7 +852,7 @@ type iterStack[M fileMetadata] struct {
 	// If the iterator stack overflows the capacity of iterStackArr, the stack
 	// is moved to s and aLen is set to -1.
 	a    iterStackArr[M]
-	aLen int16 // -1 when using s
+	aLen int16 // -1 when using s.
 	s    []iterFrame[M]
 }
 
@@ -863,14 +865,15 @@ type iterFrame[M fileMetadata] struct {
 }
 
 func (is *iterStack[M]) push(f iterFrame[M]) {
-	if is.aLen == -1 {
+	switch {
+	case is.aLen == -1:
 		is.s = append(is.s, f)
-	} else if int(is.aLen) == len(is.a) {
+	case int(is.aLen) == len(is.a):
 		is.s = make([]iterFrame[M], int(is.aLen)+1, 2*int(is.aLen))
 		copy(is.s, is.a[:])
 		is.s[int(is.aLen)] = f
 		is.aLen = -1
-	} else {
+	default:
 		is.a[is.aLen] = f
 		is.aLen++
 	}
@@ -977,7 +980,7 @@ func (i *iterator[M]) countLeft() int {
 		count += int(f.pos)
 		// Any subtrees that fall before the stack frame's position are entirely
 		// to the left of the iterator's current position.
-		for j := int16(0); j < f.pos; j++ {
+		for j := range f.pos {
 			count += f.n.child(j).subtreeCount()
 		}
 		f, ok = i.s.nth(fi + 1)
@@ -1054,7 +1057,7 @@ func cmpIter[M fileMetadata](a, b iterator[M]) int {
 	// +========================+      +==========================+ -
 	// |                        |      |                          |
 	// | a.n: Root/5/3/9 a.pos:2|      | b.n: Root/5/3/1, b.pos:5 |
-	// +------------------------+      +--------------------------+
+	// +------------------------+      +--------------------------+.
 
 	// Initialize with the iterator's current node and position. These are
 	// conceptually the most-recent/current frame of the iterator stack.
@@ -1085,7 +1088,7 @@ func cmpIter[M fileMetadata](a, b iterator[M]) int {
 			break
 		}
 
-		// aok && bok
+		// aok && bok.
 		if af.n != bf.n {
 			panic(errors.AssertionFailedf("nonmatching nodes during btree iterator comparison"))
 		}
@@ -1144,7 +1147,7 @@ func (i *iterator[M]) find(m M) bool {
 	i.n = i.r
 	for {
 		j, found := i.n.find(i.cmp, m)
-		i.pos = int16(j)
+		i.pos = j
 		if found {
 			return true
 		} else if i.n.isLeaf() {

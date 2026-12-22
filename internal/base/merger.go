@@ -73,7 +73,7 @@ type DeletableValueMerger interface {
 
 	// DeletableFinish enables a value merger to indicate that the result of a merge operation
 	// is non-existent. See Finish for a description of includesBase.
-	DeletableFinish(includesBase bool) (value []byte, delete bool, closer io.Closer, err error)
+	DeletableFinish(includesBase bool) (value []byte, deleted bool, closer io.Closer, err error)
 }
 
 // Merger defines an associative merge operation. The merge operation merges
@@ -116,14 +116,14 @@ func (a *AppendValueMerger) MergeOlder(value []byte) error {
 }
 
 // Finish returns the buffer that was constructed on-demand in `Merge{OlderNewer}()` calls.
-func (a *AppendValueMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (a *AppendValueMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	return a.buf, nil, nil
 }
 
 // DefaultMerger is the default implementation of the Merger interface. It
 // concatenates the two values to merge.
 var DefaultMerger = &Merger{
-	Merge: func(key, value []byte) (ValueMerger, error) {
+	Merge: func(_, value []byte) (ValueMerger, error) {
 		res := &AppendValueMerger{}
 		res.buf = append(res.buf, value...)
 		return res, nil

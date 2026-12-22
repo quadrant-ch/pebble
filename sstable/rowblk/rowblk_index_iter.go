@@ -5,10 +5,10 @@
 package rowblk
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // IndexIter is a lightweight adapter that implements block.IndexIterator for a
@@ -26,9 +26,9 @@ func (i *IndexIter) Init(c *base.Comparer, blk []byte, transforms blockiter.Tran
 
 // InitHandle initializes an iterator from the provided block handle.
 func (i *IndexIter) InitHandle(
-	comparer *base.Comparer, block block.BufferHandle, transforms blockiter.Transforms,
+	comparer *base.Comparer, blockHandle block.BufferHandle, transforms blockiter.Transforms,
 ) error {
-	return i.iter.InitHandle(comparer, block, transforms)
+	return i.iter.InitHandle(comparer, blockHandle, transforms)
 }
 
 // Valid returns true if the iterator is currently positioned at a valid block
@@ -121,6 +121,7 @@ func (i *IndexIter) Close() error {
 	return i.iter.Close()
 }
 
+// TreeStepsNode implements the treesteps.Node interface.
 func (i *IndexIter) TreeStepsNode() treesteps.NodeInfo {
 	return i.iter.TreeStepsNode()
 }

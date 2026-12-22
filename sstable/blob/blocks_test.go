@@ -13,10 +13,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestIndexBlockEncoding runs data-driven tests of encoding and decoding index
+// blocks.
 func TestIndexBlockEncoding(t *testing.T) {
 	var decoder indexBlockDecoder
 	var buf bytes.Buffer
@@ -31,7 +34,7 @@ func TestIndexBlockEncoding(t *testing.T) {
 			for i = 0; i < len(lines); i++ {
 				line := lines[i]
 				if line == "virtual-block-mappings" {
-					i += 1
+					i++
 					break
 				}
 				fields := strings.Fields(line)

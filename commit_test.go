@@ -9,19 +9,23 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/internal/arenaskl"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 type testCommitEnv struct {
@@ -41,25 +45,30 @@ func (e *testCommitEnv) env() commitEnv {
 		visibleSeqNum: &e.visibleSeqNum,
 		apply:         e.apply,
 		write:         e.write,
+		afterPublish:  func() {},
 	}
 }
 
-func (e *testCommitEnv) apply(b *Batch, mem *memTable) error {
+func (e *testCommitEnv) apply(b *Batch, _ *memTable) error {
 	e.applyBuf.Lock()
 	e.applyBuf.buf = append(e.applyBuf.buf, uint64(b.SeqNum()))
 	e.applyBuf.Unlock()
 	return nil
 }
 
-func (e *testCommitEnv) write(b *Batch, wg *sync.WaitGroup, _ *error) (*memTable, error) {
+//nolint:gocritic // ptrToRefParam: commitEnv.write fixes the signature.
+func (e *testCommitEnv) write(_ *Batch, wg *sync.WaitGroup, _ *error) (*memTable, error) {
 	e.writeCount.Add(1)
 	if wg != nil {
 		wg.Done()
 		<-e.queueSemChan
 	}
+	//nolint:nilnil // The test pipeline has no memtable.
 	return nil, nil
 }
 
+// TestCommitQueue tests that batches are dequeued in order, and only once they
+// are applied.
 func TestCommitQueue(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var q commitQueue
@@ -85,6 +94,7 @@ func TestCommitQueue(t *testing.T) {
 	}
 }
 
+// TestCommitPipeline tests concurrent commits through the commit pipeline.
 func TestCommitPipeline(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var e testCommitEnv
@@ -103,7 +113,7 @@ func TestCommitPipeline(t *testing.T) {
 	for i := range n {
 		wg.Go(func() {
 			var b Batch
-			_ = b.Set([]byte(fmt.Sprint(i)), nil, nil)
+			_ = b.Set([]byte(strconv.Itoa(i)), nil, nil)
 			_ = p.Commit(&b, false, false)
 		})
 	}
@@ -124,6 +134,7 @@ func TestCommitPipeline(t *testing.T) {
 	}
 }
 
+// TestCommitPipelineSync tests concurrent commits that sync the WAL.
 func TestCommitPipelineSync(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	n := 10000
@@ -145,7 +156,7 @@ func TestCommitPipelineSync(t *testing.T) {
 			for i := range n {
 				wg.Go(func() {
 					var b Batch
-					require.NoError(t, b.Set([]byte(fmt.Sprint(i)), nil, nil))
+					require.NoError(t, b.Set([]byte(strconv.Itoa(i)), nil, nil))
 					require.NoError(t, p.Commit(&b, true, noSyncWait))
 					if noSyncWait {
 						require.NoError(t, b.SyncWait())
@@ -170,6 +181,8 @@ func TestCommitPipelineSync(t *testing.T) {
 	}
 }
 
+// TestCommitPipelineAllocateSeqNum tests concurrent sequence number
+// allocations.
 func TestCommitPipelineAllocateSeqNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var e testCommitEnv
@@ -219,6 +232,8 @@ func (f *syncDelayFile) Sync() error {
 	return nil
 }
 
+// TestCommitPipelineWALClose tests that commits waiting for a sync complete
+// when the WAL is concurrently rotated and closed.
 func TestCommitPipelineWALClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// This test stresses the edge case of N goroutines blocked in the
@@ -242,7 +257,7 @@ func TestCommitPipelineWALClose(t *testing.T) {
 	testEnv := commitEnv{
 		logSeqNum:     new(base.AtomicSeqNum),
 		visibleSeqNum: new(base.AtomicSeqNum),
-		apply: func(b *Batch, mem *memTable) error {
+		apply: func(_ *Batch, _ *memTable) error {
 			// At this point, we've called SyncRecord but the sync is blocked.
 			walDone.Done()
 			return nil
@@ -251,6 +266,7 @@ func TestCommitPipelineWALClose(t *testing.T) {
 			_, err := wal.SyncRecord(b.data, syncWG, syncErr)
 			return nil, err
 		},
+		afterPublish: func() {},
 	}
 	p := newCommitPipeline(testEnv)
 	wal = record.NewLogWriter(sf, 0 /* logNum */, record.LogWriterConfig{
@@ -263,15 +279,15 @@ func TestCommitPipelineWALClose(t *testing.T) {
 	// operations can complete until syncDelayFile.done is closed.
 	errCh := make(chan error, cap(p.commitQueueSem))
 	walDone.Add(cap(errCh))
-	for i := 0; i < cap(errCh); i++ {
-		go func(i int) {
+	for range cap(errCh) {
+		go func() {
 			b := &Batch{}
 			if err := b.LogData([]byte("foo"), nil); err != nil {
 				errCh <- err
 				return
 			}
 			errCh <- p.Commit(b, true /* sync */, false)
-		}(i)
+		}()
 	}
 
 	// Wait for all of the WAL writes to queue up. This ensures we don't violate
@@ -282,7 +298,7 @@ func TestCommitPipelineWALClose(t *testing.T) {
 
 	// Close the WAL. A "queue is full" panic means that something is broken.
 	require.NoError(t, wal.Close())
-	for i := 0; i < cap(errCh); i++ {
+	for range cap(errCh) {
 		require.NoError(t, <-errCh)
 	}
 }
@@ -307,10 +323,11 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 	testEnv = commitEnv{
 		logSeqNum:     new(base.AtomicSeqNum),
 		visibleSeqNum: new(base.AtomicSeqNum),
-		apply: func(b *Batch, mem *memTable) error {
+		apply: func(b *Batch, _ *memTable) error {
 			// Jitter a delay in memtable application to get test coverage of
 			// varying interleavings of which batch completes memtable
 			// application first.
+			//nolint:forbidigo // The random delay varies which batch is applied first.
 			time.Sleep(time.Duration(rand.Float64() * 20.0 * float64(time.Millisecond)))
 			// Ensure that our sequence number is not published before we've
 			// returned from apply.
@@ -323,18 +340,20 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 			// It may set visibleSeqNum = b.SeqNum(), but seqnum X is not
 			// considered visible until the visibleSeqNum is >X.
 			require.False(t, base.Visible(
-				b.SeqNum(),                   // Seqnum of the first KV in the batch b
-				testEnv.visibleSeqNum.Load(), // Snapshot seqnum
-				base.SeqNumMax,               // Indexed batch "seqnum" (unused here)
+				b.SeqNum(),                   // Seqnum of the first KV in the batch b.
+				testEnv.visibleSeqNum.Load(), // Snapshot seqnum.
+				base.SeqNumMax,               // Indexed batch "seqnum" (unused here).
 			))
 			return nil
 		},
-		write: func(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*memTable, error) {
+		write: func(_ *Batch, syncWG *sync.WaitGroup, _ *error) (*memTable, error) {
 			if syncWG != nil {
 				syncWG.Done()
 			}
+			//nolint:nilnil // The test pipeline has no memtable.
 			return nil, nil
 		},
+		afterPublish: func() {},
 	}
 	testEnv.logSeqNum.Store(base.SeqNumStart)
 	testEnv.visibleSeqNum.Store(base.SeqNumStart)
@@ -354,6 +373,8 @@ func TestCommitPipelineLogDataSeqNum(t *testing.T) {
 	wg.Wait()
 }
 
+// BenchmarkCommitPipeline measures the performance of commits at various levels
+// of parallelism.
 func BenchmarkCommitPipeline(b *testing.B) {
 	for _, noSyncWait := range []bool{false, true} {
 		for _, parallelism := range []int{1, 2, 4, 8, 16, 32, 64, 128} {
@@ -376,7 +397,7 @@ func BenchmarkCommitPipeline(b *testing.B) {
 						write: func(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*memTable, error) {
 							for {
 								err := mem.prepare(b)
-								if err == arenaskl.ErrArenaFull {
+								if errors.Is(err, arenaskl.ErrArenaFull) {
 									mem = newMemTable(memTableOptions{})
 									continue
 								}
@@ -389,6 +410,7 @@ func BenchmarkCommitPipeline(b *testing.B) {
 							_, err := wal.SyncRecord(b.data, syncWG, syncErr)
 							return mem, err
 						},
+						afterPublish: func() {},
 					}
 					p := newCommitPipeline(nullCommitEnv)
 					wal = record.NewLogWriter(io.Discard, 0, /* logNum */
@@ -407,7 +429,9 @@ func BenchmarkCommitPipeline(b *testing.B) {
 						for pb.Next() {
 							batch := newBatch(nil)
 							binary.BigEndian.PutUint64(buf, rng.Uint64())
-							batch.Set(buf, buf, nil)
+							if err := batch.Set(buf, buf, nil); err != nil {
+								b.Fatal(err)
+							}
 							if err := p.Commit(batch, true /* sync */, noSyncWait); err != nil {
 								b.Fatal(err)
 							}
@@ -416,7 +440,9 @@ func BenchmarkCommitPipeline(b *testing.B) {
 									b.Fatal(err)
 								}
 							}
-							batch.Close()
+							if err := batch.Close(); err != nil {
+								b.Fatal(err)
+							}
 						}
 					})
 				})

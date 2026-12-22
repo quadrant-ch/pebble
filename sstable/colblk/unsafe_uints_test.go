@@ -9,25 +9,28 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/cockroachdb/crlib/crbytes"
 )
 
+// TestUnsafeUints tests reading random values from uint columns with each
+// encoding.
 func TestUnsafeUints(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	for _, r := range interestingIntRanges {
 		t.Run(r.ExpectedEncoding.String(), func(t *testing.T) {
 			for _, rows := range []int{1, 10, 100, 10000} {
-				t.Run(fmt.Sprint(rows), func(t *testing.T) {
+				t.Run(strconv.Itoa(rows), func(t *testing.T) {
 					vals := make([]uint64, rows)
 					for i := range vals {
 						vals[i] = r.Rand(rng)
 					}
 					var ub UintBuilder
 					ub.Init()
-					for i := 0; i < rows; i++ {
+					for i := range rows {
 						ub.Set(i, vals[i])
 					}
 					sz := ub.Size(rows, 0)
@@ -47,7 +50,7 @@ func TestUnsafeUints(t *testing.T) {
 								t.Fatalf("mismatch at row %d: got %X, expected %X", i, v, vals[i])
 							}
 						}
-						for i := 0; i < rows-1; i++ {
+						for i := range rows - 1 {
 							a, b := offsets.At2(i)
 							if uint64(a) != vals[i] || uint64(b) != vals[i+1] {
 								t.Fatalf("mismatch at row %d: got %X,%X, expected %X,%X", i, a, b, vals[i], vals[i+1])
@@ -60,24 +63,26 @@ func TestUnsafeUints(t *testing.T) {
 	}
 }
 
+// BenchmarkUnsafeUints measures the performance of reading values from a uint
+// column.
 func BenchmarkUnsafeUints(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	intRanges := []intRange{
-		// zero
+		// zero.
 		{Min: 0, Max: 0, ExpectedEncoding: makeUintEncoding(0, false)},
-		// 1b
+		// 1b.
 		{Min: 10, Max: 200, ExpectedEncoding: makeUintEncoding(1, false)},
-		// 1b,delta
+		// 1b,delta.
 		{Min: 100, Max: 300, ExpectedEncoding: makeUintEncoding(1, true)},
-		// 2b
+		// 2b.
 		{Min: 10, Max: 20_000, ExpectedEncoding: makeUintEncoding(2, false)},
-		// 2b,delta
+		// 2b,delta.
 		{Min: 20_000, Max: 80_000, ExpectedEncoding: makeUintEncoding(2, true)},
-		// 4b
+		// 4b.
 		{Min: 0, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(4, false)},
-		// 4b,delta
+		// 4b,delta.
 		{Min: 1_000_000_100, Max: math.MaxUint32 + 1_000_000_000, ExpectedEncoding: makeUintEncoding(4, true)},
-		// 8b
+		// 8b.
 		{Min: 0, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(8, false)},
 	}
 
@@ -89,7 +94,7 @@ func BenchmarkUnsafeUints(b *testing.B) {
 func encodeRandUints(rng *rand.Rand, rows int, intRange intRange) []byte {
 	var ub UintBuilder
 	ub.Init()
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		ub.Set(i, intRange.Rand(rng))
 	}
 
@@ -100,6 +105,8 @@ func encodeRandUints(rng *rand.Rand, rows int, intRange intRange) []byte {
 }
 
 func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRange) {
+	b.Helper()
+
 	b.Run(intRange.ExpectedEncoding.String(), func(b *testing.B) {
 		buf := encodeRandUints(rng, rows, intRange)
 		s, _ := DecodeUnsafeUints(buf, 0, uint32(rows))
@@ -109,20 +116,22 @@ func benchmarkUnsafeUints(b *testing.B, rng *rand.Rand, rows int, intRange intRa
 		}
 		b.ResetTimer()
 		var result uint8
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			result ^= uint8(s.At(reads[i&255]))
 		}
 		b.StopTimer()
-		fmt.Fprint(io.Discard, result)
+		_, _ = fmt.Fprint(io.Discard, result)
 	})
 }
 
+// BenchmarkUnsafeUintOffsets measures the performance of reading pairs of
+// offsets from a uint column.
 func BenchmarkUnsafeUintOffsets(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	intRanges := []intRange{
-		// 2b
+		// 2b.
 		{Min: 0, Max: math.MaxUint16, ExpectedEncoding: makeUintEncoding(2, false)},
-		// 4b
+		// 4b.
 		{Min: 0, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(4, false)},
 	}
 	for _, r := range intRanges {
@@ -131,6 +140,8 @@ func BenchmarkUnsafeUintOffsets(b *testing.B) {
 }
 
 func benchmarkUnsafeOffsets(b *testing.B, rng *rand.Rand, rows int, intRange intRange) {
+	b.Helper()
+
 	b.Run(intRange.ExpectedEncoding.String(), func(b *testing.B) {
 		buf := encodeRandUints(rng, rows, intRange)
 		s, _ := DecodeUnsafeOffsets(buf, 0, uint32(rows))
@@ -140,10 +151,10 @@ func benchmarkUnsafeOffsets(b *testing.B, rng *rand.Rand, rows int, intRange int
 		}
 		b.ResetTimer()
 		var result uint8
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			result ^= uint8(s.At(reads[i&255]))
 		}
 		b.StopTimer()
-		fmt.Fprint(io.Discard, result)
+		_, _ = fmt.Fprint(io.Discard, result)
 	})
 }

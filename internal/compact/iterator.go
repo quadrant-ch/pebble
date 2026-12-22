@@ -2,20 +2,22 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package compact implements the logic of a compaction: iterating over the
+// input keys and splitting and writing the outputs.
 package compact
 
 import (
 	"encoding/binary"
 	"io"
-	"strconv"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invalidating"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangekey"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invalidating"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
 )
 
 // Iter provides a forward-only iterator that encapsulates the logic for
@@ -316,13 +318,13 @@ type IterConfig struct {
 
 func (c *IterConfig) ensureDefaults() {
 	if c.IneffectualSingleDeleteCallback == nil {
-		c.IneffectualSingleDeleteCallback = func(userKey []byte) {}
+		c.IneffectualSingleDeleteCallback = func(_ []byte) {}
 	}
 	if c.NondeterministicSingleDeleteCallback == nil {
-		c.NondeterministicSingleDeleteCallback = func(userKey []byte) {}
+		c.NondeterministicSingleDeleteCallback = func(_ []byte) {}
 	}
 	if c.MissizedDeleteCallback == nil {
-		c.MissizedDeleteCallback = func(userKey []byte, _, _ uint64) {}
+		c.MissizedDeleteCallback = func(_ []byte, _, _ uint64) {}
 	}
 }
 
@@ -425,7 +427,16 @@ func (i *Iter) First() *base.InternalKV {
 		i.nextMeta = base.KVMeta{}
 	}
 
-	if i.iterKV != nil {
+	if i.iterKV == nil {
+		// An input iterator that fails to position, for example because a
+		// range key block cannot be read, returns nil and reports the failure
+		// only through Error. Record it, so that the input does not look empty
+		// and the compaction fails instead of deleting its inputs.
+		if err := i.iter.Error(); err != nil {
+			i.err = err
+			return nil
+		}
+	} else {
 		i.curSnapshotIdx, i.curSnapshotSeqNum = i.cfg.Snapshots.IndexAndSeqNum(i.iterKV.SeqNum())
 	}
 	i.pos = iterPosNext
@@ -591,12 +602,11 @@ func (i *Iter) Next() *base.InternalKV {
 						panic(errors.AssertionFailedf("pebble: skipInStripe in last stripe found a new stripe within the same key"))
 					}
 					continue
-				} else {
-					// We're not at the last snapshot stripe, so the tombstone
-					// can NOT yet be elided. Mark it as pinned, so that it's
-					// included in table statistics appropriately.
-					i.snapshotPinned = true
 				}
+				// We're not at the last snapshot stripe, so the tombstone
+				// can NOT yet be elided. Mark it as pinned, so that it's
+				// included in table statistics appropriately.
+				i.snapshotPinned = true
 			}
 
 			switch i.iterKV.Kind() {
@@ -729,7 +739,7 @@ func (i *Iter) skipInStripe() {
 	// in this case of nextInStripe, since we are skipping all of them anyway.
 	for i.nextInStripe() == sameStripe {
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 	}
 	// We landed outside the original stripe, so reset skip.
@@ -836,7 +846,7 @@ func (i *Iter) nextInStripeHelper() stripeChangeType {
 			panic(errors.AssertionFailedf("unreachable"))
 		case base.InternalKeyKindDelete, base.InternalKeyKindSet, base.InternalKeyKindMerge, base.InternalKeyKindSingleDelete,
 			base.InternalKeyKindSetWithDelete, base.InternalKeyKindDeleteSized:
-			// Fall through
+			// Fall through.
 		default:
 			kind := i.iterKV.Kind()
 			i.iterKV = nil
@@ -868,7 +878,7 @@ func (i *Iter) setNext() {
 	}
 
 	// If this key is already a SETWITHDEL we can early return and skip the remaining
-	// records in the stripe:
+	// records in the stripe:.
 	if i.iterKV.Kind() == base.InternalKeyKindSetWithDelete {
 		i.skip = true
 		return
@@ -898,12 +908,12 @@ func (i *Iter) setNext() {
 				i.skip = true
 				return
 			case base.InternalKeyKindSet, base.InternalKeyKindMerge, base.InternalKeyKindSetWithDelete:
-				// Do nothing
+				// Do nothing.
 			default:
 				i.err = base.CorruptionErrorf("invalid internal key kind: %d", errors.Safe(i.iterKV.Kind()))
 			}
 		default:
-			panic("pebble: unexpected stripeChangeType: " + strconv.Itoa(int(i.iterStripeChange)))
+			panic(errors.AssertionFailedf("pebble: unexpected stripeChangeType: %d", errors.Safe(i.iterStripeChange)))
 		}
 	}
 }
@@ -920,7 +930,7 @@ func (i *Iter) mergeNext(valueMerger base.ValueMerger) {
 			return
 		}
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 		// NB: MERGE#10+RANGEDEL#9 stays a MERGE, since nextInStripe skips
 		// sameStripe keys that are visibly covered by a RANGEDEL. There may be
@@ -1025,7 +1035,7 @@ func (i *Iter) singleDeleteNext() bool {
 			return i.err == nil
 		}
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 		// INVARIANT: sameStripe.
 		key := i.iterKV
@@ -1104,7 +1114,7 @@ func (i *Iter) skipDueToSingleDeleteElision() {
 	for {
 		stripeChange := i.nextInStripe()
 		if i.err != nil {
-			panic(i.err)
+			return
 		}
 		switch stripeChange {
 		case newStripeNewKey:
@@ -1154,7 +1164,7 @@ func (i *Iter) skipDueToSingleDeleteElision() {
 				// that was single deleted.
 				change := i.nextInStripe()
 				if i.err != nil {
-					panic(i.err)
+					return
 				}
 				switch change {
 				case newStripeSameKey:
@@ -1210,7 +1220,7 @@ func (i *Iter) deleteSizedNext() *base.InternalKV {
 	i.pos = iterPosNext
 	for i.nextInStripe() == sameStripe {
 		if i.err != nil {
-			panic(i.err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(i.err, "pebble: key in the same stripe after an error"))
 		}
 		switch i.iterKV.Kind() {
 		case base.InternalKeyKindDelete, base.InternalKeyKindDeleteSized, base.InternalKeyKindSingleDelete:
@@ -1403,13 +1413,14 @@ func (i *Iter) saveValue() {
 	}
 
 	v, callerOwned, err := i.iterKV.Value(i.valueBuf[:0])
-	if err != nil {
+	switch {
+	case err != nil:
 		i.err = err
 		i.kv.V = base.InternalValue{}
-	} else if !callerOwned {
+	case !callerOwned:
 		i.valueBuf = append(i.valueBuf[:0], v...)
 		i.kv.V = base.MakeInPlaceValue(i.valueBuf)
-	} else {
+	default:
 		i.kv.V = base.MakeInPlaceValue(v)
 	}
 }
@@ -1468,7 +1479,8 @@ func (i *Iter) tombstoneCovers(key base.InternalKey, snapshot base.SeqNum) cover
 	if i.lastRangeDelSpan.Empty() {
 		return noCover
 	}
-	if invariants.Enabled && (i.cmp(key.UserKey, i.lastRangeDelSpan.Start) < 0 || i.cmp(key.UserKey, i.lastRangeDelSpan.End) >= 0) {
+	if invariants.Enabled && (i.cmp(key.UserKey, i.lastRangeDelSpan.Start) < 0 ||
+		i.cmp(key.UserKey, i.lastRangeDelSpan.End) >= 0) {
 		panic(errors.AssertionFailedf("invalid key %q, last span %s", key, i.lastRangeDelSpan))
 	}
 	// The Covers() check is very cheap, so we want to do that first.
@@ -1490,7 +1502,7 @@ func (i *Iter) setLastRangeDelSpan(span *keyspan.Span) {
 	i.lastRangeDelSpanFrontier.Update(i.lastRangeDelSpan.End)
 }
 
-func (i *Iter) lastRangeDelSpanFrontierReached(key []byte) []byte {
+func (i *Iter) lastRangeDelSpanFrontierReached(_ []byte) []byte {
 	i.lastRangeDelSpan.Reset()
 	return nil
 }

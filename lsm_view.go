@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/lsmview"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/lsmview"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // LSMViewURL returns an URL which shows a diagram of the LSM.
@@ -68,9 +68,9 @@ type lsmViewBuilder struct {
 func (b *lsmViewBuilder) InitLevels(v *manifest.Version) {
 	var levelNames []string
 	var levels [][]*manifest.TableMetadata
-	for sublevel := len(v.L0SublevelFiles) - 1; sublevel >= 0; sublevel-- {
+	for sublevel, sublevelFiles := range slices.Backward(v.L0SublevelFiles) {
 		var files []*manifest.TableMetadata
-		for f := range v.L0SublevelFiles[sublevel].All() {
+		for f := range sublevelFiles.All() {
 			files = append(files, f)
 		}
 
@@ -179,7 +179,8 @@ func (b *lsmViewBuilder) tableDetails(
 		case meta.IsExternal():
 			backingInfo = "external; "
 		}
-		outf("virtual; backed by %s (%ssize: %s)", m.TableBacking.DiskFileNum, backingInfo, humanize.Bytes.Uint64(m.TableBacking.Size))
+		outf("virtual; backed by %s (%ssize: %s)",
+			m.TableBacking.DiskFileNum, backingInfo, humanize.Bytes.Uint64(m.TableBacking.Size))
 	}
 	outf("seqnums: %s", m.SeqNums)
 	if m.SyntheticPrefixAndSuffix.HasPrefix() {
@@ -193,7 +194,10 @@ func (b *lsmViewBuilder) tableDetails(
 	var iters iterSet
 	if b.scanTables {
 		var err error
-		iters, err = newIters(context.Background(), m, nil /* opts */, internalIterOpts{}, iterPointKeys|iterRangeDeletions|iterRangeKeys)
+		iters, err = newIters(
+			context.Background(), m, nil /* opts */, internalIterOpts{},
+			iterPointKeys|iterRangeDeletions|iterRangeKeys,
+		)
 		if err != nil {
 			outf("error opening table: %v", err)
 		} else {

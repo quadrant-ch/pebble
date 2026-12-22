@@ -10,7 +10,6 @@ import (
 	"encoding/binary"
 	"flag"
 	"fmt"
-	"io"
 	"math/rand/v2"
 	"runtime"
 	"slices"
@@ -25,20 +24,21 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/invalidating"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/invalidating"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var testKeyValuePairs = []string{
@@ -153,7 +153,6 @@ func testIterator(
 			t.Errorf("random splits: i=%d, j=%d: iter was not exhausted", i, j)
 		}
 		if j != len(testKeyValuePairs) {
-			bad = true
 			t.Errorf("random splits: i=%d, j=%d: want j=%d", i, j, len(testKeyValuePairs))
 			return
 		}
@@ -171,6 +170,8 @@ func testIterator(
 	}
 }
 
+// TestIterator runs data-driven tests of Iterator over a fake internal
+// iterator.
 func TestIterator(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var merge Merge
@@ -206,7 +207,7 @@ func TestIterator(t *testing.T) {
 		switch d.Cmd {
 		case "define":
 			merge = nil
-			if arg, ok := d.Arg("merger"); ok && len(arg.Vals[0]) > 0 && arg.Vals[0] == "deletable" {
+			if arg, ok := d.Arg("merger"); ok && arg.Vals[0] != "" && arg.Vals[0] == "deletable" {
 				merge = base.NewDeletableSumValueMerger
 			}
 			kvs = kvs[:0]
@@ -233,7 +234,7 @@ func TestIterator(t *testing.T) {
 			return fmt.Sprintf("%sstats: %s\n", iterOutput, stats.String())
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -248,7 +249,7 @@ func (c *minSeqNumPropertyCollector) Name() string {
 	return "minSeqNumPropertyCollector"
 }
 
-func (c *minSeqNumPropertyCollector) AddPointKey(key InternalKey, value []byte) error {
+func (c *minSeqNumPropertyCollector) AddPointKey(key InternalKey, _ []byte) error {
 	if c.minSeqNum == 0 || c.minSeqNum > key.SeqNum() {
 		c.minSeqNum = key.SeqNum()
 	}
@@ -264,13 +265,13 @@ func (c *minSeqNumPropertyCollector) AddRangeKeys(span sstable.Span) error {
 	return nil
 }
 
-func (c *minSeqNumPropertyCollector) FinishDataBlock(buf []byte) ([]byte, error) {
+func (c *minSeqNumPropertyCollector) FinishDataBlock(_ []byte) ([]byte, error) {
 	return nil, nil
 }
 
 func (c *minSeqNumPropertyCollector) AddPrevDataBlockToIndexBlock() {}
 
-func (c *minSeqNumPropertyCollector) FinishIndexBlock(buf []byte) ([]byte, error) {
+func (c *minSeqNumPropertyCollector) FinishIndexBlock(_ []byte) ([]byte, error) {
 	return nil, nil
 }
 
@@ -279,7 +280,7 @@ func (c *minSeqNumPropertyCollector) FinishTable(buf []byte) ([]byte, error) {
 }
 
 func (c *minSeqNumPropertyCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	_ []byte, _, _ []byte,
 ) error {
 	return errors.Errorf("not implemented")
 }
@@ -312,10 +313,11 @@ func (f *minSeqNumFilter) Intersects(prop []byte) (bool, error) {
 	return minSeqNum < f.seqNumUpperBound, nil
 }
 
-func (f *minSeqNumFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (f *minSeqNumFilter) SyntheticSuffixIntersects(_, _ []byte) (bool, error) {
 	panic("unimplemented")
 }
 
+// TestReadSampling runs data-driven tests of read sampling by iterators.
 func TestReadSampling(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -364,14 +366,14 @@ func TestReadSampling(t *testing.T) {
 
 			d.mu.Lock()
 			// Disable the "dynamic base level" code for this test.
-			// d.mu.versions.picker.forceBaseLevel1()
+			// d.mu.versions.picker.forceBaseLevel1().
 			s := d.mu.versions.currentVersion().String()
 			d.mu.Unlock()
 			return s
 
 		case "set":
 			if d == nil {
-				return fmt.Sprintf("%s: db is not defined", td.Cmd)
+				return td.Cmd + ": db is not defined"
 			}
 
 			var allowedSeeks int64
@@ -388,7 +390,7 @@ func TestReadSampling(t *testing.T) {
 
 		case "show":
 			if d == nil {
-				return fmt.Sprintf("%s: db is not defined", td.Cmd)
+				return td.Cmd + ": db is not defined"
 			}
 
 			var tableNum int64
@@ -396,8 +398,7 @@ func TestReadSampling(t *testing.T) {
 				if len(arg.Vals) != 2 {
 					return fmt.Sprintf("%s: %s=<value>", td.Cmd, arg.Key)
 				}
-				switch arg.Key {
-				case "allowed-seeks":
+				if arg.Key == "allowed-seeks" {
 					var err error
 					tableNum, err = strconv.ParseInt(arg.Vals[0], 10, 64)
 					if err != nil {
@@ -421,7 +422,7 @@ func TestReadSampling(t *testing.T) {
 			if foundAllowedSeeks == -1 {
 				return fmt.Sprintf("invalid file num: %d", tableNum)
 			}
-			return fmt.Sprintf("%d", foundAllowedSeeks)
+			return strconv.FormatInt(foundAllowedSeeks, 10)
 
 		case "iter":
 			if iter == nil || iter.iter == nil {
@@ -439,7 +440,7 @@ func TestReadSampling(t *testing.T) {
 
 		case "read-compactions":
 			if d == nil {
-				return fmt.Sprintf("%s: db is not defined", td.Cmd)
+				return td.Cmd + ": db is not defined"
 			}
 
 			d.mu.Lock()
@@ -447,25 +448,25 @@ func TestReadSampling(t *testing.T) {
 			if d.mu.compact.readCompactions.size == 0 {
 				sb.WriteString("(none)")
 			}
-			for i := 0; i < d.mu.compact.readCompactions.size; i++ {
+			for i := range d.mu.compact.readCompactions.size {
 				rc := d.mu.compact.readCompactions.at(i)
-				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+				fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 			}
 			d.mu.Unlock()
 			return sb.String()
 
 		case "iter-read-compactions":
 			if iter == nil {
-				return fmt.Sprintf("%s: iter is not defined", td.Cmd)
+				return td.Cmd + ": iter is not defined"
 			}
 
 			var sb strings.Builder
 			if iter.readSampling.pendingCompactions.size == 0 {
 				sb.WriteString("(none)")
 			}
-			for i := 0; i < iter.readSampling.pendingCompactions.size; i++ {
+			for i := range iter.readSampling.pendingCompactions.size {
 				rc := iter.readSampling.pendingCompactions.at(i)
-				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+				fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 			}
 			return sb.String()
 
@@ -479,11 +480,13 @@ func TestReadSampling(t *testing.T) {
 			return ""
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIteratorTableFilter runs data-driven tests of iterators that skip tables
+// using block property filters.
 func TestIteratorTableFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -543,11 +546,13 @@ func TestIteratorTableFilter(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIteratorNextPrev runs data-driven tests of iterators over ingested
+// tables.
 func TestIteratorNextPrev(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -562,7 +567,7 @@ func TestIteratorNextPrev(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{FS: mem}
 		// Automatic compactions may compact away tombstones from L6, making
 		// some testcases non-deterministic.
@@ -605,11 +610,12 @@ func TestIteratorNextPrev(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIteratorStats runs data-driven tests of iterator statistics.
 func TestIteratorStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -624,7 +630,7 @@ func TestIteratorStats(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{Comparer: testkeys.Comparer, FS: mem, FormatMajorVersion: internalFormatNewest}
 		// Automatic compactions may make some testcases non-deterministic.
 		opts.DisableAutomaticCompactions = true
@@ -662,7 +668,7 @@ func TestIteratorStats(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -689,6 +695,8 @@ func (i *iterSeekOptWrapper) SeekPrefixGE(
 	return i.internalIterator.SeekPrefixGE(prefix, key, flags)
 }
 
+// TestIteratorSeekOpt runs data-driven tests of the seek optimizations of
+// iterators.
 func TestIteratorSeekOpt(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -703,7 +711,7 @@ func TestIteratorSeekOpt(t *testing.T) {
 	}()
 	var seekGEUsingNext, seekPrefixGEUsingNext int
 
-	datadriven.RunTest(t, "testdata/iterator_seek_opt", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/iterator_seek_opt", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
 			if iter != nil {
@@ -778,7 +786,7 @@ func TestIteratorSeekOpt(t *testing.T) {
 			return builder.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -859,6 +867,8 @@ func (i *errorSeekIter) Error() error {
 	return i.internalIterator.Error()
 }
 
+// TestIteratorSeekOptErrors runs data-driven tests of seek optimizations when a
+// seek returns an error.
 func TestIteratorSeekOptErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var kvs []base.InternalKV
@@ -878,7 +888,7 @@ func TestIteratorSeekOptErrors(t *testing.T) {
 		}
 	}
 
-	datadriven.RunTest(t, "testdata/iterator_seek_opt_errors", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/iterator_seek_opt_errors", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			kvs = kvs[:0]
@@ -901,7 +911,7 @@ func TestIteratorSeekOptErrors(t *testing.T) {
 				case "upper":
 					opts.UpperBound = []byte(arg.Vals[0])
 				case "seek-error":
-					for i := 0; i < len(arg.Vals); i++ {
+					for i := range len(arg.Vals) {
 						n, err := strconv.Atoi(arg.Vals[i])
 						if err != nil {
 							return err.Error()
@@ -918,7 +928,7 @@ func TestIteratorSeekOptErrors(t *testing.T) {
 			return runIterCmd(d, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -931,7 +941,7 @@ type testBlockIntervalMapper struct {
 var _ sstable.IntervalMapper = (*testBlockIntervalMapper)(nil)
 
 func (bi *testBlockIntervalMapper) MapPointKey(
-	key InternalKey, value []byte,
+	key InternalKey, _ []byte,
 ) (sstable.BlockInterval, error) {
 	k := key.UserKey
 	if len(k) < bi.numLength+bi.offsetFromEnd {
@@ -949,9 +959,12 @@ func (bi *testBlockIntervalMapper) MapPointKey(
 	return sstable.BlockInterval{Lower: uval, Upper: uval + 1}, nil
 }
 
-func (bi *testBlockIntervalMapper) MapRangeKeys(span sstable.Span) (sstable.BlockInterval, error) {
+func (bi *testBlockIntervalMapper) MapRangeKeys(_ sstable.Span) (sstable.BlockInterval, error) {
 	return sstable.BlockInterval{}, nil
 }
+
+// TestIteratorBlockIntervalFilter runs data-driven tests of iterators with
+// block interval filters.
 func TestIteratorBlockIntervalFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -970,14 +983,14 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 
-		var bpCollectors []func() BlockPropertyCollector
+		bpCollectors := make([]func() BlockPropertyCollector, 0, len(collectors))
 		for _, c := range collectors {
 			coll := c
 			bpCollectors = append(bpCollectors, func() BlockPropertyCollector {
 				return sstable.NewBlockIntervalCollector(
-					fmt.Sprintf("%d", coll.id),
+					strconv.FormatUint(uint64(coll.id), 10),
 					&testBlockIntervalMapper{numLength: 2, offsetFromEnd: coll.offset},
 					nil, /* range key collector */
 				)
@@ -999,7 +1012,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 	}
 
 	datadriven.RunTest(
-		t, "testdata/iterator_block_interval_filter", func(t *testing.T, td *datadriven.TestData) string {
+		t, "testdata/iterator_block_interval_filter", func(_ *testing.T, td *datadriven.TestData) string {
 			switch td.Cmd {
 			case "build":
 				var collectors []collector
@@ -1019,7 +1032,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 						}
 						collectors = append(collectors, collector{id: uint16(id), offset: offset})
 					default:
-						return fmt.Sprintf("unknown key: %s", arg.Key)
+						return "unknown key: " + arg.Key
 					}
 				}
 				createDB(collectors)
@@ -1055,9 +1068,9 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 							return err.Error()
 						}
 						opts.PointKeyFilters = append(opts.PointKeyFilters,
-							sstable.NewBlockIntervalFilter(fmt.Sprintf("%d", id), uint64(lower), uint64(upper), nil))
+							sstable.NewBlockIntervalFilter(strconv.Itoa(id), uint64(lower), uint64(upper), nil))
 					default:
-						return fmt.Sprintf("unknown key: %s", arg.Key)
+						return "unknown key: " + arg.Key
 					}
 				}
 				rand.Shuffle(len(opts.PointKeyFilters), func(i, j int) {
@@ -1068,7 +1081,7 @@ func TestIteratorBlockIntervalFilter(t *testing.T) {
 				return runIterCmd(td, iter, true)
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -1078,7 +1091,7 @@ var seed = flag.Uint64("seed", 0, "a pseudorandom number generator seed")
 func randStr(fill []byte, rng *rand.Rand) {
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = len(letters)
-	for i := 0; i < len(fill); i++ {
+	for i := range fill {
 		fill[i] = letters[rng.IntN(lettersLen)]
 	}
 }
@@ -1089,12 +1102,14 @@ func randValue(n int, rng *rand.Rand) []byte {
 	return buf
 }
 
-func randKey(n int, rng *rand.Rand) ([]byte, int) {
+func randKey(n int, rng *rand.Rand) (key []byte, keySuffix int) {
 	keyPrefix := randValue(n, rng)
 	suffix := rng.IntN(100)
 	return append(keyPrefix, []byte(fmt.Sprintf("%02d", suffix))...), suffix
 }
 
+// TestIteratorRandomizedBlockIntervalFilter tests iterators with block interval
+// filters over random keys and bounds.
 func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1115,13 +1130,13 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		t.Logf("seed: %d", seed)
 	}
 	rng := rand.New(rand.NewPCG(seed, seed))
-	opts.FlushSplitBytes = 1 << rng.IntN(8)            // 1B - 256B
+	opts.FlushSplitBytes = 1 << rng.IntN(8)            // 1B - 256B.
 	opts.L0CompactionThreshold = 1 << rng.IntN(2)      // 1-2
 	opts.L0CompactionFileThreshold = 1 << rng.IntN(11) // 1-1024
-	opts.LBaseMaxBytes = 1 << rng.IntN(11)             // 1B - 1KB
-	opts.MemTableSize = 2 << 10                        // 2KB
-	opts.Levels[0].BlockSize = 1 << rng.IntN(8)        // 1B - 256B
-	opts.Levels[0].IndexBlockSize = 1 << rng.IntN(8)   // 1B - 256B
+	opts.LBaseMaxBytes = 1 << rng.IntN(11)             // 1B - 1KB.
+	opts.MemTableSize = 2 << 10                        // 2KB.
+	opts.Levels[0].BlockSize = 1 << rng.IntN(8)        // 1B - 256B.
+	opts.Levels[0].IndexBlockSize = 1 << rng.IntN(8)   // 1B - 256B.
 
 	d, err := Open("", opts)
 	require.NoError(t, err)
@@ -1135,13 +1150,13 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		lower, upper = upper, lower
 	}
 	n := 2000
-	for i := 0; i < n; i++ {
+	for range n {
 		key, suffix := randKey(20+rng.IntN(5), rng)
 		value := randValue(50, rng)
 		if lower <= suffix && suffix < upper {
 			matchingKeyValues[string(key)] = string(value)
 		}
-		d.Set(key, value, nil)
+		require.NoError(t, d.Set(key, value, nil))
 	}
 
 	var iterOpts IterOptions
@@ -1165,9 +1180,11 @@ func TestIteratorRandomizedBlockIntervalFilter(t *testing.T) {
 		}
 	}
 	t.Logf("generated %d keys: %d matching, %d found", n, matchingCount, found)
-	require.Equal(t, 0, len(matchingKeyValues))
+	require.Empty(t, matchingKeyValues)
 }
 
+// TestIteratorGuaranteedDurable tests the OnlyReadGuaranteedDurable iterator
+// option.
 func TestIteratorGuaranteedDurable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1183,10 +1200,10 @@ func TestIteratorGuaranteedDurable(t *testing.T) {
 			if r := recover(); r == nil {
 				require.Fail(t, "expected panic")
 			}
-			reader.Close()
+			require.NoError(t, reader.Close())
 		}()
 		iter, _ := reader.NewIter(&iterOptions)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 	}
 	t.Run("snapshot", func(t *testing.T) {
 		failFunc(t, d.NewSnapshot())
@@ -1195,10 +1212,10 @@ func TestIteratorGuaranteedDurable(t *testing.T) {
 		failFunc(t, d.NewIndexedBatch())
 	})
 	t.Run("db", func(t *testing.T) {
-		d.Set([]byte("k"), []byte("v"), nil)
+		require.NoError(t, d.Set([]byte("k"), []byte("v"), nil))
 		foundKV := func(o *IterOptions) bool {
 			iter, _ := d.NewIter(o)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			iter.SeekGE([]byte("k"))
 			return iter.Valid()
 		}
@@ -1230,7 +1247,7 @@ func TestSetOptionsBatchRefreshSeekGE(t *testing.T) {
 	require.NoError(t, d.Flush())
 
 	batch := d.NewIndexedBatch()
-	defer batch.Close()
+	defer func() { _ = batch.Close() }()
 	require.NoError(t, batch.Set([]byte("c"), []byte("v"), nil))
 	// Add an inert RANGEDEL so that the batch's range-del iterator is wired
 	// into the InterleavingIter at iterator construction time. Without this,
@@ -1239,7 +1256,7 @@ func TestSetOptionsBatchRefreshSeekGE(t *testing.T) {
 	require.NoError(t, batch.DeleteRange([]byte("y"), []byte("z"), nil))
 
 	iter, _ := batch.NewIter(nil)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	// Bypass the testingDisableSeekOpt randomization so that
 	// Iterator.SeekGE deterministically sets TrySeekUsingNext on the second
 	// seek below.
@@ -1334,7 +1351,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 		return slices.Clone(randKey())
 	}
 	addRangeDel := func(w interface {
-		DeleteRange([]byte, []byte, *WriteOptions) error
+		DeleteRange(start, end []byte, opts *WriteOptions) error
 	}) {
 		a := randBound()
 		b := randBound()
@@ -1355,22 +1372,23 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	// several non-batch levels beneath the batch. Each flush writes a random
 	// scattering of keys plus a couple of RANGEDELs so the lower levels have
 	// non-trivial slab boundaries; the final memtable layer adds another level.
-	for f := 0; f < 3; f++ {
-		for k := 0; k < 8; k++ {
+	for range 3 {
+		for range 8 {
 			require.NoError(t, d.Set(randKey(), randValue(4, rng), nil))
 		}
+		//nolint:intrange // The bound is redrawn on every iteration; a range loop would change the random sequence.
 		for r := 0; r < 1+rng.IntN(2); r++ {
 			addRangeDel(d)
 		}
 		require.NoError(t, d.Flush())
 	}
-	for k := 0; k < 8; k++ {
+	for range 8 {
 		require.NoError(t, d.Set(randKey(), randValue(4, rng), nil))
 	}
 	addRangeDel(d)
 
 	batch := d.NewIndexedBatch()
-	defer batch.Close()
+	defer func() { _ = batch.Close() }()
 	// Add an inert RANGEDEL so the batch's range-del iterator is wired into the
 	// InterleavingIter at iterator construction time. Without this, the first
 	// batch RANGEDEL added during a refresh would cause SetOptions to close and
@@ -1405,18 +1423,18 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 		}
 	}
 	iter, _ := batch.NewIter(iterOpts)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	// Bypass the testingDisableSeekOpt randomization so the second seek
 	// deterministically passes TrySeekUsingNext when its key permits it.
 	iter.forceEnableSeekOpt = true
 
 	// strictlyGreaterKey returns a key with a strictly greater prefix than
-	// min's. Under testkeys.Comparer, keys are compared by prefix bytewise
-	// first, so any byte appended to min's prefix yields a strictly greater
+	// minKey's. Under testkeys.Comparer, keys are compared by prefix bytewise
+	// first, so any byte appended to minKey's prefix yields a strictly greater
 	// key regardless of suffix choice.
-	strictlyGreaterKey := func(min []byte) []byte {
-		split := testkeys.Comparer.Split(min)
-		k := append(slices.Clone(min[:split]), byte('a')+byte(rng.IntN(8)))
+	strictlyGreaterKey := func(minKey []byte) []byte {
+		split := testkeys.Comparer.Split(minKey)
+		k := append(slices.Clone(minKey[:split]), byte('a')+byte(rng.IntN(8)))
 		if rng.IntN(2) == 0 {
 			return k
 		}
@@ -1434,7 +1452,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	opName := []string{"SeekGE", "SeekPrefixGE", "SeekLT", "First", "Last"}
 
 	const iterations = 300
-	for it := 0; it < iterations; it++ {
+	for it := range iterations {
 		op := rng.IntN(5)
 		var seekKey []byte
 		switch op {
@@ -1455,7 +1473,7 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 
 		// Mutate the batch with a small random number of point/range writes.
 		nMutations := 1 + rng.IntN(3)
-		for j := 0; j < nMutations; j++ {
+		for range nMutations {
 			switch rng.IntN(2) {
 			case 0:
 				require.NoError(t, batch.Set(randKey(), randValue(4, rng), nil))
@@ -1574,6 +1592,8 @@ func TestSetOptionsBatchRefreshRand(t *testing.T) {
 	}
 }
 
+// TestIteratorBoundsLifetimes runs data-driven tests that iterators copy their
+// bounds, so that callers can reuse their buffers.
 func TestIteratorBoundsLifetimes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
@@ -1583,7 +1603,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 	var buf bytes.Buffer
 	iterators := map[string]*Iterator{}
 	var labels []string
-	printIters := func(w io.Writer) {
+	printIters := func() {
 		labels = labels[:0]
 		for label := range iterators {
 			labels = append(labels, label)
@@ -1607,9 +1627,10 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 	}
 	parseBounds := func(td *datadriven.TestData) (lower, upper []byte) {
 		for _, arg := range td.CmdArgs {
-			if arg.Key == "lower" {
+			switch arg.Key {
+			case "lower":
 				lower = []byte(arg.Vals[0])
-			} else if arg.Key == "upper" {
+			case "upper":
 				upper = []byte(arg.Vals[0])
 			}
 		}
@@ -1644,7 +1665,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			})
 			trashBounds(lower, upper)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "clone":
 			var from, to string
@@ -1656,15 +1677,15 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 				return err.Error()
 			}
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "close":
 			var label string
 			td.ScanArgs(t, "label", &label)
-			iterators[label].Close()
+			require.NoError(t, iterators[label].Close())
 			delete(iterators, label)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "iter":
 			var label string
@@ -1677,7 +1698,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			iterators[label].SetBounds(lower, upper)
 			trashBounds(lower, upper)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		case "set-options":
 			var label string
@@ -1701,7 +1722,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 			iterators[label].SetOptions(&opts)
 			trashBounds(opts.LowerBound, opts.UpperBound)
 			buf.Reset()
-			printIters(&buf)
+			printIters()
 			return buf.String()
 		default:
 			return fmt.Sprintf("unrecognized command %q", td.Cmd)
@@ -1709,6 +1730,7 @@ func TestIteratorBoundsLifetimes(t *testing.T) {
 	})
 }
 
+// TestIteratorStatsMerge tests merging iterator statistics.
 func TestIteratorStatsMerge(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	s := IteratorStats{
@@ -1802,6 +1824,8 @@ func TestIteratorStatsMerge(t *testing.T) {
 	require.Equal(t, expected, s)
 }
 
+// TestIteratorValueRetrievalProfile tests recording a profile of separated
+// value retrievals.
 func TestIteratorValueRetrievalProfile(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{}
@@ -1825,7 +1849,7 @@ func TestIteratorValueRetrievalProfile(t *testing.T) {
 	}
 	it, err := d.NewIter(nil)
 	require.NoError(t, err)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 	require.True(t, it.SeekGE([]byte("a")))
 	val, err := it.ValueAndErr()
 	require.NoError(t, err)
@@ -1892,11 +1916,13 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 		}
 	}()
 	defer func() {
+		// Close returns the error of the last operation, which may have been a
+		// seek outside of the bounds.
 		if longLivedIter != nil {
-			longLivedIter.Close()
+			_ = longLivedIter.Close()
 		}
 		if newIter != nil {
-			newIter.Close()
+			_ = newIter.Close()
 		}
 	}()
 
@@ -1905,7 +1931,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 		run  func(*Iterator) IterValidityState
 	}
 	positioningOps := []func() positioningOp{
-		// SeekGE
+		// SeekGE.
 		func() positioningOp {
 			k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 			return positioningOp{
@@ -1915,7 +1941,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 				},
 			}
 		},
-		// SeekLT
+		// SeekLT.
 		func() positioningOp {
 			k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 			return positioningOp{
@@ -1925,7 +1951,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 				},
 			}
 		},
-		// SeekPrefixGE
+		// SeekPrefixGE.
 		func() positioningOp {
 			k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 			return positioningOp{
@@ -1940,7 +1966,7 @@ func testSetOptionsEquivalence(t *testing.T, seed uint64) {
 		},
 	}
 
-	for i := 0; i < 10_000; i++ {
+	for range 10_000 {
 		// Generate new random options. The options in o will be mutated.
 		generateNewOptions()
 		fmt.Fprintf(&history, "new options: %s\n", iterOptionsString(&o))
@@ -2010,12 +2036,12 @@ func newTestkeysDatabase(t *testing.T, dbOpts *Options, ks testkeys.Keyspace, rn
 	b := d.NewBatch()
 	keyBuf := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
 	keyBuf2 := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
-	for i := 0; i < len(order); i++ {
+	for i := range order {
 		const maxVersionsPerKey = 10
 		keyIndex := order[i]
 		for versions := rng.IntN(maxVersionsPerKey); versions > 0; versions-- {
 			n := testkeys.WriteKeyAt(keyBuf, ks, uint64(keyIndex), rng.Int64N(maxVersionsPerKey))
-			b.Set(keyBuf[:n], keyBuf[:n], nil)
+			require.NoError(t, b.Set(keyBuf[:n], keyBuf[:n], nil))
 		}
 
 		// Sometimes add a range key too.
@@ -2057,14 +2083,15 @@ func newPointTestkeysDatabase(t *testing.T, ks testkeys.Keyspace) *DB {
 
 	b := d.NewBatch()
 	keyBuf := make([]byte, ks.MaxLen()+testkeys.MaxSuffixLen)
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(i))
-		b.Set(keyBuf[:n], keyBuf[:n], nil)
+		require.NoError(t, b.Set(keyBuf[:n], keyBuf[:n], nil))
 	}
 	require.NoError(t, b.Commit(nil))
 	return d
 }
 
+// BenchmarkIteratorSeekGE measures the performance of SeekGE over a memtable.
 func BenchmarkIteratorSeekGE(b *testing.B) {
 	m, keys := buildMemTable(b)
 	iter := &Iterator{
@@ -2074,12 +2101,13 @@ func BenchmarkIteratorSeekGE(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		key := keys[rng.IntN(len(keys))]
 		iter.SeekGE(key)
 	}
 }
 
+// BenchmarkIteratorNext measures the performance of Next over a memtable.
 func BenchmarkIteratorNext(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := &Iterator{
@@ -2088,7 +2116,7 @@ func BenchmarkIteratorNext(b *testing.B) {
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if !iter.Valid() {
 			iter.First()
 		}
@@ -2096,6 +2124,7 @@ func BenchmarkIteratorNext(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorPrev measures the performance of Prev over a memtable.
 func BenchmarkIteratorPrev(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := &Iterator{
@@ -2104,7 +2133,7 @@ func BenchmarkIteratorPrev(b *testing.B) {
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if !iter.Valid() {
 			iter.Last()
 		}
@@ -2127,14 +2156,15 @@ func (s *twoLevelBloomTombstoneState) close() {
 	for _, r := range s.readers {
 		for i := range r {
 			for j := range r[i] {
-				r[i][j].Close()
+				_ = r[i][j].Close()
 			}
 		}
 	}
 }
 
 func setupForTwoLevelBloomTombstone(b *testing.B, keyOffset int) twoLevelBloomTombstoneState {
-	const blockSize = 32 << 10
+	b.Helper()
+
 	const restartInterval = 16
 	const levelCount = 5
 
@@ -2165,7 +2195,7 @@ func setupForTwoLevelBloomTombstone(b *testing.B, keyOffset int) twoLevelBloomTo
 					levels = 1
 				}
 				readers[index], levelSlices[index], keys = buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levels, nil, keyOffset, withTombstone, bloom, twoLevelIndex)
+					b, ch, restartInterval, levels, nil, keyOffset, withTombstone, bloom, twoLevelIndex)
 			}
 		}
 	}
@@ -2201,8 +2231,8 @@ func BenchmarkIteratorSeqSeekPrefixGENotFound(b *testing.B) {
 	// match, and that mergingIter can avoid iterating over all the keys
 	// deleted by a range tombstone when there is no possibility of matching
 	// the prefix.
-	var keys [][]byte
-	for i := 0; i < keyOffset; i++ {
+	keys := make([][]byte, 0, keyOffset)
+	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))
 	}
 	for _, skip := range []int{1, 2, 4} {
@@ -2223,7 +2253,7 @@ func BenchmarkIteratorSeqSeekPrefixGENotFound(b *testing.B) {
 							}
 							pos := 0
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								// When withTombstone=true, and prior to the
 								// optimization to stop early due to a range
 								// tombstone, the iteration would continue into the
@@ -2246,7 +2276,9 @@ func BenchmarkIteratorSeqSeekPrefixGENotFound(b *testing.B) {
 								}
 							}
 							b.StopTimer()
-							iter.Close()
+							if err := iter.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			}
@@ -2288,7 +2320,7 @@ func BenchmarkIteratorSeqSeekPrefixGEFound(b *testing.B) {
 							}
 							pos := 0
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								// When withTombstone=true, and prior to the
 								// optimization to stop early due to a range
 								// tombstone, the iteration would continue into the
@@ -2308,7 +2340,9 @@ func BenchmarkIteratorSeqSeekPrefixGEFound(b *testing.B) {
 								}
 							}
 							b.StopTimer()
-							iter.Close()
+							if err := iter.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			}
@@ -2320,7 +2354,6 @@ func BenchmarkIteratorSeqSeekPrefixGEFound(b *testing.B) {
 // BenchmarkMergingIterSeqSeekGEWithBounds, except for using an Iterator,
 // which causes it to exercise the end-to-end code path.
 func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 	c := NewCache(128 << 20 /* 128MB */)
@@ -2331,7 +2364,7 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 				ch := c.NewHandle()
 				defer ch.Close()
 				readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levelCount, nil, 0, /* keyOffset */
+					b, ch, restartInterval, levelCount, nil, 0, /* keyOffset */
 					false, false, twoLevelIndex)
 				m := buildMergingIter(readers, levelSlices)
 				iter := Iterator{
@@ -2341,7 +2374,7 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 				}
 				keyCount := len(keys)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					pos := i % (keyCount - 1)
 					iter.SetBounds(keys[pos], keys[pos+1])
 					// SeekGE will return keys[pos].
@@ -2353,18 +2386,23 @@ func BenchmarkIteratorSeqSeekGEWithBounds(b *testing.B) {
 						b.Fatal(iter.Error().Error())
 					}
 				}
-				iter.Close()
+				if err := iter.Close(); err != nil {
+					b.Fatal(err)
+				}
 				for i := range readers {
 					for j := range readers[i] {
-						readers[i][j].Close()
+						if err := readers[i][j].Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})
 	}
 }
 
+// BenchmarkIteratorSeekGENoop measures the performance of seeks to increasing
+// keys that precede all keys in the tables, with and without a limit.
 func BenchmarkIteratorSeekGENoop(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 	const keyOffset = 10000
@@ -2374,9 +2412,9 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 	ch := c.NewHandle()
 	defer ch.Close()
 	readers, levelSlices, _ := buildLevelsForMergingIterSeqSeek(
-		b, ch, blockSize, restartInterval, levelCount, nil, keyOffset, false, false, false)
-	var keys [][]byte
-	for i := 0; i < keyOffset; i++ {
+		b, ch, restartInterval, levelCount, nil, keyOffset, false, false, false)
+	keys := make([][]byte, 0, keyOffset)
+	for i := range keyOffset {
 		keys = append(keys, []byte(fmt.Sprintf("%08d", i)))
 	}
 	for _, withLimit := range []bool{false, true} {
@@ -2388,7 +2426,7 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 				iter:     m,
 			}
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				pos := i % (len(keys) - 1)
 				if withLimit {
 					if iter.SeekGEWithLimit(keys[pos], keys[pos+1]) != IterAtLimit {
@@ -2400,16 +2438,22 @@ func BenchmarkIteratorSeekGENoop(b *testing.B) {
 					}
 				}
 			}
-			iter.Close()
+			if err := iter.Close(); err != nil {
+				b.Fatal(err)
+			}
 		})
 	}
 	for i := range readers {
 		for j := range readers[i] {
-			readers[i][j].Close()
+			if err := readers[i][j].Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	}
 }
 
+// BenchmarkBlockPropertyFilter measures the performance of iterating with a
+// block property filter, for filters that match various fractions of the keys.
 func BenchmarkBlockPropertyFilter(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	for _, matchInterval := range []int{1, 10, 100, 1000} {
@@ -2434,7 +2478,7 @@ func BenchmarkBlockPropertyFilter(b *testing.B) {
 			batch := d.NewBatch()
 			const numKeys = 20 * 1000
 			const valueSize = 1000
-			for i := 0; i < numKeys; i++ {
+			for i := range numKeys {
 				key := fmt.Sprintf("%06d%03d", i, i%matchInterval)
 				value := randValue(valueSize, rng)
 				require.NoError(b, batch.Set([]byte(key), value, nil))
@@ -2453,7 +2497,7 @@ func BenchmarkBlockPropertyFilter(b *testing.B) {
 					}
 					iter, _ := d.NewIter(&iterOpts)
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						valid := iter.First()
 						for valid {
 							valid = iter.Next()
@@ -2467,6 +2511,8 @@ func BenchmarkBlockPropertyFilter(b *testing.B) {
 	}
 }
 
+// TestRangeKeyMaskingRandomized tests that range key masking returns the same
+// keys for databases with different block sizes and filters.
 func TestRangeKeyMaskingRandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := *seed
@@ -2478,8 +2524,8 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 
 	// Generate keyspace with point keys, and range keys which will
 	// mask the point keys.
-	var timestamps []int64
-	for i := 0; i <= 100; i++ {
+	timestamps := make([]int64, 0, 101)
+	for range 101 {
 		timestamps = append(timestamps, rng.Int64N(1000))
 	}
 
@@ -2487,7 +2533,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	numKeys := 1000 + rng.IntN(9000)
 	keys := make([][]byte, numKeys)
 	keyTimeStamps := make([]int64, numKeys) // ts associated with the keys.
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		keys[i] = make([]byte, 5+testkeys.MaxSuffixLen)
 		keyTimeStamps[i] = timestamps[rng.IntN(len(timestamps))]
 		n := testkeys.WriteKeyAt(keys[i], ks, rng.Uint64N(ks.Count()), keyTimeStamps[i])
@@ -2502,7 +2548,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	}
 	rkeys := make([]rkey, numRangeKeys)
 	pointKeyHidden := make([]bool, numKeys)
-	for i := 0; i < numRangeKeys; i++ {
+	for i := range numRangeKeys {
 		rkeys[i].start = make([]byte, 5)
 		rkeys[i].end = make([]byte, 5)
 
@@ -2550,7 +2596,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 		levelOpts:       make([]LevelOptions, 7),
 		targetFileSizes: make([]int64, 7),
 	}
-	for i := 0; i < len(baseOpts.levelOpts); i++ {
+	for i := range len(baseOpts.levelOpts) {
 		baseOpts.targetFileSizes[i] = 1
 		baseOpts.levelOpts[i].BlockSize = 1
 	}
@@ -2606,11 +2652,11 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 		}
 	}()
 
-	// Run test
+	// Run test.
 	var batch1 *Batch
 	var batch2 *Batch
 	const keysPerBatch = 50
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		if i%keysPerBatch == 0 {
 			if batch1 != nil {
 				require.NoError(t, batch1.Commit(nil))
@@ -2628,7 +2674,7 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 		require.NoError(t, d2.RangeKeySet(rkey.start, rkey.end, rkey.suffix, nil, nil))
 	}
 
-	// Scan the keyspace
+	// Scan the keyspace.
 	iter1Opts := IterOptions{
 		KeyTypes: IterKeyTypePointsAndRanges,
 		RangeKeyMasking: RangeKeyMasking{
@@ -2680,7 +2726,6 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 					b1, e1, b2, e2,
 				)
 			}
-
 		}
 
 		// Confirm that the returned point key wasn't hidden.
@@ -2692,6 +2737,8 @@ func TestRangeKeyMaskingRandomized(t *testing.T) {
 	}
 }
 
+// TestIteratorSeekPrefixGERandomized tests SeekPrefixGE against the expected
+// keys of a random database.
 func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := uint64(time.Now().UnixNano())
@@ -2703,19 +2750,19 @@ func TestIteratorSeekPrefixGERandomized(t *testing.T) {
 
 	// Scan through the keys and construct a map from unique prefix to the
 	// largest key with that prefix.
-	m := make(map[string]string) // prefix -> largest user key
+	m := make(map[string]string) // prefix -> largest user key.
 	iter, err := d.NewIter(nil)
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	for valid := iter.First(); valid; valid = iter.Next() {
 		prefix := string(d.opts.Comparer.Split.Prefix(iter.Key()))
 		if _, ok := m[prefix]; !ok {
-			m[string(prefix)] = string(iter.Key())
+			m[prefix] = string(iter.Key())
 		}
 	}
 	// Perform a few seeks for random prefixes and ensure that result matches
 	// the map constructed.
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		k := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 		t.Logf("SeekPrefixGE(%q)", k)
 		exists := iter.SeekPrefixGE(k)
@@ -2760,18 +2807,18 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 	require.NoError(b, err)
 
 	keys := make([][]byte, keysPerBatch*batches)
-	for bi := 0; bi < batches; bi++ {
+	for bi := range batches {
 		batch := d.NewBatch()
-		for k := 0; k < keysPerBatch; k++ {
+		for k := range keysPerBatch {
 			randStr(keyBuf[:prefixLen], rng)
 			suffix := rng.Int64N(100)
 			suffixLen := testkeys.WriteSuffix(keyBuf[prefixLen:], suffix)
-			randStr(valBuf[:], rng)
+			randStr(valBuf, rng)
 
 			var key []byte
 			alloc, key = alloc.Copy(keyBuf[:prefixLen+suffixLen])
 			keys[bi*keysPerBatch+k] = key
-			require.NoError(b, batch.Set(key, valBuf[:], nil))
+			require.NoError(b, batch.Set(key, valBuf, nil))
 		}
 		require.NoError(b, batch.Commit(nil))
 	}
@@ -2789,7 +2836,7 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 	// TODO(jackson): Benchmark lazy-combined iteration versus not.
 	// TODO(jackson): Benchmark seeks.
 	for _, rkSuffix := range []string{"@10", "@50", "@75", "@100"} {
-		b.Run(fmt.Sprintf("range-keys-suffixes=%s", rkSuffix), func(b *testing.B) {
+		b.Run("range-keys-suffixes="+rkSuffix, func(b *testing.B) {
 			// Clone the filesystem so that each subbenchmark may mutate state.
 			opts := opts.Clone()
 			opts.FS = vfs.NewMem()
@@ -2818,10 +2865,10 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 			b.Run("forward", func(b *testing.B) {
 				b.Run("seekprefix", func(b *testing.B) {
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						iter, _ := d.NewIter(&iterOpts)
 						count := 0
-						for j := 0; j < len(keys); j++ {
+						for j := range keys {
 							if !iter.SeekPrefixGE(keys[j]) {
 								b.Errorf("unable to find %q\n", keys[j])
 							}
@@ -2836,7 +2883,7 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 				})
 				b.Run("next", func(b *testing.B) {
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						iter, _ := d.NewIter(&iterOpts)
 						count := 0
 						for valid := iter.First(); valid; valid = iter.Next() {
@@ -2852,7 +2899,7 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 			})
 			b.Run("backward", func(b *testing.B) {
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					iter, _ := d.NewIter(&iterOpts)
 					count := 0
 					for valid := iter.Last(); valid; valid = iter.Prev() {
@@ -2874,6 +2921,8 @@ func BenchmarkIterator_RangeKeyMasking(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScan measures the performance of a full scan, for various
+// numbers of keys and read amplifications.
 func BenchmarkIteratorScan(b *testing.B) {
 	const maxPrefixLen = 8
 	keyBuf := make([]byte, maxPrefixLen+testkeys.MaxSuffixLen)
@@ -2903,9 +2952,11 @@ func BenchmarkIteratorScan(b *testing.B) {
 				// Portion the keys into `readAmp` overlapping key sets.
 				for _, ks := range testkeys.Divvy(keys, uint64(readAmp)) {
 					batch := d.NewBatch()
-					for i := uint64(0); i < ks.Count(); i++ {
-						n := testkeys.WriteKeyAt(keyBuf[:], ks, i, rng.Int64N(100))
-						batch.Set(keyBuf[:n], keyBuf[:n], nil)
+					for i := range ks.Count() {
+						n := testkeys.WriteKeyAt(keyBuf, ks, i, rng.Int64N(100))
+						if err := batch.Set(keyBuf[:n], keyBuf[:n], nil); err != nil {
+							b.Fatal(err)
+						}
 					}
 					require.NoError(b, batch.Commit(nil))
 					require.NoError(b, d.Flush())
@@ -2917,7 +2968,7 @@ func BenchmarkIteratorScan(b *testing.B) {
 				for _, keyTypes := range []IterKeyType{IterKeyTypePointsOnly, IterKeyTypePointsAndRanges} {
 					iterOpts := IterOptions{KeyTypes: keyTypes}
 					b.Run(fmt.Sprintf("keys=%d,r-amp=%d,key-types=%s", keyCount, readAmp, keyTypes), func(b *testing.B) {
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							b.StartTimer()
 							iter, _ := d.NewIter(&iterOpts)
 							valid := iter.First()
@@ -2934,9 +2985,13 @@ func BenchmarkIteratorScan(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanNextPrefix measures the performance of scanning with
+// NextPrefix over keys with multiple versions.
 func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	setupBench := func(
 		b *testing.B, maxKeysPerLevel, versCount, readAmp int, enableValueBlocks bool) *DB {
+		b.Helper()
+
 		keyBuf := make([]byte, readAmp+testkeys.MaxSuffixLen)
 		opts := &Options{
 			FS:                 vfs.NewMem(),
@@ -2965,10 +3020,12 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 			}
 
 			batch := d.NewBatch()
-			for i := uint64(0); i < ks.Count(); i++ {
-				for v := 0; v < versCount; v++ {
-					n := testkeys.WriteKeyAt(keyBuf[:], ks, i, int64(versCount-v+1))
-					batch.Set(keyBuf[:n], keyBuf[:n], nil)
+			for i := range ks.Count() {
+				for v := range versCount {
+					n := testkeys.WriteKeyAt(keyBuf, ks, i, int64(versCount-v+1))
+					if err := batch.Set(keyBuf[:n], keyBuf[:n], nil); err != nil {
+						b.Fatal(err)
+					}
 				}
 			}
 			require.NoError(b, batch.Commit(nil))
@@ -2998,7 +3055,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 											iter, _ := d.NewIter(&iterOpts)
 											var valid bool
 											b.ResetTimer()
-											for i := 0; i < b.N; i++ {
+											for range b.N {
 												if !valid {
 													valid = iter.First()
 													if !valid {
@@ -3022,6 +3079,8 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	}
 }
 
+// BenchmarkCombinedIteratorSeek measures the performance of SeekGE over point
+// and range keys, with and without an indexed batch.
 func BenchmarkCombinedIteratorSeek(b *testing.B) {
 	for _, withRangeKey := range []bool{false, true} {
 		b.Run(fmt.Sprintf("range-key=%t", withRangeKey), func(b *testing.B) {
@@ -3037,7 +3096,7 @@ func BenchmarkCombinedIteratorSeek(b *testing.B) {
 			defer func() { require.NoError(b, d.Close()) }()
 
 			keys := make([][]byte, ks.Count())
-			for i := uint64(0); i < ks.Count(); i++ {
+			for i := range ks.Count() {
 				keys[i] = testkeys.Key(ks, i)
 				var val [40]byte
 				for j := range val {
@@ -3050,11 +3109,11 @@ func BenchmarkCombinedIteratorSeek(b *testing.B) {
 			}
 
 			batch := d.NewIndexedBatch()
-			defer batch.Close()
+			defer func() { _ = batch.Close() }()
 
 			for _, useBatch := range []bool{false, true} {
 				b.Run(fmt.Sprintf("batch=%t", useBatch), func(b *testing.B) {
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						iterOpts := IterOptions{KeyTypes: IterKeyTypePointsAndRanges}
 						var it *Iterator
 						if useBatch {
@@ -3062,7 +3121,7 @@ func BenchmarkCombinedIteratorSeek(b *testing.B) {
 						} else {
 							it, _ = d.NewIter(&iterOpts)
 						}
-						for j := 0; j < len(keys); j++ {
+						for j := range keys {
 							if !it.SeekGE(keys[j]) {
 								b.Errorf("key %q missing", keys[j])
 							}
@@ -3090,7 +3149,7 @@ func BenchmarkCombinedIteratorSeek_Bounded(b *testing.B) {
 		UpperBound: keys[upper],
 	}
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		it, _ := d.NewIter(&iterOpts)
 		for j := lower; j < upper; j++ {
 			if !it.SeekGE(keys[j]) {
@@ -3114,7 +3173,7 @@ func BenchmarkCombinedIteratorSeekPrefix(b *testing.B) {
 		KeyTypes: IterKeyTypePointsAndRanges,
 	}
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		it, _ := d.NewIter(&iterOpts)
 		for j := lower; j < upper; j++ {
 			if !it.SeekPrefixGE(keys[j]) {
@@ -3125,7 +3184,9 @@ func BenchmarkCombinedIteratorSeekPrefix(b *testing.B) {
 	}
 }
 
-func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
+func buildFragmentedRangeKey(tb testing.TB, seed uint64) (d *DB, keys [][]byte) {
+	tb.Helper()
+
 	rng := rand.New(rand.NewPCG(0, seed))
 	ks := testkeys.Alpha(2)
 	opts := &Options{
@@ -3140,22 +3201,22 @@ func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
 	}
 	var err error
 	d, err = Open("", opts)
-	require.NoError(b, err)
+	require.NoError(tb, err)
 
 	keys = make([][]byte, ks.Count())
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		keys[i] = testkeys.Key(ks, i)
 	}
-	for i := 0; i < len(keys); i++ {
+	for i := range keys {
 		var val [40]byte
 		for j := range val {
 			val[j] = byte(rng.Uint32())
 		}
-		require.NoError(b, d.Set(keys[i], val[:], nil))
+		require.NoError(tb, d.Set(keys[i], val[:], nil))
 		if i < len(keys)-1 {
-			require.NoError(b, d.RangeKeySet(keys[i], keys[i+1], []byte("@5"), nil, nil))
+			require.NoError(tb, d.RangeKeySet(keys[i], keys[i+1], []byte("@5"), nil, nil))
 		}
-		require.NoError(b, d.Flush())
+		require.NoError(tb, d.Flush())
 	}
 
 	d.mu.Lock()
@@ -3164,7 +3225,7 @@ func buildFragmentedRangeKey(b testing.TB, seed uint64) (d *DB, keys [][]byte) {
 	}
 	v := d.mu.versions.currentVersion()
 	d.mu.Unlock()
-	require.GreaterOrEqualf(b, v.Levels[numLevels-1].Len(),
+	require.GreaterOrEqualf(tb, v.Levels[numLevels-1].Len(),
 		700, "expect many (≥700) L6 files but found %d", v.Levels[numLevels-1].Len())
 	return d, keys
 }
@@ -3191,10 +3252,10 @@ func BenchmarkSeekPrefixTombstones(b *testing.B) {
 	// Keep a snapshot open for the duration of the test to prevent elision-only
 	// compactions from removing the ingested files containing exclusively
 	// elidable tombstones.
-	defer d.NewSnapshot().Close()
+	defer func() { _ = d.NewSnapshot().Close() }()
 
 	ks := testkeys.Alpha(2)
-	for i := uint64(0); i < ks.Count()-1; i++ {
+	for i := range ks.Count() - 1 {
 		func() {
 			filename := fmt.Sprintf("ext%2d", i)
 			f, err := o.FS.Create(filename, vfs.WriteCategoryUnspecified)
@@ -3212,10 +3273,10 @@ func BenchmarkSeekPrefixTombstones(b *testing.B) {
 
 	seekKey := testkeys.Key(ks, 1)
 	iter, _ := d.NewIter(nil)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	b.ResetTimer()
 	defer b.StopTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter.SeekPrefixGE(seekKey)
 	}
 }
@@ -3268,7 +3329,7 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 			},
 		},
 		{
-			name: "iterate", fn: func(iter *Iterator, ks testkeys.Keyspace, rng *rand.Rand) {
+			name: "iterate", fn: func(iter *Iterator, _ testkeys.Keyspace, _ *rand.Rand) {
 				valid := iter.Next()
 				if !valid {
 					iter.First()
@@ -3280,7 +3341,9 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 	// Populate an initial database with point keys at every key in the `ks`
 	// keyspace.
 	populated := withStateSetup(b, vfs.NewMem(), opts(), populateKeyspaceSetup(ks))
-	for _, gapLength := range []int{100, 1_000, 10_000, 100_000, 200_000, 400_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000} {
+	for _, gapLength := range []int{
+		100, 1_000, 10_000, 100_000, 200_000, 400_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000,
+	} {
 		b.Run(fmt.Sprintf("gap=%d", gapLength), func(b *testing.B) {
 			// Extend the `populated` initial database with DELs deleting all
 			// the middle keys in the keyspace in a contiguous swath of
@@ -3298,7 +3361,7 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 						iter, err := d.NewIter(nil)
 						require.NoError(b, err)
 						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							op.fn(iter, ks, rng)
 						}
 						b.StopTimer()
@@ -3311,34 +3374,37 @@ func BenchmarkPointDeletedSwath(b *testing.B) {
 }
 
 func withStateSetup(
-	t testing.TB, initial vfs.FS, opts *Options, setup func(testing.TB, *DB),
+	tb testing.TB, initial vfs.FS, opts *Options, setup func(testing.TB, *DB),
 ) vfs.FS {
+	tb.Helper()
+
 	ok, err := vfs.Clone(initial, opts.FS, "", "", vfs.CloneSync)
-	require.NoError(t, err)
-	require.True(t, ok)
+	require.NoError(tb, err)
+	require.True(tb, ok)
 	d, err := Open("", opts)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, d.Close()) }()
-	setup(t, d)
+	require.NoError(tb, err)
+	defer func() { require.NoError(tb, d.Close()) }()
+	setup(tb, d)
 	return opts.FS
 }
 
 func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 	const valSize = 256
-	return func(t testing.TB, d *DB) {
-		t.Logf("Populating keyspace with %d keys, each with %d-byte values", ks.Count(), valSize)
+	return func(tb testing.TB, d *DB) {
+		tb.Helper()
+
+		tb.Logf("Populating keyspace with %d keys, each with %d-byte values", ks.Count(), valSize)
 		// Parallelize population by divvying up the keyspace.
 		var grp errgroup.Group
 		loadKeyspaces := testkeys.Divvy(ks, 20)
 		var progress atomic.Uint64
-		for l := 0; l < len(loadKeyspaces); l++ {
-			l := l
+		for l := range loadKeyspaces {
 			grp.Go(func() error {
 				rng := rand.New(rand.NewPCG(1, 1))
 				batch := d.NewBatch()
 				key := make([]byte, ks.MaxLen())
 				var val [valSize]byte
-				for i := uint64(0); i < loadKeyspaces[l].Count(); i++ {
+				for i := range loadKeyspaces[l].Count() {
 					for j := range val {
 						val[j] = byte(rng.Uint32())
 					}
@@ -3348,12 +3414,15 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 					}
 					if batch.Len() >= 10<<10 /* 10 kib */ {
 						count := batch.Count()
-						require.NoError(t, batch.Commit(NoSync))
-						if newTotal := progress.Add(uint64(count)); (newTotal / (uint64(ks.Count()) / 100)) != (newTotal-uint64(count))/uint64(ks.Count()/100) {
-							t.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
+						require.NoError(tb, batch.Commit(NoSync))
+						newTotal := progress.Add(uint64(count))
+						if percent := ks.Count() / 100; newTotal/percent != (newTotal-uint64(count))/percent {
+							tb.Logf("%.1f%% populated", 100.0*(float64(newTotal)/float64(ks.Count())))
 						}
 						batch = d.NewBatch()
-						d.AsyncFlush()
+						if _, err := d.AsyncFlush(); err != nil {
+							return err
+						}
 					}
 				}
 				if !batch.Empty() {
@@ -3362,12 +3431,14 @@ func populateKeyspaceSetup(ks testkeys.Keyspace) func(testing.TB, *DB) {
 				return nil
 			})
 		}
-		require.NoError(t, grp.Wait())
+		require.NoError(tb, grp.Wait())
 	}
 }
 
 func deleteGapSetup(ks testkeys.Keyspace, gapLength int) func(testing.TB, *DB) {
-	return func(t testing.TB, d *DB) {
+	return func(tb testing.TB, d *DB) {
+		tb.Helper()
+
 		midpoint := ks.Count() / 2
 		gapStart := midpoint - uint64(gapLength/2)
 		gapEnd := midpoint + uint64(gapLength/2+(gapLength%2))
@@ -3377,28 +3448,30 @@ func deleteGapSetup(ks testkeys.Keyspace, gapLength int) func(testing.TB, *DB) {
 		for i := gapStart; i <= gapEnd; i++ {
 			n := testkeys.WriteKey(key, ks, i)
 			if err := batch.Delete(key[:n], nil); err != nil {
-				t.Fatal(err)
+				tb.Fatal(err)
 			}
 			if batch.Len() >= 10<<10 /* 10 kib */ {
 				if err := batch.Commit(NoSync); err != nil {
-					t.Fatal(err)
+					tb.Fatal(err)
 				}
 				batch = d.NewBatch()
 			}
 		}
 		if !batch.Empty() {
 			if err := batch.Commit(NoSync); err != nil {
-				t.Fatal(err)
+				tb.Fatal(err)
 			}
 		}
 		if err := d.Flush(); err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 		waitForCompactionsAndTableStats(d)
 	}
 }
 
-func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, valueSize int) {
+func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps, valueSize int) {
+	b.Helper()
+
 	const queueCount = 8
 	// These should be large enough to assign a unique key to each item in the
 	// queue.
@@ -3421,15 +3494,15 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 
 	type Queue struct {
 		start int
-		end   int // exclusive
+		end   int // exclusive.
 	}
 	var queues = make([]*Queue, queueCount)
-	for i := 0; i < queueCount; i++ {
+	for i := range queueCount {
 		queues[i] = &Queue{}
 	}
 
 	o := &Options{
-		Cache:              cache.New(0), // disable cache
+		Cache:              cache.New(0), // disable cache.
 		DisableWAL:         true,
 		FS:                 vfs.NewMem(),
 		Comparer:           testkeys.Comparer,
@@ -3467,7 +3540,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 
 	// First, process queues initialOps times.
 	batch := d.NewBatch()
-	for i := 0; i < initOps; i++ {
+	for range initOps {
 		processQueueOnce(batch)
 		// Use a large batch size to speed up initialization.
 		if batch.Len() >= 10<<24 /* 167 MiB */ {
@@ -3493,7 +3566,7 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 	require.NoError(b, firstIter.Close())
 	require.NoError(b, lastIter.Close())
 	metrics := d.Metrics()
-	for i := 0; i < numLevels; i++ {
+	for i := range numLevels {
 		numTombstones := stats.Levels[i].KindsCount[base.InternalKeyKindDelete]
 		numSets := stats.Levels[i].KindsCount[base.InternalKeyKindSet]
 		numTables := metrics.Levels[i].Tables.Count
@@ -3506,8 +3579,8 @@ func runBenchmarkQueueWorkload(b *testing.B, deleteRatio float32, initOps int, v
 	b.Run("seek", func(b *testing.B) {
 		iter, _ := d.NewIter(nil)
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
-			for q := 0; q < queueCount; q++ {
+		for range b.N {
+			for q := range queueCount {
 				iter.SeekGE(getKey(q, 0))
 			}
 		}
@@ -3542,7 +3615,9 @@ func BenchmarkQueueWorkload(b *testing.B) {
 	for _, deleteRatio := range deleteRatios {
 		for _, valueSize := range valueSizes {
 			for _, numInitOps := range initOps {
-				b.Run(fmt.Sprintf("initial_ops=%d/deleteRatio=%.2f/valueSize=%d", numInitOps, deleteRatio, valueSize), func(b *testing.B) {
+				b.Run(fmt.Sprintf(
+					"initial_ops=%d/deleteRatio=%.2f/valueSize=%d", numInitOps, deleteRatio, valueSize,
+				), func(b *testing.B) {
 					runBenchmarkQueueWorkload(b, deleteRatio, numInitOps, valueSize)
 				})
 			}

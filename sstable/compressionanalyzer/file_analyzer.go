@@ -10,11 +10,12 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/cockroachdb/tokenbucket"
+
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // FileAnalyzer is used to analyze blocks in sstable files.
@@ -27,6 +28,8 @@ type FileAnalyzer struct {
 	sstReadOpts sstable.ReaderOptions
 }
 
+// NewFileAnalyzer returns a FileAnalyzer that limits its read rate with the
+// given token bucket, if it is non-nil. It must be closed after use.
 func NewFileAnalyzer(
 	readLimiter *tokenbucket.TokenBucket, sstReadOpts sstable.ReaderOptions,
 ) *FileAnalyzer {
@@ -42,10 +45,12 @@ func NewFileAnalyzer(
 	}
 }
 
+// Buckets returns the results collected so far.
 func (fa *FileAnalyzer) Buckets() *Buckets {
 	return fa.blockAnalyzer.Buckets()
 }
 
+// Close releases the resources of the analyzer.
 func (fa *FileAnalyzer) Close() {
 	if fa.blockAnalyzer != nil {
 		fa.blockAnalyzer.Close()
@@ -65,6 +70,7 @@ func (fa *FileAnalyzer) SSTable(ctx context.Context, readable objstorage.Readabl
 	defer func() { _ = r.Close() }()
 
 	// Obtain the layout.
+	//nolint:contextcheck // Layout takes no context.
 	layout, err := r.Layout()
 	if err != nil {
 		return err
@@ -80,26 +86,26 @@ func (fa *FileAnalyzer) SSTable(ctx context.Context, readable objstorage.Readabl
 		handle block.Handle
 	}
 	var blocks []kindAndHandle
-	block := func(kind block.Kind, handle block.Handle) {
+	addBlock := func(kind block.Kind, handle block.Handle) {
 		blocks = append(blocks, kindAndHandle{kind: kind, handle: handle})
 	}
 
 	for i := range layout.Data {
-		block(blockkind.SSTableData, layout.Data[i].Handle)
+		addBlock(blockkind.SSTableData, layout.Data[i].Handle)
 	}
 	for i := range layout.Index {
-		block(blockkind.SSTableIndex, layout.Index[i])
+		addBlock(blockkind.SSTableIndex, layout.Index[i])
 	}
-	block(blockkind.SSTableIndex, layout.TopIndex)
+	addBlock(blockkind.SSTableIndex, layout.TopIndex)
 	for i := range layout.Filter {
-		block(blockkind.Filter, layout.Filter[i].Handle)
+		addBlock(blockkind.Filter, layout.Filter[i].Handle)
 	}
-	block(blockkind.RangeDel, layout.RangeDel)
-	block(blockkind.RangeKey, layout.RangeKey)
+	addBlock(blockkind.RangeDel, layout.RangeDel)
+	addBlock(blockkind.RangeKey, layout.RangeKey)
 	for i := range layout.ValueBlock {
-		block(blockkind.SSTableValue, layout.ValueBlock[i])
+		addBlock(blockkind.SSTableValue, layout.ValueBlock[i])
 	}
-	block(blockkind.Metadata, layout.ValueIndex)
+	addBlock(blockkind.Metadata, layout.ValueIndex)
 
 	// Sort blocks by offset (to make effective use of readahead).
 	slices.SortFunc(blocks, func(a, b kindAndHandle) int {
@@ -123,7 +129,7 @@ func (fa *FileAnalyzer) sstBlock(
 	}
 	if fa.readLimiter != nil {
 		if err := fa.readLimiter.WaitCtx(ctx, tokenbucket.Tokens(bh.Length)); err != nil {
-			return err
+			return errors.Wrap(err, "waiting for the read rate limiter")
 		}
 	}
 	h, err := r.Read(ctx, block.NoReadEnv, rh, bh, kind, func(*block.Metadata, []byte) error { return nil })

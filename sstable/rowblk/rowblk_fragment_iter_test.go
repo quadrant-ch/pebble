@@ -11,18 +11,21 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// TestBlockFragmentIterator runs data-driven tests of the fragment iterator
+// over a row-based block.
 func TestBlockFragmentIterator(t *testing.T) {
 	comparer := testkeys.Comparer
 	var cacheVal *cache.Value
@@ -54,14 +57,12 @@ func TestBlockFragmentIterator(t *testing.T) {
 			fragmenter.Finish()
 			// Range del or range key blocks always use restart interval 1.
 			w := Writer{RestartInterval: 1}
-			emitFn := func(k base.InternalKey, v []byte) error {
-				return w.Add(k, v)
-			}
+			emitFn := w.Add
 			for _, s := range spans {
 				if s.Keys[0].Kind() == base.InternalKeyKindRangeDelete {
-					rangedel.Encode(s, emitFn)
+					require.NoError(t, rangedel.Encode(s, emitFn))
 				} else {
-					rangekey.Encode(s, emitFn)
+					require.NoError(t, rangekey.Encode(s, emitFn))
 				}
 			}
 			blockData := w.Finish()
@@ -87,7 +88,8 @@ func TestBlockFragmentIterator(t *testing.T) {
 			var syntheticPrefix, syntheticSuffix string
 			d.MaybeScanArgs(t, "synthetic-prefix", &syntheticPrefix)
 			d.MaybeScanArgs(t, "synthetic-suffix", &syntheticSuffix)
-			transforms.SyntheticPrefixAndSuffix = blockiter.MakeSyntheticPrefixAndSuffix([]byte(syntheticPrefix), []byte(syntheticSuffix))
+			transforms.SyntheticPrefixAndSuffix = blockiter.MakeSyntheticPrefixAndSuffix(
+				[]byte(syntheticPrefix), []byte(syntheticSuffix))
 			if d.HasArg("invariants-only") && !invariants.Enabled {
 				// Skip testcase.
 				return d.Expected

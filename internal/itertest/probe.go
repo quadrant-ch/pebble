@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/dsl"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // OpKind indicates the type of iterator operation being performed.
@@ -54,11 +54,11 @@ var opNames = [numOpKinds]string{
 // OpKind implements Predicate.
 var _ Predicate = OpKind(0)
 
-// String imlements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (o OpKind) String() string { return opNames[o] }
 
 // Evaluate implements Predicate.
-func (o OpKind) Evaluate(pctx *ProbeContext) bool { return pctx.Op.Kind == o }
+func (o OpKind) Evaluate(pctx *ProbeContext) bool { return pctx.Kind == o }
 
 // Op describes an individual iterator operation being performed.
 type Op struct {
@@ -76,7 +76,7 @@ type Op struct {
 // iterator behavior.
 type Probe interface {
 	// Probe inspects, and possibly manipulates, iterator operations' results.
-	Probe(*ProbeContext)
+	Probe(pctx *ProbeContext)
 }
 
 // ProbeContext provides the context within which a Probe is run. It includes
@@ -139,11 +139,11 @@ var _ base.InternalIterator = (*probeIterator)(nil)
 func (p *probeIterator) handleOp(preProbeOp Op) *base.InternalKV {
 	p.probeCtx.Op = preProbeOp
 	if preProbeOp.Return.KV == nil && p.iter != nil {
-		p.probeCtx.Op.Return.Err = p.iter.Error()
+		p.probeCtx.Return.Err = p.iter.Error()
 	}
 
 	p.probe.Probe(&p.probeCtx)
-	return p.probeCtx.Op.Return.KV
+	return p.probeCtx.Return.KV
 }
 
 func (p *probeIterator) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
@@ -220,7 +220,7 @@ func (p *probeIterator) Prev() *base.InternalKV {
 }
 
 func (p *probeIterator) Error() error {
-	return p.probeCtx.Op.Return.Err
+	return p.probeCtx.Return.Err
 }
 
 func (p *probeIterator) Close() error {

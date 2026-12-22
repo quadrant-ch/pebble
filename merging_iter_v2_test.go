@@ -14,11 +14,12 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 // mergeLevels returns the surviving point keys after applying range deletion
@@ -172,8 +173,7 @@ func TestMergingIterV2(t *testing.T) {
 		case "define":
 			snapshot = base.SeqNumMax
 			for _, arg := range d.CmdArgs {
-				switch arg.Key {
-				case "snapshot":
+				if arg.Key == "snapshot" {
 					snapshot = base.ParseSeqNum(arg.Vals[0])
 				}
 			}
@@ -182,11 +182,11 @@ func TestMergingIterV2(t *testing.T) {
 
 		case "iter":
 			iter := newMergingIterV2FromLevels(rng, testkeys.Comparer, levels, snapshot)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter, itertest.Verbose)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

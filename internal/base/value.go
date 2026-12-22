@@ -6,7 +6,8 @@ package base
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // An InternalValue represents a value. The value may be in-memory, immediately
@@ -58,7 +59,7 @@ func (v *InternalValue) LazyValue() LazyValue {
 }
 
 // Len returns the length of the value. This is the length of the logical value
-// (i.e., the length of the byte slice returned by .Value())
+// (i.e., the length of the byte slice returned by .Value()).
 func (v *InternalValue) Len() int {
 	return v.lazyValue.Len()
 }
@@ -87,7 +88,7 @@ func (v *InternalValue) Value(buf []byte) (val []byte, callerOwned bool, err err
 // returned InternalValue -- this is needed to avoid an allocation.
 //
 // See LazyValue.Clone for more details.
-func (v *InternalValue) Clone(buf []byte, fetcher *LazyFetcher) (InternalValue, []byte) {
+func (v *InternalValue) Clone(buf []byte, fetcher *LazyFetcher) (cloned InternalValue, newBuf []byte) {
 	lv, buf := v.lazyValue.Clone(buf, fetcher)
 	return InternalValue{lazyValue: lv}, buf
 }

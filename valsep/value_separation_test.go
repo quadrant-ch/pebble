@@ -14,18 +14,21 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestValueSeparationPolicy runs data-driven tests of the ValueSeparation
+// implementations.
 func TestValueSeparationPolicy(t *testing.T) {
 	var (
 		bv  blobtest.Values
@@ -37,7 +40,7 @@ func TestValueSeparationPolicy(t *testing.T) {
 		// the test. When testing a value separation policy that writes new blob
 		// files, this demonstrates the creation of new blob files and that
 		// they're created lazily, the first time a value is actually separated.
-		fs = vfs.WithLogging(vfs.NewMem(), func(format string, args ...interface{}) {
+		fs = vfs.WithLogging(vfs.NewMem(), func(format string, args ...any) {
 			fmt.Fprint(&buf, "# ")
 			fmt.Fprintf(&buf, format, args...)
 			fmt.Fprintln(&buf)
@@ -182,7 +185,7 @@ func TestValueSeparationPolicy(t *testing.T) {
 }
 
 func errShortAttrExtractor(
-	key []byte, keyPrefixLen int, value []byte,
+	_ []byte, _ int, _ []byte,
 ) (base.ShortAttribute, error) {
 	return 0, errors.New("short attribute extractor error")
 }

@@ -25,6 +25,7 @@ type KeyGenConfig struct {
 	PercentLockSuffix  int    // Percent of keys with lock suffix.
 }
 
+// String implements [fmt.Stringer].
 func (cfg KeyGenConfig) String() string {
 	return fmt.Sprintf(
 		"AlphaLen=%d,Prefix=%d,Shared=%d,KeysPerPrefix=%d%s",
@@ -38,7 +39,7 @@ func (cfg KeyGenConfig) String() string {
 func RandomKVs(rng *rand.Rand, count int, cfg KeyGenConfig, valueLen int) (keys, vals [][]byte) {
 	g := makeCockroachKeyGen(rng, cfg)
 	sharedPrefix := make([]byte, cfg.PrefixLenShared)
-	for i := 0; i < len(sharedPrefix); i++ {
+	for i := range sharedPrefix {
 		sharedPrefix[i] = byte(rng.IntN(cfg.PrefixAlphabetLen) + 'a')
 	}
 
@@ -46,16 +47,17 @@ func RandomKVs(rng *rand.Rand, count int, cfg KeyGenConfig, valueLen int) (keys,
 	for len(keys) < count {
 		roachKey := g.randRoachKey(sharedPrefix)
 		// We use the exponential distribution so that we occasionally have many
-		// suffixes
+		// suffixes.
 		n := int(rng.ExpFloat64() * float64(cfg.AvgKeysPerPrefix))
 		n = max(n, 1)
 		for i := 0; i < n && len(keys) < count; i++ {
 			if cfg.PercentEmptySuffix+cfg.PercentLockSuffix > 0 {
 				if r := rng.IntN(100); r < cfg.PercentEmptySuffix+cfg.PercentLockSuffix {
-					k := append(roachKey, 0)
+					// roachKey has spare capacity and is shared by all the suffixes.
+					k := append(slices.Clone(roachKey), 0)
 					if r < cfg.PercentLockSuffix {
 						// Generate a lock key suffix.
-						for j := 0; j < engineKeyVersionLockTableLen; j++ {
+						for range engineKeyVersionLockTableLen {
 							k = append(k, byte(g.rng.IntN(g.cfg.PrefixAlphabetLen)+'a'))
 						}
 						k = append(k, engineKeyVersionLockTableLen+1)

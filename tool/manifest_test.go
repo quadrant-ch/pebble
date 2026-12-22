@@ -6,6 +6,7 @@ package tool
 
 import "testing"
 
+// TestManifest runs data-driven tests of the manifest commands.
 func TestManifest(t *testing.T) {
 	runTests(t, "testdata/manifest_*")
 }

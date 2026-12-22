@@ -16,9 +16,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 func levelMetadata(level int, files ...*TableMetadata) LevelMetadata {
@@ -29,6 +30,8 @@ func ikey(s string) InternalKey {
 	return base.MakeInternalKey([]byte(s), 0, base.InternalKeyKindSet)
 }
 
+// TestIkeyRange tests computing the smallest and largest internal keys of a set
+// of tables.
 func TestIkeyRange(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	testCases := []struct {
@@ -43,6 +46,7 @@ func TestIkeyRange(t *testing.T) {
 			"a-e",
 		},
 		{
+			//nolint:dupword // The repeated interval is the test input.
 			"a-e a-e",
 			"a-e",
 		},
@@ -92,6 +96,8 @@ func TestIkeyRange(t *testing.T) {
 	}
 }
 
+// TestOverlaps runs data-driven tests of finding the tables that overlap with a
+// key range.
 func TestOverlaps(t *testing.T) {
 	var v *Version
 	datadriven.RunTest(t, "testdata/overlaps", func(t *testing.T, d *datadriven.TestData) string {
@@ -120,11 +126,12 @@ func TestOverlaps(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestContains tests finding whether a level contains a table.
 func TestContains(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	newFileMeta := func(fileNum base.FileNum, size uint64, smallest, largest base.InternalKey) *TableMetadata {
@@ -276,6 +283,8 @@ func TestContains(t *testing.T) {
 	}
 }
 
+// TestVersionUnref tests that a version is removed from its list when its last
+// reference is released.
 func TestVersionUnref(t *testing.T) {
 	list := &VersionList{}
 	list.Init(&sync.Mutex{})
@@ -288,9 +297,11 @@ func TestVersionUnref(t *testing.T) {
 	}
 }
 
+// TestCheckOrdering runs data-driven tests of checking the ordering of the
+// tables in a version.
 func TestCheckOrdering(t *testing.T) {
 	datadriven.RunTest(t, "testdata/version_check_ordering",
-		func(t *testing.T, d *datadriven.TestData) string {
+		func(_ *testing.T, d *datadriven.TestData) string {
 			switch d.Cmd {
 			case "check-ordering":
 				l0Organizer := NewL0Organizer(base.DefaultComparer, 10*1024*1024 /* flushSplitBytes */)
@@ -311,11 +322,13 @@ func TestCheckOrdering(t *testing.T) {
 				return "OK"
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCalculateInuseKeyRanges tests computing the key ranges that are in use in
+// a range of levels.
 func TestCalculateInuseKeyRanges(t *testing.T) {
 	newFileMeta := func(fileNum base.FileNum, size uint64, smallest, largest base.InternalKey) *TableMetadata {
 		m := &TableMetadata{
@@ -544,13 +557,16 @@ func TestCalculateInuseKeyRanges(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if got := v.CalculateInuseKeyRanges(l0Organizer, tt.level, tt.depth, tt.smallest, tt.largest); !reflect.DeepEqual(got, tt.want) {
+			got := v.CalculateInuseKeyRanges(l0Organizer, tt.level, tt.depth, tt.smallest, tt.largest)
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("CalculateInuseKeyRanges() = %v, want %v", got, tt.want)
 			}
 		})
 	}
 }
 
+// TestCalculateInuseKeyRangesRandomized tests the in-use key ranges of random
+// versions.
 func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 	var (
 		fileNum     = base.FileNum(0)
@@ -561,7 +577,7 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 	)
 	t.Logf("Using rng seed %d.", seed)
 
-	for iter := 0; iter < 100; iter++ {
+	for iter := range 100 {
 		makeUserKey := func(i int) []byte {
 			if i >= endKeyspace {
 				i = endKeyspace - 1
@@ -598,7 +614,8 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 			return !disjoint
 		}
 		var files [NumLevels][]*TableMetadata
-		for l := 0; l < NumLevels; l++ {
+		for l := range NumLevels {
+			//nolint:intrange // The bound is redrawn on every iteration; a range loop would change the random sequence.
 			for i := 0; i < rand.IntN(10); i++ {
 				s := rng.IntN(endKeyspace)
 				maxWidth := rng.IntN(endKeyspace-s) + 1
@@ -625,7 +642,7 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Log(v.DebugString())
-		for i := 0; i < 1000; i++ {
+		for range 1000 {
 			l := rng.IntN(NumLevels)
 			s := rng.IntN(endKeyspace)
 			maxWidth := rng.IntN(endKeyspace-s) + 1
@@ -664,12 +681,14 @@ func TestCalculateInuseKeyRangesRandomized(t *testing.T) {
 	}
 }
 
+// TestIterAllocs tests that iterating over level slices and level metadata does
+// not allocate.
 func TestIterAllocs(t *testing.T) {
 	t.Run("LevelSlice", func(t *testing.T) {
 		var testLevelSlice = func() LevelSlice {
 			const n = 10
-			var tables []*TableMetadata
-			for i := 0; i < n; i++ {
+			tables := make([]*TableMetadata, 0, n)
+			for i := range n {
 				tables = append(tables, &TableMetadata{
 					TableNum:     base.FileNum(i),
 					TableBacking: &TableBacking{},
@@ -691,8 +710,8 @@ func TestIterAllocs(t *testing.T) {
 	t.Run("LevelMetadata", func(t *testing.T) {
 		var testLevelMetadata = func() LevelMetadata {
 			const n = 1000
-			var tables []*TableMetadata
-			for i := 0; i < n; i++ {
+			tables := make([]*TableMetadata, 0, n)
+			for i := range n {
 				tables = append(tables, &TableMetadata{
 					TableNum:     base.FileNum(i),
 					TableBacking: &TableBacking{},

@@ -7,7 +7,6 @@ package tool
 import (
 	"context"
 	"fmt"
-	"io"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -16,15 +15,17 @@ import (
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/internal/ascii/table"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/metricsutil"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // digestDelta is the compression argument for t-digest, used to specify the
@@ -72,13 +73,13 @@ type levelStats struct {
 
 	// KV metrics.
 	numKVsPerFile       stat
-	bytesPerKV          stat // sstable file Size / NumEntries
-	bytesPerKVWithBlobs stat // includes blob value sizes
+	bytesPerKV          stat // sstable file Size / NumEntries.
+	bytesPerKVWithBlobs stat // includes blob value sizes.
 
 	// Index metrics.
 	numFilesWithTwoLevelIndex int64
 	// indexSize records the total size of the index block(s) within each sstable.
-	indexSize stat // IndexSize
+	indexSize stat // IndexSize.
 	// numEntriesPerIndexBlock records the number of entries per index block
 	// (excluding top-level index blocks).
 	numEntriesPerIndexBlock stat
@@ -118,8 +119,9 @@ func makeMetadataStats() metadataStats {
 }
 
 func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
-	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
-	isTTY := isTTY(stdout)
+	stdout, stderr := errprint.New(cmd.OutOrStdout()), errprint.New(cmd.ErrOrStderr())
+	defer reportWriteError(stdout, stderr)
+	isTTY := isTTY(cmd.OutOrStdout())
 	dirname := args[0]
 
 	err := func() error {
@@ -147,12 +149,12 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 		}
 
 		if totalTables == 0 {
-			fmt.Fprintln(stderr, "no sstables found")
+			stderr.Println("no sstables found")
 			return nil
 		}
 
 		if isTTY {
-			fmt.Fprintf(stdout, "Found %d sstables across %d levels.\n", totalTables, manifest.NumLevels)
+			stdout.Printf("Found %d sstables across %d levels.\n", totalTables, manifest.NumLevels)
 		}
 
 		// Sampling loop.
@@ -164,6 +166,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 		lastReportTime := startTime
 		const reportPeriod = 10 * time.Second
 
+		//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 		rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 		levelIdx := 0
 		sampledFiles := 0
@@ -197,7 +200,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 
 			// Find next non-empty level (round-robin).
 			found := false
-			for i := 0; i < manifest.NumLevels; i++ {
+			for i := range manifest.NumLevels {
 				idx := (levelIdx + i) % manifest.NumLevels
 				if len(levelTables[idx]) > 0 {
 					levelIdx = idx
@@ -224,7 +227,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 			// Read and process metadata.
 			if err := d.processSSTableMetadata(objProvider, v.Comparer(), table, &stats, levelIdx); err != nil {
 				// Continue on individual file errors.
-				fmt.Fprintf(stderr, "error reading file %s: %s\n", table.TableBacking.DiskFileNum, err)
+				stderr.Printf("error reading file %s: %s\n", table.TableBacking.DiskFileNum, err)
 			} else {
 				sampledFiles++
 			}
@@ -234,7 +237,7 @@ func (d *dbT) runAnalyzeMetadata(cmd *cobra.Command, args []string) {
 	}()
 
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		stderr.Println(err)
 	}
 }
 
@@ -297,8 +300,8 @@ func (d *dbT) processSSTableMetadata(
 	return nil
 }
 
-func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
-	fmt.Fprintf(w, "Sampled %d / %d files (%.1f%%)\n\n", sampled, total, float64(sampled)*100/float64(total))
+func printMetadataStats(w *errprint.Printer, stats *metadataStats, sampled, total int) {
+	w.Printf("Sampled %d / %d files (%.1f%%)\n\n", sampled, total, float64(sampled)*100/float64(total))
 
 	formatBytes := func(v float64) string {
 		if v < 9.5 {
@@ -330,7 +333,8 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 		if s.Mean() == 0 {
 			return format(0)
 		}
-		return fmt.Sprintf("%s ± %s (%s total)", format(s.Mean()), crhumanize.Percent(s.StdDev(), s.Mean()), format(s.Mean()*float64(numFiles)))
+		return fmt.Sprintf("%s ± %s (%s total)",
+			format(s.Mean()), crhumanize.Percent(s.StdDev(), s.Mean()), format(s.Mean()*float64(numFiles)))
 	}
 
 	formatPercentiles := func(s *stat, format func(float64) string) string {
@@ -347,15 +351,18 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 	type row struct {
 		title   string
 		value   func(*levelStats) string
-		divider bool // if true, a horizontal divider is placed before this row
+		divider bool // if true, a horizontal divider is placed before this row.
 	}
-	elems := []table.Element{
+	elems := make([]table.Element, 0, 1+2*manifest.NumLevels)
+	elems = append(elems,
 		table.String("", titleWidth, table.AlignCenter, func(r row) string { return r.title }),
-	}
+	)
 	for level := range manifest.NumLevels {
 		elems = append(elems,
 			table.Div(),
-			table.String(fmt.Sprintf("L%d", level), 4, table.AlignCenter, func(r row) string { return r.value(&stats.levels[level]) }),
+			table.String(fmt.Sprintf("L%d", level), 4, table.AlignCenter, func(r row) string {
+				return r.value(&stats.levels[level])
+			}),
 		)
 	}
 	tab := table.Define[row](elems...)
@@ -451,5 +458,5 @@ func printMetadataStats(w io.Writer, stats *metadataStats, sampled, total int) {
 	tab.Render(wb.At(0, 0), table.RenderOptions{
 		HorizontalDividers: table.MakeHorizontalDividers(dividerIndices...),
 	}, rows...)
-	fmt.Fprintln(w, wb.String())
+	w.Println(wb.String())
 }

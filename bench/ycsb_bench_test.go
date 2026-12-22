@@ -9,12 +9,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
 // BenchmarkYCSB mirrors the YCSB roachtest in
@@ -81,6 +84,8 @@ func defaultYCSBFixtureDir() string {
 func ensureYCSBFixture(
 	b *testing.B, fixtureDir string, valueSize, initialKeys int, cacheBytes int64,
 ) error {
+	b.Helper()
+
 	marker := fixtureDir + ".ready"
 	if _, err := os.Stat(marker); err == nil {
 		b.Logf("reusing YCSB fixture at %s", fixtureDir)
@@ -92,7 +97,7 @@ func ensureYCSBFixture(
 	if err := os.RemoveAll(fixtureDir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(fixtureDir), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(fixtureDir), 0o750); err != nil {
 		return err
 	}
 
@@ -105,7 +110,7 @@ func ensureYCSBFixture(
 	}
 	cfg := DefaultYCSBConfig()
 	cfg.InitialKeys = initialKeys
-	cfg.Values = randvar.NewBytesFlag(fmt.Sprintf("%d", valueSize))
+	cfg.Values = randvar.NewBytesFlag(strconv.Itoa(valueSize))
 
 	weights, err := ycsbParseWorkload(cfg.Workload)
 	if err != nil {
@@ -134,6 +139,8 @@ func ensureYCSBFixture(
 // runYCSBWorkload checkpoints the fixture into b.TempDir(), opens the
 // checkpoint, and runs the requested workload for b.N operations.
 func runYCSBWorkload(b *testing.B, fixtureDir, workload string, valueSize, initialKeys int) {
+	b.Helper()
+
 	common := &CommonConfig{
 		CacheSize:   4 << 30,
 		Concurrency: 256,
@@ -150,7 +157,7 @@ func runYCSBWorkload(b *testing.B, fixtureDir, workload string, valueSize, initi
 	cfg.PrepopulatedKeys = initialKeys
 	// Cap operations at b.N. The workers exit when y.numOps >= cfg.NumOps.
 	cfg.NumOps = uint64(b.N)
-	cfg.Values = randvar.NewBytesFlag(fmt.Sprintf("%d", valueSize))
+	cfg.Values = randvar.NewBytesFlag(strconv.Itoa(valueSize))
 
 	// Open the fixture with compactions disabled and checkpoint it. The
 	// checkpoint hard-links sstables so this is effectively free in time and
@@ -158,7 +165,7 @@ func runYCSBWorkload(b *testing.B, fixtureDir, workload string, valueSize, initi
 	// between runs.
 	srcCfg := *common
 	srcCfg.DisableAutoCompactions = true
-	srcDB := NewPebbleDB(fixtureDir, &srcCfg).(pebbleDB)
+	srcDB := testutils.CheckedCast[pebbleDB](b, NewPebbleDB(fixtureDir, &srcCfg))
 	ckptDir := filepath.Join(b.TempDir(), "ckpt")
 	ckptErr := srcDB.d.Checkpoint(ckptDir)
 	if closeErr := srcDB.Close(); ckptErr == nil {

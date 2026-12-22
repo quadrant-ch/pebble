@@ -17,6 +17,7 @@ import (
 // we were built with the "invariants" or "race" build tags). Otherwise, always
 // returns false.
 func Sometimes(percent int) bool {
+	//nolint:gosec // The random choice only varies which checks run.
 	return rand.Uint32N(100) < uint32(percent)
 }
 
@@ -68,6 +69,8 @@ type Value[V any] struct {
 	v V
 }
 
+// MakeValue returns a Value that stores v in invariant builds and stores nothing
+// otherwise.
 func MakeValue[V any](v V) Value[V] {
 	return Value[V]{v: v}
 }
@@ -97,6 +100,7 @@ func Mangle(b []byte) {
 }
 
 // BufMangler is a utility that can be used to test that the caller doesn't use
+// a buffer after it has become invalid.
 type BufMangler struct {
 	lastReturnedBuf []byte
 }
@@ -110,6 +114,7 @@ func (bm *BufMangler) MaybeMangleLater(buf []byte) []byte {
 		}
 		bm.lastReturnedBuf = nil
 	}
+	//nolint:gosec // The random choice only varies which buffers are mangled.
 	if rand.Uint32N(2) == 0 {
 		bm.lastReturnedBuf = slices.Clone(buf)
 		return bm.lastReturnedBuf
@@ -119,7 +124,7 @@ func (bm *BufMangler) MaybeMangleLater(buf []byte) []byte {
 
 // CheckBounds panics if the index is not in the range [0, n). No-op in
 // non-invariant builds.
-func CheckBounds[T Integer](i T, n T) {
+func CheckBounds[T Integer](i, n T) {
 	if i < 0 || i >= n {
 		panic(errors.AssertionFailedf("index %d out of bounds [0, %d)", errors.Safe(i), errors.Safe(n)))
 	}

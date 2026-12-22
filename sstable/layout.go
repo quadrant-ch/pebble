@@ -17,21 +17,23 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/crc"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/sstable/tieredmeta"
-	"github.com/cockroachdb/pebble/sstable/valblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tieredmeta"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
 )
 
 // Layout describes the block organization of an sstable.
@@ -55,6 +57,12 @@ type Layout struct {
 	Footer             block.Handle
 	Format             TableFormat
 }
+
+// The names of the footer blocks in a Layout.
+const (
+	footerName        = "footer"
+	levelDBFooterName = "leveldb-footer"
+)
 
 // NamedBlockHandle holds a block.Handle and corresponding name.
 type NamedBlockHandle struct {
@@ -100,9 +108,9 @@ func (l *Layout) orderedBlocks() []NamedBlockHandle {
 	}
 	if l.Footer.Length != 0 {
 		if l.Footer.Length == levelDBFooterLen {
-			blocks = append(blocks, NamedBlockHandle{l.Footer, "leveldb-footer"})
+			blocks = append(blocks, NamedBlockHandle{l.Footer, levelDBFooterName})
 		} else {
-			blocks = append(blocks, NamedBlockHandle{l.Footer, "footer"})
+			blocks = append(blocks, NamedBlockHandle{l.Footer, footerName})
 		}
 	}
 	slices.SortFunc(blocks, func(a, b NamedBlockHandle) int {
@@ -113,7 +121,8 @@ func (l *Layout) orderedBlocks() []NamedBlockHandle {
 
 // Describe returns a description of the layout. If the verbose parameter is
 // true, details of the structure of each block are returned as well.
-// If verbose is true and fmtKV is non-nil, the output includes the KVs (as formatted by this function).
+// If verbose is true and fmtKV is non-nil, the output includes the KVs (as
+// formatted by this function).
 func (l *Layout) Describe(
 	verbose bool, r *Reader, fmtKV func(key *base.InternalKey, value []byte) string,
 ) string {
@@ -139,7 +148,7 @@ func (l *Layout) Describe(
 			continue
 		}
 
-		if b.Name == "footer" || b.Name == "leveldb-footer" {
+		if b.Name == footerName || b.Name == levelDBFooterName {
 			trailer, offset := make([]byte, b.Length), 0
 			_ = r.blockReader.Readable().ReadAt(ctx, trailer, int64(b.Offset))
 
@@ -170,7 +179,7 @@ func (l *Layout) Describe(
 				encodedChecksum = binary.LittleEndian.Uint32(trailer[checksumOffset:])
 			}
 
-			if b.Name == "footer" {
+			if b.Name == footerName {
 				checksumType := block.ChecksumType(trailer[0])
 				tpNode.Childf("%03d  checksum type: %s", offset, checksumType)
 				trailer, offset = trailer[1:], offset+1
@@ -188,7 +197,7 @@ func (l *Layout) Describe(
 
 			// Set the offset to the start of footer's remaining trailing fields.
 			trailing := magicLen
-			if b.Name != "leveldb-footer" {
+			if b.Name != levelDBFooterName {
 				trailing += versionLen
 			}
 			if format >= TableFormatPebblev6 {
@@ -211,7 +220,7 @@ func (l *Layout) Describe(
 			}
 
 			tpNode.Childf("%03d  version: %d", offset, version)
-			offset = offset + 4
+			offset += 4
 			tpNode.Childf("%03d  magic number: 0x%x", offset, magicNumber)
 			continue
 		}
@@ -278,7 +287,7 @@ func (l *Layout) Describe(
 					var decoder colblk.KeyValueBlockDecoder
 					decoder.Init(h.BlockData())
 					offset := 0
-					for i := 0; i < decoder.BlockDecoder().Rows(); i++ {
+					for i := range decoder.BlockDecoder().Rows() {
 						key := decoder.KeyAt(i)
 						value := decoder.ValueAt(i)
 						length := len(key) + len(value)
@@ -287,9 +296,11 @@ func (l *Layout) Describe(
 					}
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
-					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
-						fmt.Fprintf(w, "%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
-					})
+					iter.Describe(tpNode, describeKV(func(
+						w *errprint.Printer, key *base.InternalKey, _ []byte, enc rowblk.KVEncoding,
+					) {
+						w.Printf("%05d    %s (%d)", enc.Offset, key.UserKey, enc.Length)
+					}))
 				}
 
 			case "meta-index":
@@ -304,7 +315,7 @@ func (l *Layout) Describe(
 				if r.tableFormat >= TableFormatPebblev6 {
 					var decoder colblk.KeyValueBlockDecoder
 					decoder.Init(h.BlockData())
-					for i := 0; i < decoder.BlockDecoder().Rows(); i++ {
+					for i := range decoder.BlockDecoder().Rows() {
 						key := decoder.KeyAt(i)
 						value := decoder.ValueAt(i)
 						var bh block.Handle
@@ -332,7 +343,9 @@ func (l *Layout) Describe(
 					}
 				} else {
 					iter, _ := rowblk.NewRawIter(r.Comparer.Compare, h.BlockData())
-					iter.Describe(tpNode, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+					iter.Describe(tpNode, describeKV(func(
+						w *errprint.Printer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding,
+					) {
 						var bh block.Handle
 						var n int
 						var vbih valblk.IndexHandle
@@ -345,7 +358,7 @@ func (l *Layout) Describe(
 							bh, n = block.DecodeHandle(value)
 						}
 						if n == 0 || n != len(value) {
-							fmt.Fprintf(w, "%04d    [err: %s]\n", enc.Offset, err)
+							w.Printf("%04d    [err: %s]\n", enc.Offset, err)
 							return
 						}
 						var vbihStr string
@@ -353,9 +366,9 @@ func (l *Layout) Describe(
 							vbihStr = fmt.Sprintf(" value-blocks-index-lengths: %d(num), %d(offset), %d(length)",
 								vbih.BlockNumByteLength, vbih.BlockOffsetByteLength, vbih.BlockLengthByteLength)
 						}
-						fmt.Fprintf(w, "%04d    %s block:%d/%d%s",
+						w.Printf("%04d    %s block:%d/%d%s",
 							uint64(enc.Offset), iter.Key().UserKey, bh.Offset, bh.Length, vbihStr)
-					})
+					}))
 				}
 
 			case "value-block":
@@ -435,7 +448,9 @@ type blockFormatting struct {
 
 type (
 	formatBlockFunc   func(treeprinter.Node, *Reader, NamedBlockHandle, []byte) error
-	formatBlockFuncKV func(treeprinter.Node, *Reader, NamedBlockHandle, []byte, func(*base.InternalKey, []byte) string) error
+	formatBlockFuncKV func(
+		treeprinter.Node, *Reader, NamedBlockHandle, []byte, func(*base.InternalKey, []byte) string,
+	) error
 )
 
 var (
@@ -451,7 +466,7 @@ var (
 	}
 )
 
-func formatColblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, data []byte) error {
+func formatColblkIndexBlock(tp treeprinter.Node, r *Reader, _ NamedBlockHandle, data []byte) error {
 	var iter colblk.IndexIter
 	if err := iter.Init(r.Comparer, data, NoTransforms); err != nil {
 		return err
@@ -472,7 +487,7 @@ func formatColblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, 
 func formatColblkDataBlock(
 	tp treeprinter.Node,
 	r *Reader,
-	b NamedBlockHandle,
+	_ NamedBlockHandle,
 	data []byte,
 	fmtKV func(key *base.InternalKey, value []byte) string,
 ) error {
@@ -529,8 +544,8 @@ func (describingLazyValueHandler) GetInternalValueForPrefixAndValueHandle(
 
 func formatColblkKeyspanBlock(
 	tp treeprinter.Node,
-	r *Reader,
-	b NamedBlockHandle,
+	_ *Reader,
+	_ NamedBlockHandle,
 	data []byte,
 	_ func(*base.InternalKey, []byte) string,
 ) error {
@@ -541,29 +556,42 @@ func formatColblkKeyspanBlock(
 	return nil
 }
 
-func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, b NamedBlockHandle, data []byte) error {
+// describeKV returns a rowblk.DescribeKV that prints with fn.
+func describeKV(
+	fn func(w *errprint.Printer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding),
+) rowblk.DescribeKV {
+	return func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+		p := errprint.New(w)
+		fn(p, key, value, enc)
+		_ = p.Err() // The block iterators pass a bytes.Buffer, which cannot fail.
+	}
+}
+
+func formatRowblkIndexBlock(tp treeprinter.Node, r *Reader, _ NamedBlockHandle, data []byte) error {
 	iter, err := rowblk.NewIter(r.Comparer.Compare, r.Comparer.ComparePointSuffixes, r.Comparer.Split, data, NoTransforms)
 	if err != nil {
 		return err
 	}
-	iter.Describe(tp, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+	iter.Describe(tp, describeKV(func(
+		w *errprint.Printer, _ *base.InternalKey, value []byte, enc rowblk.KVEncoding,
+	) {
 		bh, err := block.DecodeHandleWithProperties(value)
 		if err != nil {
-			fmt.Fprintf(w, "%05d    [err: %s]\n", enc.Offset, err)
+			w.Printf("%05d    [err: %s]\n", enc.Offset, err)
 			return
 		}
-		fmt.Fprintf(w, "%05d    block:%d/%d", enc.Offset, bh.Offset, bh.Length)
+		w.Printf("%05d    block:%d/%d", enc.Offset, bh.Offset, bh.Length)
 		if enc.IsRestart {
-			fmt.Fprintf(w, " [restart]")
+			w.Printf(" [restart]")
 		}
-	})
+	}))
 	return nil
 }
 
 func formatRowblkDataBlock(
 	tp treeprinter.Node,
 	r *Reader,
-	b NamedBlockHandle,
+	_ NamedBlockHandle,
 	data []byte,
 	fmtRecord func(key *base.InternalKey, value []byte) string,
 ) error {
@@ -571,7 +599,9 @@ func formatRowblkDataBlock(
 	if err != nil {
 		return err
 	}
-	iter.Describe(tp, func(w io.Writer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding) {
+	iter.Describe(tp, describeKV(func(
+		w *errprint.Printer, key *base.InternalKey, value []byte, enc rowblk.KVEncoding,
+	) {
 		// The format of the numbers in the record line is:
 		//
 		//   (<total> = <length> [<shared>] + <unshared> + <value>)
@@ -582,28 +612,29 @@ func formatRowblkDataBlock(
 		// <shared>   is the number of key bytes shared with the previous key.
 		// <unshared> is the number of unshared key bytes.
 		// <value>    is the number of value bytes.
-		fmt.Fprintf(w, "%05d    record (%d = %d [%d] + %d + %d)",
+		w.Printf("%05d    record (%d = %d [%d] + %d + %d)",
 			uint64(enc.Offset), enc.Length,
 			enc.Length-int32(enc.KeyUnshared+enc.ValueLen), enc.KeyShared, enc.KeyUnshared, enc.ValueLen)
 		if enc.IsRestart {
-			fmt.Fprint(w, " [restart]")
+			w.Print(" [restart]")
 		}
 		if fmtRecord != nil {
 			if r.tableFormat < TableFormatPebblev3 || key.Kind() != InternalKeyKindSet {
-				fmt.Fprintf(w, "\n         %s", fmtRecord(key, value))
+				w.Printf("\n         %s", fmtRecord(key, value))
 				return
 			}
 			vp := block.ValuePrefix(value[0])
-			if vp.IsInPlaceValue() {
-				fmt.Fprintf(w, "\n         %s", fmtRecord(key, value[1:]))
-			} else if vp.IsValueBlockHandle() {
+			switch {
+			case vp.IsInPlaceValue():
+				w.Printf("\n         %s", fmtRecord(key, value[1:]))
+			case vp.IsValueBlockHandle():
 				vh := valblk.DecodeHandle(value[1:])
-				fmt.Fprintf(w, "\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
-			} else {
+				w.Printf("\n         %s", fmtRecord(key, []byte(fmt.Sprintf("value handle %+v", vh))))
+			default:
 				panic(errors.AssertionFailedf("unknown value prefix: %d", errors.Safe(value[0])))
 			}
 		}
-	})
+	}))
 	return nil
 }
 
@@ -793,7 +824,7 @@ func decodeColumnarMetaIndex(
 	decoder.Init(data)
 	var keysAlloc bytealloc.A
 	meta = map[string]block.Handle{}
-	for i := 0; i < decoder.BlockDecoder().Rows(); i++ {
+	for i := range decoder.BlockDecoder().Rows() {
 		key := decoder.KeyAt(i)
 		value := decoder.ValueAt(i)
 
@@ -833,7 +864,7 @@ type layoutWriter struct {
 	// providing a defense in depth against bugs which cause cache collisions.
 	cacheOpts sstableinternal.CacheOptions
 
-	// options copied from WriterOptions
+	// options copied from WriterOptions.
 	tableFormat TableFormat
 
 	physBlockMaker block.PhysicalBlockMaker
@@ -1025,7 +1056,7 @@ func (w *layoutWriter) writePhysicalBlock(blk block.OwnedPhysicalBlock) (block.H
 	return bh, nil
 }
 
-// Write implements io.Writer (with the caveat that it can mangle the block
+// Write implements [io.Writer] (with the caveat that it can mangle the block
 // data). This is analogous to writePrecompressedBlock for blocks that already
 // incorporate the trailer, and don't need the callee to return a BlockHandle.
 func (w *layoutWriter) Write(blockWithTrailer []byte) (n int, err error) {

@@ -12,19 +12,20 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/overlap"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/overlap"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 func sstableKeyCompare(userCmp Compare, a, b InternalKey) int {
@@ -64,14 +65,14 @@ func ingestSynthesizeShared(
 	opts *Options, sm SharedSSTMeta, tableNum base.TableNum,
 ) (*manifest.TableMetadata, error) {
 	if sm.Size == 0 {
-		// Disallow 0 file sizes
+		// Disallow 0 file sizes.
 		return nil, errors.New("pebble: cannot ingest shared file with size 0")
 	}
 	// Don't load table stats. Doing a round trip to shared storage, one SST
 	// at a time is not worth it as it slows down ingestion.
 	meta := &manifest.TableMetadata{
 		TableNum:     tableNum,
-		CreationTime: time.Now().Unix(),
+		CreationTime: opts.private.timeNow().Unix(),
 		Virtual:      true,
 		Size:         sm.Size,
 	}
@@ -160,7 +161,7 @@ func ingestLoad1External(
 	// at a time is not worth it as it slows down ingestion.
 	meta := &manifest.TableMetadata{
 		TableNum:     tableNum,
-		CreationTime: time.Now().Unix(),
+		CreationTime: opts.private.timeNow().Unix(),
 		Size:         e.Size,
 		Virtual:      true,
 	}
@@ -232,11 +233,16 @@ func (r *rangeKeyIngestValidator) Validate(nextFileSmallestKey *keyspan.Span) er
 		if r.comparer.Split.HasSuffix(r.lastRangeKey.End) {
 			if nextFileSmallestKey == nil || !r.comparer.Equal(r.lastRangeKey.End, nextFileSmallestKey.Start) {
 				// The last range key has a suffix, and it doesn't defragment cleanly with this range key.
-				return errors.AssertionFailedf("pebble: ingest sstable has suffixed largest range key that does not match the start key of the next sstable: %s",
+				return errors.AssertionFailedf(
+					"pebble: ingest sstable has suffixed largest range key that does not match "+
+						"the start key of the next sstable: %s",
 					r.comparer.FormatKey(r.lastRangeKey.End))
-			} else if !keyspan.DefragmentInternal.ShouldDefragment(r.comparer.CompareRangeSuffixes, &r.lastRangeKey, nextFileSmallestKey) {
+			} else if !keyspan.DefragmentInternal.ShouldDefragment(
+				r.comparer.CompareRangeSuffixes, &r.lastRangeKey, nextFileSmallestKey,
+			) {
 				// The last range key has a suffix, and it doesn't defragment cleanly with this range key.
-				return errors.AssertionFailedf("pebble: ingest sstable has suffixed range key that won't defragment with next sstable: %s",
+				return errors.AssertionFailedf(
+					"pebble: ingest sstable has suffixed range key that won't defragment with next sstable: %s",
 					r.comparer.FormatKey(r.lastRangeKey.End))
 			}
 		}
@@ -323,7 +329,7 @@ func ingestLoad1(
 	meta = &manifest.TableMetadata{}
 	meta.TableNum = tableNum
 	meta.Size = max(uint64(readable.Size()), 1)
-	meta.CreationTime = time.Now().Unix()
+	meta.CreationTime = opts.private.timeNow().Unix()
 	meta.InitPhysicalBacking()
 
 	if r.Attributes.Has(sstable.AttributeBlobValues) {
@@ -338,7 +344,9 @@ func ingestLoad1(
 		// Build blob files and sst blob file references.
 		// constructBlobFileMetadataForIngestedTable will close the blob readables.
 		blobFilesClosed = true
-		res.blobMetas, err = constructBlobFileMetadataForIngestedTable(ctx, opts, fmv, cacheHandle, meta, r, blobFiles, blobFileNums)
+		res.blobMetas, err = constructBlobFileMetadataForIngestedTable(
+			ctx, opts, fmv, cacheHandle, meta, r, blobFiles, blobFileNums,
+		)
 		if err != nil {
 			return ingestLocalResult{}, err
 		}
@@ -570,7 +578,7 @@ func constructBlobFileMetadataForIngestedTable(
 		readerOpts.CacheOpts.FileNum = fileNum
 
 		// Validate the blob file format.
-		// This function will close the the reader at blobFiles[i].
+		// This function will close the reader at blobFiles[i].
 		if err = func() error {
 			blobFile, err := blob.NewFileReader(ctx, readable, blob.FileReaderOptions{
 				ReaderOptions: readerOpts.ReaderOptions,
@@ -608,6 +616,10 @@ func constructBlobFileMetadataForIngestedTable(
 	tableMeta.BlobReferenceDepth = manifest.BlobReferenceDepth(1)
 	return blobMetas, nil
 }
+
+// ingestReason is the reason that events report for files created by an
+// ingestion.
+const ingestReason = "ingesting"
 
 type ingestLoadResult struct {
 	local    []ingestLocalMeta
@@ -684,11 +696,14 @@ func ingestLoad(
 		for i := range p.BlobPaths {
 			blobFileNums[i] = getNextFileNum()
 		}
-		blobReadables, err := createBlobReadables(ctx, opts, p.BlobPaths)
+		blobReadables, err := createBlobReadables(opts, p.BlobPaths)
 		if err != nil {
 			return ingestLoadResult{}, err
 		}
-		res, err := ingestLoad1(ctx, opts, fmv, readable, cacheHandle, compressionCounters, tableNum, rangeKeyValidator, blobReadables, blobFileNums)
+		res, err := ingestLoad1(
+			ctx, opts, fmv, readable, cacheHandle, compressionCounters, tableNum, rangeKeyValidator, blobReadables,
+			blobFileNums,
+		)
 		if err != nil {
 			return ingestLoadResult{}, err
 		}
@@ -754,14 +769,20 @@ func ingestSortAndVerify(cmp Compare, lr ingestLoadResult, exciseSpan KeyRange) 
 	// fit within the exciseSpan.
 	for _, f := range lr.shared {
 		if !exciseSpan.Contains(cmp, f.Smallest()) || !exciseSpan.Contains(cmp, f.Largest()) {
-			return errors.Newf("pebble: shared file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start, exciseSpan.End, f.String())
+			return errors.Newf(
+				"pebble: shared file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start, exciseSpan.End,
+				f.String(),
+			)
 		}
 	}
 
 	if lr.externalFilesHaveLevel {
 		for _, f := range lr.external {
 			if !exciseSpan.Contains(cmp, f.Smallest()) || !exciseSpan.Contains(cmp, f.Largest()) {
-				return base.AssertionFailedf("pebble: external file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start, exciseSpan.End, f.String())
+				return base.AssertionFailedf(
+					"pebble: external file outside of excise span, span [%s-%s), file = %s", exciseSpan.Start,
+					exciseSpan.End, f.String(),
+				)
 			}
 		}
 	}
@@ -867,16 +888,17 @@ func ingestLinkLocal(
 	localMetas []ingestLocalMeta,
 ) error {
 	for i := range localMetas {
+		lm := &localMetas[i]
 		// Link blob files first.
-		blobPaths := localMetas[i].local.BlobPaths
-		hasBlobRefs := len(localMetas[i].blobFiles) > 0
-		for blobInd, bf := range localMetas[i].blobFiles {
+		blobPaths := lm.local.BlobPaths
+		hasBlobRefs := len(lm.blobFiles) > 0
+		for blobInd, bf := range lm.blobFiles {
 			objMeta, err := objProvider.LinkOrCopyFromLocal(
 				ctx, opts.FS, blobPaths[blobInd], base.FileTypeBlob, bf.Physical.FileNum,
 				objstorage.CreateOptions{PreferSharedStorage: false},
 			)
 			if err != nil {
-				if err2 := ingestCleanup(objProvider, localMetas[:i], localMetas[i].blobFiles[:blobInd]); err2 != nil {
+				if err2 := ingestCleanup(objProvider, localMetas[:i], lm.blobFiles[:blobInd]); err2 != nil {
 					opts.Logger.Errorf("ingest cleanup failed: %v", err2)
 				}
 				return err
@@ -884,7 +906,7 @@ func ingestLinkLocal(
 			if opts.EventListener.BlobFileCreated != nil {
 				opts.EventListener.BlobFileCreated(BlobFileCreateInfo{
 					JobID:   int(jobID),
-					Reason:  "ingesting",
+					Reason:  ingestReason,
 					Path:    objProvider.Path(objMeta),
 					FileNum: objMeta.DiskFileNum,
 				})
@@ -892,11 +914,11 @@ func ingestLinkLocal(
 		}
 
 		objMeta, err := objProvider.LinkOrCopyFromLocal(
-			ctx, opts.FS, localMetas[i].local.Path, base.FileTypeTable, localMetas[i].TableBacking.DiskFileNum,
+			ctx, opts.FS, lm.local.Path, base.FileTypeTable, lm.TableBacking.DiskFileNum,
 			objstorage.CreateOptions{PreferSharedStorage: !hasBlobRefs},
 		)
 		if err != nil {
-			if err2 := ingestCleanup(objProvider, localMetas[:i], localMetas[i].blobFiles); err2 != nil {
+			if err2 := ingestCleanup(objProvider, localMetas[:i], lm.blobFiles); err2 != nil {
 				opts.Logger.Errorf("ingest cleanup failed: %v", err2)
 			}
 			return err
@@ -904,9 +926,9 @@ func ingestLinkLocal(
 		if opts.EventListener.TableCreated != nil {
 			opts.EventListener.TableCreated(TableCreateInfo{
 				JobID:   int(jobID),
-				Reason:  "ingesting",
+				Reason:  ingestReason,
 				Path:    objProvider.Path(objMeta),
-				FileNum: base.PhysicalTableDiskFileNum(localMetas[i].TableNum),
+				FileNum: base.PhysicalTableDiskFileNum(lm.TableNum),
 			})
 		}
 	}
@@ -1006,7 +1028,7 @@ func (d *DB) ingestAttachRemote(jobID JobID, lr ingestLoadResult) error {
 		for i := range remoteObjMetas {
 			d.opts.EventListener.TableCreated(TableCreateInfo{
 				JobID:   int(jobID),
-				Reason:  "ingesting",
+				Reason:  ingestReason,
 				Path:    d.objProvider.Path(remoteObjMetas[i]),
 				FileNum: remoteObjMetas[i].DiskFileNum,
 			})
@@ -1031,19 +1053,21 @@ func (d *DB) findExistingBackingsForExternalObjects(metas []ingestExternalMeta) 
 		// exists in a previous version. In that case, that object could be removed
 		// at any time so we cannot reuse it.
 		for _, n := range diskFileNums {
-			if backing, ok := d.mu.versions.latest.virtualBackings.Get(n); ok {
-				// Protect this backing from being removed from the latest version. We
-				// will unprotect in ingestUnprotectExternalBackings.
-				d.mu.versions.latest.virtualBackings.Protect(n)
-				metas[i].usedExistingBacking = true
-				metas[i].AttachVirtualBacking(backing)
-
-				// We can't update the size of the backing here, so make sure the
-				// virtual size is sane.
-				// TODO(radu): investigate what would it take to update the backing size.
-				metas[i].Size = min(metas[i].Size, backing.Size)
-				break
+			backing, ok := d.mu.versions.latest.virtualBackings.Get(n)
+			if !ok {
+				continue
 			}
+			// Protect this backing from being removed from the latest version. We
+			// will unprotect in ingestUnprotectExternalBackings.
+			d.mu.versions.latest.virtualBackings.Protect(n)
+			metas[i].usedExistingBacking = true
+			metas[i].AttachVirtualBacking(backing)
+
+			// We can't update the size of the backing here, so make sure the
+			// virtual size is sane.
+			// TODO(radu): investigate what would it take to update the backing size.
+			metas[i].Size = min(metas[i].Size, backing.Size)
+			break
 		}
 	}
 }
@@ -1108,11 +1132,11 @@ func ingestUpdateSeqNum(
 	// numbers to the shared sstables that will be ingested into the lower
 	// (larger numbered) levels first. This ensures sequence number shadowing is
 	// correct.
-	for i := len(loadResult.shared) - 1; i >= 0; i-- {
-		if i-1 >= 0 && loadResult.shared[i-1].shared.Level > loadResult.shared[i].shared.Level {
-			panic(errors.AssertionFailedf("shared files %s, %s out of order", loadResult.shared[i-1], loadResult.shared[i]))
+	for i, sst := range slices.Backward(loadResult.shared) {
+		if i-1 >= 0 && loadResult.shared[i-1].shared.Level > sst.shared.Level {
+			panic(errors.AssertionFailedf("shared files %s, %s out of order", loadResult.shared[i-1], sst))
 		}
-		if err := setSeqNumInMetadata(loadResult.shared[i].TableMetadata, seqNum, cmp, format); err != nil {
+		if err := setSeqNumInMetadata(sst.TableMetadata, seqNum, cmp, format); err != nil {
 			return err
 		}
 		seqNum++
@@ -1137,7 +1161,6 @@ func ingestUpdateSeqNum(
 // its target level calculation, and if a split candidate is found, that file
 // is returned as the splitFile.
 func ingestTargetLevel(
-	ctx context.Context,
 	cmp base.Compare,
 	lsmOverlap overlap.WithLSM,
 	baseLevel int,
@@ -1717,7 +1740,7 @@ func (d *DB) handleIngestAsFlushable(
 	d.mu.mem.queue = append(d.mu.mem.queue, entry)
 	d.rotateMemtable(newLogNum, nextSeqNum, currMem, 0 /* minSize */)
 	d.updateReadStateLocked(d.opts.DebugCheck)
-	// TODO(aaditya): is this necessary? we call this already in rotateMemtable above
+	// TODO(aaditya): is this necessary? we call this already in rotateMemtable above.
 	d.maybeScheduleFlush()
 	return nil
 }
@@ -1745,8 +1768,11 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 	if len(shared) > 0 && d.opts.RemoteStorage == nil {
 		panic(errors.AssertionFailedf("cannot ingest shared sstables with nil SharedStorage"))
 	}
-	if (args.ExciseSpan.Valid() || len(shared) > 0 || len(external) > 0) && d.FormatMajorVersion() < FormatVirtualSSTables {
-		return IngestOperationStats{}, errors.New("pebble: format major version too old for excise, shared or external sstable ingestion")
+	if (args.ExciseSpan.Valid() || len(shared) > 0 || len(external) > 0) &&
+		d.FormatMajorVersion() < FormatVirtualSSTables {
+		return IngestOperationStats{}, errors.New(
+			"pebble: format major version too old for excise, shared or external sstable ingestion",
+		)
 	}
 	if len(external) > 0 && d.FormatMajorVersion() < FormatSyntheticPrefixSuffix {
 		for i := range external {
@@ -1816,6 +1842,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 	var asFlushable bool
 	var waitFlushStart crtime.Mono
 	var assignedSeqNum SeqNum
+	//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 	prepare := func(seqNum base.SeqNum) {
 		assignedSeqNum = seqNum
 		// Note that d.commit.mu is held by commitPipeline when calling prepare.
@@ -1876,8 +1903,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 		// last element in the slice. We want to wait for the newest table that
 		// overlaps.
 
-		for i := len(d.mu.mem.queue) - 1; i >= 0; i-- {
-			m := d.mu.mem.queue[i]
+		for _, m := range slices.Backward(d.mu.mem.queue) {
 			m.computePossibleOverlaps(func(b bounded) shouldContinue {
 				// If this is the first table to overlap a flushable, save
 				// the flushable. This ingest must be ingested or flushed
@@ -1983,6 +2009,11 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 		err = d.handleIngestAsFlushable(fileMetas, seqNum, args.ExciseSpan, blobFiles)
 	}
 
+	seqNumCount := loadResult.sstCount()
+	if args.ExciseSpan.Valid() {
+		seqNumCount++
+	}
+
 	var ve *manifest.VersionEdit
 	var waitFlushDuration time.Duration
 	var manifestUpdateDuration time.Duration
@@ -1992,12 +2023,16 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 			if mut != nil {
 				if mut.writerUnref() {
 					d.mu.Lock()
+					//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 					d.maybeScheduleFlush()
 					d.mu.Unlock()
 				}
 			}
 			return
 		}
+
+		// The range of seqnums this ingest allocated from the commit pipeline.
+		allocated := base.SeqNumRange{Low: seqNum, High: seqNum + base.SeqNum(seqNumCount) - 1}
 
 		// If there's an excise being done atomically with the same ingest, we
 		// assign the lowest sequence number in the set of sequence numbers for this
@@ -2018,6 +2053,7 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 			if mut != nil {
 				if mut.writerUnref() {
 					d.mu.Lock()
+					//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 					d.maybeScheduleFlush()
 					d.mu.Unlock()
 				}
@@ -2037,7 +2073,10 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 		}
 		// Assign the sstables to the correct level in the LSM and apply the
 		// version edit.
-		ve, manifestUpdateDuration, err = d.ingestApply(ctx, jobID, loadResult, mut, args.ExciseSpan, args.ExciseBoundsPolicy, exciseSeqNum, args.SkipRemoteProbe)
+		ve, manifestUpdateDuration, err = d.ingestApply(
+			ctx, jobID, loadResult, mut, args.ExciseSpan, args.ExciseBoundsPolicy, allocated, exciseSeqNum,
+			args.SkipRemoteProbe,
+		)
 	}
 
 	// Only one ingest can occur at a time because if not, one would block waiting
@@ -2045,10 +2084,6 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 	// the commit mutex which would prevent unrelated batches from writing their
 	// changes to the WAL and memtable. This will cause a bigger commit hiccup
 	// during ingestion.
-	seqNumCount := loadResult.sstCount()
-	if args.ExciseSpan.Valid() {
-		seqNumCount++
-	}
 	d.commit.ingestSem <- struct{}{}
 	d.commit.AllocateSeqNum(seqNumCount, prepare, apply)
 	<-d.commit.ingestSem
@@ -2094,11 +2129,12 @@ func (d *DB) ingest(ctx context.Context, args ingestArgs) (IngestOperationStats,
 			BlockReadDuration:      loadResult.blockReadStats.BlockReadDuration,
 			BlockReadBytes:         loadResult.blockReadStats.BlockBytes - loadResult.blockReadStats.BlockBytesInCache,
 		}
-		if len(loadResult.local) > 0 {
+		switch {
+		case len(loadResult.local) > 0:
 			info.GlobalSeqNum = loadResult.local[0].SeqNums.Low
-		} else if len(loadResult.shared) > 0 {
+		case len(loadResult.shared) > 0:
 			info.GlobalSeqNum = loadResult.shared[0].SeqNums.Low
-		} else {
+		default:
 			info.GlobalSeqNum = loadResult.external[0].SeqNums.Low
 		}
 		if ve != nil {
@@ -2280,6 +2316,7 @@ func (d *DB) ingestApply(
 	mut *memTable,
 	exciseSpan KeyRange,
 	exciseBoundsPolicy exciseBoundsPolicy,
+	allocated base.SeqNumRange,
 	exciseSeqNum base.SeqNum,
 	skipRemoteProbe bool,
 ) (*manifest.VersionEdit, time.Duration, error) {
@@ -2307,6 +2344,7 @@ func (d *DB) ingestApply(
 			// inversion. Even though we call maybeScheduleFlush right now, this flush
 			// will apply after our ingestion.
 			if mut.writerUnref() {
+				//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 				d.maybeScheduleFlush()
 			}
 		}
@@ -2332,24 +2370,25 @@ func (d *DB) ingestApply(
 		// is possible for split files to appear twice in this list.
 		filesToSplit := make([]ingestSplitFile, 0)
 		checkCompactions := false
-		for i := 0; i < lr.sstCount(); i++ {
+		for i := range lr.sstCount() {
 			// Determine the lowest level in the LSM for which the sstable doesn't
 			// overlap any existing files in the level.
 			var m *manifest.TableMetadata
 			specifiedLevel := -1
 			isShared := false
 			isExternal := false
-			if i < len(lr.local) {
+			switch {
+			case i < len(lr.local):
 				// local file.
 				m = lr.local[i].TableMetadata
 				ve.NewBlobFiles = append(ve.NewBlobFiles, lr.local[i].blobFiles...)
-			} else if (i - len(lr.local)) < len(lr.shared) {
+			case (i - len(lr.local)) < len(lr.shared):
 				// shared file.
 				isShared = true
 				sharedIdx := i - len(lr.local)
 				m = lr.shared[sharedIdx].TableMetadata
 				specifiedLevel = int(lr.shared[sharedIdx].shared.Level)
-			} else {
+			default:
 				// external file.
 				isExternal = true
 				externalIdx := i - (len(lr.local) + len(lr.shared))
@@ -2396,7 +2435,7 @@ func (d *DB) ingestApply(
 					}()
 					if err == nil {
 						f.Level, splitTable, err = ingestTargetLevel(
-							ctx, d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, m, shouldIngestSplit,
+							d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, m, shouldIngestSplit,
 						)
 					}
 				}
@@ -2563,8 +2602,28 @@ func (d *DB) ingestApply(
 
 	d.mu.versions.metrics.Ingest.Count++
 
-	d.updateReadStateLocked(d.opts.DebugCheck)
-	// updateReadStateLocked could have generated obsolete tables, schedule a
+	// Publish the ingest's seqnums along with the readState that contains its
+	// tables, so that a read without a snapshot sees either both or neither
+	// (see loadReadStateAndSeqNum). Otherwise a read in between would see an
+	// excise without the tables that replace the excised keys. When the commit
+	// pipeline publishes the seqnums after the apply returns, visibleSeqNum is
+	// already past them.
+	//
+	// DB.mu has been held since UpdateVersionLocked installed the tables, so no
+	// compaction or snapshot can observe them unpublished (see
+	// UpdateVersionLocked).
+	publishSeqNum := allocated.High + 1
+	if invariants.Enabled {
+		// commitPipeline.AllocateSeqNum waited for every earlier seqnum to be
+		// published, and no later one can be published before this ingest's.
+		if visible := d.mu.versions.visibleSeqNum.Load(); visible != allocated.Low {
+			panic(errors.AssertionFailedf(
+				"pebble: ingest of seqnums %s applied with visibleSeqNum %d",
+				allocated, errors.Safe(visible)))
+		}
+	}
+	d.updateReadStateAndPublishLocked(d.opts.DebugCheck, publishSeqNum)
+	// The readState update could have generated obsolete tables, schedule a
 	// cleanup job if necessary.
 	d.deleteObsoleteFiles(jobID)
 	d.updateTableStatsLocked(ve.NewTables)
@@ -2660,7 +2719,7 @@ func (d *DB) validateSSTables() {
 			}
 		}
 
-		// TOOD(radu): plumb a ReadEnv with a CategoryIngest stats collector through
+		// TODO(radu): plumb a ReadEnv with a CategoryIngest stats collector through
 		// to ValidateBlockChecksums.
 		err := d.fileCache.withReader(d.bgCtx, block.NoReadEnv,
 			f.Meta, func(r *sstable.Reader, _ sstable.ReadEnv) error {

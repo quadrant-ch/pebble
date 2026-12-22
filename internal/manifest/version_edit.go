@@ -18,10 +18,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/sstable"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // TODO(peter): describe the MANIFEST file format, independently of the C++
@@ -251,10 +252,12 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 		sb.Reset()
 
 		tag, err := binary.ReadUvarint(br)
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
+			//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 			return err
 		}
 		switch tag {
@@ -378,6 +381,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 				// keys to parse, in addition to the bounds.
 				boundsMarker, err = d.ReadByte()
 				if err != nil {
+					//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 					return err
 				}
 				// Parse point key bounds, if present.
@@ -391,15 +395,13 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 						return err
 					}
 					parsedPointBounds = true
-				} else {
+				} else if boundsMarker&maskSmallest != 0 || boundsMarker&maskLargest != 0 {
 					// The table does not have point keys.
 					// Sanity check: the bounds must be range keys.
-					if boundsMarker&maskSmallest != 0 || boundsMarker&maskLargest != 0 {
-						return base.CorruptionErrorf(
-							"new-file-4-range-keys: table without point keys has point key bounds: marker=%x",
-							boundsMarker,
-						)
-					}
+					return base.CorruptionErrorf(
+						"new-file-4-range-keys: table without point keys has point key bounds: marker=%x",
+						boundsMarker,
+					)
 				}
 				// Parse range key bounds.
 				smallestRangeKey, err = d.readBytesInto(&sb)
@@ -517,7 +519,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 							return err
 						}
 						blobReferences = make([]BlobReference, n)
-						for i := 0; i < int(n); i++ {
+						for i := range int(n) {
 							fileID, err := d.readUvarint()
 							if err != nil {
 								return err
@@ -563,12 +565,12 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 				SyntheticPrefixAndSuffix: sstable.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
 			}
 
-			if tag != tagNewFile5 { // no range keys present
+			if tag != tagNewFile5 { // no range keys present.
 				m.PointKeyBounds.SetInternalKeyBounds(base.DecodeInternalKey(smallestPointKey),
 					base.DecodeInternalKey(largestPointKey))
 				m.HasPointKeys = true
 				m.boundTypeSmallest, m.boundTypeLargest = boundTypePointKey, boundTypePointKey
-			} else { // range keys present
+			} else { // range keys present.
 				// Set point key bounds, if parsed.
 				if parsedPointBounds {
 					m.PointKeyBounds.SetInternalKeyBounds(base.DecodeInternalKey(smallestPointKey),
@@ -787,7 +789,7 @@ func (v *VersionEdit) DebugString(fmtKey base.FormatKey) string {
 	return v.string(true /* verbose */, fmtKey)
 }
 
-// String implements fmt.Stringer for a VersionEdit.
+// String implements [fmt.Stringer] for a VersionEdit.
 func (v *VersionEdit) String() string {
 	return v.string(false /* verbose */, base.DefaultFormatter)
 }
@@ -929,7 +931,8 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 		e.writeUvarint(uint64(x.FileNum))
 	}
 	for _, x := range v.NewTables {
-		customFields := x.Meta.CreationTime != 0 || x.Meta.Virtual || len(x.Meta.BlobReferences) > 0 || x.Meta.RangeKeyKinds == OnlyRangeKeyUnsetAndDelete
+		customFields := x.Meta.CreationTime != 0 || x.Meta.Virtual ||
+			len(x.Meta.BlobReferences) > 0 || x.Meta.RangeKeyKinds == OnlyRangeKeyUnsetAndDelete
 		var tag uint64
 		switch {
 		case x.Meta.HasRangeKeys:
@@ -957,8 +960,8 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if err = e.WriteByte(b); err != nil {
-				return err
+			if err := e.WriteByte(b); err != nil {
+				return errors.Wrap(err, "encoding bounds marker")
 			}
 			// Write point key bounds (if present).
 			if x.Meta.HasPointKeys {
@@ -1050,7 +1053,7 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 		e.writeUvarint(uint64(entry.TableNum))
 	}
 	_, err := w.Write(e.Bytes())
-	return err
+	return errors.Wrap(err, "writing version edit")
 }
 
 // scratchBuffer is a reusable temp buffer that minimizes allocations across
@@ -1081,9 +1084,10 @@ func (d versionEditDecoder) readBytes() ([]byte, error) {
 	s := make([]byte, n)
 	_, err = io.ReadFull(d.byteReader, s)
 	if err != nil {
-		if err == io.ErrUnexpectedEOF {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, base.CorruptionErrorf("pebble: corrupt manifest: failed to read %d bytes", n)
 		}
+		//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 		return nil, err
 	}
 	return s, nil
@@ -1098,9 +1102,10 @@ func (d versionEditDecoder) readBytesInto(sb *scratchBuffer) ([]byte, error) {
 	}
 	buf := sb.New(int(n))
 	if _, err := io.ReadFull(d.byteReader, buf); err != nil {
-		if err == io.ErrUnexpectedEOF {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, base.CorruptionErrorf("pebble: corrupt manifest: failed to read %d bytes", n)
 		}
+		//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 		return nil, err
 	}
 	return buf, nil
@@ -1128,9 +1133,10 @@ func (d versionEditDecoder) readFileNum() (base.FileNum, error) {
 func (d versionEditDecoder) readUvarint() (uint64, error) {
 	u, err := binary.ReadUvarint(d.byteReader)
 	if err != nil {
-		if err == io.EOF || err == io.ErrUnexpectedEOF {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			return 0, base.CorruptionErrorf("pebble: corrupt manifest: failed to read uvarint")
 		}
+		//nolint:wrapcheck // Recovery compares the error with io.EOF and the record package's sentinels.
 		return 0, err
 	}
 	return u, nil
@@ -1142,25 +1148,25 @@ type versionEditEncoder struct {
 
 func (e versionEditEncoder) writeBytes(p []byte) {
 	e.writeUvarint(uint64(len(p)))
-	e.Write(p)
+	_, _ = e.Write(p)
 }
 
 func (e versionEditEncoder) writeKey(k InternalKey) {
 	e.writeUvarint(uint64(k.Size()))
-	e.Write(k.UserKey)
+	_, _ = e.Write(k.UserKey)
 	buf := k.EncodeTrailer()
-	e.Write(buf[:])
+	_, _ = e.Write(buf[:])
 }
 
 func (e versionEditEncoder) writeString(s string) {
 	e.writeUvarint(uint64(len(s)))
-	e.WriteString(s)
+	_, _ = e.WriteString(s)
 }
 
 func (e versionEditEncoder) writeUvarint(u uint64) {
 	var buf [binary.MaxVarintLen64]byte
 	n := binary.PutUvarint(buf[:], u)
-	e.Write(buf[:n])
+	_, _ = e.Write(buf[:n])
 }
 
 // BulkVersionEdit summarizes the files added and deleted from a set of version
@@ -1180,7 +1186,7 @@ func (e versionEditEncoder) writeUvarint(u uint64) {
 //
 // A file that is being removed from a level must have been added to that level
 // before (in a prior version edit). Note that a given file can be deleted from
-// a level and added to another level in a single version edit
+// a level and added to another level in a single version edit.
 type BulkVersionEdit struct {
 	AddedTables   [NumLevels]map[base.FileNum]*TableMetadata
 	DeletedTables [NumLevels]map[base.FileNum]*TableMetadata
@@ -1262,7 +1268,6 @@ func (b *BulkVersionEdit) Accumulate(ve *VersionEdit) error {
 			b.BlobFiles.Deleted = make(map[base.BlobFileID]*PhysicalBlobFile)
 		}
 		b.BlobFiles.Deleted[entry.FileID] = physicalBlobFile
-
 	}
 
 	for df, m := range ve.DeletedTables {

@@ -10,11 +10,12 @@ import (
 	"io"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 )
 
 // VersionEdit is a modification to the remote object state which can be encoded
@@ -110,7 +111,7 @@ func (v *VersionEdit) Encode(w io.Writer) error {
 		buf = binary.AppendUvarint(buf, uint64(v.CreatorID))
 	}
 	_, err := w.Write(buf)
-	return err
+	return errors.Wrap(err, "writing remote object catalog edit")
 }
 
 // Decode decodes an edit from the specified reader.
@@ -121,14 +122,14 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 	}
 	for {
 		tag, err := binary.ReadUvarint(br)
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return err
+			return errors.Wrap(err, "decoding tag")
 		}
 
-		err = nil
 		switch tag {
 		case tagNewObject:
 			var fileNum, creatorID, creatorFileNum, cleanupMethod uint64
@@ -201,7 +202,7 @@ func (v *VersionEdit) Decode(r io.Reader) error {
 		}
 
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return errCorruptCatalog
 			}
 			return err
@@ -218,14 +219,17 @@ func encodeString(buf []byte, s string) []byte {
 
 func decodeString(br io.ByteReader) (string, error) {
 	length, err := binary.ReadUvarint(br)
-	if err != nil || length == 0 {
-		return "", err
+	if err != nil {
+		return "", errors.Wrap(err, "decoding string length")
+	}
+	if length == 0 {
+		return "", nil
 	}
 	buf := make([]byte, length)
 	for i := range buf {
 		buf[i], err = br.ReadByte()
 		if err != nil {
-			return "", err
+			return "", errors.Wrap(err, "decoding string")
 		}
 	}
 	return string(buf), nil

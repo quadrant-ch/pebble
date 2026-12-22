@@ -10,13 +10,14 @@ import (
 	"strconv"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
 )
 
 // FormatMajorVersion is a constant controlling the format of persisted
@@ -34,7 +35,7 @@ type FormatMajorVersion uint64
 // SafeValue implements redact.SafeValue.
 func (v FormatMajorVersion) SafeValue() {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (v FormatMajorVersion) String() string {
 	// NB: This must not change. It's used as the value for the on-disk
 	// version marker file.
@@ -45,6 +46,7 @@ func (v FormatMajorVersion) String() string {
 	return fmt.Sprintf("%03d", v)
 }
 
+//nolint:iotamixing // FormatNewest derives its value from the last version in the block.
 const (
 	// FormatDefault leaves the format version unspecified. When used to create a
 	// new store, Pebble will choose the earliest format version it supports.
@@ -56,7 +58,7 @@ const (
 	// maintaining bi-directional compatibility with RocksDB 6.2.1 in
 	// the particular configuration described in the Pebble README.
 	// Deprecated.
-	_ // FormatMostCompatible
+	_ // FormatMostCompatible.
 
 	// formatVersionedManifestMarker is the first
 	// backwards-incompatible change made to Pebble, introducing the
@@ -70,27 +72,27 @@ const (
 	// also ensures earlier versions of Pebble fail to open a database
 	// written in a future format major version.
 	// Deprecated.
-	_ // formatVersionedManifestMarker
+	_ // formatVersionedManifestMarker.
 
 	// FormatVersioned is a new format major version that replaces the
 	// old `CURRENT` file with a new 'marker' file scheme.  Previous
 	// Pebble versions will be unable to open the database unless
 	// they're aware of format versions.
 	// Deprecated.
-	_ // FormatVersioned
+	_ // FormatVersioned.
 
 	// FormatSetWithDelete is a format major version that introduces a new key
 	// kind, base.InternalKeyKindSetWithDelete. Previous Pebble versions will be
 	// unable to open this database.
 	// Deprecated.
-	_ // FormatSetWithDelete
+	_ // FormatSetWithDelete.
 
 	// 22.1 versions.
 
 	// FormatBlockPropertyCollector is a format major version that introduces
 	// BlockPropertyCollectors.
 	// Deprecated.
-	_ // FormatBlockPropertyCollector
+	_ // FormatBlockPropertyCollector.
 
 	// FormatSplitUserKeysMarked is a format major version that guarantees that
 	// all files that share user keys with neighbors are marked for compaction
@@ -98,7 +100,7 @@ const (
 	// (without holding mutexes) until the scan of the LSM is complete and the
 	// manifest has been rotated.
 	// Deprecated.
-	_ // FormatSplitUserKeysMarked
+	_ // FormatSplitUserKeysMarked.
 
 	// 22.2 versions.
 
@@ -110,18 +112,18 @@ const (
 	// will block (without holding mutexes) until all necessary compactions for
 	// files marked for compaction are complete.
 	// Deprecated.
-	_ // FormatSplitUserKeysMarkedCompacted
+	_ // FormatSplitUserKeysMarkedCompacted.
 
 	// FormatRangeKeys is a format major version that introduces range keys.
 	// Deprecated.
-	_ // FormatRangeKeys
+	_ // FormatRangeKeys.
 
 	// FormatMinTableFormatPebblev1 is a format major version that guarantees that
 	// tables created by or ingested into the DB at or above this format major
 	// version will have a table format version of at least Pebblev1 (Block
 	// FileProperties).
 	// Deprecated.
-	_ // FormatMinTableFormatPebblev1
+	_ // FormatMinTableFormatPebblev1.
 
 	// FormatPrePebblev1Marked is a format major version that guarantees that all
 	// sstables with a table format version pre-Pebblev1 (i.e. those that are
@@ -130,7 +132,7 @@ const (
 	// holding mutexes) until the scan of the LSM is complete and the manifest has
 	// been rotated.
 	// Deprecated.
-	_ // FormatPrePebblev1Marked
+	_ // FormatPrePebblev1Marked.
 
 	// 23.1 versions.
 
@@ -139,13 +141,13 @@ const (
 	// release. It was later decided that this should be deferred until a
 	// subsequent release. The original ordering is preserved so as not to
 	// introduce breaking changes in Cockroach.
-	_ // formatUnusedPrePebblev1MarkedCompacted
+	_ // formatUnusedPrePebblev1MarkedCompacted.
 
 	// FormatSSTableValueBlocks is a format major version that adds support for
 	// storing values in value blocks in the sstable. Value block support is not
 	// necessarily enabled when writing sstables, when running with this format
 	// major version.
-	_ // FormatSSTableValueBlocks
+	_ // FormatSSTableValueBlocks.
 
 	// FormatFlushableIngest is a format major version that enables lazy
 	// addition of ingested sstables into the LSM structure. When an ingest
@@ -267,7 +269,7 @@ const (
 	// such marked tables to have been compacted.
 	FormatRowblkMarkedForCompaction
 
-	// -- Add new versions here --
+	// -- Add new versions here --.
 
 	// FormatNewest is the most recent format major version.
 	FormatNewest FormatMajorVersion = iota - 1
@@ -275,7 +277,7 @@ const (
 	// Experimental versions, which are excluded by FormatNewest (but can be used
 	// in tests) can be defined here.
 
-	// -- Add experimental versions here --
+	// -- Add experimental versions here --.
 
 	// internalFormatNewest is the most recent, possibly experimental format major
 	// version.
@@ -360,7 +362,7 @@ func (v FormatMajorVersion) MaxBlobFileFormat() blob.FileFormat {
 // panic if a migration returns a nil error but fails to finalize the
 // new format major version.
 var formatMajorVersionMigrations = map[FormatMajorVersion]func(*DB) error{
-	FormatFlushableIngest: func(d *DB) error { return nil },
+	FormatFlushableIngest: func(_ *DB) error { return nil },
 	FormatPrePebblev1MarkedCompacted: func(d *DB) error {
 		// Before finalizing the format major version, rewrite any sstables
 		// still marked for compaction. Note all format major versions
@@ -386,7 +388,7 @@ var formatMajorVersionMigrations = map[FormatMajorVersion]func(*DB) error{
 		return d.finalizeFormatVersUpgrade(FormatColumnarBlocks)
 	},
 	FormatWALSyncChunks: func(d *DB) error {
-		return d.finalizeFormatVersUpgrade(FormatWALSyncChunks)
+		return d.migrateToWALSyncChunks()
 	},
 	FormatTableFormatV6: func(d *DB) error {
 		return d.finalizeFormatVersUpgrade(FormatTableFormatV6)
@@ -558,6 +560,30 @@ func (d *DB) ratchetFormatMajorVersionLocked(formatVers FormatMajorVersion) erro
 	return nil
 }
 
+// migrateToWALSyncChunks ratchets the format major version to
+// FormatWALSyncChunks. A WAL writer picks its chunk format when it is created,
+// so if a WAL writer is active, the migration rotates the WAL so that later
+// writes use WAL sync chunks. It is invoked with d.mu locked.
+func (d *DB) migrateToWALSyncChunks() error {
+	if d.mu.log.writer == nil || d.opts.DisableWAL {
+		// Open ratchets before it creates the first WAL, which then uses WAL
+		// sync chunks.
+		return d.finalizeFormatVersUpgrade(FormatWALSyncChunks)
+	}
+	// Rotation requires d.commit.mu, which is ordered before d.mu.
+	d.mu.Unlock()
+	d.commit.mu.Lock()
+	defer d.commit.mu.Unlock()
+	d.mu.Lock()
+	if err, _ := d.closed.Load().(error); err != nil {
+		return err
+	}
+	if err := d.finalizeFormatVersUpgrade(FormatWALSyncChunks); err != nil {
+		return err
+	}
+	return d.makeRoomForWrite(nil)
+}
+
 // finalizeFormatVersUpgrade is typically only be called from within a
 // format major version migration.
 //
@@ -611,6 +637,7 @@ func (d *DB) compactMarkedFilesLocked() error {
 		// manifest write to complete. In that dropped interim, the database may
 		// have been closed.
 		if err := d.closed.Load(); err != nil {
+			//nolint:forcetypeassert // d.closed only stores errors.
 			return err.(error)
 		}
 
@@ -673,7 +700,10 @@ type findFilesFunc func(v *manifest.Version) (found bool, files [numLevels][]*ma
 // compaction.
 func (d *DB) markFilesForCompactionLocked(findFn findFilesFunc) error {
 	if d.FormatMajorVersion() < FormatMarkForCompactionInVersionEdit {
-		return errors.Newf("pebble: marking files for compaction requires format major version %d or higher", FormatMarkForCompactionInVersionEdit)
+		return errors.Newf(
+			"pebble: marking files for compaction requires format major version %d or higher",
+			FormatMarkForCompactionInVersionEdit,
+		)
 	}
 	jobID := d.newJobIDLocked()
 

@@ -13,10 +13,13 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestExtendBounds runs data-driven tests of extending the bounds of table
+// metadata.
 func TestExtendBounds(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	parseBounds := func(line string) (lower, upper InternalKey) {
@@ -37,7 +40,7 @@ func TestExtendBounds(t *testing.T) {
 			l, u := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
 			lower, upper = base.ParseInternalKey(l), base.ParseInternalKey(u)
 		}
-		return
+		return lower, upper
 	}
 	format := func(m *TableMetadata) string {
 		var b bytes.Buffer
@@ -67,7 +70,7 @@ func TestExtendBounds(t *testing.T) {
 		return b.String()
 	}
 	m := &TableMetadata{}
-	datadriven.RunTest(t, "testdata/file_metadata_bounds", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/file_metadata_bounds", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "reset":
 			m = &TableMetadata{}
@@ -86,6 +89,8 @@ func TestExtendBounds(t *testing.T) {
 	})
 }
 
+// TestTableMetadata_ParseRoundTrip tests that the string form of a parsed
+// TableMetadata matches the input.
 func TestTableMetadata_ParseRoundTrip(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -101,12 +106,14 @@ func TestTableMetadata_ParseRoundTrip(t *testing.T) {
 			input: "000001:[a#0,RANGEKEYSET-z#0,RANGEKEYDEL] seqnums:[#0-#0] ranges:[a#0,RANGEKEYSET-z#0,RANGEKEYDEL]",
 		},
 		{
-			name:  "point and range keys",
-			input: "000001:[a#0,RANGEKEYSET-d#0,DEL] seqnums:[#0-#0] points:[b#0,SET-d#0,DEL] ranges:[a#0,RANGEKEYSET-c#0,RANGEKEYDEL]",
+			name: "point and range keys",
+			input: "000001:[a#0,RANGEKEYSET-d#0,DEL] seqnums:[#0-#0] " +
+				"points:[b#0,SET-d#0,DEL] ranges:[a#0,RANGEKEYSET-c#0,RANGEKEYDEL]",
 		},
 		{
-			name:  "point and range keys with nonzero senums",
-			input: "000001:[a#3,RANGEKEYSET-d#4,DEL] seqnums:[#3-#7] points:[b#3,SET-d#4,DEL] ranges:[a#3,RANGEKEYSET-c#5,RANGEKEYDEL]",
+			name: "point and range keys with nonzero senums",
+			input: "000001:[a#3,RANGEKEYSET-d#4,DEL] seqnums:[#3-#7] " +
+				"points:[b#3,SET-d#4,DEL] ranges:[a#3,RANGEKEYSET-c#5,RANGEKEYDEL]",
 		},
 		{
 			name:   "whitespace",
@@ -118,8 +125,9 @@ func TestTableMetadata_ParseRoundTrip(t *testing.T) {
 			input: "000001(000008):[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL]",
 		},
 		{
-			name:  "blobrefs",
-			input: "000196:[bar#0,SET-foo#0,SET] seqnums:[#0-#0] points:[bar#0,SET-foo#0,SET] blobrefs:[(B000191: 2952), (B000075: 108520); depth:2]",
+			name: "blobrefs",
+			input: "000196:[bar#0,SET-foo#0,SET] seqnums:[#0-#0] points:[bar#0,SET-foo#0,SET] " +
+				"blobrefs:[(B000191: 2952), (B000075: 108520); depth:2]",
 		},
 	}
 	for _, tc := range testCases {
@@ -138,6 +146,8 @@ func TestTableMetadata_ParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestTableMetadata_ScaleStatistic tests scaling the statistics of a backing
+// table to a virtual table.
 func TestTableMetadata_ScaleStatistic(t *testing.T) {
 	var meta TableMetadata
 	meta.TableBacking = &TableBacking{}

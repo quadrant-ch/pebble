@@ -152,7 +152,7 @@ type Successor func(dst, a []byte) []byte
 //	Split(k2) == len(k2) and Compare(a, k2) < 0 and Compare(k2, k) < 0
 //
 // As an example, an implementation built on the natural byte ordering using
-// bytes.Compare could append a `\0` to `a`.
+// [bytes.Compare] could append a `\0` to `a`.
 //
 // The appended key must be valid to pass to Compare.
 type ImmediateSuccessor func(dst, a []byte) []byte
@@ -262,7 +262,8 @@ func (c *Comparer) EnsureDefaults() *Comparer {
 	if c.AbbreviatedKey == nil || c.Separator == nil || c.Successor == nil || c.Name == "" {
 		panic(errors.AssertionFailedf("invalid Comparer: mandatory field not set"))
 	}
-	if c.CompareRangeSuffixes != nil && c.ComparePointSuffixes != nil && c.Compare != nil && c.Equal != nil && c.Split != nil && c.FormatKey != nil {
+	if c.CompareRangeSuffixes != nil && c.ComparePointSuffixes != nil && c.Compare != nil && c.Equal != nil &&
+		c.Split != nil && c.FormatKey != nil {
 		return c
 	}
 	n := &Comparer{}
@@ -311,7 +312,7 @@ func (c *Comparer) HasPrefix(key, prefix []byte) bool {
 }
 
 // DefaultComparer is the default implementation of the Comparer interface.
-// It uses the natural ordering, consistent with bytes.Compare.
+// It uses the natural ordering, consistent with [bytes.Compare].
 var DefaultComparer = &Comparer{
 	ComparePointSuffixes: bytes.Compare,
 	CompareRangeSuffixes: bytes.Compare,
@@ -370,7 +371,7 @@ var DefaultComparer = &Comparer{
 	},
 
 	Successor: func(dst, a []byte) (ret []byte) {
-		for i := 0; i < len(a); i++ {
+		for i := range a {
 			if a[i] != 0xff {
 				dst = append(dst, a[:i+1]...)
 				dst[len(dst)-1]++
@@ -405,8 +406,8 @@ type FormatBytes []byte
 
 const lowerhex = "0123456789abcdef"
 
-// Format implements the fmt.Formatter interface.
-func (p FormatBytes) Format(s fmt.State, c rune) {
+// Format implements the [fmt.Formatter] interface.
+func (p FormatBytes) Format(s fmt.State, _ rune) {
 	buf := make([]byte, 0, len(p))
 	for _, b := range p {
 		if b < utf8.RuneSelf && strconv.IsPrint(rune(b)) {
@@ -414,10 +415,9 @@ func (p FormatBytes) Format(s fmt.State, c rune) {
 			continue
 		}
 		buf = append(buf, `\x`...)
-		buf = append(buf, lowerhex[b>>4])
-		buf = append(buf, lowerhex[b&0xF])
+		buf = append(buf, lowerhex[b>>4], lowerhex[b&0xF])
 	}
-	s.Write(buf)
+	_, _ = s.Write(buf)
 }
 
 // MakeAssertComparer creates a Comparer that is the same with the given
@@ -503,7 +503,7 @@ func (v ValidateKey) MustValidate(key []byte) {
 //
 // It takes lists of valid prefixes and suffixes. It is recommended that both
 // lists have at least three elements.
-func CheckComparer(c *Comparer, prefixes [][]byte, suffixes [][]byte) error {
+func CheckComparer(c *Comparer, prefixes, suffixes [][]byte) error {
 	// Empty slice is always a valid suffix.
 	suffixes = append(suffixes, nil)
 
@@ -523,6 +523,7 @@ func CheckComparer(c *Comparer, prefixes [][]byte, suffixes [][]byte) error {
 	// Removing leading bytes from prefixes must yield valid prefixes.
 	for _, p := range prefixes {
 		if len(p) > 1 {
+			//nolint:gosec // The random choice only varies the checked prefixes.
 			prefixes = append(prefixes, p[1+rand.IntN(len(p)-1):])
 		}
 	}

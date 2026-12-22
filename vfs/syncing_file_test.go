@@ -10,25 +10,29 @@ import (
 	"os"
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/stretchr/testify/require"
 )
 
+// TestSyncingFile tests that a syncing file tracks the written offset and the
+// synced offset.
 func TestSyncingFile(t *testing.T) {
 	const mb = 1 << 20
 
-	tmpf, err := os.CreateTemp("", "pebble-db-syncing-file-")
+	tmpf, err := os.CreateTemp(t.TempDir(), "pebble-db-syncing-file-")
 	require.NoError(t, err)
 
 	filename := tmpf.Name()
 	require.NoError(t, tmpf.Close())
-	defer os.Remove(filename)
+	defer func() { _ = os.Remove(filename) }()
 
 	f, err := Default.Create(filename, WriteCategoryUnspecified)
 	require.NoError(t, err)
 
 	tf := &mockSyncToFile{File: f, canSyncTo: true}
 	sf := NewSyncingFile(tf, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */})
-	sf.(*syncingFile).fd = 1
+	testutils.CheckedCast[*syncingFile](t, sf).fd = 1
 	testCases := []struct {
 		n              int64
 		expectedSyncTo int64
@@ -44,13 +48,15 @@ func TestSyncingFile(t *testing.T) {
 		_, err := sf.Write(make([]byte, c.n))
 		require.NoError(t, err)
 
-		syncTo := sf.(*syncingFile).syncOffset.Load()
+		syncTo := testutils.CheckedCast[*syncingFile](t, sf).syncOffset.Load()
 		if c.expectedSyncTo != syncTo {
 			t.Fatalf("%d: expected sync to %d, but found %d", i, c.expectedSyncTo, syncTo)
 		}
 	}
 }
 
+// TestSyncingFileClose tests the sync operations that a syncing file performs
+// as it is written and closed.
 func TestSyncingFileClose(t *testing.T) {
 	testCases := []struct {
 		canSyncTo bool
@@ -73,12 +79,12 @@ close: test [<nil>]
 	}
 	for _, c := range testCases {
 		t.Run(fmt.Sprintf("canSyncTo=%t", c.canSyncTo), func(t *testing.T) {
-			tmpf, err := os.CreateTemp("", "pebble-db-syncing-file-")
+			tmpf, err := os.CreateTemp(t.TempDir(), "pebble-db-syncing-file-")
 			require.NoError(t, err)
 
 			filename := tmpf.Name()
 			require.NoError(t, tmpf.Close())
-			defer os.Remove(filename)
+			defer func() { _ = os.Remove(filename) }()
 
 			f, err := Default.Create(filename, WriteCategoryUnspecified)
 			require.NoError(t, err)
@@ -86,7 +92,7 @@ close: test [<nil>]
 			var buf bytes.Buffer
 			tf := &mockSyncToFile{File: f, canSyncTo: c.canSyncTo}
 			lf := &vfsTestFSFile{tf, "test", &buf}
-			s := NewSyncingFile(lf, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */}).(*syncingFile)
+			s := testutils.CheckedCast[*syncingFile](t, NewSyncingFile(lf, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */}))
 
 			write := func(n int64) {
 				t.Helper()
@@ -117,12 +123,12 @@ type mockSyncToFile struct {
 
 func (f *mockSyncToFile) SyncTo(length int64) (fullSync bool, err error) {
 	if !f.canSyncTo {
-		if err = f.File.SyncData(); err != nil {
+		if err := f.SyncData(); err != nil {
 			return false, err
 		}
 		return true, nil
 	}
-	// f.canSyncTo = true
+	// f.canSyncTo = true.
 	if _, err = f.File.SyncTo(length); err != nil {
 		return false, err
 	}
@@ -130,6 +136,8 @@ func (f *mockSyncToFile) SyncTo(length int64) (fullSync bool, err error) {
 	return false, nil
 }
 
+// TestSyncingFileNoSyncOnClose tests the synced offset before and after closing
+// a file with NoSyncOnClose.
 func TestSyncingFileNoSyncOnClose(t *testing.T) {
 	testCases := []struct {
 		useSyncTo    bool
@@ -142,18 +150,19 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 
 	for _, c := range testCases {
 		t.Run(fmt.Sprintf("useSyncTo=%v", c.useSyncTo), func(t *testing.T) {
-			tmpf, err := os.CreateTemp("", "pebble-db-syncing-file-")
+			tmpf, err := os.CreateTemp(t.TempDir(), "pebble-db-syncing-file-")
 			require.NoError(t, err)
 
 			filename := tmpf.Name()
 			require.NoError(t, tmpf.Close())
-			defer os.Remove(filename)
+			defer func() { _ = os.Remove(filename) }()
 
 			f, err := Default.Create(filename, WriteCategoryUnspecified)
 			require.NoError(t, err)
 
 			tf := &mockSyncToFile{f, c.useSyncTo}
-			s := NewSyncingFile(tf, SyncingFileOptions{NoSyncOnClose: true, BytesPerSync: 8 << 10}).(*syncingFile)
+			s := testutils.CheckedCast[*syncingFile](t,
+				NewSyncingFile(tf, SyncingFileOptions{NoSyncOnClose: true, BytesPerSync: 8 << 10}))
 
 			write := func(n int64) {
 				t.Helper()
@@ -162,9 +171,9 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 			}
 
 			const mb = 1 << 20
-			write(2 * mb) // Sync first 2MB
-			write(mb)     // No sync because syncToOffset = 3M-1M = 2M
-			write(128)    // No sync for the same reason
+			write(2 * mb) // Sync first 2MB.
+			write(mb)     // No sync because syncToOffset = 3M-1M = 2M.
+			write(128)    // No sync for the same reason.
 
 			syncToBefore := s.syncOffset.Load()
 			require.NoError(t, s.Close())
@@ -182,6 +191,8 @@ func TestSyncingFileNoSyncOnClose(t *testing.T) {
 	}
 }
 
+// BenchmarkSyncWrite measures the performance of synced writes with various
+// preallocation strategies.
 func BenchmarkSyncWrite(b *testing.B) {
 	const targetSize = 16 << 20
 
@@ -193,13 +204,15 @@ func BenchmarkSyncWrite(b *testing.B) {
 	}
 
 	run := func(b *testing.B, wsize int, newFile func(string) File) {
-		tmpf, err := os.CreateTemp("", "pebble-db-syncing-file-")
+		b.Helper()
+
+		tmpf, err := os.CreateTemp(b.TempDir(), "pebble-db-syncing-file-")
 		if err != nil {
 			b.Fatal(err)
 		}
 		filename := tmpf.Name()
 		_ = tmpf.Close()
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 
 		var f File
 		var size int
@@ -207,7 +220,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 
 		b.SetBytes(int64(len(buf)))
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if f == nil {
 				b.StopTimer()
 				f = newFile(filename)
@@ -234,6 +247,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 			b.Run(fmt.Sprintf("wsize=%d", wsize), func(b *testing.B) {
 				run(b, wsize, func(filename string) File {
 					_ = os.Remove(filename)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
 					t, err := os.Create(filename)
 					if err != nil {
 						b.Fatal(err)
@@ -249,6 +263,7 @@ func BenchmarkSyncWrite(b *testing.B) {
 			b.Run(fmt.Sprintf("wsize=%d", wsize), func(b *testing.B) {
 				run(b, wsize, func(filename string) File {
 					_ = os.Remove(filename)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
 					t, err := os.Create(filename)
 					if err != nil {
 						b.Fatal(err)
@@ -267,7 +282,8 @@ func BenchmarkSyncWrite(b *testing.B) {
 					if init {
 						init = false
 
-						t, err := os.OpenFile(filename, os.O_RDWR, 0755)
+						//nolint:gosec // G304: the path is a temporary file of this benchmark.
+						t, err := os.OpenFile(filename, os.O_RDWR, 0)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -277,10 +293,13 @@ func BenchmarkSyncWrite(b *testing.B) {
 						if err := t.Sync(); err != nil {
 							b.Fatal(err)
 						}
-						t.Close()
+						if err := t.Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 
-					t, err := os.OpenFile(filename, os.O_RDWR, 0755)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
+					t, err := os.OpenFile(filename, os.O_RDWR, 0)
 					if err != nil {
 						b.Fatal(err)
 					}

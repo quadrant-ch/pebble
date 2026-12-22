@@ -9,11 +9,11 @@ import (
 	"os"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
 // dataBlockIterator extends the blockiter.Data interface with a constraint
@@ -21,15 +21,16 @@ import (
 //
 // dataBlockIterator requires that the type be a pointer to its type parameter,
 // D, to allow sstable iterators embed the block iterator within its struct. See
-// this example from the Go generics proposal:
-// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+// the pointer method example in the Go type parameters proposal.
 type dataBlockIterator[D any] interface {
+	// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+
 	blockiter.Data
 	FirstWithMeta() (*base.InternalKV, base.KVMeta)
 	NextWithMeta() (*base.InternalKV, base.KVMeta)
 	SeekGEWithMeta(key []byte, flags base.SeekGEFlags) (*base.InternalKV, base.KVMeta)
 
-	*D // non-interface type constraint element
+	*D // non-interface type constraint element.
 }
 
 // indexBlockIterator extends the blockiter.Index interface with a constraint
@@ -37,12 +38,13 @@ type dataBlockIterator[D any] interface {
 //
 // indexBlockIterator requires that the type be a pointer to its type parameter,
 // I, to allow sstable iterators embed the block iterator within its struct. See
-// this example from the Go generics proposal:
-// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+// the pointer method example in the Go type parameters proposal.
 type indexBlockIterator[I any] interface {
+	// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+
 	blockiter.Index
 
-	*I // non-interface type constraint element
+	*I // non-interface type constraint element.
 }
 
 // Iterator iterates over an entire table of data.
@@ -55,7 +57,7 @@ type Iterator interface {
 	// SetCloseHook sets a function that will be called when the iterator is
 	// closed. This is used by the file cache to release the reference count on
 	// the open sstable.Reader when the iterator is closed.
-	SetCloseHook(func())
+	SetCloseHook(fn func())
 }
 
 // Iterator positioning optimizations and singleLevelIterator and
@@ -146,20 +148,23 @@ type Iterator interface {
 type (
 	singleLevelIteratorRowBlocks    = singleLevelIterator[rowblk.IndexIter, *rowblk.IndexIter, rowblk.Iter, *rowblk.Iter]
 	twoLevelIteratorRowBlocks       = twoLevelIterator[rowblk.IndexIter, *rowblk.IndexIter, rowblk.Iter, *rowblk.Iter]
-	singleLevelIteratorColumnBlocks = singleLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter]
-	twoLevelIteratorColumnBlocks    = twoLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter]
+	singleLevelIteratorColumnBlocks = singleLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+		colblk.DataBlockIter, *colblk.DataBlockIter]
+	twoLevelIteratorColumnBlocks = twoLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+		colblk.DataBlockIter, *colblk.DataBlockIter]
 )
 
 var (
-	singleLevelIterRowBlockPool    sync.Pool // *singleLevelIteratorRowBlocks
-	twoLevelIterRowBlockPool       sync.Pool // *twoLevelIteratorRowBlocks
-	singleLevelIterColumnBlockPool sync.Pool // *singleLevelIteratorColumnBlocks
-	twoLevelIterColumnBlockPool    sync.Pool // *twoLevelIteratorColumnBlocks
+	singleLevelIterRowBlockPool    sync.Pool // *singleLevelIteratorRowBlocks.
+	twoLevelIterRowBlockPool       sync.Pool // *twoLevelIteratorRowBlocks.
+	singleLevelIterColumnBlockPool sync.Pool // *singleLevelIteratorColumnBlocks.
+	twoLevelIterColumnBlockPool    sync.Pool // *twoLevelIteratorColumnBlocks.
 )
 
+//nolint:gochecknoinits // The pool constructors and the pools refer to each other.
 func init() {
 	singleLevelIterRowBlockPool = sync.Pool{
-		New: func() interface{} {
+		New: func() any {
 			i := &singleLevelIteratorRowBlocks{pool: &singleLevelIterRowBlockPool}
 			if invariants.UseFinalizers {
 				invariants.SetFinalizer(i, checkSingleLevelIterator[rowblk.IndexIter, *rowblk.IndexIter, rowblk.Iter, *rowblk.Iter])
@@ -168,7 +173,7 @@ func init() {
 		},
 	}
 	twoLevelIterRowBlockPool = sync.Pool{
-		New: func() interface{} {
+		New: func() any {
 			i := &twoLevelIteratorRowBlocks{pool: &twoLevelIterRowBlockPool}
 			if invariants.UseFinalizers {
 				invariants.SetFinalizer(i, checkTwoLevelIterator[rowblk.IndexIter, *rowblk.IndexIter, rowblk.Iter, *rowblk.Iter])
@@ -177,23 +182,25 @@ func init() {
 		},
 	}
 	singleLevelIterColumnBlockPool = sync.Pool{
-		New: func() interface{} {
+		New: func() any {
 			i := &singleLevelIteratorColumnBlocks{
 				pool: &singleLevelIterColumnBlockPool,
 			}
 			if invariants.UseFinalizers {
-				invariants.SetFinalizer(i, checkSingleLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter])
+				invariants.SetFinalizer(i, checkSingleLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+					colblk.DataBlockIter, *colblk.DataBlockIter])
 			}
 			return i
 		},
 	}
 	twoLevelIterColumnBlockPool = sync.Pool{
-		New: func() interface{} {
+		New: func() any {
 			i := &twoLevelIteratorColumnBlocks{
 				pool: &twoLevelIterColumnBlockPool,
 			}
 			if invariants.UseFinalizers {
-				invariants.SetFinalizer(i, checkTwoLevelIterator[colblk.IndexIter, *colblk.IndexIter, colblk.DataBlockIter, *colblk.DataBlockIter])
+				invariants.SetFinalizer(i, checkTwoLevelIterator[colblk.IndexIter, *colblk.IndexIter,
+					colblk.DataBlockIter, *colblk.DataBlockIter])
 			}
 			return i
 		},
@@ -201,8 +208,9 @@ func init() {
 }
 
 func checkSingleLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlockIterator[D]](
-	obj interface{},
+	obj any,
 ) {
+	//nolint:forcetypeassert // The finalizer is set on an iterator of this type.
 	i := obj.(*singleLevelIterator[I, PI, D, PD])
 	if h := PD(&i.data).Handle(); h.Valid() {
 		fmt.Fprintf(os.Stderr, "singleLevelIterator.data.handle is not nil: %#v\n", h)
@@ -215,8 +223,9 @@ func checkSingleLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlo
 }
 
 func checkTwoLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlockIterator[D]](
-	obj interface{},
+	obj any,
 ) {
+	//nolint:forcetypeassert // The finalizer is set on an iterator of this type.
 	i := obj.(*twoLevelIterator[I, PI, D, PD])
 	if h := PD(&i.secondLevel.data).Handle(); h.Valid() {
 		fmt.Fprintf(os.Stderr, "singleLevelIterator.data.handle is not nil: %#v\n", h)

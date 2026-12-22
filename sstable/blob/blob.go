@@ -13,14 +13,15 @@ import (
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/crc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 var (
@@ -30,7 +31,7 @@ var (
 // FileFormat identifies the format of a blob file.
 type FileFormat uint8
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (f FileFormat) String() string {
 	switch f {
 	case FileFormatV2:
@@ -50,7 +51,7 @@ const (
 	// statistics; the metaindex handle is not used.
 	FileFormatV2 FileFormat = 2
 
-	latestFileFormat FileFormat = iota
+	latestFileFormat = FileFormatV2
 )
 
 const (
@@ -94,6 +95,8 @@ type FileWriterOptions struct {
 	ChecksumType        block.ChecksumType
 	FlushGovernor       block.FlushGovernor
 	// Only CPUMeasurer.MeasureCPUBlobFileSecondary is used.
+	//
+	//nolint:revive // var-naming: renaming the field would break the exported API.
 	CpuMeasurer base.CPUMeasurer
 }
 
@@ -130,11 +133,12 @@ type FileWriterStats struct {
 	MVCCGarbageBytes       uint64
 }
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (s FileWriterStats) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "{BlockCount: %d, ValueCount: %d, UncompressedValueBytes: %d (%s MVCCGarbage), FileLen: %d}",
-		s.BlockCount, s.ValueCount, s.UncompressedValueBytes, crhumanize.Percent(s.MVCCGarbageBytes, s.UncompressedValueBytes), s.FileLen)
+		s.BlockCount, s.ValueCount, s.UncompressedValueBytes,
+		crhumanize.Percent(s.MVCCGarbageBytes, s.UncompressedValueBytes), s.FileLen)
 	return buf.String()
 }
 
@@ -169,6 +173,7 @@ type compressedBlock struct {
 // NewFileWriter creates a new FileWriter.
 func NewFileWriter(fn base.DiskFileNum, w objstorage.Writable, opts FileWriterOptions) *FileWriter {
 	opts.ensureDefaults()
+	//nolint:forcetypeassert // writerPool only holds *FileWriter values.
 	fw := writerPool.Get().(*FileWriter)
 	fw.fileNum = fn
 	fw.w = w
@@ -184,7 +189,7 @@ func NewFileWriter(fn base.DiskFileNum, w objstorage.Writable, opts FileWriterOp
 }
 
 var writerPool = sync.Pool{
-	New: func() interface{} { return &FileWriter{} },
+	New: func() any { return &FileWriter{} },
 }
 
 // AddValue adds the provided value to the blob file, returning a Handle
@@ -231,15 +236,15 @@ func (w *FileWriter) beginNewVirtualBlock(vblockID BlockID) {
 // EstimatedSize returns an estimate of the disk space consumed by the blob file
 // if it were closed now.
 func (w *FileWriter) EstimatedSize() uint64 {
-	sz := w.stats.FileLen                                   // Completed blocks
-	sz += uint64(w.valuesEncoder.size()) + block.TrailerLen // Pending uncompressed block
+	sz := w.stats.FileLen                                   // Completed blocks.
+	sz += uint64(w.valuesEncoder.size()) + block.TrailerLen // Pending uncompressed block.
 	// We estimate the size of the index block as 4 bytes per offset, and n+1
 	// offsets for n block handles. We don't use an exact accounting because the
 	// index block is constructed from the write queue goroutine, so using the
 	// exact size would introduce nondeterminism. The index block is small
 	// relatively speaking. In practice, offsets should use at most 4 bytes per
 	// offset.
-	sz += uint64(w.stats.BlockCount+1)*4 + block.TrailerLen // Index block
+	sz += uint64(w.stats.BlockCount+1)*4 + block.TrailerLen // Index block.
 	if w.format == FileFormatV1 {
 		sz += fileFooterLengthV1
 	} else {
@@ -431,7 +436,8 @@ func (f *fileFooter) decode(b []byte) error {
 	encodedChecksum := binary.LittleEndian.Uint32(b[0:])
 	computedChecksum := crc.New(b[4:]).Value()
 	if encodedChecksum != computedChecksum {
-		return base.CorruptionErrorf("invalid blob file footer checksum 0x%04x, expected: 0x%04x", encodedChecksum, computedChecksum)
+		return base.CorruptionErrorf("invalid blob file footer checksum 0x%04x, expected: 0x%04x",
+			encodedChecksum, computedChecksum)
 	}
 	f.indexHandle.Offset = binary.LittleEndian.Uint64(b[4:12])
 	f.indexHandle.Length = binary.LittleEndian.Uint64(b[12:20])
@@ -539,7 +545,7 @@ func NewFileReader(
 	return fr, nil
 }
 
-// Close implements io.Closer, closing the underlying Readable.
+// Close implements [io.Closer], closing the underlying Readable.
 func (r *FileReader) Close() error {
 	return r.r.Close()
 }
@@ -622,6 +628,7 @@ func (r *FileReader) Layout() (string, error) {
 	return buf.String(), nil
 }
 
+// FileProperties holds the properties of a blob file.
 type FileProperties struct {
 	CompressionStats block.CompressionStats
 }
@@ -635,7 +642,7 @@ func (p *FileProperties) String() string {
 	return buf.String()
 }
 
-func (p *FileProperties) set(key []byte, value []byte) {
+func (p *FileProperties) set(key, value []byte) {
 	switch string(key) {
 	case propertyKeyCompressionStats:
 		var err error
@@ -684,6 +691,7 @@ func (r *FileReader) ReadProperties(ctx context.Context) (FileProperties, error)
 	return p, nil
 }
 
+// FormatVersion returns the format of the blob file.
 func (r *FileReader) FormatVersion() FileFormat {
 	return r.footer.format
 }

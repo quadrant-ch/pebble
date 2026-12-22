@@ -2,18 +2,20 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package intern deduplicates strings to reduce allocations.
 package intern
 
 import "sync"
 
 var pool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return make(map[string]string)
 	},
 }
 
 // Bytes returns b converted to a string, interned.
 func Bytes(b []byte) string {
+	//nolint:forcetypeassert // The pool only holds map[string]string values.
 	m := pool.Get().(map[string]string)
 	c, ok := m[string(b)]
 	if ok {

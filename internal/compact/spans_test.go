@@ -6,79 +6,65 @@ package compact
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/colblk"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 // TestRangeDelSpanCompactor tests the range key coalescing and striping logic.
 func TestRangeDelSpanCompactor(t *testing.T) {
-	var c RangeDelSpanCompactor
-	var output keyspan.Span
-	datadriven.RunTest(t, "testdata/range_del_compactor", func(t *testing.T, td *datadriven.TestData) string {
-		switch td.Cmd {
-		case "compact":
-			var snapshots []uint64
-			td.MaybeScanArgs(t, "snapshots", &snapshots)
-			var s Snapshots
-			for _, v := range snapshots {
-				s = append(s, base.SeqNum(v))
-			}
-			keyRanges := maybeParseInUseKeyRanges(td)
-			span := keyspan.ParseSpan(td.Input)
-
-			c = MakeRangeDelSpanCompactor(
-				base.DefaultComparer.Compare,
-				base.DefaultComparer.Equal,
-				s,
-				ElideTombstonesOutsideOf(keyRanges),
-			)
-
-			c.Compact(&span, &output)
-			if output.Empty() {
-				return "."
-			}
-			return output.String()
-
-		default:
-			td.Fatalf(t, "unknown command: %s", td.Cmd)
-			return ""
-		}
+	runSpanCompactorTest(t, "testdata/range_del_compactor", func(
+		snapshots Snapshots, elision TombstoneElision, span, output *keyspan.Span,
+	) {
+		c := MakeRangeDelSpanCompactor(
+			base.DefaultComparer.Compare, base.DefaultComparer.Equal, snapshots, elision)
+		c.Compact(span, output)
 	})
 }
 
 // TestRangeKeySpanCompactor tests the range key coalescing and striping logic.
 func TestRangeKeySpanCompactor(t *testing.T) {
-	var c RangeKeySpanCompactor
+	runSpanCompactorTest(t, "testdata/range_key_compactor", func(
+		snapshots Snapshots, elision TombstoneElision, span, output *keyspan.Span,
+	) {
+		c := MakeRangeKeySpanCompactor(
+			base.DefaultComparer.Compare, base.DefaultComparer.CompareRangeSuffixes, snapshots, elision)
+		c.Compact(span, output)
+	})
+}
+
+// runSpanCompactorTest runs the data-driven test at path, using compact to
+// process the span of each compact command.
+func runSpanCompactorTest(
+	t *testing.T,
+	path string,
+	compact func(snapshots Snapshots, elision TombstoneElision, span, output *keyspan.Span),
+) {
+	t.Helper()
 	var output keyspan.Span
-	datadriven.RunTest(t, "testdata/range_key_compactor", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "compact":
 			var snapshots []uint64
 			td.MaybeScanArgs(t, "snapshots", &snapshots)
-			var s Snapshots
+			s := make(Snapshots, 0, len(snapshots))
 			for _, v := range snapshots {
 				s = append(s, base.SeqNum(v))
 			}
 			keyRanges := maybeParseInUseKeyRanges(td)
 			span := keyspan.ParseSpan(td.Input)
 
-			c = MakeRangeKeySpanCompactor(
-				base.DefaultComparer.Compare,
-				base.DefaultComparer.CompareRangeSuffixes,
-				s,
-				ElideTombstonesOutsideOf(keyRanges),
-			)
-
-			c.Compact(&span, &output)
+			compact(s, ElideTombstonesOutsideOf(keyRanges), &span, &output)
 			if output.Empty() {
 				return "."
 			}
@@ -106,6 +92,8 @@ func maybeParseInUseKeyRanges(td *datadriven.TestData) []base.UserKeyBounds {
 	return keyRanges
 }
 
+// TestSplitAndEncodeSpan runs data-driven tests of splitting a span at a key
+// and encoding the first part.
 func TestSplitAndEncodeSpan(t *testing.T) {
 	var span keyspan.Span
 	datadriven.RunTest(t, "testdata/split_and_encode_span", func(t *testing.T, td *datadriven.TestData) string {
@@ -139,7 +127,7 @@ func TestSplitAndEncodeSpan(t *testing.T) {
 			require.NoError(t, err)
 			require.LessOrEqual(t, len(rangeDels)+len(rangeKeys), 1)
 			s := "."
-			if all := append(rangeDels, rangeKeys...); len(all) == 1 {
+			if all := slices.Concat(rangeDels, rangeKeys); len(all) == 1 {
 				s = all[0].String()
 			}
 			remaining := "."

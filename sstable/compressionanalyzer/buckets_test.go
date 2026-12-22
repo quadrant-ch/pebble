@@ -14,9 +14,12 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
+// TestBuckets runs data-driven tests of assigning blocks to buckets and
+// formatting the results.
 func TestBuckets(t *testing.T) {
 	datadriven.RunTest(t, "testdata/buckets", func(t *testing.T, td *datadriven.TestData) string {
 		var buf strings.Builder
@@ -63,7 +66,7 @@ func exampleBuckets() Buckets {
 	var buckets Buckets
 	r := rand.New(rand.NewPCG(0, 0))
 	kinds := slices.Collect(blockkind.All())
-	for n := 0; n < 10; n++ {
+	for range 10 {
 		k := kinds[r.IntN(len(kinds))]
 		sz := BlockSize(r.IntN(int(numBlockSizes)))
 		c := Compressibility(r.IntN(int(numCompressibility)))

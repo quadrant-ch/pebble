@@ -21,30 +21,36 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 // try repeatedly calls f, sleeping between calls with exponential back-off,
 // until f returns a nil error or the total sleep time is greater than or equal
 // to maxTotalSleep. It always calls f at least once.
-func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
+func try(f func() error) error {
+	initialSleep := 100 * time.Microsecond
+	const maxTotalSleep = 20 * time.Second
 	totalSleep := time.Duration(0)
 	for d := initialSleep; ; d *= 2 {
+		//nolint:forbidigo // Callers poll state that has no event to wait on.
 		time.Sleep(d)
 		totalSleep += d
 		if err := f(); err == nil || totalSleep >= maxTotalSleep {
@@ -53,10 +59,44 @@ func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
 	}
 }
 
+// pollUntil calls cond until it returns true, sleeping for interval between
+// calls, and reports whether that happened within timeout. It runs cond on the
+// calling goroutine, so cond may fail the test.
+func pollUntil(timeout, interval time.Duration, cond func() bool) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	for !cond() {
+		if ctx.Err() != nil {
+			return false
+		}
+		//nolint:forbidigo // Callers poll state that has no event to wait on.
+		time.Sleep(interval)
+	}
+	return true
+}
+
+// receiveWithin returns the next value from ch. It fails the test if none
+// arrives within timeout, so that a hang ends with a message that names what
+// the test waited for.
+func receiveWithin[T any](tb testing.TB, ch <-chan T, timeout time.Duration, what string) T {
+	tb.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	select {
+	case v := <-ch:
+		return v
+	case <-ctx.Done():
+		tb.Fatalf("timed out after %s waiting for %s", timeout, what)
+		panic("unreachable")
+	}
+}
+
+// TestTry tests that try retries until the function succeeds.
 func TestTry(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	c := make(chan struct{})
 	go func() {
+		//nolint:forbidigo // The delay makes the first attempt of try fail most of the time.
 		time.Sleep(1 * time.Millisecond)
 		close(c)
 	}()
@@ -64,7 +104,7 @@ func TestTry(t *testing.T) {
 	attemptsMu := sync.Mutex{}
 	attempts := 0
 
-	err := try(100*time.Microsecond, 20*time.Second, func() error {
+	err := try(func() error {
 		attemptsMu.Lock()
 		attempts++
 		attemptsMu.Unlock()
@@ -87,6 +127,7 @@ func TestTry(t *testing.T) {
 	}
 }
 
+// TestBasicReads tests reads from databases created ahead of time.
 func TestBasicReads(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -153,14 +194,14 @@ func TestBasicReads(t *testing.T) {
 			}
 			for key, want := range tc.wantMap {
 				got, closer, err := d.Get([]byte(key))
-				if err != nil && err != ErrNotFound {
+				if err != nil && !errors.Is(err, ErrNotFound) {
 					t.Fatalf("%s: Get(%q) failed: %v", tc.dirname, key, err)
 				}
-				if string(got) != string(want) {
+				if string(got) != want {
 					t.Fatalf("%s: Get(%q): got %q, want %q", tc.dirname, key, got, want)
 				}
 				if closer != nil {
-					closer.Close()
+					require.NoError(t, closer.Close())
 				}
 			}
 			err = d.Close()
@@ -171,6 +212,7 @@ func TestBasicReads(t *testing.T) {
 	}
 }
 
+// TestBasicWrites tests sets, overwrites and deletes with interleaved reads.
 func TestBasicWrites(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -196,11 +238,11 @@ func TestBasicWrites(t *testing.T) {
 		return d.Delete([]byte(k), nil)
 	}
 	set1 := func(k, v string) error {
-		batch.Set([]byte(k), []byte(v), nil)
+		require.NoError(t, batch.Set([]byte(k), []byte(v), nil))
 		return nil
 	}
 	del1 := func(k string) error {
-		batch.Delete([]byte(k), nil)
+		require.NoError(t, batch.Delete([]byte(k), nil))
 		return nil
 	}
 	set, del := set0, del0
@@ -287,7 +329,7 @@ func TestBasicWrites(t *testing.T) {
 		fail := false
 		for _, name := range names {
 			g, closer, err := d.Get([]byte(name))
-			if err != nil && err != ErrNotFound {
+			if err != nil && !errors.Is(err, ErrNotFound) {
 				t.Errorf("#%d %s: Get(%q): %v", i, tc, name, err)
 				fail = true
 			}
@@ -299,7 +341,7 @@ func TestBasicWrites(t *testing.T) {
 				fail = true
 			}
 			if closer != nil {
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 		}
 		if fail {
@@ -310,6 +352,8 @@ func TestBasicWrites(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestRandomWrites tests writes of random sizes to random keys, with
+// interleaved reads.
 func TestRandomWrites(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -328,7 +372,7 @@ func TestRandomWrites(t *testing.T) {
 
 	rng := rand.New(rand.NewPCG(0, 123))
 	const N = 1000
-	for i := 0; i < N; i++ {
+	for i := range N {
 		k := rng.IntN(len(keys))
 		if rng.IntN(20) != 0 {
 			wants[k] = rng.IntN(len(xxx) + 1)
@@ -348,12 +392,12 @@ func TestRandomWrites(t *testing.T) {
 		for k := range keys {
 			got := -1
 			if v, closer, err := d.Get(keys[k]); err != nil {
-				if err != ErrNotFound {
+				if !errors.Is(err, ErrNotFound) {
 					t.Fatalf("Get: %v", err)
 				}
 			} else {
 				got = len(v)
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 			if got != wants[k] {
 				t.Errorf("i=%d, k=%d: got %d, want %d", i, k, got, wants[k])
@@ -364,6 +408,8 @@ func TestRandomWrites(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestLargeBatch tests that a batch that is too large for the memtable is
+// flushed separately.
 func TestLargeBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -380,9 +426,7 @@ func TestLargeBatch(t *testing.T) {
 			s := d.mu.versions.currentVersion().String()
 			d.mu.Unlock()
 			if !expected.MatchString(s) {
-				if testing.Verbose() {
-					fmt.Println(strings.TrimSpace(s))
-				}
+				t.Log(strings.TrimSpace(s))
 				return errors.Errorf("expected %s, but found %s", expected, s)
 			}
 			return nil
@@ -432,18 +476,16 @@ func TestLargeBatch(t *testing.T) {
 	}
 
 	// Verify this results in one L0 table being created.
-	require.NoError(t, try(100*time.Microsecond, 20*time.Second,
-		verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n")))
+	require.NoError(t, try(verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n")))
 
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("b"), 512), nil))
 
 	// Verify this results in a second L0 table being created.
-	require.NoError(t, try(100*time.Microsecond, 20*time.Second,
-		verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n  \\d+:\\[b#11,SET-b#11,SET\\]\n")))
+	require.NoError(t, try(verifyLSM("L0.0:\n  \\d+:\\[a#10,SET-a#10,SET\\]\n  \\d+:\\[b#11,SET-b#11,SET\\]\n")))
 
 	// Allocate a bunch of batches to exhaust the batchPool. None of these
 	// batches should have a non-zero count.
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		b := d.NewBatch()
 		require.EqualValues(t, 0, b.Count())
 	}
@@ -451,13 +493,14 @@ func TestLargeBatch(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestGetNoCache tests reads with a zero-sized block cache.
 func TestGetNoCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	cache := NewCache(0)
-	defer cache.Unref()
+	blockCache := NewCache(0)
+	defer blockCache.Unref()
 
 	d, err := Open("", testingRandomized(t, &Options{
-		Cache: cache,
+		Cache: blockCache,
 		FS:    vfs.NewMem(),
 	}))
 	require.NoError(t, err)
@@ -469,6 +512,8 @@ func TestGetNoCache(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestGetMerge tests that Get returns the merged value, before and after
+// flushes and compactions.
 func TestGetMerge(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -484,7 +529,7 @@ func TestGetMerge(t *testing.T) {
 		if expected != string(val) {
 			t.Fatalf("expected %s, but got %s", expected, val)
 		}
-		closer.Close()
+		require.NoError(t, closer.Close())
 	}
 
 	const val = "1"
@@ -501,10 +546,506 @@ func TestGetMerge(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestGetConcurrentCompaction tests a Get that races with a write, flush and
+// compaction which replace the key's value, all completing after the Get
+// starts but before it pins the current version. The Get must return either
+// the old or the new value; reading at a seqnum taken before the version would
+// see the compacted version, which no longer has the old value, without the
+// new one.
+func TestGetConcurrentCompaction(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	var hook func()
+	o := &Options{
+		FS:                          vfs.NewMem(),
+		DisableAutomaticCompactions: true,
+		FormatMajorVersion:          FormatNewest,
+		Logger:                      testutils.Logger{T: t},
+	}
+	o.private.testingBeforeIterLoadReadStateFunc = func() {
+		if fn := hook; fn != nil {
+			hook = nil
+			fn()
+		}
+	}
+	d, err := Open("", o)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	// The snapshot keeps the compaction below from zeroing the seqnum of the
+	// new value, which would make it visible at any seqnum.
+	barrier := d.NewSnapshot()
+	defer func() { require.NoError(t, barrier.Close()) }()
+
+	require.NoError(t, d.Set([]byte("k"), []byte("old"), nil))
+	require.NoError(t, d.Flush())
+	require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("z"), false /* parallelize */))
+
+	hookRan := false
+	hook = func() {
+		hookRan = true
+		// The compaction merges the new value into L6 and drops the old one,
+		// which the new value shadows.
+		require.NoError(t, d.Set([]byte("k"), []byte("new"), nil))
+		require.NoError(t, d.Flush())
+		require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("z"), false /* parallelize */))
+	}
+	verifyGet(t, d, []byte("k"), []byte("new"))
+	require.True(t, hookRan)
+}
+
+// TestGetConcurrentIngestAndMerge tests a Get without a snapshot that races
+// with an ingest of k, which adds a table to the version, followed by a merge
+// into k, which goes into the mutable memtable. Both happen after the Get loads
+// the read state (version and memtables) and its seqnum, but before it reads
+// them. The Get must be an exact view of the LSM at its seqnum, so it must not
+// return the merge operand without the ingested value beneath it, a value k
+// never had.
+func TestGetConcurrentIngestAndMerge(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	var hook func()
+	o := &Options{
+		FS:                          vfs.NewMem(),
+		DisableAutomaticCompactions: true,
+		FormatMajorVersion:          FormatNewest,
+		Logger:                      testutils.Logger{T: t},
+	}
+	o.private.testingAfterLoadReadStateAndSeqNumFunc = func() {
+		if fn := hook; fn != nil {
+			hook = nil
+			fn()
+		}
+	}
+	d, err := Open("", o)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	f, err := d.opts.FS.Create("ext", vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := sstable.NewWriter(objstorageprovider.NewFileWritable(f),
+		d.opts.MakeWriterOptions(0, d.TableFormat()))
+	require.NoError(t, w.Set([]byte("k"), []byte("ingested")))
+	require.NoError(t, w.Close())
+
+	hookRan := false
+	hook = func() {
+		hookRan = true
+		// The memtable is empty, so the ingest adds its table straight to the
+		// version rather than queueing it as a flushable.
+		require.NoError(t, d.Ingest(context.Background(), []string{"ext"}))
+		require.NoError(t, d.Merge([]byte("k"), []byte("+merged"), nil))
+	}
+	// The Get's seqnum predates both changes, so it sees neither. A Get that
+	// sees only the merge returns "+merged".
+	verifyGetNotFound(t, d, []byte("k"))
+	require.True(t, hookRan)
+	verifyGet(t, d, []byte("k"), []byte("ingested+merged"))
+}
+
+// TestGetConcurrentIngestAndMergeStress runs Gets without a snapshot
+// concurrently with a writer that ingests k<i>, which adds a table straight to
+// the version, and then merges into k<i> in the memtable. A Get of k<i> must
+// return a value k<i> had: not found, the ingested value, or the ingested value
+// with the merge operand. A Get that sees the merge without the ingested table
+// returns the merge operand alone.
+func TestGetConcurrentIngestAndMergeStress(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	d, err := Open("", &Options{
+		FS:                          vfs.NewMem(),
+		DisableAutomaticCompactions: true,
+		FormatMajorVersion:          FormatNewest,
+		Logger:                      testutils.Logger{T: t},
+	})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	const numIngests = 3000
+	// cur is the index of the latest ingest the writer has started.
+	var cur atomic.Int64
+	var stop atomic.Bool
+	var reads, anomalies atomic.Int64
+	errCh := make(chan error, 4)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for !stop.Load() {
+				v, closer, err := d.Get(fmt.Appendf(nil, "k%06d", cur.Load()))
+				if err == nil {
+					if s := string(v); s != "ingested" && s != "ingested+merged" {
+						anomalies.Add(1)
+					}
+					err = closer.Close()
+				} else if errors.Is(err, ErrNotFound) {
+					err = nil
+				}
+				if err != nil {
+					errCh <- err
+					return
+				}
+				reads.Add(1)
+			}
+		})
+	}
+	for i := range numIngests {
+		key := fmt.Appendf(nil, "k%06d", i)
+		path := fmt.Sprintf("ext%d", i)
+		f, err := d.opts.FS.Create(path, vfs.WriteCategoryUnspecified)
+		require.NoError(t, err)
+		w := sstable.NewWriter(objstorageprovider.NewFileWritable(f),
+			d.opts.MakeWriterOptions(0, d.TableFormat()))
+		require.NoError(t, w.Set(key, []byte("ingested")))
+		require.NoError(t, w.Close())
+		cur.Store(int64(i))
+		// The memtable only holds merges into earlier keys, which sort before
+		// k<i>, so the ingest does not overlap the memtable and adds its table
+		// straight to the version.
+		require.NoError(t, d.Ingest(context.Background(), []string{path}))
+		require.NoError(t, d.Merge(key, []byte("+merged"), nil))
+	}
+	stop.Store(true)
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		require.NoError(t, err)
+	}
+	require.Positive(t, reads.Load())
+	require.Zero(t, anomalies.Load(), "%d of %d Gets returned a value k<i> never had", anomalies.Load(), reads.Load())
+	require.Zero(t, d.Metrics().Flush.AsIngestCount)
+}
+
+// TestReadConcurrentIngestAndWrite tests reads without a snapshot that race
+// with an ingest, which adds a table to the version, followed by a write, which
+// goes into the mutable memtable. Both happen after the read loads the read
+// state (version and memtables) and its seqnum, but before it constructs its
+// iterator. The read must be an exact view of the LSM at its seqnum, so it must
+// not see the write without the earlier ingested key.
+func TestReadConcurrentIngestAndWrite(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	readers := []struct {
+		name string
+		read func(t *testing.T, d *DB) []string
+	}{
+		{
+			name: "iter",
+			read: func(t *testing.T, d *DB) []string {
+				iter, err := d.NewIter(nil)
+				require.NoError(t, err)
+				var keys []string
+				for valid := iter.First(); valid; valid = iter.Next() {
+					keys = append(keys, string(iter.Key()))
+				}
+				require.NoError(t, iter.Close())
+				return keys
+			},
+		},
+		{
+			name: "scan-internal",
+			read: func(t *testing.T, d *DB) []string {
+				var keys []string
+				require.NoError(t, d.ScanInternal(context.Background(), ScanInternalOptions{
+					VisitPointKey: func(key *InternalKey, _ LazyValue, _ IteratorLevel) error {
+						keys = append(keys, string(key.UserKey))
+						return nil
+					},
+				}))
+				return keys
+			},
+		},
+	}
+	for _, r := range readers {
+		t.Run(r.name, func(t *testing.T) {
+			var hook func()
+			o := &Options{
+				FS:                          vfs.NewMem(),
+				DisableAutomaticCompactions: true,
+				FormatMajorVersion:          FormatNewest,
+				Logger:                      testutils.Logger{T: t},
+			}
+			o.private.testingAfterLoadReadStateAndSeqNumFunc = func() {
+				if fn := hook; fn != nil {
+					hook = nil
+					fn()
+				}
+			}
+			d, err := Open("", o)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, d.Close()) }()
+
+			f, err := d.opts.FS.Create("ext", vfs.WriteCategoryUnspecified)
+			require.NoError(t, err)
+			w := sstable.NewWriter(objstorageprovider.NewFileWritable(f),
+				d.opts.MakeWriterOptions(0, d.TableFormat()))
+			require.NoError(t, w.Set([]byte("k"), []byte("ingested")))
+			require.NoError(t, w.Close())
+
+			hookRan := false
+			hook = func() {
+				hookRan = true
+				// The memtable is empty, so the ingest adds its table straight to
+				// the version rather than queueing it as a flushable.
+				require.NoError(t, d.Ingest(context.Background(), []string{"ext"}))
+				require.NoError(t, d.Set([]byte("j"), []byte("later"), nil))
+			}
+			keys := r.read(t, d)
+			require.True(t, hookRan)
+			// The read's seqnum predates both changes, so it sees neither. A read
+			// that sees only the later write misses the ingest.
+			require.Empty(t, keys)
+			require.Equal(t, []string{"j", "k"}, r.read(t, d))
+		})
+	}
+}
+
+// TestReadConcurrentIngestAndWriteStress runs reads without a snapshot
+// concurrently with a writer that alternates between ingesting k<i>, which adds
+// a table straight to the version, and writing j<i> to the memtable. A read
+// that sees j<i> must see k<i>, which has a lower seqnum.
+func TestReadConcurrentIngestAndWriteStress(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	d, err := Open("", &Options{
+		FS:                          vfs.NewMem(),
+		DisableAutomaticCompactions: true,
+		FormatMajorVersion:          FormatNewest,
+		Logger:                      testutils.Logger{T: t},
+	})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	const numIngests = 3000
+	// cur is the index of the latest ingest the writer has started.
+	var cur atomic.Int64
+	var stop atomic.Bool
+	var reads, anomalies atomic.Int64
+	errCh := make(chan error, 4)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for !stop.Load() {
+				c := cur.Load()
+				iter, err := d.NewIter(nil)
+				if err != nil {
+					errCh <- err
+					return
+				}
+				for _, n := range []int64{c - 1, c} {
+					jKey, kKey := fmt.Appendf(nil, "j%06d", n), fmt.Appendf(nil, "k%06d", n)
+					hasJ := iter.SeekGE(jKey) && bytes.Equal(iter.Key(), jKey)
+					hasK := iter.SeekGE(kKey) && bytes.Equal(iter.Key(), kKey)
+					if hasJ && !hasK {
+						anomalies.Add(1)
+					}
+				}
+				if err := iter.Close(); err != nil {
+					errCh <- err
+					return
+				}
+				reads.Add(1)
+			}
+		})
+	}
+	for i := range numIngests {
+		path := fmt.Sprintf("ext%d", i)
+		f, err := d.opts.FS.Create(path, vfs.WriteCategoryUnspecified)
+		require.NoError(t, err)
+		w := sstable.NewWriter(objstorageprovider.NewFileWritable(f),
+			d.opts.MakeWriterOptions(0, d.TableFormat()))
+		require.NoError(t, w.Set(fmt.Appendf(nil, "k%06d", i), []byte("ingested")))
+		require.NoError(t, w.Close())
+		cur.Store(int64(i))
+		// The k keys sort before the j keys in the memtable, so the ingest does
+		// not overlap the memtable and adds its table straight to the version.
+		require.NoError(t, d.Ingest(context.Background(), []string{path}))
+		require.NoError(t, d.Set(fmt.Appendf(nil, "j%06d", i), []byte("later"), nil))
+	}
+	stop.Store(true)
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		require.NoError(t, err)
+	}
+	require.Positive(t, reads.Load())
+	require.Zero(t, anomalies.Load(), "%d of %d reads saw j<i> without k<i>", anomalies.Load(), reads.Load())
+	require.Zero(t, d.Metrics().Flush.AsIngestCount)
+}
+
+// TestReadConcurrentIngestAndExcise tests reads without a snapshot that run
+// while an IngestAndExcise is held in commitPipeline.publish. The reads must see
+// either the excised value or the ingested one that replaces it, never neither.
+// An ingest that adds its tables to the version publishes its seqnums as it
+// does so, before commitPipeline.publish, so the reads see the ingested value.
+// An ingest queued as a flushable is not flushed, which would apply its excise
+// to the version, until its seqnums are published, so the reads see the
+// excised value.
+func TestReadConcurrentIngestAndExcise(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	for _, flushable := range []bool{false, true} {
+		t.Run(fmt.Sprintf("flushable=%t", flushable), func(t *testing.T) {
+			var hook func()
+			o := &Options{
+				FS:                          vfs.NewMem(),
+				DisableAutomaticCompactions: true,
+				FormatMajorVersion:          FormatNewest,
+				Logger:                      testutils.Logger{T: t},
+			}
+			o.private.testingBeforePublishFunc = func() {
+				if fn := hook; fn != nil {
+					hook = nil
+					fn()
+				}
+			}
+			d, err := Open("", o)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, d.Close()) }()
+
+			require.NoError(t, d.Set([]byte("k"), []byte("old"), nil))
+			require.NoError(t, d.Flush())
+			want := []string{"k=new"}
+			if flushable {
+				// The ingest overlaps the memtable, so it is queued as a flushable.
+				// Otherwise the memtable is empty, and the ingest applies the excise
+				// to the version.
+				require.NoError(t, d.Set([]byte("m"), []byte("mem"), nil))
+				want = []string{"k=old", "m=mem"}
+			}
+
+			f, err := d.opts.FS.Create("ext", vfs.WriteCategoryUnspecified)
+			require.NoError(t, err)
+			w := sstable.NewWriter(objstorageprovider.NewFileWritable(f),
+				d.opts.MakeWriterOptions(0, d.TableFormat()))
+			require.NoError(t, w.Set([]byte("k"), []byte("new")))
+			require.NoError(t, w.Close())
+
+			read := func() []string {
+				var kvs []string
+				if v, closer, err := d.Get([]byte("k")); err != nil {
+					kvs = append(kvs, "get: "+err.Error())
+				} else {
+					kvs = append(kvs, "k="+string(v))
+					if err := closer.Close(); err != nil {
+						kvs = append(kvs, err.Error())
+					}
+				}
+				iter, err := d.NewIter(nil)
+				if err != nil {
+					return append(kvs, err.Error())
+				}
+				for valid := iter.First(); valid; valid = iter.Next() {
+					kvs = append(kvs, fmt.Sprintf("%s=%s", iter.Key(), iter.Value()))
+				}
+				if err := iter.Close(); err != nil {
+					kvs = append(kvs, err.Error())
+				}
+				return kvs
+			}
+			// The hook runs inside the ingest, so it records what it reads rather
+			// than failing the test there.
+			var got []string
+			hook = func() {
+				if flushable {
+					// Give the flush that the ingest scheduled a chance to run. It
+					// must not run before the ingest's seqnums are published.
+					for range 50 {
+						if d.Metrics().Flush.AsIngestCount > 0 {
+							break
+						}
+						//nolint:forbidigo // The test checks that a flush does not run, which has no event.
+						time.Sleep(time.Millisecond)
+					}
+				}
+				got = read()
+			}
+			_, err = d.IngestAndExcise(context.Background(), []string{"ext"}, nil, nil,
+				KeyRange{Start: []byte("a"), End: []byte("z")})
+			require.NoError(t, err)
+			require.Nil(t, hook, "hook did not run")
+			require.Equal(t, append([]string{want[0]}, want...), got)
+			if flushable {
+				require.NoError(t, d.Flush())
+				require.Equal(t, uint64(1), d.Metrics().Flush.AsIngestCount)
+			}
+			verifyGet(t, d, []byte("k"), []byte("new"))
+		})
+	}
+}
+
+// TestReadConcurrentIngestAndExciseStress runs reads without a snapshot
+// concurrently with a writer that repeatedly replaces k with IngestAndExcise.
+// Every read must find k.
+func TestReadConcurrentIngestAndExciseStress(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	for _, flushable := range []bool{false, true} {
+		t.Run(fmt.Sprintf("flushable=%t", flushable), func(t *testing.T) {
+			d, err := Open("", &Options{
+				FS:                          vfs.NewMem(),
+				DisableAutomaticCompactions: true,
+				FormatMajorVersion:          FormatNewest,
+				Logger:                      testutils.Logger{T: t},
+			})
+			require.NoError(t, err)
+			defer func() { require.NoError(t, d.Close()) }()
+			require.NoError(t, d.Set([]byte("k"), []byte("v"), nil))
+			require.NoError(t, d.Flush())
+
+			const numIngests = 500
+			var stop atomic.Bool
+			var reads, anomalies atomic.Int64
+			errCh := make(chan error, 4)
+			var wg sync.WaitGroup
+			for range 4 {
+				wg.Go(func() {
+					for !stop.Load() {
+						_, closer, err := d.Get([]byte("k"))
+						if errors.Is(err, ErrNotFound) {
+							anomalies.Add(1)
+						} else if err != nil {
+							errCh <- err
+							return
+						} else if err := closer.Close(); err != nil {
+							errCh <- err
+							return
+						}
+						reads.Add(1)
+					}
+				})
+			}
+			for i := range numIngests {
+				path := fmt.Sprintf("ext%d", i)
+				f, err := d.opts.FS.Create(path, vfs.WriteCategoryUnspecified)
+				require.NoError(t, err)
+				w := sstable.NewWriter(objstorageprovider.NewFileWritable(f),
+					d.opts.MakeWriterOptions(0, d.TableFormat()))
+				require.NoError(t, w.Set([]byte("k"), fmt.Appendf(nil, "v%d", i)))
+				require.NoError(t, w.Close())
+				if flushable {
+					// Overlap the memtable so the ingest is queued as a flushable.
+					require.NoError(t, d.Set([]byte("k"), []byte("mem"), nil))
+				}
+				_, err = d.IngestAndExcise(context.Background(), []string{path}, nil, nil,
+					KeyRange{Start: []byte("a"), End: []byte("z")})
+				require.NoError(t, err)
+			}
+			stop.Store(true)
+			wg.Wait()
+			close(errCh)
+			for err := range errCh {
+				require.NoError(t, err)
+			}
+			require.Positive(t, reads.Load())
+			require.Zero(t, anomalies.Load(), "%d of %d reads did not find k", anomalies.Load(), reads.Load())
+			if flushable {
+				require.Positive(t, d.Metrics().Flush.AsIngestCount)
+			} else {
+				require.Zero(t, d.Metrics().Flush.AsIngestCount)
+			}
+		})
+	}
+}
+
+// TestMergeOrderSameAfterFlush tests that merge operands are processed in the
+// same order by user iterators and flushes.
 func TestMergeOrderSameAfterFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Ensure compaction iterator (used by flush) and user iterator process merge
-	// operands in the same order
+	// operands in the same order.
 	d, err := Open("", testingRandomized(t, &Options{
 		FS: vfs.NewMem(),
 	}))
@@ -553,7 +1094,7 @@ func (m *closableMerger) MergeOlder(value []byte) error {
 	return nil
 }
 
-func (m *closableMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (m *closableMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	return m.lastBuf, m, nil
 }
 
@@ -562,6 +1103,8 @@ func (m *closableMerger) Close() error {
 	return nil
 }
 
+// TestMergerClosing tests that the value merger is closed when the closer
+// returned by Get is closed.
 func TestMergerClosing(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := &closableMerger{}
@@ -569,8 +1112,9 @@ func TestMergerClosing(t *testing.T) {
 	d, err := Open("", testingRandomized(t, &Options{
 		FS: vfs.NewMem(),
 		Merger: &Merger{
-			Merge: func(key, value []byte) (base.ValueMerger, error) {
-				return m, m.MergeNewer(value)
+			Merge: func(_, value []byte) (base.ValueMerger, error) {
+				err := m.MergeNewer(value)
+				return m, err
 			},
 		},
 	}))
@@ -593,6 +1137,7 @@ func TestMergerClosing(t *testing.T) {
 	require.True(t, m.closed)
 }
 
+// TestLogData tests that LogData can be called without error.
 func TestLogData(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -610,6 +1155,7 @@ func TestLogData(t *testing.T) {
 	// For now, LogData proceeding ahead without a panic is good enough.
 }
 
+// TestSingleDeleteGet tests that a key is not found after a SingleDelete.
 func TestSingleDeleteGet(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -636,6 +1182,8 @@ func TestSingleDeleteGet(t *testing.T) {
 	verifyGetNotFound(t, d, key2)
 }
 
+// TestSingleDeleteFlush tests that single deletes and deletes take effect when
+// the keys that they delete are in flushed sstables.
 func TestSingleDeleteFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -670,6 +1218,8 @@ func TestSingleDeleteFlush(t *testing.T) {
 	verifyGetNotFound(t, d, key2)
 }
 
+// TestUnremovableSingleDelete tests a SingleDelete that cannot be elided
+// because a snapshot can still see the key that it deletes.
 func TestUnremovableSingleDelete(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -687,7 +1237,7 @@ func TestUnremovableSingleDelete(t *testing.T) {
 
 	require.NoError(t, d.Set(key, valFirst, nil))
 	ss := d.NewSnapshot()
-	defer ss.Close()
+	defer func() { _ = ss.Close() }()
 	require.NoError(t, d.SingleDelete(key, nil))
 	require.NoError(t, d.Set(key, valSecond, nil))
 	require.NoError(t, d.Flush())
@@ -706,6 +1256,7 @@ func TestUnremovableSingleDelete(t *testing.T) {
 	verifyGetNotFound(t, d, key)
 }
 
+// TestIterLeak tests that closing the database reports leaked iterators.
 func TestIterLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, leak := range []bool{true, false} {
@@ -736,7 +1287,7 @@ func TestIterLeak(t *testing.T) {
 						} else {
 							t.Log(err.Error())
 						}
-						iter.Close()
+						require.NoError(t, iter.Close())
 					}
 					fc.Unref()
 				})
@@ -751,7 +1302,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 	// TODO(radu): this test leaks a file cache goroutine. The goroutine is
 	// blocked and won't span other goroutines so this won't affect leaked
 	// goroutine detection in other tests.
-	// defer leaktest.AfterTest(t)()
+	// defer leaktest.AfterTest(t)().
 	for _, leak := range []bool{true, false} {
 		t.Run(fmt.Sprintf("leak=%t", leak), func(t *testing.T) {
 			for _, flush := range []bool{true, false} {
@@ -789,7 +1340,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 							require.NoError(t, iter1.Close())
 							require.NoError(t, d1.Close())
 						} else {
-							defer iter1.Close()
+							defer func() { _ = iter1.Close() }()
 							if err := d1.Close(); err == nil {
 								t.Fatalf("expected failure, but found success")
 							} else if !strings.HasPrefix(err.Error(), "leaked iterators:") {
@@ -807,7 +1358,7 @@ func TestIterLeakSharedCache(t *testing.T) {
 							require.NoError(t, iter2.Close())
 							require.NoError(t, d2.Close())
 						} else {
-							defer iter2.Close()
+							defer func() { _ = iter2.Close() }()
 							if err := d2.Close(); err == nil {
 								t.Fatalf("expected failure, but found success")
 							} else if !strings.HasPrefix(err.Error(), "leaked iterators:") {
@@ -818,18 +1369,19 @@ func TestIterLeakSharedCache(t *testing.T) {
 						}
 					}
 
-					if !leak {
+					switch {
+					case !leak:
 						fc.Unref()
-					} else if flush {
+					case flush:
 						require.Panics(t, func() {
 							fc.Unref()
 						})
-					} else {
+					default:
 						// When we're not flushing and we leak an iterator, Unref might or
 						// might not panic, depending on whether there was a file involved.
 						func() {
 							defer func() {
-								recover()
+								_ = recover()
 							}()
 							fc.Unref()
 						}()
@@ -840,6 +1392,8 @@ func TestIterLeakSharedCache(t *testing.T) {
 	}
 }
 
+// TestMemTableReservation tests that memtables reserve space in the block cache
+// and release it when they are flushed or closed.
 func TestMemTableReservation(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{
@@ -915,6 +1469,8 @@ func TestMemTableReservation(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestMemTableReservationLeak tests that closing the database reports a leaked
+// memtable reservation.
 func TestMemTableReservationLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{FS: vfs.NewMem()}))
@@ -936,33 +1492,37 @@ func TestMemTableReservationLeak(t *testing.T) {
 	}
 }
 
+// TestCacheEvict tests that the blocks of a table are evicted from the block
+// cache when the table is deleted.
 func TestCacheEvict(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	cache := NewCache(10 << 20)
-	defer cache.Unref()
+	blockCache := NewCache(10 << 20)
+	defer blockCache.Unref()
 
 	d, err := Open("", &Options{
-		Cache: cache,
+		Cache: blockCache,
 		FS:    vfs.NewMem(),
 	})
 	require.NoError(t, err)
 
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		key := []byte(fmt.Sprintf("%04d", i))
 		require.NoError(t, d.Set(key, key, nil))
 	}
 
 	require.NoError(t, d.Flush())
 	iter, _ := d.NewIter(nil)
-	for iter.First(); iter.Valid(); iter.Next() {
+	iter.First()
+	for iter.Valid() {
+		iter.Next()
 	}
 	require.NoError(t, iter.Close())
 
-	if size := cache.Size(); size == 0 {
+	if size := blockCache.Size(); size == 0 {
 		t.Fatalf("expected non-zero cache size")
 	}
 
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		key := []byte(fmt.Sprintf("%04d", i))
 		require.NoError(t, d.Delete(key, nil))
 	}
@@ -971,11 +1531,12 @@ func TestCacheEvict(t *testing.T) {
 
 	require.NoError(t, d.Close())
 
-	if size := cache.Size(); size != 0 {
+	if size := blockCache.Size(); size != 0 {
 		t.Fatalf("expected empty cache, but found %d", size)
 	}
 }
 
+// TestFlushEmpty tests that flushing an empty memtable succeeds.
 func TestFlushEmpty(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -988,6 +1549,8 @@ func TestFlushEmpty(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestRollManifest tests manifest rotation and the number of previous manifests
+// that are preserved.
 func TestRollManifest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	toPreserve := rand.Int32N(5) + 1
@@ -1021,8 +1584,8 @@ func TestRollManifest(t *testing.T) {
 	}
 
 	lastManifestNum := manifestFileNumber()
-	manifestNums := []base.DiskFileNum{lastManifestNum}
-	for i := 0; i < 5; i++ {
+	manifestNums := append(make([]base.DiskFileNum, 0, 6), lastManifestNum)
+	for i := range 5 {
 		// MaxManifestFileSize is 1, but the rollover logic also counts edits
 		// since the last snapshot to decide on rollover, so do as many flushes as
 		// it demands.
@@ -1056,7 +1619,7 @@ func TestRollManifest(t *testing.T) {
 		if steps <= 0 {
 			steps = 1
 		}
-		for j := 0; j < steps; j++ {
+		for range steps {
 			require.NoError(t, d.Set([]byte("a"), nil, nil))
 			require.NoError(t, d.Flush())
 		}
@@ -1100,14 +1663,14 @@ func TestRollManifest(t *testing.T) {
 			fmt.Sprintf("MANIFEST-%s", manifestNums[i]),
 		)
 	}
-	require.EqualValues(t, expected, manifests)
+	require.Equal(t, expected, manifests)
 
 	// Test the logic that uses the future snapshot size to rollover.
 	// Reminder: we have a snapshot with 8 files and the manifest has 1 edit
 	// (flush) with 1 file.
 	// Add 8 more files with a different key.
 	lastManifestNum = manifestFileNumber()
-	for j := 0; j < 8; j++ {
+	for range 8 {
 		require.NoError(t, d.Set([]byte("c"), nil, nil))
 		require.NoError(t, d.Flush())
 	}
@@ -1121,7 +1684,7 @@ func TestRollManifest(t *testing.T) {
 	// adds 9 files in edits. We still need 6 more files in edits based on the
 	// last snapshot. But the current version has only 9 L0 files and 1 L6 file,
 	// for a total of 10 files. So 1 flush should push us over that threshold.
-	d.Compact(context.Background(), []byte("c"), []byte("d"), false)
+	require.NoError(t, d.Compact(context.Background(), []byte("c"), []byte("d"), false))
 	lastSnapshotCount, editsSinceSnapshotCount = sizeRolloverState()
 	require.EqualValues(t, 16, lastSnapshotCount)
 	require.EqualValues(t, 10, editsSinceSnapshotCount)
@@ -1136,6 +1699,7 @@ func TestRollManifest(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestDBClosed tests that operations on a closed database panic with ErrClosed.
 func TestDBClosed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", &Options{
@@ -1147,7 +1711,7 @@ func TestDBClosed(t *testing.T) {
 	catch := func(f func()) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
-				err = r.(error)
+				err = testutils.CheckedCast[error](t, r)
 			}
 		}()
 		f()
@@ -1177,6 +1741,8 @@ func TestDBClosed(t *testing.T) {
 	require.True(t, errors.Is(catch(func() { _, _ = b.NewIter(nil) }), ErrClosed))
 }
 
+// TestDBConcurrentCommitCompactFlush tests concurrent commits, compactions and
+// flushes.
 func TestDBConcurrentCommitCompactFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1190,7 +1756,7 @@ func TestDBConcurrentCommitCompactFlush(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Go(func() {
-			_ = d.Set([]byte(fmt.Sprint(i)), nil, nil)
+			_ = d.Set([]byte(strconv.Itoa(i)), nil, nil)
 			var err error
 			switch i % 3 {
 			case 0:
@@ -1208,12 +1774,14 @@ func TestDBConcurrentCommitCompactFlush(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestDBConcurrentCompactClose tests closing the database while a compaction is
+// in progress.
 func TestDBConcurrentCompactClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Test closing while a compaction is ongoing. This ensures compaction code
 	// detects the close and finishes cleanly.
 	mem := vfs.NewMem()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		opts := &Options{
 			FS: mem,
 			CompactionConcurrencyRange: func() (int, int) {
@@ -1226,14 +1794,14 @@ func TestDBConcurrentCompactClose(t *testing.T) {
 		// Ingest a series of files containing a single key each. As the outer
 		// loop progresses, these ingestions will build up compaction debt
 		// causing compactions to be running concurrently with the close below.
-		for j := 0; j < 10; j++ {
+		for j := range 10 {
 			path := fmt.Sprintf("ext%d", j)
 			f, err := mem.Create(path, vfs.WriteCategoryUnspecified)
 			require.NoError(t, err)
 			w := sstable.NewWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{
 				TableFormat: d.TableFormat(),
 			})
-			require.NoError(t, w.Set([]byte(fmt.Sprint(j)), nil))
+			require.NoError(t, w.Set([]byte(strconv.Itoa(j)), nil))
 			require.NoError(t, w.Close())
 			require.NoError(t, d.Ingest(context.Background(), []string{path}))
 		}
@@ -1242,16 +1810,19 @@ func TestDBConcurrentCompactClose(t *testing.T) {
 	}
 }
 
+// TestDBApplyBatchNilDB tests that applying a batch to a batch with no database
+// leaves the memtable size unset, and that the result can be applied to a
+// database.
 func TestDBApplyBatchNilDB(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{FS: vfs.NewMem()}))
 	require.NoError(t, err)
 
 	b1 := &Batch{}
-	b1.Set([]byte("test"), nil, nil)
+	require.NoError(t, b1.Set([]byte("test"), nil, nil))
 
 	b2 := &Batch{}
-	b2.Apply(b1, nil)
+	require.NoError(t, b2.Apply(b1, nil))
 	if b2.memTableSize != 0 {
 		t.Fatalf("expected memTableSize to not be set")
 	}
@@ -1263,6 +1834,8 @@ func TestDBApplyBatchNilDB(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestDBApplyBatchMismatch tests that applying a batch created by another
+// database panics.
 func TestDBApplyBatchMismatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	srcDB, err := Open("", testingRandomized(t, &Options{FS: vfs.NewMem()}))
@@ -1279,7 +1852,7 @@ func TestDBApplyBatchMismatch(t *testing.T) {
 		}()
 
 		b := srcDB.NewBatch()
-		b.Set([]byte("test"), nil, nil)
+		require.NoError(t, b.Set([]byte("test"), nil, nil))
 		return applyDB.Apply(b, nil)
 	}()
 	if err == nil || !strings.Contains(err.Error(), "pebble: batch db mismatch:") {
@@ -1290,10 +1863,12 @@ func TestDBApplyBatchMismatch(t *testing.T) {
 	require.NoError(t, applyDB.Close())
 }
 
+// TestCloseCleanerRace tests that closing the database waits for obsolete files
+// to be deleted.
 func TestCloseCleanerRace(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		db, err := Open("", testingRandomized(t, &Options{FS: mem}))
 		require.NoError(t, err)
 		require.NoError(t, db.Set([]byte("a"), []byte("something"), Sync))
@@ -1328,6 +1903,8 @@ func TestCloseCleanerRace(t *testing.T) {
 	}
 }
 
+// TestSSTablesWithApproximateSpanBytes tests the approximate span size returned
+// by SSTables.
 func TestSSTablesWithApproximateSpanBytes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1355,7 +1932,9 @@ func TestSSTablesWithApproximateSpanBytes(t *testing.T) {
 	_, err = d.SSTables(WithProperties(), WithApproximateSpanBytes())
 	require.Error(t, err)
 
-	tableInfos, err := d.SSTables(WithProperties(), WithKeyRangeFilter([]byte("a"), []byte("e")), WithApproximateSpanBytes())
+	tableInfos, err := d.SSTables(
+		WithProperties(), WithKeyRangeFilter([]byte("a"), []byte("e")), WithApproximateSpanBytes(),
+	)
 	require.NoError(t, err)
 
 	for _, levelTables := range tableInfos {
@@ -1370,6 +1949,8 @@ func TestSSTablesWithApproximateSpanBytes(t *testing.T) {
 	}
 }
 
+// TestFilterSSTablesWithOption tests that SSTables returns only the tables that
+// overlap the given span.
 func TestFilterSSTablesWithOption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1396,8 +1977,8 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 		totalTables += len(levelTables)
 	}
 
-	// with filter second sstable should not be returned
-	require.EqualValues(t, 1, totalTables)
+	// with filter second sstable should not be returned.
+	require.Equal(t, 1, totalTables)
 
 	tableInfos, err = d.SSTables()
 	require.NoError(t, err)
@@ -1407,10 +1988,11 @@ func TestFilterSSTablesWithOption(t *testing.T) {
 		totalTables += len(levelTables)
 	}
 
-	// without filter
-	require.EqualValues(t, 2, totalTables)
+	// without filter.
+	require.Equal(t, 2, totalTables)
 }
 
+// TestSSTables tests the table information returned by SSTables.
 func TestSSTables(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1449,6 +2031,8 @@ func TestSSTables(t *testing.T) {
 	}
 }
 
+// TestVirtualSSTables tests the table information returned by SSTables for
+// virtual tables.
 func TestVirtualSSTables(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", testingRandomized(t, &Options{
@@ -1506,11 +2090,11 @@ type testTracer struct {
 	buf                                strings.Builder
 }
 
-func (t *testTracer) Infof(format string, args ...interface{})  {}
-func (t *testTracer) Errorf(format string, args ...interface{}) {}
-func (t *testTracer) Fatalf(format string, args ...interface{}) {}
+func (t *testTracer) Infof(_ string, _ ...any)  {}
+func (t *testTracer) Errorf(_ string, _ ...any) {}
+func (t *testTracer) Fatalf(_ string, _ ...any) {}
 
-func (t *testTracer) Eventf(ctx context.Context, format string, args ...interface{}) {
+func (t *testTracer) Eventf(ctx context.Context, format string, args ...any) {
 	if t.enabledOnlyForNonBackgroundContext && ctx == context.Background() {
 		return
 	}
@@ -1528,6 +2112,7 @@ func (t *testTracer) IsTracingEnabled(ctx context.Context) bool {
 	return true
 }
 
+// TestTracing tests the events that are traced for reads.
 func TestTracing(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	defer base.DeterministicReadDurationForTesting()()
@@ -1537,13 +2122,12 @@ func TestTracing(t *testing.T) {
 	var db *DB
 	defer func() {
 		if db != nil {
-			db.Close()
+			require.NoError(t, db.Close())
 		}
 	}()
-	cache := NewCache(0)
-	defer cache.Unref()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	blockCache := NewCache(0)
+	defer blockCache.Unref()
+	ctx := t.Context()
 	datadriven.RunTest(t, "testdata/tracing", func(t *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		tracer.enabledOnlyForNonBackgroundContext = td.HasArg("disable-background-tracing")
@@ -1551,49 +2135,55 @@ func TestTracing(t *testing.T) {
 		switch td.Cmd {
 		case "build":
 			if db != nil {
-				db.Close()
+				require.NoError(t, db.Close())
 			}
+			//nolint:contextcheck // The function under test takes no context.
 			db = testutils.CheckErr(Open("", &Options{
 				FS:              vfs.NewMem(),
 				Comparer:        testkeys.Comparer,
-				Cache:           cache,
+				Cache:           blockCache,
 				LoggerAndTracer: &tracer,
 			}))
 
 			b := db.NewBatch()
 			require.NoError(t, runBatchDefineCmd(td, b))
 			require.NoError(t, b.Commit(nil))
+			//nolint:contextcheck // The function under test takes no context.
 			require.NoError(t, db.Flush())
 			return ""
 
 		case "get":
+			//nolint:contextcheck // The function under test takes no context.
 			for key := range crstrings.LinesSeq(td.Input) {
 				v, closer, err := db.Get([]byte(key))
 				require.NoError(t, err)
 				fmt.Fprintf(buf, "%s:%s\n", key, v)
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 
 		case "iter":
 			iter, _ := db.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
+			//nolint:contextcheck // The function under test takes no context.
 			buf.WriteString(runIterCmd(td, iter, true))
 
 		case "snapshot-iter":
 			snap := db.NewSnapshot()
-			defer snap.Close()
+			defer func() { _ = snap.Close() }()
 			iter, _ := snap.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
+			//nolint:contextcheck // The function under test takes no context.
 			buf.WriteString(runIterCmd(td, iter, true))
 
 		case "indexed-batch-iter":
 			b := db.NewIndexedBatch()
-			defer b.Close()
+			defer func() { _ = b.Close() }()
 			iter, _ := b.NewIterWithContext(ctx, &IterOptions{
 				KeyTypes: IterKeyTypePointsAndRanges,
 			})
+			//nolint:contextcheck // The function under test takes no context.
 			buf.WriteString(runIterCmd(td, iter, true))
 
 		default:
@@ -1603,12 +2193,15 @@ func TestTracing(t *testing.T) {
 	})
 }
 
+// TestMemtableIngestInversion tests that a concurrent ingest, flush and
+// compaction do not lead to a sequence number inversion between L0 and lower
+// levels.
 func TestMemtableIngestInversion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memFS := vfs.NewMem()
 	opts := &Options{
 		FS:                          memFS,
-		MemTableSize:                256 << 10, // 4KB
+		MemTableSize:                256 << 10, // 4KB.
 		MemTableStopWritesThreshold: 1000,
 		L0StopWritesThreshold:       1000,
 		L0CompactionThreshold:       2,
@@ -1707,7 +2300,8 @@ func TestMemtableIngestInversion(t *testing.T) {
 	blockedCompactionsMu.Lock()
 	nextBlockedCompaction = 3
 	blockedCompactionsMu.Unlock()
-	timeoutSem := time.After(channelTimeout)
+	timeoutCtx, cancelTimeout := context.WithTimeout(t.Context(), channelTimeout)
+	defer cancelTimeout()
 	t.Log("blocking an L0 -> LBase compaction")
 	// Write an sstable to L0 until we're blocked on an L0 -> LBase compaction.
 	breakLoop := false
@@ -1716,12 +2310,13 @@ func TestMemtableIngestInversion(t *testing.T) {
 		case sem := <-nextSem:
 			baseCompactionSem = sem
 			breakLoop = true
-		case <-timeoutSem:
+		case <-timeoutCtx.Done():
 			t.Fatal("did not get blocked on an LBase compaction")
 		default:
 			require.NoError(t, d.Set([]byte("b"), []byte("foo"), nil))
 			require.NoError(t, d.Set([]byte("g"), []byte("bar"), nil))
 			require.NoError(t, d.Flush())
+			//nolint:forbidigo // The pause gives an automatic compaction time to start; it may not start at all.
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
@@ -1814,12 +2409,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	require.NoError(t, d.Set([]byte("b"), []byte("foo2"), nil))
 	require.NoError(t, d.Set([]byte("g"), []byte("bar2"), nil))
 	_, _ = d.AsyncFlush()
-	select {
-	case sem := <-nextSem:
-		flushSem = sem
-	case <-time.After(channelTimeout):
-		t.Fatal("did not get blocked on a flush")
-	}
+	flushSem = receiveWithin(t, nextSem, channelTimeout, "a blocked flush")
 	// Add one memtable to flush queue, and finish it off.
 	//
 	// Memtables (stuck):
@@ -1942,12 +2532,7 @@ func TestMemtableIngestInversion(t *testing.T) {
 	flushSem <- struct{}{}
 	printLSM()
 
-	select {
-	case sem := <-nextSem:
-		intraL0Sem = sem
-	case <-time.After(channelTimeout):
-		t.Fatal("did not get blocked on an intra L0 compaction")
-	}
+	intraL0Sem = receiveWithin(t, nextSem, channelTimeout, "a blocked intra-L0 compaction")
 
 	// Ensure all memtables are flushed. This will mean d=ThisShouldNotBeDeleted
 	// will land in L0 and since that was the last key written to a memtable,
@@ -1963,13 +2548,14 @@ func TestMemtableIngestInversion(t *testing.T) {
 	printLSM()
 
 	// Try reading d a couple times.
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		val, closer, err := d.Get([]byte("d"))
 		require.NoError(t, err)
 		require.Equal(t, []byte("ThisShouldNotBeDeleted"), val)
 		if closer != nil {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
+		//nolint:forbidigo // The pause lets background work change the LSM between the two reads.
 		time.Sleep(100 * time.Millisecond)
 	}
 
@@ -1977,16 +2563,19 @@ func TestMemtableIngestInversion(t *testing.T) {
 	baseCompactionSem <- struct{}{}
 }
 
+// BenchmarkDelete measures the performance of Delete and SingleDelete.
 func BenchmarkDelete(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	const keyCount = 10000
 	var keys [keyCount][]byte
-	for i := 0; i < keyCount; i++ {
+	for i := range keyCount {
 		keys[i] = []byte(strconv.Itoa(rng.Int()))
 	}
 	val := bytes.Repeat([]byte("x"), 10)
 
 	benchmark := func(b *testing.B, useSingleDelete bool) {
+		b.Helper()
+
 		d, err := Open(
 			"",
 			&Options{
@@ -2002,7 +2591,7 @@ func BenchmarkDelete(b *testing.B) {
 		}()
 
 		b.StartTimer()
-		for _, key := range keys {
+		for _, key := range &keys {
 			_ = d.Set(key, val, nil)
 			if useSingleDelete {
 				_ = d.SingleDelete(key, nil)
@@ -2020,18 +2609,20 @@ func BenchmarkDelete(b *testing.B) {
 	}
 
 	b.Run("delete", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			benchmark(b, false)
 		}
 	})
 
 	b.Run("single-delete", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			benchmark(b, true)
 		}
 	})
 }
 
+// BenchmarkNewIterReadAmp measures the performance of iterator creation at
+// various read amplifications.
 func BenchmarkNewIterReadAmp(b *testing.B) {
 	for _, readAmp := range []int{10, 100, 1000} {
 		b.Run(strconv.Itoa(readAmp), func(b *testing.B) {
@@ -2045,7 +2636,7 @@ func BenchmarkNewIterReadAmp(b *testing.B) {
 			d, err := Open("", opts)
 			require.NoError(b, err)
 
-			for i := 0; i < readAmp; i++ {
+			for range readAmp {
 				require.NoError(b, d.Set([]byte("a"), []byte("b"), NoSync))
 				require.NoError(b, d.Flush())
 			}
@@ -2054,7 +2645,7 @@ func BenchmarkNewIterReadAmp(b *testing.B) {
 
 			b.StopTimer()
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				b.StartTimer()
 				iter, _ := d.NewIter(nil)
 				b.StopTimer()
@@ -2066,6 +2657,8 @@ func BenchmarkNewIterReadAmp(b *testing.B) {
 	}
 }
 
+// BenchmarkNewIterClose measures the performance of creating and closing
+// iterators at various read amplifications.
 func BenchmarkNewIterClose(b *testing.B) {
 	for _, readAmp := range []int{1, 10, 100} {
 		b.Run(strconv.Itoa(readAmp), func(b *testing.B) {
@@ -2080,7 +2673,7 @@ func BenchmarkNewIterClose(b *testing.B) {
 			require.NoError(b, err)
 
 			seekKey := []byte("a")
-			for i := 0; i < readAmp; i++ {
+			for range readAmp {
 				require.NoError(b, d.Set([]byte("a"), []byte("b"), NoSync))
 				require.NoError(b, d.Flush())
 			}
@@ -2088,7 +2681,7 @@ func BenchmarkNewIterClose(b *testing.B) {
 			require.Equal(b, d.Metrics().ReadAmp(), readAmp)
 
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				iter, _ := d.NewIter(nil)
 				iter.SeekGE(seekKey)
 				err := iter.Close()
@@ -2108,16 +2701,17 @@ func verifyGet(t *testing.T, r Reader, key, expected []byte) {
 	if !bytes.Equal(expected, val) {
 		t.Fatalf("expected %s, but got %s", expected, val)
 	}
-	closer.Close()
+	require.NoError(t, closer.Close())
 }
 
 func verifyGetNotFound(t *testing.T, r Reader, key []byte) {
 	val, _, err := r.Get(key)
-	if err != base.ErrNotFound {
+	if !errors.Is(err, base.ErrNotFound) {
 		t.Fatalf("expected nil, but got %s", val)
 	}
 }
 
+// BenchmarkRotateMemtables measures the performance of rotating memtables.
 func BenchmarkRotateMemtables(b *testing.B) {
 	o := &Options{FS: vfs.NewMem(), MemTableSize: 64 << 20 /* 64 MB */}
 	d, err := Open("", o)
@@ -2130,7 +2724,7 @@ func BenchmarkRotateMemtables(b *testing.B) {
 	require.NoError(b, d.Flush())
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if err := d.Flush(); err != nil {
 			b.Fatal(err)
 		}
@@ -2163,17 +2757,17 @@ func TestRecycleLogs(t *testing.T) {
 	recycler := d.mu.log.manager.RecyclerForTesting()
 	// Flush the memtable a few times, forcing rotation of the WAL. We should see
 	// the recycled logs change as expected.
-	require.EqualValues(t, []base.DiskFileNum(nil), recycler.LogNumsForTesting())
+	require.Equal(t, []base.DiskFileNum(nil), recycler.LogNumsForTesting())
 	curLog := logNum()
 
 	require.NoError(t, d.Flush())
 
-	require.EqualValues(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
+	require.Equal(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
 	curLog = logNum()
 
 	require.NoError(t, d.Flush())
 
-	require.EqualValues(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
+	require.Equal(t, []base.DiskFileNum{curLog}, recycler.LogNumsForTesting())
 
 	require.NoError(t, d.Close())
 
@@ -2227,11 +2821,13 @@ func newBlockingFS(fs vfs.FS, blockWAL, blockSST bool) *sstAndLogFileBlockingFS 
 	return lfbfs
 }
 
+// TestWALFailoverAvoidsWriteStall tests that writes do not stall when the
+// primary directory is blocked and the WAL fails over to the secondary.
 func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
 	// All sst and log creation is blocked.
-	primaryFS := newBlockingFS(mem, true /*blockWAL*/, true /*blockSST*/)
+	primaryFS := newBlockingFS(mem, true /* blockWAL */, true /* blockSST */)
 	// Secondary for WAL failover can do log creation.
 	secondary := wal.Dir{FS: mem, Dirname: "secondary"}
 	walFailover := &WALFailoverOptions{Secondary: secondary, FailoverOptions: wal.FailoverOptions{
@@ -2247,7 +2843,7 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	}
 	d, err := Open("", o)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	value := make([]byte, 1<<20)
 	for i := range value {
 		value[i] = byte(rand.Uint32())
@@ -2255,8 +2851,8 @@ func TestWALFailoverAvoidsWriteStall(t *testing.T) {
 	// After ~8 writes, the default write stall threshold is exceeded, but the
 	// writes will not block indefinitely since failover has or will happen, and
 	// wal.Manager.ElevateWriteStallThresholdForFailover() will return true.
-	for i := 0; i < 200; i++ {
-		require.NoError(t, d.Set([]byte(fmt.Sprintf("%d", i)), value, nil))
+	for i := range 200 {
+		require.NoError(t, d.Set([]byte(strconv.Itoa(i)), value, nil))
 	}
 	// Validate that the default write stall threshold was exceeded.
 	require.Greater(
@@ -2274,11 +2870,13 @@ func (tlm *testLogManager) ElevateWriteStallThresholdForFailover() bool {
 	return tlm.elevateWriteStallThreshold.Load()
 }
 
+// TestElevateThresholdAfterWriteStallUnblocksStall tests that elevating the
+// write stall threshold during a write stall ends the stall.
 func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
 	// All sst writes are blocked.
-	blockingFS := newBlockingFS(mem, false /*blockWAL*/, true /*blockSST*/)
+	blockingFS := newBlockingFS(mem, false /* blockWAL */, true /* blockSST */)
 	writeStallBeginCh := make(chan struct{}, 1)
 	el := EventListener{
 		WriteStallBegin: func(_ WriteStallBeginInfo) {
@@ -2313,8 +2911,8 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	go func() {
 		// After ~8 writes, the default write stall threshold is exceeded.
 		// It is observed by the above goroutine, which removes the stall.
-		for i := 0; i < 50; i++ {
-			require.NoError(t, d.Set([]byte(fmt.Sprintf("%d", i)), value, nil))
+		for i := range 50 {
+			assert.NoError(t, d.Set([]byte(strconv.Itoa(i)), value, nil))
 		}
 		done <- struct{}{}
 	}()
@@ -2322,11 +2920,7 @@ func TestElevateThresholdAfterWriteStallUnblocksStall(t *testing.T) {
 	if buildtags.SlowBuild {
 		timeout = time.Minute
 	}
-	select {
-	case <-time.After(timeout):
-		t.Fatalf("write stall did not terminate")
-	case <-done:
-	}
+	receiveWithin(t, done, timeout, "the end of the write stall")
 	require.True(t, testWALManager.elevateWriteStallThreshold.Load())
 	// Unblock the writes to allow the DB to close.
 	blockingFS.unblock()
@@ -2361,8 +2955,8 @@ func TestDeterminism(t *testing.T) {
 			td:     *td,
 			output: s,
 		})
-		if len(s) > 0 {
-			s = s + "\n"
+		if s != "" {
+			s += "\n"
 		}
 		return s + fmt.Sprintf("%d:%s", len(sequence)-1, td.Cmd)
 	}
@@ -2413,7 +3007,7 @@ func TestDeterminism(t *testing.T) {
 					return ""
 				})
 			case "flush":
-				return addStep(td, func(td *datadriven.TestData) string {
+				return addStep(td, func(_ *datadriven.TestData) string {
 					_, err := d.AsyncFlush()
 					if err != nil {
 						return err.Error()
@@ -2428,7 +3022,7 @@ func TestDeterminism(t *testing.T) {
 					return ""
 				})
 			case "maybe-compact":
-				return addStep(td, func(td *datadriven.TestData) string {
+				return addStep(td, func(_ *datadriven.TestData) string {
 					d.mu.Lock()
 					defer d.mu.Unlock()
 					d.opts.DisableAutomaticCompactions = false
@@ -2455,8 +3049,8 @@ func TestDeterminism(t *testing.T) {
 					return buf.String()
 				})
 			case "run":
-				var mkfs func() vfs.FS = func() vfs.FS { return vfs.NewMem() }
-				var beforeStep func() = func() {}
+				var mkfs = func() vfs.FS { return vfs.NewMem() }
+				var beforeStep = func() {}
 				for _, cmdArg := range td.CmdArgs {
 					switch cmdArg.Key {
 					case "io-latency", "step-latency":
@@ -2464,15 +3058,17 @@ func TestDeterminism(t *testing.T) {
 						require.NoError(t, err)
 						mean, err := time.ParseDuration(cmdArg.Vals[1])
 						require.NoError(t, err)
-						if cmdArg.Key == "io-latency" {
+						switch cmdArg.Key {
+						case "io-latency":
 							prevMkfs := mkfs
 							mkfs = func() vfs.FS {
 								return errorfs.Wrap(prevMkfs(), errorfs.RandomLatency(
 									errorfs.Randomly(p, 0), mean, 0 /* seed */, 0 /* no limit */))
 							}
-						} else if cmdArg.Key == "step-latency" {
+						case "step-latency":
 							beforeStep = func() {
 								if rand.Float64() < p {
+									//nolint:forbidigo // The test injects random latency into its steps.
 									time.Sleep(time.Duration(min(rand.ExpFloat64(), 20.0) * float64(mean)))
 								}
 							}
@@ -2501,20 +3097,20 @@ func TestDeterminism(t *testing.T) {
 				}
 				retries := 10
 				td.MaybeScanArgs(t, "count", &retries)
-				for i := 0; i < retries; i++ {
-					if diff := rerunSequence(); len(diff) > 0 {
+				for range retries {
+					if diff := rerunSequence(); diff != "" {
 						return diff
 					}
 				}
 				return "ok"
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
 
 type orderingNode interface {
-	visit(func(int))
+	visit(fn func(int))
 }
 
 type sequential []orderingNode
@@ -2554,7 +3150,7 @@ func parseOrdering(s string) orderingNode {
 	return n
 }
 
-func parseOrderingTokens(tokens []string) (orderingNode, int) {
+func parseOrderingTokens(tokens []string) (node orderingNode, numTokens int) {
 	if len(tokens) == 0 {
 		return nil, 0
 	}
@@ -2630,6 +3226,8 @@ func (f *readTrackFile) ReadAt(p []byte, off int64) (n int, err error) {
 	return f.File.ReadAt(p, off)
 }
 
+// TestLoadBlockSema tests that LoadBlockSema limits the number of concurrent
+// block reads.
 func TestLoadBlockSema(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := &readTrackFS{FS: vfs.NewMem()}
@@ -2641,7 +3239,7 @@ func TestLoadBlockSema(t *testing.T) {
 		Logger:        testutils.Logger{T: t},
 	}))
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	key := func(i, j int) []byte {
 		return []byte(fmt.Sprintf("%02d/%02d", i, j))
@@ -2651,8 +3249,8 @@ func TestLoadBlockSema(t *testing.T) {
 	// disjoint tables.
 	const numRegions = 20
 	const numKeys = 20
-	for i := 0; i < numRegions; i++ {
-		for j := 0; j < numKeys; j++ {
+	for i := range numRegions {
+		for j := range numKeys {
 			require.NoError(t, db.Set(key(i, j), []byte("value"), nil))
 		}
 		require.NoError(t, db.Compact(context.Background(), key(i, 0), key(i, numKeys-1), false))
@@ -2664,12 +3262,12 @@ func TestLoadBlockSema(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []byte("value"), val)
 		if closer != nil {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 	}
 
 	for _, n := range []int64{1, 2, 4} {
-		t.Run(fmt.Sprintf("%d", n), func(t *testing.T) {
+		t.Run(strconv.FormatInt(n, 10), func(t *testing.T) {
 			sema.UpdateCapacity(n)
 			fs.maxReadCount.Store(0)
 			var wg sync.WaitGroup
@@ -2683,8 +3281,11 @@ func TestLoadBlockSema(t *testing.T) {
 						require.NoError(t, err)
 						require.Equal(t, []byte("value"), val)
 						if closer != nil {
-							closer.Close()
+							if err := closer.Close(); err != nil {
+								t.Error(err)
+							}
 						}
+						//nolint:forbidigo // Yielding interleaves the readers on machines with few cores.
 						runtime.Gosched()
 					}
 				})
@@ -2692,7 +3293,7 @@ func TestLoadBlockSema(t *testing.T) {
 			wg.Wait()
 			// Verify the maximum read count did not exceed the limit.
 			maxReadCount := fs.maxReadCount.Load()
-			require.Greater(t, maxReadCount, int32(0))
+			require.Positive(t, maxReadCount)
 			require.LessOrEqual(t, maxReadCount, int32(n))
 		})
 	}

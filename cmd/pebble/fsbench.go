@@ -5,9 +5,10 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var fsBenchConfig = bench.FsBenchConfig{
@@ -33,6 +34,7 @@ once. If the flag isn't provided, then the benchmark is only run once.
 	RunE: runFsBench,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	fsBenchCmd.Flags().IntVar(
 		&fsBenchConfig.MaxOps, "max-ops", 0,

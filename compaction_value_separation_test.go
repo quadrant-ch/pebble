@@ -7,10 +7,11 @@ package pebble
 import (
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/sstable"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // makeTestTableMeta creates a TableMetadata suitable for testing
@@ -35,6 +36,8 @@ func makeTestTableMeta(
 	return m
 }
 
+// TestShouldWriteBlobFiles tests the decision of whether a compaction writes
+// new blob files or preserves references.
 func TestShouldWriteBlobFiles(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	ikey := func(userKey string, seqNum uint64) base.InternalKey {
@@ -45,7 +48,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 		MinimumSize:           512,
 		MaxBlobReferenceDepth: 5,
 	}
-	defaultSpanPolicyFunc := SpanPolicyFunc(func(bounds base.UserKeyBounds) (base.SpanPolicy, error) {
+	defaultSpanPolicyFunc := SpanPolicyFunc(func(_ base.UserKeyBounds) (base.SpanPolicy, error) {
 		return base.SpanPolicy{}, nil
 	})
 
@@ -151,7 +154,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 				},
 			},
 			wantWriteBlobs:     false,
-			wantReferenceDepth: 1, // max(1) + max(0)
+			wantReferenceDepth: 1, // max(1) + max(0).
 		},
 		{
 			name: "depth-exceeded",
@@ -172,7 +175,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 					}),
 				},
 			},
-			// inputReferenceDepth = 3 + 3 = 6 > MaxBlobReferenceDepth (5)
+			// inputReferenceDepth = 3 + 3 = 6 > MaxBlobReferenceDepth (5).
 			wantWriteBlobs:     true,
 			wantReferenceDepth: 0,
 			wantAnnotations:    []string{"write-blobs-input-depth-exceeded"},
@@ -245,7 +248,7 @@ func TestShouldWriteBlobFiles(t *testing.T) {
 					}),
 				},
 			},
-			spanPolicyFunc: func(bounds base.UserKeyBounds) (base.SpanPolicy, error) {
+			spanPolicyFunc: func(_ base.UserKeyBounds) (base.SpanPolicy, error) {
 				return base.SpanPolicy{
 					KeyRange: base.KeyRange{Start: []byte("a"), End: []byte("m")},
 				}, nil

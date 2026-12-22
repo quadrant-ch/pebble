@@ -12,7 +12,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/dsl"
+
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
 )
 
 // RandomLatency constructs an Injector that does not inject errors but instead
@@ -29,10 +30,12 @@ func RandomLatency(pred Predicate, mean time.Duration, seed int64, limit time.Du
 		mean:      mean,
 		limit:     limit,
 	}
-	rl.keyedPrng.init(seed)
+	rl.init(seed)
 	return rl
 }
 
+// parseRandomLatency parses the arguments of RandomLatency. It panics if they
+// are malformed; Parser.Parse recovers the panic and returns it as an error.
 func parseRandomLatency(p *Parser, s *dsl.Scanner) Injector {
 	dur, err := time.ParseDuration(s.ConsumeString())
 	if err != nil {
@@ -79,7 +82,7 @@ func (rl *randomLatency) MaybeError(op Op) error {
 		return nil
 	}
 	var dur time.Duration
-	rl.keyedPrng.withKey(op.Path, func(prng *rand.Rand) {
+	rl.withKey(op.Path, func(prng *rand.Rand) {
 		// We cap the max latency to 20x the mean: Otherwise, it seems possible
 		// (although very unlikely) ExpFloat64 generates a multiplier high
 		// enough that causes a test timeout.
@@ -99,6 +102,7 @@ func (rl *randomLatency) MaybeError(op Op) error {
 		}
 	}
 
+	//nolint:forbidigo // Injecting real latency is the purpose of this type.
 	time.Sleep(dur)
 	return nil
 }
@@ -133,13 +137,11 @@ func (p *keyedPrng) withKey(key string, fn func(*rand.Rand)) {
 		p.mu.h.Reset()
 		var b [8]byte
 		binary.LittleEndian.PutUint64(b[:], uint64(p.rootSeed))
-		if _, err := p.mu.h.Write(b[:]); err != nil {
-			panic(err)
-		}
-		if _, err := p.mu.h.WriteString(key); err != nil {
-			panic(err)
-		}
+		// Writes to a maphash.Hash never fail.
+		_, _ = p.mu.h.Write(b[:])
+		_, _ = p.mu.h.WriteString(key)
 		seed := p.mu.h.Sum64()
+		//nolint:gosec // G404: the latency must be reproducible from the seed.
 		prng = rand.New(rand.NewPCG(0, seed))
 		p.mu.perFilePrng[key] = prng
 	}

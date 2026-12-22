@@ -16,13 +16,14 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 )
 
 // A BlobReference describes a sstable's reference to a blob value file. A
@@ -101,7 +102,7 @@ func (m BlobFileMetadata) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Printf("%s physical:{%s}", m.FileID, m.Physical)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m BlobFileMetadata) String() string {
 	return redact.StringWithoutMarkers(m)
 }
@@ -131,7 +132,7 @@ type PhysicalBlobFile struct {
 	// UTC).
 	CreationTime uint64
 
-	// Mutable state
+	// Mutable state.
 
 	// refs holds the reference count for the blob file. Each ref is from a
 	// TableMetadata in a Version with a positive reference count. Each
@@ -153,7 +154,7 @@ func (m *PhysicalBlobFile) SafeFormat(w redact.SafePrinter, _ rune) {
 		redact.Safe(m.ValueSize), humanize.Bytes.Uint64(m.ValueSize))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m *PhysicalBlobFile) String() string {
 	return redact.StringWithoutMarkers(m)
 }
@@ -273,8 +274,9 @@ func parsePhysicalBlobFileDebug(p *strparse.Parser) (*PhysicalBlobFile, error) {
 		if p.Peek() != "(" {
 			return
 		}
-		for p.Next() != ")" {
-			// Skip.
+		tok := p.Next()
+		for tok != ")" {
+			tok = p.Next()
 		}
 	}
 
@@ -418,15 +420,16 @@ func (s *BlobFileSet) LookupPhysical(fileID base.BlobFileID) (*PhysicalBlobFile,
 		// Logic copied from sort.Search.
 		i, j := 0, int(n.count)
 		for i < j {
-			h = int(uint(i+j) >> 1) // avoid overflow when computing h
-			// i ≤ h < j
+			h = int(uint(i+j) >> 1) // avoid overflow when computing h.
+			// i ≤ h < j.
 			v := stdcmp.Compare(fileID, n.items[h].FileID)
-			if v == 0 {
+			switch {
+			case v == 0:
 				// Found the sought blob file.
 				return n.items[h].Physical, true
-			} else if v > 0 {
+			case v > 0:
 				i = h + 1
-			} else {
+			default:
 				j = h
 			}
 		}
@@ -498,9 +501,10 @@ type AggregateBlobFileStats struct {
 	ReferencesCount uint64
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s AggregateBlobFileStats) String() string {
-	return fmt.Sprintf("Files:{Count: %d, Size: %d, ValueSize: %d}, References:{ValueSize: %d, BackingValueSize: %d, Count: %d}",
+	return fmt.Sprintf("Files:{Count: %d, Size: %d, ValueSize: %d}, "+
+		"References:{ValueSize: %d, BackingValueSize: %d, Count: %d}",
 		s.Count, s.PhysicalSize, s.ValueSize, s.ReferencedValueSize, s.ReferencedBackingValueSize, s.ReferencesCount)
 }
 
@@ -550,7 +554,7 @@ type currentBlobFile struct {
 	// B-Tree that holds all blob references, sorted by blob file then by
 	// referencing table number. This would likely be more memory efficient,
 	// reduce overall number of pointers to chase and suffer fewer allocations
-	// (and we can pool the B-Tree nodes to further reduce allocs)
+	// (and we can pool the B-Tree nodes to further reduce allocs).
 	references map[*TableMetadata]struct{}
 	// referencedValueSize is the sum of the length of uncompressed values in
 	// this blob file that are still live (referenced by backing tables).
@@ -635,18 +639,18 @@ type BlobRewriteHeuristicStats struct {
 	NextRewriteLivePct        float64
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s BlobRewriteHeuristicStats) String() string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("Counts:{FullyReferenced: %d, Eligible: %d, TooRecent: %d}",
-		s.CountFilesFullyReferenced, s.CountFilesEligible, s.CountFilesTooRecent))
+	fmt.Fprintf(&sb, "Counts:{FullyReferenced: %d, Eligible: %d, TooRecent: %d}",
+		s.CountFilesFullyReferenced, s.CountFilesEligible, s.CountFilesTooRecent)
 	if s.NextEligible.FileID != 0 {
-		sb.WriteString(fmt.Sprintf("\nNextEligible: %s (%.1f%% live, created at %d)",
-			s.NextEligible, s.NextEligibleLivePct, s.NextEligible.Physical.CreationTime))
+		fmt.Fprintf(&sb, "\nNextEligible: %s (%.1f%% live, created at %d)",
+			s.NextEligible, s.NextEligibleLivePct, s.NextEligible.Physical.CreationTime)
 	}
 	if s.NextRewrite.FileID != 0 {
-		sb.WriteString(fmt.Sprintf("\nNextRewrite: %s (%.1f%% live, created at %d)",
-			s.NextRewrite, s.NextRewriteLivePct, s.NextRewrite.Physical.CreationTime))
+		fmt.Fprintf(&sb, "\nNextRewrite: %s (%.1f%% live, created at %d)",
+			s.NextRewrite, s.NextRewriteLivePct, s.NextRewrite.Physical.CreationTime)
 	}
 	return sb.String()
 }
@@ -729,9 +733,10 @@ func (s *CurrentBlobFileSet) Init(bve *BulkVersionEdit, h BlobRewriteHeuristic) 
 // stats for the rewrite heaps.
 func (s *CurrentBlobFileSet) Stats() (AggregateBlobFileStats, BlobRewriteHeuristicStats) {
 	rewriteStats := BlobRewriteHeuristicStats{
-		CountFilesTooRecent:       len(s.rewrite.recentlyCreated.items),
-		CountFilesEligible:        len(s.rewrite.candidates.items),
-		CountFilesFullyReferenced: int(s.stats.Count) - len(s.rewrite.candidates.items) - len(s.rewrite.recentlyCreated.items),
+		CountFilesTooRecent: len(s.rewrite.recentlyCreated.items),
+		CountFilesEligible:  len(s.rewrite.candidates.items),
+		CountFilesFullyReferenced: int(s.stats.Count) -
+			len(s.rewrite.candidates.items) - len(s.rewrite.recentlyCreated.items),
 	}
 	if len(s.rewrite.candidates.items) > 0 {
 		rewriteStats.NextRewrite = s.rewrite.candidates.items[0].metadata
@@ -746,7 +751,7 @@ func (s *CurrentBlobFileSet) Stats() (AggregateBlobFileStats, BlobRewriteHeurist
 	return s.stats, rewriteStats
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s *CurrentBlobFileSet) String() string {
 	stats, rewriteStats := s.Stats()
 	var sb strings.Builder
@@ -1007,16 +1012,20 @@ func (s *CurrentBlobFileSet) maybeVerifyHeapStateInvariants() {
 	if invariants.Enabled {
 		for i, cbf := range s.rewrite.candidates.items {
 			if cbf.heapState.heap != &s.rewrite.candidates {
-				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.candidates)))
+				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+					errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.candidates)))
 			} else if cbf.heapState.index != i {
-				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d", errors.Safe(cbf.heapState.index), errors.Safe(i)))
+				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d",
+					errors.Safe(cbf.heapState.index), errors.Safe(i)))
 			}
 		}
 		for i, cbf := range s.rewrite.recentlyCreated.items {
 			if cbf.heapState.heap != &s.rewrite.recentlyCreated {
-				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.recentlyCreated)))
+				panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+					errors.Safe(cbf.heapState.heap), errors.Safe(&s.rewrite.recentlyCreated)))
 			} else if cbf.heapState.index != i {
-				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d", errors.Safe(cbf.heapState.index), errors.Safe(i)))
+				panic(errors.AssertionFailedf("pebble: heap index mismatch %d != %d",
+					errors.Safe(cbf.heapState.index), errors.Safe(i)))
 			}
 		}
 	}
@@ -1043,7 +1052,7 @@ func (byCreationTime) less(a, b *currentBlobFile) bool {
 }
 
 type currentBlobFileOrdering interface {
-	less(*currentBlobFile, *currentBlobFile) bool
+	less(first, second *currentBlobFile) bool
 }
 
 // currentBlobFileHeap is a heap of currentBlobFiles with a configurable
@@ -1053,7 +1062,7 @@ type currentBlobFileHeap[O currentBlobFileOrdering] struct {
 	ordering O
 }
 
-// Assert that *currentBlobFileHeap implements heap.Interface.
+// Assert that *currentBlobFileHeap implements [heap.Interface].
 var _ heap.Interface = (*currentBlobFileHeap[currentBlobFileOrdering])(nil)
 
 func (s *currentBlobFileHeap[O]) Len() int { return len(s.items) }
@@ -1061,9 +1070,11 @@ func (s *currentBlobFileHeap[O]) Len() int { return len(s.items) }
 func (s *currentBlobFileHeap[O]) Less(i, j int) bool {
 	if invariants.Enabled {
 		if s.items[i].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
 		} else if s.items[j].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
 		}
 	}
 	return s.ordering.less(s.items[i], s.items[j])
@@ -1075,15 +1086,18 @@ func (s *currentBlobFileHeap[O]) Swap(i, j int) {
 	s.items[j].heapState.index = j
 	if invariants.Enabled {
 		if s.items[i].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[i].heapState.heap), errors.Safe(s)))
 		} else if s.items[j].heapState.heap != s {
-			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v", errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
+			panic(errors.AssertionFailedf("pebble: heap state mismatch %v != %v",
+				errors.Safe(s.items[j].heapState.heap), errors.Safe(s)))
 		}
 	}
 }
 
 func (s *currentBlobFileHeap[O]) Push(x any) {
 	n := len(s.items)
+	//nolint:forcetypeassert // heap.Push is only called with a *currentBlobFile.
 	item := x.(*currentBlobFile)
 	item.heapState.index = n
 	item.heapState.heap = s

@@ -15,11 +15,13 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestBitmapFixed runs data-driven tests of bitmaps.
 func TestBitmapFixed(t *testing.T) {
 	var bitmap Bitmap
 	datadriven.RunTest(t, "testdata/bitmap", func(t *testing.T, td *datadriven.TestData) string {
@@ -101,9 +103,10 @@ func TestBitmapFixed(t *testing.T) {
 	})
 }
 
+// TestNextPrevBitInWord tests finding the next and previous set bits in a word.
 func TestNextPrevBitInWord(t *testing.T) {
-	words := []uint64{0, math.MaxUint64}
-	for i := 0; i < 1000; i++ {
+	words := append(make([]uint64, 0, 1002), 0, math.MaxUint64)
+	for range 1000 {
 		words = append(words, rand.Uint64())
 	}
 	for _, w := range words {
@@ -131,18 +134,19 @@ func TestNextPrevBitInWord(t *testing.T) {
 }
 
 func dumpBitmap(w io.Writer, b Bitmap) {
-	for i := 0; i < b.bitCount; i++ {
+	for i := range b.bitCount {
 		if i > 0 && i%64 == 0 {
-			w.Write([]byte{'\n'})
+			_, _ = w.Write([]byte{'\n'})
 		}
 		if b.At(i) {
-			w.Write([]byte{'1'})
+			_, _ = w.Write([]byte{'1'})
 		} else {
-			w.Write([]byte{'0'})
+			_, _ = w.Write([]byte{'0'})
 		}
 	}
 }
 
+// TestBitmapRandom tests the operations of random bitmaps.
 func TestBitmapRandom(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed: %d", seed)
@@ -167,7 +171,7 @@ func TestBitmapRandom(t *testing.T) {
 		// Sometimes invert the bitmap.
 		if invert {
 			builder.Invert(size)
-			for i := 0; i < size; i++ {
+			for i := range size {
 				v[i] = !v[i]
 			}
 		}
@@ -176,12 +180,12 @@ func TestBitmapRandom(t *testing.T) {
 		_ = builder.Finish(0, size, 0, data)
 		bitmap, endOffset := DecodeBitmap(data, 0, uint32(size))
 		require.Equal(t, uint64(len(data)), endOffset)
-		for i := 0; i < size; i++ {
+		for i := range size {
 			if got := bitmap.At(i); got != v[i] {
 				t.Fatalf("b.Get(%d) = %t; want %t", i, got, v[i])
 			}
 		}
-		for i := 0; i < size; i++ {
+		for i := range size {
 			succ := bitmap.SeekSetBitGE(i)
 			// Ensure that SeekSetBitGE always returns the index of a set bit.
 			if succ != size && !bitmap.At(succ) {
@@ -206,7 +210,7 @@ func TestBitmapRandom(t *testing.T) {
 				}
 			}
 		}
-		for i := 0; i < size; i++ {
+		for i := range size {
 			succ := bitmap.SeekUnsetBitGE(i)
 			// Ensure that SeekUnsetBitGE always returns the index of an unset bit.
 			if succ != size && bitmap.At(succ) {
@@ -249,7 +253,7 @@ func TestBitmapRandom(t *testing.T) {
 			}
 		})
 	}
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		p := rng.ExpFloat64() * 0.1
 		t.Run(fmt.Sprintf("p=%05f", p), func(t *testing.T) {
 			testWithProbability(t, p, rng.IntN(8200)+1, rng.IntN(2) == 1)
@@ -257,19 +261,20 @@ func TestBitmapRandom(t *testing.T) {
 	}
 }
 
+// BenchmarkBitmapBuilder measures the performance of building bitmaps.
 func BenchmarkBitmapBuilder(b *testing.B) {
 	seed := uint64(10024282523)
 	rng := rand.New(rand.NewPCG(0, seed))
 	size := rng.IntN(4096) + 1
 	v := make([]bool, size)
-	for i := 0; i < size; i++ {
+	for i := range size {
 		v[i] = rng.IntN(2) == 0
 	}
 	data := make([]byte, bitmapRequiredSize(size))
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		var builder BitmapBuilder
-		for i := 0; i < size; i++ {
+		for i := range size {
 			if v[i] {
 				builder.Set(i)
 			}

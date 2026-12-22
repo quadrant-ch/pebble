@@ -42,6 +42,7 @@ type paddedCategoryStatsShard struct {
 	_ [shardPadding]byte
 }
 
+// String implements [fmt.Stringer].
 func (c Category) String() string {
 	return categories[c].name
 }
@@ -52,7 +53,7 @@ func (c Category) QoSLevel() QoSLevel {
 }
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (c Category) SafeFormat(p redact.SafePrinter, verb rune) {
+func (c Category) SafeFormat(p redact.SafePrinter, _ rune) {
 	p.SafeString(redact.SafeString(c.String()))
 }
 
@@ -126,7 +127,7 @@ const (
 )
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (q QoSLevel) SafeFormat(p redact.SafePrinter, verb rune) {
+func (q QoSLevel) SafeFormat(p redact.SafePrinter, _ rune) {
 	switch q {
 	case LatencySensitiveQoSLevel:
 		p.Printf("latency")
@@ -235,7 +236,8 @@ func (s *shardedCategoryStats) getStats() CategoryStatsAggregate {
 	}
 	for i := range s.shards {
 		s.shards[i].mu.Lock()
-		agg.CategoryStats.aggregate(s.shards[i].mu.stats.BlockBytes, s.shards[i].mu.stats.BlockBytesInCache, s.shards[i].mu.stats.BlockReadDuration)
+		agg.CategoryStats.aggregate(s.shards[i].mu.stats.BlockBytes, s.shards[i].mu.stats.BlockBytesInCache,
+			s.shards[i].mu.stats.BlockReadDuration)
 		s.shards[i].mu.Unlock()
 	}
 	return agg
@@ -253,6 +255,7 @@ func (c *CategoryStatsCollector) Accumulator(p uint64, category Category) *Categ
 		})
 		c.mu.Unlock()
 	}
+	//nolint:forcetypeassert // The map only holds values of this type.
 	s := v.(*shardedCategoryStats)
 	// This equation is taken from:
 	// https://en.wikipedia.org/wiki/Linear_congruential_generator#Parameters_in_common_use
@@ -264,6 +267,7 @@ func (c *CategoryStatsCollector) Accumulator(p uint64, category Category) *Categ
 func (c *CategoryStatsCollector) GetStats() []CategoryStatsAggregate {
 	var stats []CategoryStatsAggregate
 	c.statsMap.Range(func(_, v any) bool {
+		//nolint:forcetypeassert // The map only holds values of this type.
 		s := v.(*shardedCategoryStats).getStats()
 		stats = append(stats, s)
 		return true

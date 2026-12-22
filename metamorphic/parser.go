@@ -14,8 +14,9 @@ import (
 	"strconv"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 type methodInfo struct {
@@ -23,7 +24,7 @@ type methodInfo struct {
 	validTags   uint32
 }
 
-func makeMethod(i interface{}, tags ...objTag) *methodInfo {
+func makeMethod(i any, tags ...objTag) *methodInfo {
 	var validTags uint32
 	for _, tag := range tags {
 		validTags |= 1 << tag
@@ -32,6 +33,7 @@ func makeMethod(i interface{}, tags ...objTag) *methodInfo {
 	t := reflect.TypeOf(i)
 	return &methodInfo{
 		constructor: func() op {
+			//nolint:forcetypeassert // Only op types are registered.
 			return reflect.New(t).Interface().(op)
 		},
 		validTags: validTags,
@@ -46,92 +48,101 @@ func makeMethod(i interface{}, tags ...objTag) *methodInfo {
 // The argument list returns pointers to operation fields that map to arguments
 // for the operation. The last argument can be a pointer to a slice,
 // corresponding to a variable number of arguments.
-func opArgs(op op) (receiverID *objID, targetID *objID, args []interface{}) {
+func opArgs(op op) (receiverID, targetID *objID, args []any) {
 	switch t := op.(type) {
 	case *applyOp:
-		return &t.writerID, nil, []interface{}{&t.batchID}
+		return &t.writerID, nil, []any{&t.batchID}
 	case *checkpointOp:
-		return &t.dbID, nil, []interface{}{&t.spans}
+		return &t.dbID, nil, []any{&t.spans}
 	case *closeOp:
 		return &t.objID, nil, nil
 	case *compactOp:
-		return &t.dbID, nil, []interface{}{&t.start, &t.end, &t.parallelize}
+		return &t.dbID, nil, []any{&t.start, &t.end, &t.parallelize}
 	case *batchCommitOp:
 		return &t.batchID, nil, nil
 	case *dbRatchetFormatMajorVersionOp:
-		return &t.dbID, nil, []interface{}{&t.vers}
+		return &t.dbID, nil, []any{&t.vers}
 	case *dbRestartOp:
 		return &t.dbID, nil, nil
 	case *deleteOp:
-		return &t.writerID, nil, []interface{}{&t.key}
+		return &t.writerID, nil, []any{&t.key}
 	case *deleteRangeOp:
-		return &t.writerID, nil, []interface{}{&t.start, &t.end}
+		return &t.writerID, nil, []any{&t.start, &t.end}
 	case *downloadOp:
-		return &t.dbID, nil, []interface{}{&t.spans}
+		return &t.dbID, nil, []any{&t.spans}
 	case *iterFirstOp:
 		return &t.iterID, nil, nil
 	case *flushOp:
 		return &t.db, nil, nil
 	case *getOp:
-		return &t.readerID, nil, []interface{}{&t.key}
+		return &t.readerID, nil, []any{&t.key}
 	case *ingestOp:
-		return &t.dbID, nil, []interface{}{&t.batchIDs}
+		return &t.dbID, nil, []any{&t.batchIDs}
 	case *ingestAndExciseOp:
-		return &t.dbID, nil, []interface{}{&t.batchID, &t.exciseStart, &t.exciseEnd, ignoreExtraArgs{}}
+		return &t.dbID, nil, []any{&t.batchID, &t.exciseStart, &t.exciseEnd, ignoreExtraArgs{}}
 	case *ingestExternalFilesOp:
-		return &t.dbID, nil, []interface{}{&t.objs}
+		return &t.dbID, nil, []any{&t.objs}
 	case *initOp:
-		return nil, nil, []interface{}{&t.dbSlots, &t.batchSlots, &t.iterSlots, &t.snapshotSlots, &t.externalObjSlots}
+		return nil, nil, []any{&t.dbSlots, &t.batchSlots, &t.iterSlots, &t.snapshotSlots, &t.externalObjSlots}
 	case *iterLastOp:
 		return &t.iterID, nil, nil
 	case *logDataOp:
-		return &t.writerID, nil, []interface{}{&t.data}
+		return &t.writerID, nil, []any{&t.data}
 	case *mergeOp:
-		return &t.writerID, nil, []interface{}{&t.key, &t.value}
+		return &t.writerID, nil, []any{&t.key, &t.value}
 	case *newBatchOp:
 		return &t.dbID, &t.batchID, nil
 	case *newIndexedBatchOp:
 		return &t.dbID, &t.batchID, nil
 	case *newIterOp:
-		return &t.readerID, &t.iterID, []interface{}{&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin, &t.useL6Filters, &t.maskSuffix, &t.flags}
+		return &t.readerID, &t.iterID, []any{
+			&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin,
+			&t.useL6Filters, &t.maskSuffix, &t.flags,
+		}
 	case *newIterUsingCloneOp:
-		return &t.existingIterID, &t.iterID, []interface{}{&t.refreshBatch, &t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin, &t.useL6Filters, &t.maskSuffix, &t.flags}
+		return &t.existingIterID, &t.iterID, []any{
+			&t.refreshBatch, &t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin,
+			&t.useL6Filters, &t.maskSuffix, &t.flags,
+		}
 	case *newSnapshotOp:
-		return &t.dbID, &t.snapID, []interface{}{&t.bounds}
+		return &t.dbID, &t.snapID, []any{&t.bounds}
 	case *newExternalObjOp:
 		return &t.batchID, &t.externalObjID, nil
 	case *iterNextOp:
-		return &t.iterID, nil, []interface{}{&t.limit}
+		return &t.iterID, nil, []any{&t.limit}
 	case *iterNextPrefixOp:
 		return &t.iterID, nil, nil
 	case *iterCanSingleDelOp:
-		return &t.iterID, nil, []interface{}{}
+		return &t.iterID, nil, []any{}
 	case *iterPrevOp:
-		return &t.iterID, nil, []interface{}{&t.limit}
+		return &t.iterID, nil, []any{&t.limit}
 	case *iterSeekLTOp:
-		return &t.iterID, nil, []interface{}{&t.key, &t.limit}
+		return &t.iterID, nil, []any{&t.key, &t.limit}
 	case *iterSeekGEOp:
-		return &t.iterID, nil, []interface{}{&t.key, &t.limit}
+		return &t.iterID, nil, []any{&t.key, &t.limit}
 	case *iterSeekPrefixGEOp:
-		return &t.iterID, nil, []interface{}{&t.key}
+		return &t.iterID, nil, []any{&t.key}
 	case *setOp:
-		return &t.writerID, nil, []interface{}{&t.key, &t.value}
+		return &t.writerID, nil, []any{&t.key, &t.value}
 	case *iterSetBoundsOp:
-		return &t.iterID, nil, []interface{}{&t.lower, &t.upper}
+		return &t.iterID, nil, []any{&t.lower, &t.upper}
 	case *iterSetOptionsOp:
-		return &t.iterID, nil, []interface{}{&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin, &t.useL6Filters, &t.maskSuffix, &t.flags}
+		return &t.iterID, nil, []any{
+			&t.lower, &t.upper, &t.keyTypes, &t.filterMax, &t.filterMin,
+			&t.useL6Filters, &t.maskSuffix, &t.flags,
+		}
 	case *singleDeleteOp:
-		return &t.writerID, nil, []interface{}{&t.key, &t.maybeReplaceDelete}
+		return &t.writerID, nil, []any{&t.key, &t.maybeReplaceDelete}
 	case *rangeKeyDeleteOp:
-		return &t.writerID, nil, []interface{}{&t.start, &t.end}
+		return &t.writerID, nil, []any{&t.start, &t.end}
 	case *rangeKeySetOp:
-		return &t.writerID, nil, []interface{}{&t.start, &t.end, &t.suffix, &t.value}
+		return &t.writerID, nil, []any{&t.start, &t.end, &t.suffix, &t.value}
 	case *rangeKeyUnsetOp:
-		return &t.writerID, nil, []interface{}{&t.start, &t.end, &t.suffix}
+		return &t.writerID, nil, []any{&t.start, &t.end, &t.suffix}
 	case *replicateOp:
-		return &t.source, nil, []interface{}{&t.dest, &t.start, &t.end}
+		return &t.source, nil, []any{&t.dest, &t.start, &t.end}
 	case *estimateDiskUsageOp:
-		return &t.dbID, nil, []interface{}{&t.start, &t.end}
+		return &t.dbID, nil, []any{&t.start, &t.end}
 	}
 	panic(errors.AssertionFailedf("unsupported op type: %T", op))
 }
@@ -244,7 +255,7 @@ func (p *parser) parseOp() op {
 		panic(p.errorf(destPos, "unexpected token: %s %q", destTok, destLit))
 	}
 	if destLit == "Init" {
-		// <op>(<args>)
+		// <op>(<args>).
 		return p.makeOp(destLit, makeObjID(dbTag, 1), 0, destPos)
 	}
 
@@ -253,7 +264,7 @@ func (p *parser) parseOp() op {
 	pos, tok, lit := p.s.Scan()
 	switch tok {
 	case token.PERIOD:
-		// <obj>.<op>(<args>)
+		// <obj>.<op>(<args>).
 		if !p.objs[destID] {
 			if p.opts.allowUndefinedObjs {
 				p.objs[destID] = true
@@ -265,7 +276,7 @@ func (p *parser) parseOp() op {
 		return p.makeOp(methodLit, destID, 0, destPos)
 
 	case token.ASSIGN:
-		// <obj> = <obj>.<op>(<args>)
+		// <obj> = <obj>.<op>(<args>).
 		srcPos, srcLit := p.scanToken(token.IDENT)
 		srcID := p.parseObjID(srcPos, srcLit)
 		if !p.objs[srcID] {
@@ -279,8 +290,10 @@ func (p *parser) parseOp() op {
 		_, methodLit := p.scanToken(token.IDENT)
 		p.objs[destID] = true
 		return p.makeOp(methodLit, srcID, destID, srcPos)
+
+	default:
+		panic(p.errorf(pos, "unexpected token: %q", p.tokenf(tok, lit)))
 	}
-	panic(p.errorf(pos, "unexpected token: %q", p.tokenf(tok, lit)))
 }
 
 func (p *parser) parseObjID(pos token.Pos, str string) objID {
@@ -296,7 +309,7 @@ func (p *parser) parseUserKey(pos token.Pos, lit string) UserKey {
 	if err != nil {
 		panic(p.errorf(pos, "%s", err))
 	}
-	if len(s) == 0 {
+	if s == "" {
 		return nil
 	}
 	if p.opts.parseFormattedUserKey == nil {
@@ -310,7 +323,7 @@ func (p *parser) parseUserKeySuffix(pos token.Pos, lit string) UserKeySuffix {
 	if err != nil {
 		panic(p.errorf(pos, "%s", err))
 	}
-	if len(s) == 0 {
+	if s == "" {
 		return nil
 	}
 	if p.opts.parseFormattedUserKeySuffix == nil {
@@ -324,21 +337,22 @@ func unquoteBytes(lit string) []byte {
 	if err != nil {
 		panic(err)
 	}
-	if len(s) == 0 {
+	if s == "" {
 		return nil
 	}
 	return []byte(s)
 }
 
-func (p *parser) parseArgs(op op, methodName string, args []interface{}) {
+func (p *parser) parseArgs(methodName string, args []any) {
 	pos, list := p.parseList()
 	p.scanToken(token.SEMICOLON)
 
 	// The last argument can have variable length.
-	var varArg interface{}
+	var varArg any
 	if len(args) > 0 {
 		switch args[len(args)-1].(type) {
-		case *iterFlags, *[]objID, *[]pebble.KeyRange, *[]pebble.CheckpointSpan, *[]pebble.DownloadSpan, *[]externalObjWithBounds, ignoreExtraArgs:
+		case *iterFlags, *[]objID, *[]pebble.KeyRange, *[]pebble.CheckpointSpan,
+			*[]pebble.DownloadSpan, *[]externalObjWithBounds, ignoreExtraArgs:
 			varArg = args[len(args)-1]
 			args = args[:len(args)-1]
 		}
@@ -450,7 +464,7 @@ func (e listElem) expectToken(p *parser, expTok token.Token) {
 
 // pop checks that the first element of the list matches the expected token,
 // removes it from the list and returns the pos and literal.
-func (p *parser) pop(list *[]listElem, expTok token.Token) (token.Pos, string) {
+func (p *parser) pop(list *[]listElem, expTok token.Token) (tokPos token.Pos, literal string) {
 	(*list)[0].expectToken(p, expTok)
 	pos := (*list)[0].pos
 	lit := (*list)[0].lit
@@ -491,7 +505,11 @@ func (p *parser) parseList() (token.Pos, []listElem) {
 				continue
 			case token.RPAREN:
 				return pos, list
+			default:
+				// The token is reported below.
 			}
+		default:
+			// The token is reported below.
 		}
 		panic(p.errorf(pos, "unexpected token: %q", p.tokenf(tok, lit)))
 	}
@@ -599,10 +617,10 @@ func (p *parser) parseExternalObjsWithBounds(list []listElem) []externalObjWithB
 		if err != nil {
 			panic(p.errorf(list[0].pos, "error parsing synthetic prefix: %s", err))
 		}
-		if len(syntheticPrefix) > 0 {
+		if syntheticPrefix != "" {
 			if !bytes.HasPrefix(objs[i].bounds.Start, []byte(syntheticPrefix)) {
 				panic(errors.AssertionFailedf("invalid synthetic prefix %q [%x] %s [%x]",
-					objs[i].bounds.Start, []byte(objs[i].bounds.Start), syntheticPrefix, []byte(syntheticPrefix)))
+					objs[i].bounds.Start, objs[i].bounds.Start, syntheticPrefix, []byte(syntheticPrefix)))
 			}
 			if !bytes.HasPrefix(objs[i].bounds.End, []byte(syntheticPrefix)) {
 				panic(errors.AssertionFailedf("invalid synthetic prefix %q %s", objs[i].bounds.End, syntheticPrefix))
@@ -669,7 +687,7 @@ func (p *parser) makeOp(methodName string, receiverID, targetID objID, pos token
 		panic(p.errorf(pos, "cannot use %s.%s in assignment", receiverID, methodName))
 	}
 
-	p.parseArgs(op, methodName, args)
+	p.parseArgs(methodName, args)
 	return op
 }
 
@@ -680,8 +698,9 @@ func (p *parser) tokenf(tok token.Token, lit string) string {
 	return tok.String()
 }
 
-func (p *parser) errorf(pos token.Pos, format string, args ...interface{}) error {
-	return errors.New("metamorphic test internal error: " + p.fset.Position(pos).String() + ": " + fmt.Sprintf(format, args...))
+func (p *parser) errorf(pos token.Pos, format string, args ...any) error {
+	return errors.New("metamorphic test internal error: " + p.fset.Position(pos).String() + ": " +
+		fmt.Sprintf(format, args...))
 }
 
 // computeDerivedFields makes one pass through the provided operations, filling

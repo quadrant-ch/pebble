@@ -6,9 +6,10 @@ package block
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Alloc allocates a new Value for a block of length n (excluding the block
@@ -23,6 +24,8 @@ func Alloc(n int, p *BufferPool) Value {
 }
 
 // Value is a block buffer, either backed by the block cache or a BufferPool.
+//
+//nolint:recvcheck // The type is a small handle that is passed by value.
 type Value struct {
 	// buf.Valid() returns true if backed by a BufferPool.
 	buf Buf
@@ -57,6 +60,8 @@ func (b Value) MakeHandle() BufferHandle {
 	return BufferHandle{cv: b.v}
 }
 
+// SetInCacheForTesting sets the block in the cache at the given file number and
+// offset, and releases the Value's reference to it.
 func (b *Value) SetInCacheForTesting(h *cache.Handle, fileNum base.DiskFileNum, offset uint64) {
 	if b.buf.Valid() {
 		panic(errors.AssertionFailedf("block value must be backed by a cache.Value"))
@@ -151,11 +156,17 @@ type BufferPool struct {
 type ReasonForBufferPool int8
 
 const (
+	// ForCompaction indicates use by a compaction.
 	ForCompaction ReasonForBufferPool = iota
+	// ForBlobFileRewrite indicates use by a blob file rewrite.
 	ForBlobFileRewrite
+	// ForSSTableMetadata indicates use for reading sstable metadata blocks.
 	ForSSTableMetadata
+	// ForBlobFileMetadata indicates use for reading blob file metadata blocks.
 	ForBlobFileMetadata
+	// ForExternalIter indicates use by an external iterator.
 	ForExternalIter
+	// ForLevelChecking indicates use by the level checker.
 	ForLevelChecking
 )
 
@@ -205,7 +216,7 @@ func (p *BufferPool) Release() {
 // buffers allocated and M is the initialSize passed to Init.
 func (p *BufferPool) Alloc(n int) Buf {
 	unusableBufferIdx := -1
-	for i := 0; i < len(p.pool); i++ {
+	for i := range len(p.pool) {
 		if p.pool[i].b == nil {
 			if len(p.pool[i].v.RawBuffer()) >= n {
 				p.pool[i].b = p.pool[i].v.RawBuffer()[:n]
@@ -233,6 +244,8 @@ func (p *BufferPool) Alloc(n int) Buf {
 }
 
 // A Buf holds a reference to a manually-managed, pooled byte buffer.
+//
+//nolint:recvcheck // Valid works on copies; Release clears the receiver.
 type Buf struct {
 	p *BufferPool
 	// i holds the index into p.pool where the buffer may be found. This scheme

@@ -12,13 +12,14 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/arenaskl"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manual"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
+
+	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
 )
 
 func memTableEntrySize(keyBytes, valueBytes int) uint64 {
@@ -87,7 +88,14 @@ type memTable struct {
 	rangeKeys  keySpanCache
 	// The current logSeqNum at the time the memtable was created. This is
 	// guaranteed to be less than or equal to any seqnum stored in the memtable.
-	logSeqNum                    base.SeqNum
+	logSeqNum base.SeqNum
+	// seqNumBound is one past the highest sequence number of the batches that
+	// have reserved space in the memtable (see prepare), whether or not they
+	// have been applied. It is written by prepare, which is serialized by
+	// commitPipeline.mu, and read by the flush scheduler under DB.mu. It stops
+	// changing once the memtable is no longer the mutable memtable. See
+	// flushable.seqNumUpperBound.
+	seqNumBound                  base.AtomicSeqNum
 	releaseAccountingReservation func()
 }
 
@@ -110,7 +118,8 @@ type memTableOptions struct {
 	releaseAccountingReservation func()
 }
 
-func checkMemTable(obj interface{}) {
+func checkMemTable(obj any) {
+	//nolint:forcetypeassert // The finalizer is set on a *memTable.
 	m := obj.(*memTable)
 	if m.arenaBuf.Data() != nil {
 		fmt.Fprintf(os.Stderr, "%v: memTable buffer was not freed\n", m.arenaBuf)
@@ -124,7 +133,7 @@ func newMemTable(opts memTableOptions) *memTable {
 	if opts.Options == nil {
 		opts.Options = &Options{}
 	}
-	opts.Options.EnsureDefaults()
+	opts.EnsureDefaults()
 	m := new(memTable)
 	m.init(opts)
 	return m
@@ -169,8 +178,7 @@ func (m *memTable) init(opts memTableOptions) {
 }
 
 func (m *memTable) writerRef() {
-	switch v := m.writerRefs.Add(1); {
-	case v <= 1:
+	if v := m.writerRefs.Add(1); v <= 1 {
 		panic(errors.AssertionFailedf("pebble: inconsistent reference count: %d", errors.Safe(v)))
 	}
 }
@@ -192,6 +200,11 @@ func (m *memTable) readyForFlush() bool {
 	return m.writerRefs.Load() == 0
 }
 
+// seqNumUpperBound is part of the flushable interface.
+func (m *memTable) seqNumUpperBound() base.SeqNum {
+	return m.seqNumBound.Load()
+}
+
 // Prepare reserves space for the batch in the memtable and references the
 // memtable preventing it from being flushed until the batch is applied. Note
 // that prepare is not thread-safe, while apply is. The caller must call
@@ -202,6 +215,8 @@ func (m *memTable) prepare(batch *Batch) error {
 		return arenaskl.ErrArenaFull
 	}
 	m.reserved += uint32(batch.memTableSize)
+	// Batches are prepared in sequence number order, so the bound only grows.
+	m.seqNumBound.Store(batch.SeqNum() + base.SeqNum(batch.Count()))
 
 	m.writerRef()
 	return nil
@@ -266,7 +281,7 @@ func (m *memTable) newIter(o *IterOptions) internalIterator {
 }
 
 // newFlushIter is part of the flushable interface.
-func (m *memTable) newFlushIter(o *IterOptions) internalIterator {
+func (m *memTable) newFlushIter(_ *IterOptions) internalIterator {
 	return m.skl.NewFlushIter()
 }
 
@@ -281,8 +296,11 @@ func (m *memTable) newRangeDelIter(*IterOptions) keyspan.FragmentIterator {
 			for j := range tombstones[i].Keys {
 				switch tombstones[i].Keys[j].Kind() {
 				case InternalKeyKindRangeKeySet, InternalKeyKindRangeKeyUnset, InternalKeyKindRangeKeyDelete:
-					panic(errors.Newf("memTable.newRangeDelIter: tombstones contain range key kind: %s in span [%s, %s)",
+					panic(errors.AssertionFailedf(
+						"memTable.newRangeDelIter: tombstones contain range key kind: %s in span [%s, %s)",
 						tombstones[i].Keys[j].Kind(), tombstones[i].Start, tombstones[i].End))
+				default:
+					// Any other kind is fine here.
 				}
 			}
 		}
@@ -395,14 +413,14 @@ func (f *keySpanFrags) get(
 			s, err := constructSpan(kv.K, kv.InPlaceValue(), keysDst)
 			if err != nil {
 				_ = it.Close()
-				panic(err)
+				panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot decode a span in the memtable"))
 			}
 			frag.Add(s)
 			keysDst = s.Keys[len(s.Keys):]
 		}
 		// The arenaskl iterator never returns errors; assert in case this changes.
 		if err := firstError(it.Error(), it.Close()); err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "expected iterator to be infallible"))
 		}
 		frag.Finish()
 	})

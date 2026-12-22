@@ -6,7 +6,6 @@ package colblk
 
 import (
 	"bytes"
-	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
@@ -16,14 +15,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/datadriven"
+	"github.com/cockroachdb/errors"
 )
 
 type testColumnSpec struct {
 	DataType
-	IntRange   intRange // Only used for DataTypeUint
-	BundleSize int      // Only used for DataTypePrefixBytes
+	IntRange   intRange // Only used for DataTypeUint.
+	BundleSize int      // Only used for DataTypePrefixBytes.
 }
 
 type intRange struct {
@@ -40,40 +42,41 @@ func (ir intRange) Rand(rng *rand.Rand) uint64 {
 }
 
 var interestingIntRanges = []intRange{
-	// zero
+	// zero.
 	{Min: 0, Max: 0, ExpectedEncoding: makeUintEncoding(0, false)},
-	// const
+	// const.
 	{Min: 1, Max: 1, ExpectedEncoding: makeUintEncoding(0, true)},
 	{Min: math.MaxUint32, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(0, true)},
 	{Min: math.MaxUint64, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(0, true)},
-	// 1b
+	// 1b.
 	{Min: 10, Max: 200, ExpectedEncoding: makeUintEncoding(1, false)},
 	{Min: 0, Max: math.MaxUint8, ExpectedEncoding: makeUintEncoding(1, false)},
-	// 1b,delta
+	// 1b,delta.
 	{Min: 100, Max: 300, ExpectedEncoding: makeUintEncoding(1, true)},
 	{Min: math.MaxUint32 + 100, Max: math.MaxUint32 + 300, ExpectedEncoding: makeUintEncoding(1, true)},
 	{Min: math.MaxUint64 - 1, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(1, true)},
-	// 2b
+	// 2b.
 	{Min: 10, Max: 20_000, ExpectedEncoding: makeUintEncoding(2, false)},
 	{Min: 0, Max: math.MaxUint8 + 1, ExpectedEncoding: makeUintEncoding(2, false)},
 	{Min: 0, Max: math.MaxUint16, ExpectedEncoding: makeUintEncoding(2, false)},
-	// 2b,delta
+	// 2b,delta.
 	{Min: 20_000, Max: 80_000, ExpectedEncoding: makeUintEncoding(2, true)},
 	{Min: math.MaxUint32, Max: math.MaxUint32 + 50_000, ExpectedEncoding: makeUintEncoding(2, true)},
-	// 4b
+	// 4b.
 	{Min: 10, Max: 20_000_000, ExpectedEncoding: makeUintEncoding(4, false)},
 	{Min: 0, Max: math.MaxUint16 + 1, ExpectedEncoding: makeUintEncoding(4, false)},
 	{Min: 0, Max: math.MaxUint32, ExpectedEncoding: makeUintEncoding(4, false)},
-	// 4b,delta
+	// 4b,delta.
 	{Min: 100_000, Max: math.MaxUint32 + 10, ExpectedEncoding: makeUintEncoding(4, true)},
 	{Min: math.MaxUint32, Max: math.MaxUint32 + 20_000_000, ExpectedEncoding: makeUintEncoding(4, true)},
-	// 8b
+	// 8b.
 	{Min: 10, Max: math.MaxUint32 + 100, ExpectedEncoding: makeUintEncoding(8, false)},
 	{Min: 0, Max: math.MaxUint32 + 1, ExpectedEncoding: makeUintEncoding(8, false)},
 	{Min: 0, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(8, false)},
 	{Min: math.MaxUint64 - math.MaxUint32 - 1, Max: math.MaxUint64, ExpectedEncoding: makeUintEncoding(8, false)},
 }
 
+// TestBlockWriter runs data-driven tests of writing columnar blocks.
 func TestBlockWriter(t *testing.T) {
 	panicIfErr := func(dataType DataType, stringValue string, err error) {
 		if err != nil {
@@ -126,7 +129,7 @@ func TestBlockWriter(t *testing.T) {
 			for c, dataType := range colDataTypes {
 				switch dataType {
 				case DataTypeBool:
-					bb := colWriters[c].(*BitmapBuilder)
+					bb := testutils.CheckedCast[*BitmapBuilder](t, colWriters[c])
 					for r := range lineFields {
 						v, err := strconv.ParseBool(lineFields[r][c])
 						panicIfErr(dataType, lineFields[r][c], err)
@@ -135,14 +138,14 @@ func TestBlockWriter(t *testing.T) {
 						}
 					}
 				case DataTypeUint:
-					b := colWriters[c].(*UintBuilder)
+					b := testutils.CheckedCast[*UintBuilder](t, colWriters[c])
 					for r := range lineFields {
 						v, err := strconv.ParseUint(lineFields[r][c], 10, 64)
 						panicIfErr(dataType, lineFields[r][c], err)
 						b.Set(r, v)
 					}
 				case DataTypeBytes:
-					b := colWriters[c].(*RawBytesBuilder)
+					b := testutils.CheckedCast[*RawBytesBuilder](t, colWriters[c])
 					for r := range lineFields {
 						b.Put([]byte(lineFields[r][c]))
 					}
@@ -154,11 +157,11 @@ func TestBlockWriter(t *testing.T) {
 			}
 			return ""
 		case "finish":
-			block := FinishBlock(int(rows), colWriters)
+			block := FinishBlock(rows, colWriters)
 			d := DecodeBlock(block, 0)
 			return d.FormattedString()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -176,25 +179,25 @@ func dataTypeFromName(name string) DataType {
 // returns the serialized raw block and a []interface{} slice containing the
 // generated data. The type of each element of the slice is dependent on the
 // corresponding column's type.
-func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []interface{}) {
-	data := make([]interface{}, len(schema))
+func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) (encoded []byte, columns []any) {
+	data := make([]any, len(schema))
 	for col := range data {
 		switch schema[col].DataType {
 		case DataTypeBool:
 			v := make([]bool, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = (rng.Int32() % 2) == 0
 			}
 			data[col] = v
 		case DataTypeUint:
 			v := make([]uint64, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = schema[col].IntRange.Rand(rng)
 			}
 			data[col] = v
 		case DataTypeBytes:
 			v := make([][]byte, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = make([]byte, rng.IntN(20))
 				for j := range v[row] {
 					v[row][j] = byte(rng.Uint32())
@@ -203,7 +206,7 @@ func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []int
 			data[col] = v
 		case DataTypePrefixBytes:
 			v := make([][]byte, rows)
-			for row := 0; row < rows; row++ {
+			for row := range rows {
 				v[row] = make([]byte, rng.IntN(20)+1)
 				for j := range v[row] {
 					v[row][j] = byte(rng.Uint32())
@@ -212,20 +215,22 @@ func randBlock(rng *rand.Rand, rows int, schema []testColumnSpec) ([]byte, []int
 			// PrefixBytes are required to be lexicographically sorted.
 			slices.SortFunc(v, bytes.Compare)
 			data[col] = v
-
+		default:
+			panic(errors.AssertionFailedf("unexpected data type %s", schema[col].DataType))
 		}
 	}
 	buf := buildBlock(schema, rows, data)
 	return buf, data
 }
 
-func buildBlock(schema []testColumnSpec, rows int, data []interface{}) []byte {
+func buildBlock(schema []testColumnSpec, rows int, data []any) []byte {
 	cw := make([]ColumnWriter, len(schema))
 	for col := range schema {
 		switch schema[col].DataType {
 		case DataTypeBool:
 			var bb BitmapBuilder
 			bb.Reset()
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			for row, v := range data[col].([]bool) {
 				if v {
 					bb.Set(row)
@@ -235,6 +240,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []interface{}) []byte {
 		case DataTypeUint:
 			var b UintBuilder
 			b.Init()
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			for row, v := range data[col].([]uint64) {
 				b.Set(row, v)
 			}
@@ -242,6 +248,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []interface{}) []byte {
 		case DataTypeBytes:
 			var b RawBytesBuilder
 			b.Reset()
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			for _, v := range data[col].([][]byte) {
 				b.Put(v)
 			}
@@ -249,6 +256,7 @@ func buildBlock(schema []testColumnSpec, rows int, data []interface{}) []byte {
 		case DataTypePrefixBytes:
 			var pbb PrefixBytesBuilder
 			pbb.Init(schema[col].BundleSize)
+			//nolint:forcetypeassert // The column data type determines the slice type.
 			colData := data[col].([][]byte)
 			for r, v := range colData {
 				sharedPrefix := 0
@@ -258,6 +266,8 @@ func buildBlock(schema []testColumnSpec, rows int, data []interface{}) []byte {
 				pbb.Put(v, sharedPrefix)
 			}
 			cw[col] = &pbb
+		default:
+			panic(errors.AssertionFailedf("unexpected data type %s", schema[col].DataType))
 		}
 	}
 	return FinishBlock(rows, cw)
@@ -289,7 +299,7 @@ func testRandomBlock(t *testing.T, rng *rand.Rand, rows int, schema []testColumn
 
 		for col := range data {
 			spec := schema[col]
-			var got interface{}
+			var got any
 			switch spec.DataType {
 			case DataTypeBool:
 				got = Clone(d.Bitmap(col), rows)
@@ -299,6 +309,8 @@ func testRandomBlock(t *testing.T, rng *rand.Rand, rows int, schema []testColumn
 				got = Clone(d.RawBytes(col), rows)
 			case DataTypePrefixBytes:
 				got = Clone(d.PrefixBytes(col), rows)
+			default:
+				t.Fatalf("unexpected data type %s", spec.DataType)
 			}
 			if !reflect.DeepEqual(data[col], got) {
 				t.Fatalf("%d: %s: expected\n%+v\ngot\n%+v\n% x",
@@ -308,6 +320,7 @@ func testRandomBlock(t *testing.T, rng *rand.Rand, rows int, schema []testColumn
 	})
 }
 
+// TestBlockWriterRandomized tests writing and decoding random columnar blocks.
 func TestBlockWriterRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)
@@ -320,9 +333,10 @@ func TestBlockWriterRandomized(t *testing.T) {
 		testRandomBlock(t, rng, randInt(1, 100), []testColumnSpec{{DataType: DataTypeUint, IntRange: r}})
 	}
 	testRandomBlock(t, rng, randInt(1, 100), []testColumnSpec{{DataType: DataTypeBytes}})
-	testRandomBlock(t, rng, randInt(1, 100), []testColumnSpec{{DataType: DataTypePrefixBytes, BundleSize: 1 << randInt(0, 6)}})
+	testRandomBlock(t, rng, randInt(1, 100),
+		[]testColumnSpec{{DataType: DataTypePrefixBytes, BundleSize: 1 << randInt(0, 6)}})
 
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		schema := make([]testColumnSpec, 2+rng.IntN(8))
 		for j := range schema {
 			schema[j].DataType = DataType(randInt(1, int(dataTypesCount)))

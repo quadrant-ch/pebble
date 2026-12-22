@@ -16,11 +16,14 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// TestMarker_FilenameRoundtrip tests that constructing a parsed marker filename
+// returns the original.
 func TestMarker_FilenameRoundtrip(t *testing.T) {
 	filenames := []string{
 		"marker.foo.000003.MANIFEST-000021",
@@ -41,8 +44,9 @@ func TestMarker_FilenameRoundtrip(t *testing.T) {
 	}
 }
 
+// TestMarker_Parsefilename tests parsing valid and invalid marker filenames.
 func TestMarker_Parsefilename(t *testing.T) {
-	testCases := map[string]func(require.TestingT, error, ...interface{}){
+	testCases := map[string]func(require.TestingT, error, ...any){
 		"marker.current.000003.MANIFEST-000021":  require.NoError,
 		"marker.current.10.MANIFEST-000021":      require.NoError,
 		"marker.v.10.1.2.3.4":                    require.NoError,
@@ -59,6 +63,7 @@ func TestMarker_Parsefilename(t *testing.T) {
 	}
 }
 
+// TestMarker runs data-driven tests of Marker.
 func TestMarker(t *testing.T) {
 	markers := map[string]*Marker{}
 	memFS := vfs.NewMem()
@@ -123,7 +128,7 @@ func TestMarker(t *testing.T) {
 			td.ScanArgs(t, "marker", &marker)
 			m := markers[memFS.PathJoin(dir, marker)]
 			require.NotNil(t, m)
-			return fmt.Sprintf("%d", m.NextIter())
+			return strconv.FormatUint(m.NextIter(), 10)
 
 		case "read":
 			var dir, marker string
@@ -165,6 +170,7 @@ func TestMarker(t *testing.T) {
 	})
 }
 
+// TestMarker_StrictSync tests that a moved marker survives a crash.
 func TestMarker_StrictSync(t *testing.T) {
 	// Use an in-memory FS that strictly enforces syncs.
 	mem := vfs.NewCrashableMem()
@@ -179,7 +185,7 @@ func TestMarker_StrictSync(t *testing.T) {
 	syncDir("")
 	m, v, err := LocateMarker(mem, "foo", "bar")
 	require.NoError(t, err)
-	require.Equal(t, "", v)
+	require.Empty(t, v)
 	require.NoError(t, m.Move("hello"))
 	require.NoError(t, m.Close())
 

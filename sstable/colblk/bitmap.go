@@ -12,9 +12,10 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 // Bitmap is a bitmap structure built on a []uint64. A bitmap utilizes ~1
@@ -71,7 +72,7 @@ func (b Bitmap) At(i int) bool {
 		return false
 	}
 	invariants.CheckBounds(i, b.bitCount)
-	val := b.data.At(int(uint(i) >> 6)) // aka At(i/64)
+	val := b.data.At(int(uint(i) >> 6)) // aka At(i/64).
 	return val&(1<<(uint(i)&63)) != 0
 }
 
@@ -84,7 +85,7 @@ func (b Bitmap) SeekSetBitGE(i int) int {
 		return b.bitCount
 	}
 
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// Fast path for common case of reasonably dense bitmaps; if the there's a
 	// bit ≥ i set in the same word, return it.
 	if next := nextBitInWord(b.data.At(wordIdx), uint(i)&63); next < 64 {
@@ -134,7 +135,7 @@ func (b Bitmap) SeekSetBitLE(i int) int {
 		// Zero bitmap case.
 		return -1
 	}
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// Fast path for common case of reasonably dense bitmaps; if the there's a
 	// bit ≤ i set in the same word, return it.
 	if prev := prevBitInWord(b.data.At(wordIdx), uint(i)&63); prev >= 0 {
@@ -182,7 +183,7 @@ func (b Bitmap) SeekUnsetBitGE(i int) int {
 		// Zero bitmap case.
 		return i
 	}
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// If the there's a bit ≥ i unset in the same word, return it.
 	if next := nextBitInWord(^b.data.At(wordIdx), uint(i)&63); next < 64 {
 		return wordIdx<<6 + next
@@ -211,7 +212,7 @@ func (b Bitmap) SeekUnsetBitLE(i int) int {
 		return i
 	}
 
-	wordIdx := i >> 6 // i/64
+	wordIdx := i >> 6 // i/64.
 	// If there's a bit ≤ i unset in the same word, return it.
 	if prev := prevBitInWord(^b.data.At(wordIdx), uint(i)&63); prev >= 0 {
 		return (wordIdx << 6) + prev
@@ -240,7 +241,7 @@ func (b Bitmap) summaryTableBounds() (startOffset, endOffset int) {
 // String returns a string representation of the entire bitmap.
 func (b Bitmap) String() string {
 	var sb strings.Builder
-	for w := 0; w < (b.bitCount+63)/64; w++ {
+	for w := range (b.bitCount + 63) / 64 {
 		fmt.Fprintf(&sb, "%064b", b.data.At(w))
 	}
 	return sb.String()
@@ -271,9 +272,9 @@ var _ ColumnWriter = (*BitmapBuilder)(nil)
 // bitmapRequiredSize returns the size of an encoded bitmap in bytes, using the
 // defaultBitmapEncoding.
 func bitmapRequiredSize(total int) int {
-	nWords := (total + 63) >> 6          // divide by 64
-	nSummaryWords := (nWords + 63) >> 6  // divide by 64
-	return (nWords + nSummaryWords) << 3 // multiply by 8
+	nWords := (total + 63) >> 6          // divide by 64.
+	nSummaryWords := (nWords + 63) >> 6  // divide by 64.
+	return (nWords + nSummaryWords) << 3 // multiply by 8.
 }
 
 // Set sets the bit at position i to true.
@@ -283,7 +284,7 @@ func (b *BitmapBuilder) Set(i int) {
 	if b.isZero(i + 1) {
 		b.minNonZeroRowCount = i + 1
 	}
-	w := i >> 6 // divide by 64
+	w := i >> 6 // divide by 64.
 	for len(b.words) <= w {
 		// We append zeros because if b.words has additional capacity, it has
 		// not been zeroed.
@@ -368,7 +369,7 @@ func (b *BitmapBuilder) Invert(nRows int) {
 
 // Finish finalizes the bitmap, computing the per-word summary bitmap and
 // writing the resulting data to buf at offset.
-func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32 {
+func (b *BitmapBuilder) Finish(_, nRows int, offset uint32, buf []byte) uint32 {
 	if b.isZero(nRows) {
 		buf[offset] = byte(zeroBitmapEncoding)
 		return offset + 1
@@ -407,11 +408,11 @@ func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32
 	}
 
 	// Add the summary bitmap.
-	for i := 0; i < nSummaryWords; i++ {
-		wordsOff := (i << 6) // i*64
+	for i := range nSummaryWords {
+		wordsOff := (i << 6) // i*64.
 		nWords := min(64, len(b.words)-wordsOff)
 		var summaryWord uint64
-		for j := 0; j < nWords; j++ {
+		for j := range nWords {
 			if (b.words)[wordsOff+j] != 0 {
 				summaryWord |= 1 << j
 			}
@@ -423,9 +424,9 @@ func (b *BitmapBuilder) Finish(col, nRows int, offset uint32, buf []byte) uint32
 }
 
 // WriteDebug implements the ColumnWriter interface.
-func (b *BitmapBuilder) WriteDebug(w io.Writer, rows int) {
+func (b *BitmapBuilder) WriteDebug(w io.Writer, _ int) {
 	// TODO(jackson): Add more detailed debugging information.
-	fmt.Fprint(w, "bitmap")
+	_, _ = fmt.Fprint(w, "bitmap") // WriteDebug cannot return an error.
 }
 
 func bitmapToBinFormatter(f *binfmt.Formatter, tp treeprinter.Node, rows int) {
@@ -443,11 +444,11 @@ func bitmapToBinFormatter(f *binfmt.Formatter, tp treeprinter.Node, rows int) {
 		f.HexBytesln(aligned-f.RelativeOffset(), "padding to align to 64-bit boundary")
 	}
 	bitmapWords := (rows + 63) / 64
-	for i := 0; i < bitmapWords; i++ {
+	for i := range bitmapWords {
 		f.Line(8).Append("b ").Binary(8).Done("bitmap word %d", i)
 	}
 	summaryWords := (bitmapWords + 63) / 64
-	for i := 0; i < summaryWords; i++ {
+	for i := range summaryWords {
 		f.Line(8).Append("b ").Binary(8).Done("bitmap summary word %d-%d", i*64, i*64+63)
 	}
 	f.ToTreePrinter(tp)

@@ -9,16 +9,31 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// CompactionGrantHandle is used to frequently update the CompactionScheduler
+// about resource consumption.
 type CompactionGrantHandle = base.CompactionGrantHandle
+
+// CompactionGrantHandleStats contains stats provided to a
+// CompactionGrantHandle.
 type CompactionGrantHandleStats = base.CompactionGrantHandleStats
+
+// CompactionGoroutineKind identifies the kind of compaction goroutine.
 type CompactionGoroutineKind = base.CompactionGoroutineKind
 
 const (
-	CompactionGoroutinePrimary           = base.CompactionGoroutinePrimary
-	CompactionGoroutineSSTableSecondary  = base.CompactionGoroutineSSTableSecondary
+	// CompactionGoroutinePrimary is the primary compaction goroutine, which
+	// iterates over the input and calls the current sstable and blob file
+	// writers.
+	CompactionGoroutinePrimary = base.CompactionGoroutinePrimary
+	// CompactionGoroutineSSTableSecondary is the secondary goroutine that
+	// writes blocks to the current sstable.
+	CompactionGoroutineSSTableSecondary = base.CompactionGoroutineSSTableSecondary
+	// CompactionGoroutineBlobFileSecondary is the secondary goroutine that
+	// writes blocks to the current blob file.
 	CompactionGoroutineBlobFileSecondary = base.CompactionGoroutineBlobFileSecondary
 )
 
@@ -92,7 +107,7 @@ type DBForCompaction interface {
 	// Schedule grants the DB permission to run a compaction. The DB returns
 	// true iff it accepts the grant, in which case it must exercise the
 	// CompactionGrantHandle.
-	Schedule(CompactionGrantHandle) bool
+	Schedule(grantHandle CompactionGrantHandle) bool
 }
 
 // WaitingCompaction captures state for a compaction that can be used to
@@ -121,36 +136,27 @@ type compactionOptionalAndPriority struct {
 	priority int
 }
 
-var scheduledCompactionMap map[compactionKind]compactionOptionalAndPriority
-var manualCompactionPriority int
+// manualCompactionPriority is the priority of manual compactions. It is just
+// below the score-based compactions, since DB.pickAnyCompaction first picks
+// score-based compactions, and then manual compactions.
+const manualCompactionPriority = 70
 
-func init() {
-	// Manual compactions have priority just below the score-rebased
-	// compactions, since DB.pickAnyCompaction first picks score-based
-	// compactions, and then manual compactions.
-	manualCompactionPriority = 70
-	scheduledCompactionMap = map[compactionKind]compactionOptionalAndPriority{}
+var scheduledCompactionMap = map[compactionKind]compactionOptionalAndPriority{
 	// Score-based-compactions have priorities {100, 90, 80}.
 	//
 	// We don't actually know if it is a compactionKindMove or
 	// compactionKindCopy until a compactionKindDefault is turned from a
 	// pickedCompaction into a compaction struct. So we will never see those
 	// values here, but for completeness we include them.
-	scheduledCompactionMap[compactionKindMove] = compactionOptionalAndPriority{priority: 100}
-	scheduledCompactionMap[compactionKindCopy] = compactionOptionalAndPriority{priority: 90}
-	scheduledCompactionMap[compactionKindDefault] = compactionOptionalAndPriority{priority: 80}
-	scheduledCompactionMap[compactionKindTombstoneDensity] =
-		compactionOptionalAndPriority{optional: true, priority: 60}
-	scheduledCompactionMap[compactionKindElisionOnly] =
-		compactionOptionalAndPriority{optional: true, priority: 50}
-	scheduledCompactionMap[compactionKindVirtualRewrite] =
-		compactionOptionalAndPriority{optional: true, priority: 40}
-	scheduledCompactionMap[compactionKindBlobFileRewrite] =
-		compactionOptionalAndPriority{optional: true, priority: 30}
-	scheduledCompactionMap[compactionKindRead] =
-		compactionOptionalAndPriority{optional: true, priority: 20}
-	scheduledCompactionMap[compactionKindRewrite] =
-		compactionOptionalAndPriority{optional: true, priority: 10}
+	compactionKindMove:             {priority: 100},
+	compactionKindCopy:             {priority: 90},
+	compactionKindDefault:          {priority: 80},
+	compactionKindTombstoneDensity: {optional: true, priority: 60},
+	compactionKindElisionOnly:      {optional: true, priority: 50},
+	compactionKindVirtualRewrite:   {optional: true, priority: 40},
+	compactionKindBlobFileRewrite:  {optional: true, priority: 30},
+	compactionKindRead:             {optional: true, priority: 20},
+	compactionKindRewrite:          {optional: true, priority: 10},
 }
 
 // noopGrantHandle is used in cases that don't interact with a CompactionScheduler.
@@ -158,10 +164,10 @@ type noopGrantHandle struct{}
 
 var _ CompactionGrantHandle = noopGrantHandle{}
 
-func (h noopGrantHandle) Started()                                              {}
-func (h noopGrantHandle) MeasureCPU(CompactionGoroutineKind)                    {}
-func (h noopGrantHandle) CumulativeStats(stats base.CompactionGrantHandleStats) {}
-func (h noopGrantHandle) Done()                                                 {}
+func (h noopGrantHandle) Started()                                          {}
+func (h noopGrantHandle) MeasureCPU(CompactionGoroutineKind)                {}
+func (h noopGrantHandle) CumulativeStats(_ base.CompactionGrantHandleStats) {}
+func (h noopGrantHandle) Done()                                             {}
 
 // pickedCompactionCache is used to avoid the work of repeatedly picking a
 // compaction that then fails to run immediately because TrySchedule returns
@@ -292,6 +298,9 @@ func newConcurrencyLimitScheduler(ts schedulerTimeSource) *ConcurrencyLimitSched
 	return s
 }
 
+// NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest returns a
+// ConcurrencyLimitScheduler that has no periodic granter, so grants happen only
+// in response to calls into the scheduler.
 func NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest() *ConcurrencyLimitScheduler {
 	s := &ConcurrencyLimitScheduler{
 		ts: defaultTimeSource{},
@@ -300,7 +309,8 @@ func NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest() *ConcurrencyLim
 	return s
 }
 
-func (s *ConcurrencyLimitScheduler) Register(numGoroutinesPerCompaction int, db DBForCompaction) {
+// Register implements the CompactionScheduler interface.
+func (s *ConcurrencyLimitScheduler) Register(_ int, db DBForCompaction) {
 	s.db = db
 	if s.stopPeriodicGranterCh != nil {
 		go s.periodicGranter()
@@ -312,6 +322,7 @@ func (s *ConcurrencyLimitScheduler) Register(numGoroutinesPerCompaction int, db 
 	}
 }
 
+// Unregister implements the CompactionScheduler interface.
 func (s *ConcurrencyLimitScheduler) Unregister() {
 	if s.stopPeriodicGranterCh != nil {
 		s.stopPeriodicGranterCh <- struct{}{}
@@ -326,7 +337,8 @@ func (s *ConcurrencyLimitScheduler) Unregister() {
 	}
 }
 
-func (s *ConcurrencyLimitScheduler) TrySchedule() (bool, CompactionGrantHandle) {
+// TrySchedule implements the CompactionScheduler interface.
+func (s *ConcurrencyLimitScheduler) TrySchedule() (ok bool, handle CompactionGrantHandle) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.mu.unregistered {
@@ -340,16 +352,24 @@ func (s *ConcurrencyLimitScheduler) TrySchedule() (bool, CompactionGrantHandle) 
 	return false, nil
 }
 
-func (s *ConcurrencyLimitScheduler) Started()                                              {}
-func (s *ConcurrencyLimitScheduler) MeasureCPU(CompactionGoroutineKind)                    {}
-func (s *ConcurrencyLimitScheduler) CumulativeStats(stats base.CompactionGrantHandleStats) {}
+// Started implements the CompactionGrantHandle interface.
+func (s *ConcurrencyLimitScheduler) Started() {}
 
+// MeasureCPU implements the CompactionGrantHandle interface.
+func (s *ConcurrencyLimitScheduler) MeasureCPU(CompactionGoroutineKind) {}
+
+// CumulativeStats implements the CompactionGrantHandle interface.
+func (s *ConcurrencyLimitScheduler) CumulativeStats(_ base.CompactionGrantHandleStats) {}
+
+// Done implements the CompactionGrantHandle interface.
 func (s *ConcurrencyLimitScheduler) Done() {
 	s.mu.Lock()
 	s.mu.runningCompactions--
 	s.tryGrantLockedAndUnlock()
 }
 
+// UpdateGetAllowedWithoutPermission implements the CompactionScheduler
+// interface.
 func (s *ConcurrencyLimitScheduler) UpdateGetAllowedWithoutPermission() {
 	s.mu.Lock()
 	allowedWithoutPermission := s.db.GetAllowedWithoutPermission()
@@ -444,16 +464,16 @@ func (s *ConcurrencyLimitScheduler) adjustRunningCompactionsForTesting(delta int
 // compactions to run when TrySchedule returns false.
 func (s *ConcurrencyLimitScheduler) TriggerGrantingForTest() {
 	s.mu.Lock()
-	s.tryGrantLockedAndUnlock() // This unlocks s.mu
+	s.tryGrantLockedAndUnlock() // This unlocks s.mu.
 }
 
-// schedulerTimeSource is used to abstract time.NewTicker for
+// schedulerTimeSource is used to abstract [time.NewTicker] for
 // ConcurrencyLimitScheduler.
 type schedulerTimeSource interface {
 	newTicker(duration time.Duration) schedulerTicker
 }
 
-// schedulerTicker is used to abstract time.Ticker for
+// schedulerTicker is used to abstract [time.Ticker] for
 // ConcurrencyLimitScheduler.
 type schedulerTicker interface {
 	stop()
@@ -466,10 +486,11 @@ type defaultTimeSource struct{}
 var _ schedulerTimeSource = defaultTimeSource{}
 
 func (defaultTimeSource) newTicker(duration time.Duration) schedulerTicker {
+	//nolint:forbidigo // This implements the injectable schedulerTimeSource on the real clock.
 	return (*defaultTicker)(time.NewTicker(duration))
 }
 
-// defaultTicker uses time.Ticker.
+// defaultTicker uses [time.Ticker].
 type defaultTicker time.Ticker
 
 var _ schedulerTicker = &defaultTicker{}

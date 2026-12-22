@@ -1,6 +1,7 @@
 // Copyright 2022 The LevelDB-Go and Pebble Authors. All rights reserved. Use
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
+
 package pebble
 
 import (
@@ -16,26 +17,28 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TODO(jackson): Add a range keys test with concurrency: the logic to cache
 // fragmented spans is susceptible to races.
 
+// TestIterHistories runs data-driven tests of iterator operations, interleaved
+// with writes, on various iterator configurations.
 func TestIterHistories(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.Walk(t, "testdata/iter_histories", func(t *testing.T, path string) {
 		filename := filepath.Base(path)
-		switch {
-		case invariants.Enabled && strings.Contains(filename, "no_invariants"):
+		if invariants.Enabled && strings.Contains(filename, "no_invariants") {
 			t.Skip("disabled when run with -tags invariants due to nondeterminism")
 		}
 
@@ -144,7 +147,7 @@ func TestIterHistories(t *testing.T) {
 			}
 		}
 
-		defer cleanup()
+		defer func() { require.NoError(t, cleanup()) }()
 
 		datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
 			buf.Reset()
@@ -211,7 +214,7 @@ func TestIterHistories(t *testing.T) {
 					func() {
 						defer func() {
 							if r := recover(); r != nil {
-								err = errors.New(r.(string))
+								err = errors.New(testutils.CheckedCast[string](t, r))
 							}
 						}()
 						err = b.Commit(nil)
@@ -313,7 +316,7 @@ func TestIterHistories(t *testing.T) {
 				td.ScanArgs(t, "refresh-batch", &cloneOpts.RefreshBatchView)
 				fromIter := iters[from]
 				if foundAny, err := parseIterOptions(&iterOpts, &fromIter.opts, strings.Fields(td.Input)); err != nil {
-					return fmt.Sprintf("clone: %s", err.Error())
+					return "clone: " + err.Error()
 				} else if foundAny {
 					cloneOpts.IterOptions = &iterOpts
 				}
@@ -326,7 +329,7 @@ func TestIterHistories(t *testing.T) {
 			case "commit":
 				name := pluckStringCmdArg(td, "batch")
 				b := batches[name]
-				defer b.Close()
+				defer func() { _ = b.Close() }()
 				count := b.Count()
 				require.NoError(t, d.Apply(b, nil))
 				delete(batches, name)
@@ -360,16 +363,16 @@ func TestIterHistories(t *testing.T) {
 						if len(arg.Vals) != 2 {
 							return fmt.Sprintf("blockprop-filter expects 2 arguments, received %d", len(arg.Vals))
 						}
-						min, err := strconv.ParseUint(arg.Vals[0], 10, 64)
+						minValue, err := strconv.ParseUint(arg.Vals[0], 10, 64)
 						if err != nil {
 							return err.Error()
 						}
-						max, err := strconv.ParseUint(arg.Vals[1], 10, 64)
+						maxValue, err := strconv.ParseUint(arg.Vals[1], 10, 64)
 						if err != nil {
 							return err.Error()
 						}
 						o.PointKeyFilters = []sstable.BlockPropertyFilter{
-							sstable.NewTestKeysBlockPropertyFilter(min, max),
+							sstable.NewTestKeysBlockPropertyFilter(minValue, maxValue),
 						}
 						o.SkipPoint = func(k []byte) bool {
 							i := testkeys.Comparer.Split(k)
@@ -380,7 +383,7 @@ func TestIterHistories(t *testing.T) {
 							if err != nil {
 								return false
 							}
-							return uint64(v) < min || uint64(v) >= max
+							return uint64(v) < minValue || uint64(v) >= maxValue
 						}
 					case "snapshot":
 						s := base.ParseSeqNum(arg.Vals[0])
@@ -435,7 +438,7 @@ func TestIterHistories(t *testing.T) {
 					return err.Error()
 				}
 				out := runIterCmd(td, iter, name == "" /* close iter */)
-				// Append probe logs if any
+				// Append probe logs if any.
 				if buf.Len() > 0 {
 					out += buf.String()
 				}
@@ -451,7 +454,7 @@ func TestIterHistories(t *testing.T) {
 					&IterOptions{KeyTypes: IterKeyTypeRangesOnly},
 				)
 				func() {
-					defer iter.Close()
+					defer func() { _ = iter.Close() }()
 					for iter.First(); iter.Valid(); iter.Next() {
 						start, end := iter.RangeBounds()
 						fmt.Fprintf(&buf, "[%s, %s)\n", start, end)

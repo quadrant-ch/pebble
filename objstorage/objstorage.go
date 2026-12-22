@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package objstorage defines the interfaces for reading, writing and managing
+// objects on local, shared and external storage.
 package objstorage
 
 import (
@@ -10,12 +12,13 @@ import (
 	"io"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/sharedcache"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/sharedcache"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // Readable is the handle for an object that is open for reading.
@@ -190,6 +193,7 @@ func (meta *ObjectMetadata) IsShared() bool {
 	return meta.Remote.CreatorID.IsSet()
 }
 
+// Placement returns where the object is stored.
 func (meta *ObjectMetadata) Placement() base.Placement {
 	switch {
 	case meta.IsShared():
@@ -237,6 +241,7 @@ type CreatorID uint64
 // IsSet returns true if the CreatorID is not zero.
 func (c CreatorID) IsSet() bool { return c != 0 }
 
+// String implements [fmt.Stringer].
 func (c CreatorID) String() string { return fmt.Sprintf("%d", c) }
 
 // SafeFormat implements redact.SafeFormatter.
@@ -295,6 +300,8 @@ type CreateOptions struct {
 // via AddObjects.
 //
 // Objects are currently backed by a vfs.File or a remote.Storage object.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Provider interface {
 	// OpenForReading opens an existing object.
 	OpenForReading(
@@ -478,7 +485,7 @@ type ReadableFile interface {
 }
 
 // NewSimpleReadable wraps a ReadableFile in a objstorage.Readable
-// implementation (which does not support read-ahead)
+// implementation (which does not support read-ahead).
 func NewSimpleReadable(r ReadableFile) (Readable, error) {
 	info, err := r.Stat()
 	if err != nil {
@@ -507,12 +514,13 @@ func (s *SimpleReadable) ReadAt(_ context.Context, p []byte, off int64) error {
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
 // Close is part of the objstorage.Readable interface.
 func (s *SimpleReadable) Close() error {
-	return s.f.Close()
+	return errors.Wrap(s.f.Close(), "closing object file")
 }
 
 // Size is part of the objstorage.Readable interface.
@@ -521,6 +529,6 @@ func (s *SimpleReadable) Size() int64 {
 }
 
 // NewReadHandle is part of the objstorage.Readable interface.
-func (s *SimpleReadable) NewReadHandle(readBeforeSize ReadBeforeSize) ReadHandle {
+func (s *SimpleReadable) NewReadHandle(_ ReadBeforeSize) ReadHandle {
 	return &s.rh
 }

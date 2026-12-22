@@ -17,19 +17,21 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// TestExcise runs data-driven tests of excises.
 func TestExcise(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -66,7 +68,7 @@ func TestExcise(t *testing.T) {
 		efos = make(map[string]*EventuallyFileOnlySnapshot)
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		remoteStorage = remote.NewInMem()
 		opts = &Options{
 			BlockPropertyCollectors: []func() BlockPropertyCollector{
@@ -77,7 +79,7 @@ func TestExcise(t *testing.T) {
 			L0CompactionThreshold: 100,
 			L0StopWritesThreshold: 100,
 			DebugCheck:            DebugCheckLevels,
-			EventListener: &EventListener{FlushEnd: func(info FlushInfo) {
+			EventListener: &EventListener{FlushEnd: func(_ FlushInfo) {
 				flushed = true
 			}},
 			FormatMajorVersion: FormatFlushableIngestExcises,
@@ -113,7 +115,7 @@ func TestExcise(t *testing.T) {
 				case "tiny-blocks":
 					blockSize = 1
 				default:
-					return fmt.Sprintf("unexpected arg: %s", td.CmdArgs[i].Key)
+					return "unexpected arg: " + td.CmdArgs[i].Key
 				}
 			}
 			reset(blockSize)
@@ -211,7 +213,7 @@ func TestExcise(t *testing.T) {
 			}
 
 		case "ingest-external":
-			if err := runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"); err != nil {
+			if err := runIngestExternalCmd(t, td, d, remoteStorage); err != nil {
 				return err.Error()
 			}
 
@@ -251,20 +253,18 @@ func TestExcise(t *testing.T) {
 					}
 				case "lower":
 					if len(td.CmdArgs[i].Vals) != 1 {
-						return fmt.Sprintf(
-							"%s expects at most 1 value for lower", td.Cmd)
+						return td.Cmd + " expects at most 1 value for lower"
 					}
 					opts.LowerBound = []byte(td.CmdArgs[i].Vals[0])
 				case "upper":
 					if len(td.CmdArgs[i].Vals) != 1 {
-						return fmt.Sprintf(
-							"%s expects at most 1 value for upper", td.Cmd)
+						return td.Cmd + " expects at most 1 value for upper"
 					}
 					opts.UpperBound = []byte(td.CmdArgs[i].Vals[0])
 				case "snapshot":
 					reader = efos[td.CmdArgs[i].Vals[0]]
 				default:
-					return fmt.Sprintf("unexpected argument: %s", td.CmdArgs[i].Key)
+					return "unexpected argument: " + td.CmdArgs[i].Key
 				}
 			}
 			iter, _ := reader.NewIter(opts)
@@ -289,7 +289,10 @@ func TestExcise(t *testing.T) {
 			if err != nil {
 				td.Fatalf(t, "%s", err.Error())
 			}
-			return fmt.Sprintf("would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables), ve.DebugString(base.DefaultFormatter))
+			return fmt.Sprintf(
+				"would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables),
+				ve.DebugString(base.DefaultFormatter),
+			)
 		case "confirm-backing":
 			// Confirms that the files have the same TableBacking.
 			tableNums := make(map[base.TableNum]struct{})
@@ -331,25 +334,7 @@ func TestExcise(t *testing.T) {
 			}
 
 		case "move-remote-object":
-			if len(td.CmdArgs) < 2 {
-				td.Fatalf(t, "build <path> <new-path> argument missing")
-			}
-			before := td.CmdArgs[0].String()
-			after := td.CmdArgs[1].String()
-			ctx := context.Background()
-			reader, objSize, err := remoteStorage.ReadObject(ctx, before)
-			require.NoError(t, err)
-			buf := make([]byte, objSize)
-			require.NoError(t, reader.ReadAt(ctx, buf, 0))
-			require.NoError(t, reader.Close())
-			require.NoError(t, remoteStorage.Delete(before))
-			writer, err := remoteStorage.CreateObject(after)
-			require.NoError(t, err)
-			n, err := writer.Write(buf)
-			require.NoError(t, err)
-			require.Equal(t, len(buf), n)
-			require.NoError(t, writer.Close())
-			return fmt.Sprintf("%s -> %s", before, after)
+			return runMoveRemoteObjectCmd(t, td, remoteStorage)
 
 		default:
 			td.Fatalf(t, "unknown command: %s", td.Cmd)
@@ -358,6 +343,8 @@ func TestExcise(t *testing.T) {
 	})
 }
 
+// TestConcurrentExcise runs data-driven tests of excises that run concurrently
+// with compactions.
 func TestConcurrentExcise(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d, d1, d2 *DB
@@ -402,8 +389,8 @@ func TestConcurrentExcise(t *testing.T) {
 
 		var el EventListener
 		el.EnsureDefaults(testutils.Logger{T: t})
-		el.FlushBegin = func(info FlushInfo) {
-			// Don't block flushes
+		el.FlushBegin = func(_ FlushInfo) {
+			// Don't block flushes.
 		}
 		el.CompactionBegin = func(info CompactionInfo) {
 			if info.Reason == "move" {
@@ -438,8 +425,8 @@ func TestConcurrentExcise(t *testing.T) {
 		sstorage := remote.NewInMem()
 		mem1 := vfs.NewMem()
 		mem2 := vfs.NewMem()
-		require.NoError(t, mem1.MkdirAll("ext", 0755))
-		require.NoError(t, mem2.MkdirAll("ext", 0755))
+		require.NoError(t, mem1.MkdirAll("ext", 0o755))
+		require.NoError(t, mem2.MkdirAll("ext", 0o755))
 		opts1 := &Options{
 			Comparer:              testkeys.Comparer,
 			FS:                    mem1,
@@ -555,76 +542,20 @@ func TestConcurrentExcise(t *testing.T) {
 			return ""
 
 		case "replicate":
-			if len(td.CmdArgs) != 4 {
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			var from, to *DB
-			switch td.CmdArgs[0].Key {
-			case "1":
-				from = d1
-			case "2":
-				from = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			switch td.CmdArgs[1].Key {
-			case "1":
-				to = d1
-			case "2":
-				to = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			startKey := []byte(td.CmdArgs[2].Key)
-			endKey := []byte(td.CmdArgs[3].Key)
-
-			writeOpts := d.opts.MakeWriterOptions(0 /* level */, to.TableFormat())
-			sstPath := fmt.Sprintf("ext/replicate%d.sst", replicateCounter)
-			f, err := to.opts.FS.Create(sstPath, vfs.WriteCategoryUnspecified)
-			require.NoError(t, err)
-			replicateCounter++
-			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writeOpts)
-
 			var sharedSSTs []SharedSSTMeta
-			err = from.ScanInternal(context.TODO(), ScanInternalOptions{
-				IterOptions: IterOptions{
-					KeyTypes:   IterKeyTypePointsAndRanges,
-					LowerBound: startKey,
-					UpperBound: endKey,
-				},
-				VisitPointKey: func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
-					val, _, err := value.Value(nil)
-					require.NoError(t, err)
-					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val,
-						false /* forceObsolete */, base.KVMeta{}))
-					return nil
-				},
-				VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start: start,
-						End:   end,
-						Keys:  []keyspan.Key{{Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeDelete)}},
-					}))
-					return nil
-				},
-				VisitRangeKey: func(start, end []byte, keys []keyspan.Key) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start:     start,
-						End:       end,
-						Keys:      keys,
-						KeysOrder: 0,
-					}))
-					return nil
-				},
+			r, err := runReplicateScan(t, td, d, d1, d2, replicateCounter, ScanInternalOptions{
 				VisitSharedFile: func(sst *SharedSSTMeta) error {
 					sharedSSTs = append(sharedSSTs, *sst)
 					return nil
 				},
 			})
-			require.NoError(t, err)
-			require.NoError(t, w.Close())
-
-			_, err = to.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs, nil, KeyRange{Start: startKey, End: endKey})
+			if err != nil {
+				return err.Error()
+			}
+			replicateCounter++
+			_, err = r.to.IngestAndExcise(
+				context.Background(), []string{r.sstPath}, sharedSSTs, nil /* external */, r.span,
+			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d shared SSTs", len(sharedSSTs))
 
@@ -667,37 +598,10 @@ func TestConcurrentExcise(t *testing.T) {
 			return runWaitForTableStatsCmd(td, d)
 
 		case "excise":
-			ve := &manifest.VersionEdit{
-				DeletedTables: map[manifest.DeletedTableEntry]*manifest.TableMetadata{},
+			ve, err := runExciseDryRunCmd(td, d)
+			if err != nil {
+				return err.Error()
 			}
-			var exciseSpan KeyRange
-			if len(td.CmdArgs) != 2 {
-				panic("insufficient args for excise command")
-			}
-			exciseSpan.Start = []byte(td.CmdArgs[0].Key)
-			exciseSpan.End = []byte(td.CmdArgs[1].Key)
-
-			d.mu.Lock()
-			d.mu.versions.logLock()
-			d.mu.Unlock()
-			current := d.mu.versions.currentVersion()
-			exciseBounds := exciseSpan.UserKeyBounds()
-			for level := range current.Levels {
-				iter := current.Levels[level].Iter()
-				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil && d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
-					leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, level, tightExciseBounds)
-					if err != nil {
-						d.mu.Lock()
-						d.mu.versions.logUnlock()
-						d.mu.Unlock()
-						return fmt.Sprintf("error when excising %s: %s", m.TableNum, err.Error())
-					}
-					applyExciseToVersionEdit(ve, m, leftTable, rightTable, level)
-				}
-			}
-			d.mu.Lock()
-			d.mu.versions.logUnlock()
-			d.mu.Unlock()
 			return fmt.Sprintf("would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables), ve.String())
 
 		case "file-only-snapshot":
@@ -778,11 +682,13 @@ func TestConcurrentExcise(t *testing.T) {
 			err := <-compactionErrs
 			return err.Error()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestExciseBounds runs data-driven tests of the bounds of the virtual tables
+// produced by an excise.
 func TestExciseBounds(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const sstPath = "foo.sst"
@@ -895,4 +801,129 @@ func TestExciseBounds(t *testing.T) {
 
 		return buf.String()
 	})
+}
+
+// TestExciseReadError checks that a failed read of a table that an excise
+// splits fails the excise, instead of giving the remaining parts of the table
+// bounds that leave out its keys. The test fails each sstable read of an
+// ingestion with an excise in turn, each time in a fresh store that was
+// reopened with a cold cache, until the ingestion finishes without reaching the
+// failing read.
+func TestExciseReadError(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for _, format := range []FormatMajorVersion{FormatMinForSharedObjects, FormatNewest} {
+		t.Run(fmt.Sprintf("format=%d", format), func(t *testing.T) {
+			// A run without injected errors gives the contents after a successful
+			// ingestion.
+			var control exciseReadErrorResult
+			testExciseReadError(t, format, -1, &control)
+			require.False(t, control.injected)
+			wantIngested := control.after
+
+			const maxReads = 1000
+			failures := 0
+			for index := int32(0); ; index++ {
+				require.Less(t, index, int32(maxReads), "ingestion reads did not end")
+				var res exciseReadErrorResult
+				t.Run(fmt.Sprintf("read=%d", index), func(t *testing.T) {
+					testExciseReadError(t, format, index, &res)
+					want, when := wantIngested, "after the ingestion"
+					if res.failed {
+						want, when = res.before, "after the failed ingestion"
+					}
+					require.Equal(t, strings.Count(want, "="), strings.Count(res.after, "="), "point keys %s", when)
+					require.Equal(t, want, res.after, "contents %s", when)
+				})
+				if !res.injected {
+					t.Logf("%d of %d injected read errors failed the ingestion", failures, index)
+					break
+				}
+				if res.failed {
+					failures++
+				}
+			}
+			require.Positive(t, failures, "no injected read error failed an ingestion")
+		})
+	}
+}
+
+// exciseReadErrorResult describes the outcome of one case of
+// TestExciseReadError.
+type exciseReadErrorResult struct {
+	// injected is set if the ingestion reached the failing read.
+	injected bool
+	// failed is set if the ingestion returned an error.
+	failed bool
+	// before and after hold the store's contents before the ingestion and after
+	// reopening the store following it.
+	before, after string
+}
+
+// testExciseReadError runs one case of TestExciseReadError: it fails the
+// sstable read of the store with the given index, if not negative, during an
+// ingestion that excises the middle of a table. It records the outcome in res
+// as soon as it is known.
+func testExciseReadError(
+	t *testing.T, format FormatMajorVersion, index int32, res *exciseReadErrorResult,
+) {
+	const dir = "db"
+	const numKeys = 200
+	var injector errorfs.Injector = errorfs.InjectorFunc(func(errorfs.Op) error { return nil })
+	if index >= 0 {
+		injector = errorfs.ErrInjected.If(errorfs.And(
+			errorfs.OpKindIn("OpFileReadAt", errorfs.MakeOpKinds(errorfs.OpFileReadAt)),
+			errorfs.PathMatch(dir+"/*.sst"),
+			errorfs.OnIndex(index),
+		))
+	}
+	counter := &errorfs.Counter{Injector: injector}
+	toggle := &errorfs.Toggle{Injector: counter}
+	fs := errorfs.Wrap(vfs.NewMem(), toggle)
+	open := func() *DB {
+		d, err := Open(dir, readErrorTestOptions(t, fs, format))
+		require.NoError(t, err)
+		return d
+	}
+	key := func(i int) []byte { return fmt.Appendf(nil, "k%03d", i) }
+
+	// Write a table with point keys and a range key.
+	d := open()
+	for i := range numKeys {
+		require.NoError(t, d.Set(key(i), fmt.Appendf(nil, "v%03d", i), Sync))
+	}
+	require.NoError(t, d.RangeKeySet(key(0), key(numKeys), []byte("@1"), []byte("r"), Sync))
+	require.NoError(t, d.Flush())
+	res.before = dumpPointsAndRangeKeys(t, d)
+
+	// Write the table to ingest outside the store's directory.
+	const ingestPath = "ingest.sst"
+	f, err := fs.Create(ingestPath, vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := sstable.NewWriter(objstorageprovider.NewFileWritable(f), d.opts.MakeWriterOptions(0, d.TableFormat()))
+	require.NoError(t, w.Set(key(numKeys/2), []byte("ingested")))
+	require.NoError(t, w.Close())
+	require.NoError(t, d.Close())
+
+	// Reopen with a cold cache and excise the middle of the table, so that the
+	// excise has to read the table to find the bounds of its remaining parts.
+	d = open()
+	defer func() { require.NoError(t, d.Close()) }()
+	var shared []SharedSSTMeta
+	var external []ExternalFile
+	exciseSpan := KeyRange{Start: key(numKeys / 4), End: key(numKeys * 3 / 4)}
+	toggle.On()
+	_, err = d.IngestAndExcise(context.Background(), []string{ingestPath}, shared, external, exciseSpan)
+	toggle.Off()
+	res.injected = counter.Load() > 0
+	res.failed = err != nil
+	if !res.injected {
+		require.NoError(t, err)
+	} else if res.failed {
+		require.ErrorIs(t, err, counter.LastError())
+	}
+
+	require.NoError(t, d.Close())
+	d = open()
+	res.after = dumpPointsAndRangeKeys(t, d)
 }

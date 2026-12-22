@@ -16,8 +16,10 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/dsl"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // This file contains testing facilities for Spans and FragmentIterators. It's
@@ -33,7 +35,7 @@ import (
 // span iterator behavior.
 type probe interface {
 	// probe inspects, and possibly manipulates, iterator operations' results.
-	probe(*probeContext)
+	probe(pctx *probeContext)
 }
 
 func parseProbes(probeDSLs ...string) []probe {
@@ -91,7 +93,7 @@ var probeParser = func() *dsl.Parser[probe] {
 	valuerParser := dsl.NewParser[valuer]()
 	valuerParser.DefineConstant("StartKey", func() valuer { return startKey{} })
 	valuerParser.DefineFunc("Bytes",
-		func(p *dsl.Parser[valuer], s *dsl.Scanner) valuer {
+		func(_ *dsl.Parser[valuer], s *dsl.Scanner) valuer {
 			v := bytesConstant{bytes: []byte(s.ConsumeString())}
 			s.Consume(token.RPAREN)
 			return v
@@ -99,7 +101,7 @@ var probeParser = func() *dsl.Parser[probe] {
 
 	predicateParser := dsl.NewPredicateParser[*probeContext]()
 	predicateParser.DefineFunc("Equal",
-		func(p *dsl.Parser[dsl.Predicate[*probeContext]], s *dsl.Scanner) dsl.Predicate[*probeContext] {
+		func(_ *dsl.Parser[dsl.Predicate[*probeContext]], s *dsl.Scanner) dsl.Predicate[*probeContext] {
 			eq := equal{
 				valuerParser.ParseFromPos(s, s.Scan()),
 				valuerParser.ParseFromPos(s, s.Scan()),
@@ -118,7 +120,7 @@ var probeParser = func() *dsl.Parser[probe] {
 	probeParser.DefineConstant("ErrInjected", func() probe { return ErrInjected })
 	probeParser.DefineConstant("noop", func() probe { return noop{} })
 	probeParser.DefineFunc("If",
-		func(p *dsl.Parser[probe], s *dsl.Scanner) probe {
+		func(_ *dsl.Parser[probe], s *dsl.Scanner) probe {
 			probe := ifProbe{
 				predicateParser.ParseFromPos(s, s.Scan()),
 				probeParser.ParseFromPos(s, s.Scan()),
@@ -128,7 +130,7 @@ var probeParser = func() *dsl.Parser[probe] {
 			return probe
 		})
 	probeParser.DefineFunc("Return",
-		func(p *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
+		func(_ *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
 			switch tok := s.Scan(); tok.Kind {
 			case token.STRING:
 				str, err := strconv.Unquote(tok.Lit)
@@ -144,12 +146,14 @@ var probeParser = func() *dsl.Parser[probe] {
 				default:
 					panic(errors.Newf("unrecognized return value %q", tok.Lit))
 				}
+			default:
+				// Any other token leaves ret nil.
 			}
 			s.Consume(token.RPAREN)
 			return ret
 		})
 	probeParser.DefineFunc("Log",
-		func(p *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
+		func(_ *dsl.Parser[probe], s *dsl.Scanner) (ret probe) {
 			ret = loggingProbe{prefix: s.ConsumeString()}
 			s.Consume(token.RPAREN)
 			return ret
@@ -157,7 +161,7 @@ var probeParser = func() *dsl.Parser[probe] {
 	return probeParser
 }()
 
-// probe implementations
+// probe implementations.
 
 type errorProbe struct {
 	name string
@@ -167,8 +171,8 @@ type errorProbe struct {
 func (p *errorProbe) String() string { return p.name }
 func (p *errorProbe) Error() error   { return p.err }
 func (p *errorProbe) probe(pctx *probeContext) {
-	pctx.op.Err = p.err
-	pctx.op.Span = nil
+	pctx.Err = p.err
+	pctx.Span = nil
 }
 
 // ifProbe is a conditional probe. If its predicate evaluates to true, it probes
@@ -201,14 +205,14 @@ func (p returnSpan) String() string {
 }
 
 func (p returnSpan) probe(pctx *probeContext) {
-	pctx.op.Span = p.s
-	pctx.op.Err = nil
+	pctx.Span = p.s
+	pctx.Err = nil
 }
 
 type noop struct{}
 
-func (noop) String() string           { return "Noop" }
-func (noop) probe(pctx *probeContext) {}
+func (noop) String() string        { return "Noop" }
+func (noop) probe(_ *probeContext) {}
 
 type loggingProbe struct {
 	prefix string
@@ -216,21 +220,23 @@ type loggingProbe struct {
 
 func (lp loggingProbe) String() string { return fmt.Sprintf("(Log %q)", lp.prefix) }
 func (lp loggingProbe) probe(pctx *probeContext) {
-	opStr := strings.TrimPrefix(pctx.op.Kind.String(), "Op")
-	fmt.Fprintf(pctx.log, "%s%s(", lp.prefix, opStr)
-	if pctx.op.SeekKey != nil {
-		fmt.Fprintf(pctx.log, "%q", pctx.op.SeekKey)
+	p := errprint.New(pctx.log)
+	opStr := strings.TrimPrefix(pctx.Kind.String(), "Op")
+	p.Printf("%s%s(", lp.prefix, opStr)
+	if pctx.SeekKey != nil {
+		p.Printf("%q", pctx.SeekKey)
 	}
-	fmt.Fprint(pctx.log, ") = ")
-	if pctx.op.Span == nil {
-		fmt.Fprint(pctx.log, "nil")
-		if pctx.op.Err != nil {
-			fmt.Fprintf(pctx.log, " <err=%q>", pctx.op.Err)
+	p.Print(") = ")
+	if pctx.Span == nil {
+		p.Print("nil")
+		if pctx.Err != nil {
+			p.Printf(" <err=%q>", pctx.Err)
 		}
 	} else {
-		fmt.Fprint(pctx.log, pctx.op.Span.String())
+		p.Print(pctx.Span.String())
 	}
-	fmt.Fprintln(pctx.log)
+	p.Println()
+	_ = p.Err() // probe has no way to return an error.
 }
 
 // dsl.Predicate[*probeContext] implementations.
@@ -259,10 +265,11 @@ const (
 	numOpKinds
 )
 
+// String implements [fmt.Stringer].
 func (o OpKind) String() string { return opNames[o] }
 
 // Evaluate implements dsl.Predicate.
-func (o OpKind) Evaluate(pctx *probeContext) bool { return pctx.op.Kind == o }
+func (o OpKind) Evaluate(pctx *probeContext) bool { return pctx.Kind == o }
 
 var opNames = [numOpKinds]string{
 	OpSeekGE: "OpSeekGE",
@@ -274,7 +281,7 @@ var opNames = [numOpKinds]string{
 	OpClose:  "OpClose",
 }
 
-// valuer implementations
+// valuer implementations.
 
 type valuer interface {
 	fmt.Stringer
@@ -285,17 +292,17 @@ type bytesConstant struct {
 	bytes []byte
 }
 
-func (b bytesConstant) String() string               { return fmt.Sprintf("%q", string(b.bytes)) }
-func (b bytesConstant) value(pctx *probeContext) any { return b.bytes }
+func (b bytesConstant) String() string            { return fmt.Sprintf("%q", string(b.bytes)) }
+func (b bytesConstant) value(_ *probeContext) any { return b.bytes }
 
 type startKey struct{}
 
 func (s startKey) String() string { return "StartKey" }
 func (s startKey) value(pctx *probeContext) any {
-	if pctx.op.Span == nil {
+	if pctx.Span == nil {
 		return nil
 	}
-	return pctx.op.Span.Start
+	return pctx.Span.Start
 }
 
 type probeIterator struct {
@@ -310,7 +317,7 @@ var _ FragmentIterator = (*probeIterator)(nil)
 func (p *probeIterator) handleOp(preProbeOp op) (*Span, error) {
 	p.probeCtx.op = preProbeOp
 	p.probe.probe(&p.probeCtx)
-	return p.probeCtx.op.Span, p.probeCtx.op.Err
+	return p.probeCtx.Span, p.probeCtx.Err
 }
 
 func (p *probeIterator) SeekGE(key []byte) (*Span, error) {
@@ -395,19 +402,21 @@ func (p *probeIterator) TreeStepsNode() treesteps.NodeInfo {
 // keyspan.FragmentIterator, writing the results of the iterator operations to
 // the provided writer.
 func RunIterCmd(tdInput string, iter FragmentIterator, w io.Writer) {
+	p := errprint.New(w)
 	lines := strings.Split(strings.TrimSpace(tdInput), "\n")
 	for i, line := range lines {
 		if i > 0 {
-			fmt.Fprintln(w)
+			p.Println()
 		}
 		line = strings.TrimSpace(line)
 		i := strings.IndexByte(line, '#')
 		iterCmd := line
 		if i > 0 {
-			iterCmd = string(line[:i])
+			iterCmd = line[:i]
 		}
-		runIterOp(w, iter, iterCmd)
+		runIterOp(p, iter, iterCmd)
 	}
+	_ = p.Err() // RunIterCmd has no way to return an error.
 }
 
 var iterDelim = map[rune]bool{',': true, ' ': true, '(': true, ')': true, '"': true}
@@ -438,14 +447,16 @@ func runIterOp(w io.Writer, it FragmentIterator, op string) {
 	default:
 		panic(errors.AssertionFailedf("unrecognized iter op %q", fields[0]))
 	}
+	p := errprint.New(w)
 	switch {
 	case err != nil:
-		fmt.Fprintf(w, "<nil> err=<%s>", err)
+		p.Printf("<nil> err=<%s>", err)
 	case s == nil:
-		fmt.Fprint(w, "<nil>")
+		p.Print("<nil>")
 	default:
-		fmt.Fprint(w, s)
+		p.Print(s)
 	}
+	_ = p.Err() // The caller's writer is a buffer or a Printer that keeps the error.
 }
 
 // RunFragmentIteratorCmd runs a command on an iterator; intended for testing.
@@ -478,7 +489,7 @@ func RunFragmentIteratorCmd(iter FragmentIterator, input string, extraInfo func(
 		case "prev":
 			span, err = iter.Prev()
 		default:
-			return fmt.Sprintf("unknown op: %s", parts[0])
+			return "unknown op: " + parts[0]
 		}
 		switch {
 		case err != nil:

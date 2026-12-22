@@ -14,11 +14,12 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // RewriteKeySuffixesAndReturnFormat copies the content of the passed SSTable
@@ -97,7 +98,8 @@ func rewriteKeySuffixesInBlocks(
 		return nil, TableFormatUnspecified,
 			errors.New("sstable with a single suffix should not have value blocks")
 	case props.ComparerName != o.Comparer.Name:
-		return nil, TableFormatUnspecified, errors.Errorf("mismatched Comparer %s vs %s, replacement requires same splitter to copy filters",
+		return nil, TableFormatUnspecified, errors.Errorf(
+			"mismatched Comparer %s vs %s, replacement requires same splitter to copy filters",
 			props.ComparerName, o.Comparer.Name)
 	}
 
@@ -162,7 +164,7 @@ func rewriteDataBlocksInParallel(
 		err    error
 	}
 	errCh := make(chan workerErr, concurrency)
-	for j := 0; j < concurrency; j++ {
+	for j := range concurrency {
 		worker := j
 		go func() {
 			defer g.Done()
@@ -300,7 +302,7 @@ type copyFilterWriter struct {
 
 var _ base.TableFilterWriter = (*copyFilterWriter)(nil)
 
-func (copyFilterWriter) AddKey(key []byte) { panic(errors.AssertionFailedf("unimplemented")) }
+func (*copyFilterWriter) AddKey(_ []byte) { panic(errors.AssertionFailedf("unimplemented")) }
 
 func (c *copyFilterWriter) Finish() (_ []byte, _ base.TableFilterFamily, ok bool) {
 	data, family := c.data, c.family
@@ -392,7 +394,7 @@ func NewMemReader(sst []byte, o ReaderOptions) (*Reader, error) {
 // mangle it.
 func readBlockBuf(
 	sstBytes []byte, bh block.Handle, checksumType block.ChecksumType, buf []byte,
-) ([]byte, []byte, error) {
+) (data, newBuf []byte, err error) {
 	raw := sstBytes[bh.Offset : bh.Offset+bh.Length+block.TrailerLen]
 	if err := block.ValidateChecksum(checksumType, raw, bh); err != nil {
 		return nil, buf, err
@@ -455,6 +457,7 @@ func (m *memReader) ReadAt(_ context.Context, p []byte, off int64) error {
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readable passes on bare read errors, such as io.EOF, like file-backed objects do.
 	return err
 }
 
@@ -469,6 +472,6 @@ func (m *memReader) Size() int64 {
 }
 
 // NewReadHandle is part of objstorage.Readable.
-func (m *memReader) NewReadHandle(readBeforeSize objstorage.ReadBeforeSize) objstorage.ReadHandle {
+func (m *memReader) NewReadHandle(_ objstorage.ReadBeforeSize) objstorage.ReadHandle {
 	return &m.rh
 }

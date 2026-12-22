@@ -13,8 +13,9 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 var spanRe = regexp.MustCompile(`(\d+):\s*(\w+)-*(\w+)\w*([^\n]*)`)
@@ -75,7 +76,7 @@ func formatAlphabeticSpans(spans []Span) string {
 				fmt.Fprintf(&buf, "%d: %s-%s", k.SeqNum(), v.Start, v.End)
 				if len(k.Value) > 0 {
 					buf.WriteString(strings.Repeat(" ", int('z'-v.End[0]+1)))
-					buf.WriteString(string(k.Value))
+					buf.Write(k.Value)
 				}
 				fmt.Fprintln(&buf)
 			}
@@ -89,7 +90,7 @@ func formatAlphabeticSpans(spans []Span) string {
 					v.End)
 				if len(k.Value) > 0 {
 					buf.WriteString(strings.Repeat(" ", int('z'-v.End[0]+1)))
-					buf.WriteString(string(k.Value))
+					buf.Write(k.Value)
 				}
 				fmt.Fprintln(&buf)
 			}
@@ -98,6 +99,7 @@ func formatAlphabeticSpans(spans []Span) string {
 	return buf.String()
 }
 
+// TestFragmenter runs data-driven tests of Fragmenter.
 func TestFragmenter(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey
@@ -160,11 +162,13 @@ func TestFragmenter(t *testing.T) {
 			return strings.Join(results, " ")
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestFragmenter_Values runs data-driven tests of fragmenting spans with
+// values.
 func TestFragmenter_Values(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey
@@ -184,11 +188,13 @@ func TestFragmenter_Values(t *testing.T) {
 			}()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestFragmenter_EmitOrder runs data-driven tests of the order of keys in
+// emitted spans.
 func TestFragmenter_EmitOrder(t *testing.T) {
 	var buf bytes.Buffer
 

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 var (
@@ -38,10 +38,12 @@ func chooseOrigSuffix(rng *rand.Rand) []byte {
 // createBenchBlock writes a block of keys and outputs a list of keys that will
 // be surfaced from the block, and the expected synthetic suffix and prefix the
 // block should be read with.
+//
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func createBenchBlock(
-	blockSize int, w *Writer, rng *rand.Rand, withSyntheticPrefix, withSyntheticSuffix bool,
+	w *Writer, rng *rand.Rand, withSyntheticPrefix, withSyntheticSuffix bool,
 ) ([][]byte, []byte, []byte) {
-
+	const blockSize = 32 << 10
 	origSuffix := chooseOrigSuffix(rng)
 	var ikey base.InternalKey
 	var readKeys [][]byte
@@ -73,172 +75,117 @@ func createBenchBlock(
 		syntheticSuffix = benchSynthSuffix
 	}
 	if withSyntheticPrefix {
-		syntheticPrefix = []byte(benchPrefix)
+		syntheticPrefix = benchPrefix
 	}
 	return readKeys, syntheticPrefix, syntheticSuffix
 }
 
+// runBlockIterBenchmarks calls run with an iterator over a new block and the keys
+// of that block, with and without a synthetic prefix and suffix. The setup is
+// not part of the measured time.
+func runBlockIterBenchmarks(
+	b *testing.B,
+	run func(b *testing.B, it *Iter, rng *rand.Rand, keys [][]byte, withSyntheticSuffix bool),
+) {
+	b.Helper()
+	const restartInterval = 16
+	for _, withSyntheticPrefix := range []bool{false, true} {
+		for _, withSyntheticSuffix := range []bool{false, true} {
+			name := fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d",
+				withSyntheticPrefix, withSyntheticSuffix, restartInterval)
+			b.Run(name, func(b *testing.B) {
+				w := &Writer{RestartInterval: restartInterval}
+				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
+
+				keys, syntheticPrefix, syntheticSuffix := createBenchBlock(w, rng, withSyntheticPrefix, withSyntheticSuffix)
+
+				it, err := NewIter(
+					benchComparer.Compare,
+					benchComparer.ComparePointSuffixes,
+					benchComparer.Split,
+					w.Finish(),
+					blockiter.Transforms{
+						SyntheticPrefixAndSuffix: blockiter.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
+					})
+				if err != nil {
+					b.Fatal(err)
+				}
+				b.ResetTimer()
+				run(b, it, rng, keys, withSyntheticSuffix)
+			})
+		}
+	}
+}
+
+// BenchmarkBlockIterSeekGE measures the performance of SeekGE on a block
+// iterator.
 func BenchmarkBlockIterSeekGE(b *testing.B) {
-	const blockSize = 32 << 10
-	for _, withSyntheticPrefix := range []bool{false, true} {
-		for _, withSyntheticSuffix := range []bool{false, true} {
-			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
-					func(b *testing.B) {
-						w := &Writer{RestartInterval: restartInterval}
-						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-						keys, syntheticPrefix, syntheticSuffix := createBenchBlock(blockSize, w, rng, withSyntheticPrefix, withSyntheticSuffix)
-
-						it, err := NewIter(
-							benchComparer.Compare,
-							benchComparer.ComparePointSuffixes,
-							benchComparer.Split,
-							w.Finish(),
-							blockiter.Transforms{
-								SyntheticPrefixAndSuffix: blockiter.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
-							})
-						if err != nil {
-							b.Fatal(err)
-						}
-						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
-							k := keys[rng.IntN(len(keys))]
-							kv := it.SeekGE(k, base.SeekGEFlagsNone)
-							if testing.Verbose() {
-								if !it.Valid() && !withSyntheticSuffix {
-									b.Fatal("expected to find key")
-								}
-								if !bytes.Equal(k, kv.K.UserKey) && !withSyntheticSuffix {
-									b.Fatalf("expected %s, but found %s", k, kv.K.UserKey)
-								}
-							}
-						}
-					})
+	runBlockIterBenchmarks(b, func(b *testing.B, it *Iter, rng *rand.Rand, keys [][]byte, withSyntheticSuffix bool) {
+		b.Helper()
+		for range b.N {
+			k := keys[rng.IntN(len(keys))]
+			kv := it.SeekGE(k, base.SeekGEFlagsNone)
+			if testing.Verbose() {
+				if !it.Valid() && !withSyntheticSuffix {
+					b.Fatal("expected to find key")
+				}
+				if !bytes.Equal(k, kv.K.UserKey) && !withSyntheticSuffix {
+					b.Fatalf("expected %s, but found %s", k, kv.K.UserKey)
+				}
 			}
 		}
-	}
+	})
 }
 
+// BenchmarkBlockIterSeekLT measures the performance of SeekLT on a block
+// iterator.
 func BenchmarkBlockIterSeekLT(b *testing.B) {
-	const blockSize = 32 << 10
-	for _, withSyntheticPrefix := range []bool{false, true} {
-		for _, withSyntheticSuffix := range []bool{false, true} {
-			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
-					func(b *testing.B) {
-						w := &Writer{RestartInterval: restartInterval}
-						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-						keys, syntheticPrefix, syntheticSuffix := createBenchBlock(blockSize, w, rng, withSyntheticPrefix, withSyntheticSuffix)
-
-						it, err := NewIter(
-							benchComparer.Compare,
-							benchComparer.ComparePointSuffixes,
-							benchComparer.Split,
-							w.Finish(),
-							blockiter.Transforms{
-								SyntheticPrefixAndSuffix: blockiter.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
-							})
-						if err != nil {
-							b.Fatal(err)
-						}
-						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
-							j := rng.IntN(len(keys))
-							kv := it.SeekLT(keys[j], base.SeekLTFlagsNone)
-							if testing.Verbose() {
-								if j == 0 {
-									if it.Valid() && !withSyntheticSuffix {
-										b.Fatal("unexpected key")
-									}
-								} else {
-									if !it.Valid() && !withSyntheticSuffix {
-										b.Fatal("expected to find key")
-									}
-									k := keys[j-1]
-									if !bytes.Equal(k, kv.K.UserKey) && !withSyntheticSuffix {
-										b.Fatalf("expected %s, but found %s", k, kv.K.UserKey)
-									}
-								}
-							}
-						}
-					})
+	runBlockIterBenchmarks(b, func(b *testing.B, it *Iter, rng *rand.Rand, keys [][]byte, withSyntheticSuffix bool) {
+		b.Helper()
+		for range b.N {
+			j := rng.IntN(len(keys))
+			kv := it.SeekLT(keys[j], base.SeekLTFlagsNone)
+			if testing.Verbose() {
+				if j == 0 {
+					if it.Valid() && !withSyntheticSuffix {
+						b.Fatal("unexpected key")
+					}
+				} else {
+					if !it.Valid() && !withSyntheticSuffix {
+						b.Fatal("expected to find key")
+					}
+					k := keys[j-1]
+					if !bytes.Equal(k, kv.K.UserKey) && !withSyntheticSuffix {
+						b.Fatalf("expected %s, but found %s", k, kv.K.UserKey)
+					}
+				}
 			}
 		}
-	}
+	})
 }
 
+// BenchmarkBlockIterNext measures the performance of Next on a block iterator.
 func BenchmarkBlockIterNext(b *testing.B) {
-	const blockSize = 32 << 10
-	for _, withSyntheticPrefix := range []bool{false, true} {
-		for _, withSyntheticSuffix := range []bool{false, true} {
-			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
-					func(b *testing.B) {
-						w := &Writer{RestartInterval: restartInterval}
-						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-						_, syntheticPrefix, syntheticSuffix := createBenchBlock(blockSize, w, rng, withSyntheticPrefix, withSyntheticSuffix)
-
-						it, err := NewIter(
-							benchComparer.Compare,
-							benchComparer.ComparePointSuffixes,
-							benchComparer.Split,
-							w.Finish(),
-							blockiter.Transforms{
-								SyntheticPrefixAndSuffix: blockiter.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
-							})
-						if err != nil {
-							b.Fatal(err)
-						}
-
-						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
-							if !it.Valid() {
-								it.First()
-							}
-							it.Next()
-						}
-					})
+	runBlockIterBenchmarks(b, func(b *testing.B, it *Iter, _ *rand.Rand, _ [][]byte, _ bool) {
+		b.Helper()
+		for range b.N {
+			if !it.Valid() {
+				it.First()
 			}
+			it.Next()
 		}
-	}
+	})
 }
 
+// BenchmarkBlockIterPrev measures the performance of Prev on a block iterator.
 func BenchmarkBlockIterPrev(b *testing.B) {
-	const blockSize = 32 << 10
-	for _, withSyntheticPrefix := range []bool{false, true} {
-		for _, withSyntheticSuffix := range []bool{false, true} {
-			for _, restartInterval := range []int{16} {
-				b.Run(fmt.Sprintf("syntheticPrefix=%t;syntheticSuffix=%t;restart=%d", withSyntheticPrefix, withSyntheticSuffix, restartInterval),
-					func(b *testing.B) {
-						w := &Writer{RestartInterval: restartInterval}
-						rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-						_, syntheticPrefix, syntheticSuffix := createBenchBlock(blockSize, w, rng, withSyntheticPrefix, withSyntheticSuffix)
-
-						it, err := NewIter(
-							benchComparer.Compare,
-							benchComparer.ComparePointSuffixes,
-							benchComparer.Split,
-							w.Finish(),
-							blockiter.Transforms{
-								SyntheticPrefixAndSuffix: blockiter.MakeSyntheticPrefixAndSuffix(syntheticPrefix, syntheticSuffix),
-							})
-						if err != nil {
-							b.Fatal(err)
-						}
-
-						b.ResetTimer()
-						for i := 0; i < b.N; i++ {
-							if !it.Valid() {
-								it.Last()
-							}
-							it.Prev()
-						}
-					})
+	runBlockIterBenchmarks(b, func(b *testing.B, it *Iter, _ *rand.Rand, _ [][]byte, _ bool) {
+		b.Helper()
+		for range b.N {
+			if !it.Valid() {
+				it.Last()
 			}
+			it.Prev()
 		}
-	}
+	})
 }

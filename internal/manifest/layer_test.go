@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestLayer tests the string form of layers.
 func TestLayer(t *testing.T) {
 	testCases := []struct {
 		layer    Layer
@@ -33,7 +34,7 @@ func TestLayer(t *testing.T) {
 	for _, c := range testCases {
 		t.Run(c.expected, func(t *testing.T) {
 			s := c.layer.String()
-			require.EqualValues(t, c.expected, s)
+			require.Equal(t, c.expected, s)
 		})
 	}
 }

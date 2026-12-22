@@ -31,7 +31,7 @@ const (
 	dataTypesCount DataType = 5
 )
 
-var dataTypeName [dataTypesCount]string = [dataTypesCount]string{
+var dataTypeName = [dataTypesCount]string{
 	DataTypeInvalid:     "invalid",
 	DataTypeBool:        "bool",
 	DataTypeUint:        "uint",
@@ -105,7 +105,7 @@ type Array[V any] interface {
 // Clone clones the first n elements of the array a.
 func Clone[V any](a Array[V], n int) []V {
 	c := make([]V, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		c[i] = a.At(i)
 	}
 	return c

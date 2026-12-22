@@ -2,13 +2,15 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package ewma implements exponentially weighted moving averages.
 package ewma
 
 import (
 	"math"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Bytes is an estimator for an arbitrary value that is sampled from byte

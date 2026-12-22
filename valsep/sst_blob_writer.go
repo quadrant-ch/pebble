@@ -6,11 +6,12 @@ package valsep
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // SSTBlobWriter writes an sstable and 0 or more blob value files
@@ -35,10 +36,12 @@ type SSTBlobWriter struct {
 	blobFilesMeta []blob.FileWriterStats
 }
 
+// NewBlobFile creates a new blob file and returns a writable for it.
 type NewBlobFile func() (objstorage.Writable, error)
 
 var neverSeparateValues = &NeverSeparateValues{}
 
+// SSTBlobWriterOptions configures an SSTBlobWriter.
 type SSTBlobWriterOptions struct {
 	SSTWriterOpts  sstable.WriterOptions
 	BlobWriterOpts blob.FileWriterOptions
@@ -110,7 +113,7 @@ func NewSSTBlobWriter(sstHandle objstorage.Writable, opts SSTBlobWriterOptions) 
 			WriteNewBlobFilesOptions{
 				DisableValueSeparationBySuffix: opts.SpanPolicy.ValueStoragePolicy.DisableSeparationBySuffix,
 				ShortAttrExtractor:             opts.SSTWriterOpts.ShortAttributeExtractor,
-				InvalidValueCallback: func(userKey []byte, value []byte, err error) {
+				InvalidValueCallback: func(_ []byte, _ []byte, err error) {
 					writer.err = errors.CombineErrors(writer.err, err)
 				},
 			},

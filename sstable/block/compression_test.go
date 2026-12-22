@@ -10,10 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
+// TestBufferRandomized tests appending random data to a TempBuffer and making
+// physical blocks from it.
 func TestBufferRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed %d", seed)
@@ -24,9 +27,9 @@ func TestBufferRandomized(t *testing.T) {
 	defer physBlockMaker.Close()
 	b := NewTempBuffer()
 	defer b.Release()
-	vbuf := make([]byte, 0, 1<<10) // 1 KiB
+	vbuf := make([]byte, 0, 1<<10) // 1 KiB.
 
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		t.Run(fmt.Sprintf("iteration %d", i), func(t *testing.T) {
 			// Randomly release and reinitialize the buffer.
 			if rng.IntN(5) == 1 {
@@ -34,7 +37,7 @@ func TestBufferRandomized(t *testing.T) {
 				b = NewTempBuffer()
 			}
 
-			aggregateSizeOfKVs := rng.IntN(4<<20-(1<<10)) + 1<<10 // [1 KiB, 4 MiB)
+			aggregateSizeOfKVs := rng.IntN(4<<20-(1<<10)) + 1<<10 // [1 KiB, 4 MiB).
 			size := 0
 			for b.Size() < aggregateSizeOfKVs {
 				vlen := rng.IntN(aggregateSizeOfKVs-b.Size()) + 1

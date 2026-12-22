@@ -8,11 +8,14 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestBlockWriterClear tests that resetting a writer clears its contents and
+// retains its buffer.
 func TestBlockWriterClear(t *testing.T) {
 	w := Writer{RestartInterval: 16}
 	require.NoError(t, w.Add(ikey("apple"), nil))
@@ -23,41 +26,44 @@ func TestBlockWriterClear(t *testing.T) {
 
 	// Once a block is cleared, we expect its fields to be cleared, but we expect
 	// it to keep its allocated byte slices.
-	require.Equal(t, w.RestartInterval, 0)
-	require.Equal(t, w.nEntries, 0)
-	require.Equal(t, w.nextRestart, 0)
-	require.Equal(t, len(w.buf), 0)
-	require.Equal(t, len(w.restarts), 0)
-	require.Equal(t, len(w.curKey), 0)
-	require.Equal(t, len(w.prevKey), 0)
-	require.Equal(t, len(w.curValue), 0)
-	require.Equal(t, w.tmp, [4]byte{})
+	require.Equal(t, 0, w.RestartInterval)
+	require.Equal(t, 0, w.nEntries)
+	require.Equal(t, 0, w.nextRestart)
+	require.Empty(t, w.buf)
+	require.Empty(t, w.restarts)
+	require.Empty(t, w.curKey)
+	require.Empty(t, w.prevKey)
+	require.Empty(t, w.curValue)
+	require.Equal(t, [4]byte{}, w.tmp)
 
 	// Make sure that we didn't lose the allocated byte slices.
-	require.True(t, cap(w.buf) > 0)
-	require.True(t, cap(w.restarts) > 0)
-	require.True(t, cap(w.curKey) > 0)
-	require.True(t, cap(w.prevKey) > 0)
-	require.True(t, cap(w.curValue) > 0)
+	require.Positive(t, cap(w.buf))
+	require.Positive(t, cap(w.restarts))
+	require.Positive(t, cap(w.curKey))
+	require.Positive(t, cap(w.prevKey))
+	require.Positive(t, cap(w.curValue))
 }
 
+// TestBlockWriter tests the encoding of a small block.
 func TestBlockWriter(t *testing.T) {
 	w := &Writer{RestartInterval: 16}
 	require.NoError(t, w.AddRawString("apple", nil))
 	require.NoError(t, w.AddRawString("apricot", nil))
 	require.NoError(t, w.AddRawString("banana", nil))
-	block := w.Finish()
+	data := w.Finish()
 
 	expected := []byte(
 		"\x00\x05\x00apple" +
 			"\x02\x05\x00ricot" +
 			"\x00\x06\x00banana" +
 			"\x00\x00\x00\x00\x01\x00\x00\x00")
-	if !bytes.Equal(expected, block) {
-		t.Fatalf("expected\n%q\nfound\n%q", expected, block)
+	if !bytes.Equal(expected, data) {
+		t.Fatalf("expected\n%q\nfound\n%q", expected, data)
 	}
 }
 
+// TestBlockWriterWithPrefix tests the encoding of a block with optional value
+// prefixes.
 func TestBlockWriterWithPrefix(t *testing.T) {
 	w := &Writer{RestartInterval: 2}
 	curKey := func() string {

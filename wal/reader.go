@@ -9,13 +9,15 @@ import (
 	"cmp"
 	"io"
 	"slices"
+	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // A LogicalLog identifies a logical WAL and its consituent segment files.
@@ -35,7 +37,7 @@ type segment struct {
 	dir          Dir
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s segment) String() string {
 	return redact.StringWithoutMarkers(s)
 }
@@ -50,7 +52,7 @@ func (s segment) SafeFormat(w redact.SafePrinter, _ rune) {
 func (ll LogicalLog) NumSegments() int { return len(ll.segments) }
 
 // SegmentLocation returns the FS and path for the i-th physical segment file.
-func (ll LogicalLog) SegmentLocation(i int) (vfs.FS, string) {
+func (ll LogicalLog) SegmentLocation(i int) (fs vfs.FS, segmentPath string) {
 	s := ll.segments[i]
 	path := s.dir.FS.PathJoin(s.dir.Dirname, makeLogFilename(ll.Num, s.logNameIndex))
 	return s.dir.FS, path
@@ -75,7 +77,7 @@ func (ll LogicalLog) OpenForRead() Reader {
 	return newVirtualWALReader(ll)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (ll LogicalLog) String() string {
 	return redact.StringWithoutMarkers(ll)
 }
@@ -243,7 +245,7 @@ type virtualWALReader struct {
 // *virtualWALReader implements wal.Reader.
 var _ Reader = (*virtualWALReader)(nil)
 
-// NextRecord returns a reader for the next record. It returns io.EOF if there
+// NextRecord returns a reader for the next record. It returns [io.EOF] if there
 // are no more records. The reader returned becomes stale after the next
 // NextRecord call, and should no longer be used.
 func (r *virtualWALReader) NextRecord() (io.Reader, Offset, error) {
@@ -278,7 +280,7 @@ func (r *virtualWALReader) nextRecord() (io.Reader, batchrepr.Header, Offset, er
 		// that NextRecord returns the next record, even if the caller never
 		// exhausts the previous record's Reader. The record.Reader requires the
 		// record to be exhausted to read all of the record's chunks before
-		// attempting to read the next record. Buffering also also allows us to
+		// attempting to read the next record. Buffering also allows us to
 		// easily read the header of the batch down below for deduplication.
 		r.recordBuf.Reset()
 		if err == nil {
@@ -299,6 +301,7 @@ func (r *virtualWALReader) nextRecord() (io.Reader, batchrepr.Header, Offset, er
 			}
 			continue
 		} else if err != nil {
+			//nolint:wrapcheck // Callers compare the record errors directly to tell a torn tail from corruption.
 			return nil, batchrepr.Header{}, r.off, err
 		}
 
@@ -350,7 +353,7 @@ func (r *virtualWALReader) nextRecord() (io.Reader, batchrepr.Header, Offset, er
 func (r *virtualWALReader) Close() error {
 	if r.currFile != nil {
 		if err := r.currFile.Close(); err != nil {
-			return err
+			return errors.Wrap(err, "closing WAL segment")
 		}
 	}
 	return nil
@@ -362,7 +365,7 @@ func (r *virtualWALReader) nextFile() error {
 		err := r.currFile.Close()
 		r.currFile = nil
 		if err != nil {
-			return err
+			return errors.Wrap(err, "closing WAL segment")
 		}
 	}
 	r.currIndex++
@@ -370,7 +373,7 @@ func (r *virtualWALReader) nextFile() error {
 		return io.EOF
 	}
 
-	fs, path := r.LogicalLog.SegmentLocation(r.currIndex)
+	fs, path := r.SegmentLocation(r.currIndex)
 	r.off.PreviousFilesBytes += r.off.Physical
 	r.off.PhysicalFile = path
 	r.off.Physical = 0
@@ -400,7 +403,13 @@ func Copy(
 	if err != nil {
 		return err
 	}
+	// Copy owns its sync waiters. It does not share the live writer's queue.
+	withOffsets := cfg.WriteWALSyncOffsets()
+	cfg.WriteWALSyncOffsets = func() bool { return withOffsets }
+	cfg.QueueSemChan = nil
+	cfg.ExternalSyncQueueCallback = nil
 	w := record.NewLogWriter(dstFile, base.DiskFileNum(ll.Num), cfg)
+	var penultimate, last []byte
 
 	r := newVirtualWALReader(ll)
 	defer func() {
@@ -440,8 +449,35 @@ func Copy(
 		if err != nil {
 			return errors.Wrapf(err, "copying WAL file %s", ll.Num)
 		}
+		if withOffsets {
+			// Keep the last two records so a single sync can cover the
+			// prefix without requiring an fsync for every batch.
+			b, penultimate, last = penultimate, last, b
+			if b == nil {
+				continue
+			}
+		}
 		if _, err := w.WriteRecord(b); err != nil {
 			return errors.Wrapf(err, "copying WAL file %s", ll.Num)
+		}
+	}
+	if penultimate != nil {
+		// The final record can only advertise bytes already durable when
+		// its header is written. Close alone would leave all offsets zero.
+		var wg sync.WaitGroup
+		var syncErr error
+		wg.Add(1)
+		if _, err := w.SyncRecord(penultimate, &wg, &syncErr); err != nil {
+			return errors.Wrapf(err, "writing WAL prefix %s", ll.Num)
+		}
+		wg.Wait()
+		if syncErr != nil {
+			return errors.Wrapf(syncErr, "syncing WAL prefix %s", ll.Num)
+		}
+	}
+	if last != nil {
+		if _, err := w.WriteRecord(last); err != nil {
+			return errors.Wrapf(err, "copying last WAL record %s", ll.Num)
 		}
 	}
 	// Close on the LogWriter will sync the file (but not the containing

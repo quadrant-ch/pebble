@@ -6,15 +6,16 @@ package keyspan
 
 import (
 	"bytes"
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestTruncate runs data-driven tests of truncating spans to bounds.
 func TestTruncate(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey
@@ -29,7 +30,7 @@ func TestTruncate(t *testing.T) {
 
 	datadriven.RunTest(t, "testdata/truncate", func(t *testing.T, d *datadriven.TestData) string {
 		doTruncate := func() FragmentIterator {
-			if len(d.Input) > 0 {
+			if d.Input != "" {
 				t.Fatalf("unexpected input: %s", d.Input)
 			}
 			if len(d.CmdArgs) < 1 || len(d.CmdArgs) > 3 {
@@ -76,7 +77,7 @@ func TestTruncate(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

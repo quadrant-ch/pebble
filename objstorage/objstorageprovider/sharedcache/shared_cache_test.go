@@ -10,22 +10,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/sharedcache"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/sharedcache"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSharedCache runs data-driven tests of the shared cache.
 func TestSharedCache(t *testing.T) {
 	ctx := context.Background()
 
 	datadriven.Walk(t, "testdata/cache", func(t *testing.T, path string) {
 		var log base.InMemLogger
-		fs := vfs.WithLogging(vfs.NewMem(), func(fmt string, args ...interface{}) {
+		fs := vfs.WithLogging(vfs.NewMem(), func(fmt string, args ...any) {
 			log.Infof("<local fs> "+fmt, args...)
 		})
 
@@ -35,7 +39,7 @@ func TestSharedCache(t *testing.T) {
 		var cache *sharedcache.Cache
 		defer func() {
 			if cache != nil {
-				cache.Close()
+				require.NoError(t, cache.Close())
 			}
 		}()
 
@@ -64,12 +68,12 @@ func TestSharedCache(t *testing.T) {
 
 				writable, _, err := provider.Create(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.CreateOptions{})
 				require.NoError(t, err)
-				defer writable.Finish()
+				defer func() { require.NoError(t, writable.Finish()) }()
 
 				// With invariants on, Write will modify its input buffer.
 				objData = make([]byte, size)
 				wrote := make([]byte, size)
-				for i := 0; i < size; i++ {
+				for i := range size {
 					objData[i] = byte(i)
 					wrote[i] = byte(i)
 				}
@@ -86,7 +90,7 @@ func TestSharedCache(t *testing.T) {
 
 				readable, err := provider.OpenForReading(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.OpenOptions{})
 				require.NoError(t, err)
-				defer readable.Close()
+				defer func() { _ = readable.Close() }()
 
 				got := make([]byte, size)
 				flags := sharedcache.ReadFlags{
@@ -97,7 +101,7 @@ func TestSharedCache(t *testing.T) {
 				require.NoError(t, err)
 				// It is easier to assert this condition programmatically, rather than returning
 				// got, which may be very large.
-				require.True(t, bytes.Equal(objData[int(offset):int(offset)+size], got), "incorrect data returned")
+				require.True(t, bytes.Equal(objData[offset:offset+size], got), "incorrect data returned")
 
 				// In order to ensure we get a hit on the next read, we must wait for writing to
 				// the cache to complete.
@@ -115,11 +119,12 @@ func TestSharedCache(t *testing.T) {
 	})
 }
 
+// TestSharedCacheRandomized tests random reads through the shared cache.
 func TestSharedCacheRandomized(t *testing.T) {
 	ctx := context.Background()
 
 	var log base.InMemLogger
-	fs := vfs.WithLogging(vfs.NewMem(), func(fmt string, args ...interface{}) {
+	fs := vfs.WithLogging(vfs.NewMem(), func(fmt string, args ...any) {
 		log.Infof("<local fs> "+fmt, args...)
 	})
 
@@ -127,7 +132,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 	require.NoError(t, err)
 
 	seed := uint64(time.Now().UnixNano())
-	fmt.Printf("seed: %v\n", seed)
+	t.Logf("seed: %v", seed)
 	rng := rand.New(rand.NewPCG(0, seed))
 
 	helper := func(
@@ -141,11 +146,11 @@ func TestSharedCacheRandomized(t *testing.T) {
 						maxShards = 8
 					}
 					numShards := rng.IntN(maxShards) + 1
-					cacheSize := shardingBlockSize * int64(numShards) // minimum allowed cache size
+					cacheSize := shardingBlockSize * int64(numShards) // minimum allowed cache size.
 
 					cache, err := sharedcache.Open(fs, base.DefaultLogger, "", blockSize, shardingBlockSize, cacheSize, numShards)
 					require.NoError(t, err)
-					defer cache.Close()
+					defer func() { _ = cache.Close() }()
 
 					writable, _, err := provider.Create(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.CreateOptions{})
 					require.NoError(t, err)
@@ -155,7 +160,7 @@ func TestSharedCacheRandomized(t *testing.T) {
 					size := rng.Int64N(cacheSize-1) + 1
 					objData := make([]byte, size)
 					wrote := make([]byte, size)
-					for i := 0; i < int(size); i++ {
+					for i := range int(size) {
 						objData[i] = byte(i)
 						wrote[i] = byte(i)
 					}
@@ -165,24 +170,24 @@ func TestSharedCacheRandomized(t *testing.T) {
 
 					readable, err := provider.OpenForReading(ctx, base.FileTypeTable, base.DiskFileNum(1), objstorage.OpenOptions{})
 					require.NoError(t, err)
-					defer readable.Close()
+					defer func() { _ = readable.Close() }()
 
 					const numDistinctReads = 100
 					wg := sync.WaitGroup{}
-					for i := 0; i < numDistinctReads; i++ {
+					for range numDistinctReads {
 						wg.Add(1)
 						go func(offset int64) {
 							defer wg.Done()
 
 							got := make([]byte, size-offset)
 							err := cache.ReadAt(ctx, base.DiskFileNum(1), got, offset, readable, readable.Size(), sharedcache.ReadFlags{})
-							require.NoError(t, err)
-							require.Equal(t, objData[int(offset):], got)
+							assert.NoError(t, err)
+							assert.Equal(t, objData[int(offset):], got)
 
 							got = make([]byte, size-offset)
 							err = cache.ReadAt(ctx, base.DiskFileNum(1), got, offset, readable, readable.Size(), sharedcache.ReadFlags{})
-							require.NoError(t, err)
-							require.Equal(t, objData[int(offset):], got)
+							assert.NoError(t, err)
+							assert.Equal(t, objData[int(offset):], got)
 						}(rng.Int64N(size))
 						// If concurrent reads, only wait 50% of loop iterations on average.
 						if concurrentReads && rng.Int64N(2) == 0 {
@@ -201,12 +206,12 @@ func TestSharedCacheRandomized(t *testing.T) {
 	t.Run("1 MB block size", helper(1024*1024, 1024*1024))
 
 	if !buildtags.SlowBuild {
-		for i := 0; i < 5; i++ {
+		for range 5 {
 			exp := rng.IntN(11) + 10    // [10, 20]
-			randomBlockSize := 1 << exp // [1 KB, 1 MB]
+			randomBlockSize := 1 << exp // [1 KB, 1 MB].
 
 			factor := rng.IntN(4) + 1                                  // [1, 4]
-			randomShardingBlockSize := int64(randomBlockSize * factor) // [1 KB, 4 MB]
+			randomShardingBlockSize := int64(randomBlockSize * factor) // [1 KB, 4 MB].
 
 			t.Run("random block and sharding block size", helper(randomBlockSize, randomShardingBlockSize))
 		}
@@ -216,8 +221,10 @@ func TestSharedCacheRandomized(t *testing.T) {
 // parseBytesArg parses an optional argument that specifies a byte size; if the
 // argument is not specified the default value is used. K/M/G suffixes are
 // supported.
-func parseBytesArg(t testing.TB, d *datadriven.TestData, argName string, defaultValue int) int {
-	res, ok := tryParseBytesArg(t, d, argName)
+func parseBytesArg(tb testing.TB, d *datadriven.TestData, argName string, defaultValue int) int {
+	tb.Helper()
+
+	res, ok := tryParseBytesArg(tb, d, argName)
 	if !ok {
 		return defaultValue
 	}
@@ -226,21 +233,25 @@ func parseBytesArg(t testing.TB, d *datadriven.TestData, argName string, default
 
 // parseBytesArg parses a mandatory argument that specifies a byte size; K/M/G
 // suffixes are supported.
-func mustParseBytesArg(t testing.TB, d *datadriven.TestData, argName string) int {
-	res, ok := tryParseBytesArg(t, d, argName)
+func mustParseBytesArg(tb testing.TB, d *datadriven.TestData, argName string) int {
+	tb.Helper()
+
+	res, ok := tryParseBytesArg(tb, d, argName)
 	if !ok {
-		t.Fatalf("argument '%s' missing", argName)
+		tb.Fatalf("argument '%s' missing", argName)
 	}
 	return res
 }
 
-func tryParseBytesArg(t testing.TB, d *datadriven.TestData, argName string) (val int, ok bool) {
+func tryParseBytesArg(tb testing.TB, d *datadriven.TestData, argName string) (val int, ok bool) {
+	tb.Helper()
+
 	arg, ok := d.Arg(argName)
 	if !ok {
 		return 0, false
 	}
 	if len(arg.Vals) != 1 {
-		t.Fatalf("expected 1 value for '%s'", argName)
+		tb.Fatalf("expected 1 value for '%s'", argName)
 	}
 	v := arg.Vals[0]
 	factor := 1
@@ -257,7 +268,7 @@ func tryParseBytesArg(t testing.TB, d *datadriven.TestData, argName string) (val
 	}
 	res, err := strconv.Atoi(v)
 	if err != nil {
-		t.Fatalf("could not parse value '%s' for '%s'", arg.Vals[0], argName)
+		tb.Fatalf("could not parse value '%s' for '%s'", arg.Vals[0], argName)
 	}
 
 	return res * factor, true

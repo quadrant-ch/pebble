@@ -7,7 +7,7 @@ package sstable
 import (
 	"sync/atomic"
 
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // FilterMetrics holds metrics for the filter policy.

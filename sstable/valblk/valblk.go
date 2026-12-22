@@ -78,7 +78,7 @@
 // 2. Details
 //
 // Note that the notion of the latest value is local to the sstable. It is
-// possible that that latest value has been deleted by a sstable in a higher
+// possible that the latest value has been deleted by a sstable in a higher
 // level, and what is the latest value from the perspective of the whole LSM
 // is an older MVCC version. This only affects performance and not
 // correctness. This local knowledge is also why we continue to store these
@@ -172,8 +172,9 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // Handle is stored with a key when the value is in a value block. This
@@ -203,7 +204,7 @@ func EncodeHandle(dst []byte, v Handle) int {
 
 // DecodeLenFromHandle decodes the value length from the beginning of a
 // variaible-width encoded Handle.
-func DecodeLenFromHandle(src []byte) (uint32, []byte) {
+func DecodeLenFromHandle(src []byte) (valueLen uint32, rest []byte) {
 	ptr := unsafe.Pointer(&src[0])
 	var v uint32
 	if a := *((*uint8)(ptr)); a < 128 {
@@ -382,7 +383,7 @@ func DecodeBlockHandleFromIndex(
 	b := vbiBlock[off : off+w]
 	n := int(indexHandle.BlockNumByteLength)
 	bn := littleEndianGet(b, n)
-	if uint32(bn) != blockNum {
+	if bn != uint64(blockNum) {
 		return block.Handle{},
 			errors.Errorf("expected block num %d but found %d", blockNum, bn)
 	}
@@ -398,10 +399,10 @@ func DecodeBlockHandleFromIndex(
 // littleEndianPut writes v to b using little endian encoding, under the
 // assumption that v can be represented using n bytes.
 func littleEndianPut(v uint64, b []byte, n int) {
-	_ = b[n-1] // bounds check
-	for i := 0; i < n; i++ {
+	_ = b[n-1] // bounds check.
+	for i := range n {
 		b[i] = byte(v)
-		v = v >> 8
+		v >>= 8
 	}
 }
 
@@ -409,9 +410,9 @@ func littleEndianPut(v uint64, b []byte, n int) {
 // using little endian encoding.
 func lenLittleEndian(v uint64) int {
 	n := 0
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		n++
-		v = v >> 8
+		v >>= 8
 		if v == 0 {
 			break
 		}
@@ -420,7 +421,7 @@ func lenLittleEndian(v uint64) int {
 }
 
 func littleEndianGet(b []byte, n int) uint64 {
-	_ = b[n-1] // bounds check
+	_ = b[n-1] // bounds check.
 	v := uint64(b[0])
 	for i := 1; i < n; i++ {
 		v |= uint64(b[i]) << (8 * i)

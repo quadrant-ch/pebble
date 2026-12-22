@@ -27,7 +27,7 @@ const hashBlockLen = 16384
 type hashBlock [hashBlockLen]uint32
 
 var hashBlockPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &hashBlock{}
 	},
 }
@@ -43,6 +43,7 @@ func (hc *hashCollector) Add(h uint32) {
 	ofs := hc.numHashes % hashBlockLen
 	if ofs == 0 {
 		// Time for a new block.
+		//nolint:forcetypeassert // hashBlockPool only holds *hashBlock values.
 		hc.curBlock = hashBlockPool.Get().(*hashBlock)
 		hc.blocks = append(hc.blocks, hc.curBlock)
 	}
@@ -61,7 +62,7 @@ func (hc *hashCollector) NumHashes() uint {
 // Must not be called if NumHashes() is zero.
 func (hc *hashCollector) Blocks() iter.Seq[[]uint32] {
 	return func(yield func([]uint32) bool) {
-		for i := 0; i < len(hc.blocks)-1; i++ {
+		for i := range len(hc.blocks) - 1 {
 			if !yield(hc.blocks[i][:]) {
 				return
 			}

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Stress all packages, one at a time. This allows for a more useful output.
-for p in $(go list ./... | sed 's#github.com/cockroachdb/pebble#.#'); do
+for p in $(go list ./... | sed 's#github.com/quadrant-ch/pebble/v2#.#'); do
 echo
   echo ""
   echo ""
@@ -24,6 +24,6 @@ echo
       PARALLEL="100%"
       ;;
   esac
-  echo "make stress STRESSFLAGS=\"-maxtime $MAX_TIME -maxruns $MAX_RUNS -p $PARALLEL\" PKG=\"$p\""
-  make stress STRESSFLAGS="-maxtime $MAX_TIME -maxruns $MAX_RUNS -p $PARALLEL" PKG="$p"
+  echo "just STRESSFLAGS=\"-maxtime $MAX_TIME -maxruns $MAX_RUNS -p $PARALLEL\" PKG=\"$p\" stress"
+  just STRESSFLAGS="-maxtime $MAX_TIME -maxruns $MAX_RUNS -p $PARALLEL" PKG="$p" stress
 done

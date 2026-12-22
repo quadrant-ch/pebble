@@ -1,7 +1,6 @@
 package binfmt
 
 import (
-	"fmt"
 	"os"
 	"testing"
 
@@ -9,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestHexFmt runs data-driven tests of formatting binary data as hex.
 func TestHexFmt(t *testing.T) {
 	var width, offset, length int
 	datadriven.RunTest(t, "testdata/hexdump", func(t *testing.T, d *datadriven.TestData) string {
@@ -18,6 +18,7 @@ func TestHexFmt(t *testing.T) {
 		switch d.Cmd {
 		case "read-file":
 			path := d.CmdArgs[0].String()
+			//nolint:gosec // The path comes from the test's own testdata.
 			data, err := os.ReadFile(path)
 			require.NoError(t, err)
 			return HexDump(data[offset:offset+length], width, d.HasArg("include-offsets"))
@@ -25,12 +26,12 @@ func TestHexFmt(t *testing.T) {
 			var size int
 			d.ScanArgs(t, "size", &size)
 			data := make([]byte, size)
-			for i := 0; i < size; i++ {
+			for i := range size {
 				data[i] = byte(i)
 			}
 			return HexDump(data, width, d.HasArg("include-offsets"))
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

@@ -20,10 +20,12 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/internal/ascii/table"
-	"github.com/cockroachdb/pebble/internal/manifest"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
 const numLevels = manifest.NumLevels
@@ -152,8 +154,8 @@ var (
 	//
 	logContextPattern = regexp.MustCompile(
 		`^.*` +
-			/* Timestamp        */ `(?P<timestamp>\d{6} \d{2}:\d{2}:\d{2}.\d{6}).*` +
-			/* Node / Store     */ `\[(T(\d+|\?),)?n(?P<node>\d+|\?).*,s(?P<store>\d+|\?).*?\].*`,
+			/* Timestamp.        */ `(?P<timestamp>\d{6} \d{2}:\d{2}:\d{2}.\d{6}).*` +
+			/* Node / Store.     */ `\[(T(\d+|\?),)?n(?P<node>\d+|\?).*,s(?P<store>\d+|\?).*?\].*`,
 	)
 	logContextPatternTimestampIdx = logContextPattern.SubexpIndex("timestamp")
 	logContextPatternNodeIdx      = logContextPattern.SubexpIndex("node")
@@ -175,26 +177,32 @@ var (
 
 	// Example compaction start and end log lines:
 	// 23.1 and older:
-	//   I211215 14:26:56.012382 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1845 ⋮ [n5,pebble,s5] 1216510  [JOB 284925] compacting(default) L2 [442555] (4.2 M) + L3 [445853] (8.4 M)
-	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5] 1216554  [JOB 284925] compacted(default) L2 [442555] (4.2 M) + L3 [445853] (8.4 M) -> L3 [445883 445887] (13 M), in 0.3s, output rate 42 M/s
+	//   I211215 14:26:56.012382 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1845 ⋮ [n5,pebble,s5]
+	//     1216510  [JOB 284925] compacting(default) L2 [442555] (4.2 M) + L3 [445853] (8.4 M)
+	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5]
+	//     1216554  [JOB 284925] compacted(default) L2 [442555] (4.2 M) + L3 [445853] (8.4 M) -> L3 [445883 445887]
+	//     (13 M), in 0.3s, output rate 42 M/s
 	// current:
-	//   I211215 14:26:56.012382 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1845 ⋮ [n5,pebble,s5] 1216510  [JOB 284925] compacting(default) L2 [442555] (4.2MB) + L3 [445853] (8.4MB)
-	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5] 1216554  [JOB 284925] compacted(default) L2 [442555] (4.2MB) + L3 [445853] (8.4MB) -> L3 [445883 445887] (13MB), in 0.3s, output rate 42MB/s
+	//   I211215 14:26:56.012382 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1845 ⋮ [n5,pebble,s5]
+	//     1216510  [JOB 284925] compacting(default) L2 [442555] (4.2MB) + L3 [445853] (8.4MB)
+	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5]
+	//     1216554  [JOB 284925] compacted(default) L2 [442555] (4.2MB) + L3 [445853] (8.4MB) -> L3 [445883 445887]
+	//     (13MB), in 0.3s, output rate 42MB/s
 	//
 	// NOTE: we use the log timestamp to compute the compaction duration rather
 	// than the Pebble log output.
 	compactionPattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID            */ `\[JOB (?P<job>\d+)]\s` +
-			/* Start / end       */ `compact(?P<suffix>ed|ing)` +
+			/* Job ID.            */ `\[JOB (?P<job>\d+)]\s` +
+			/* Start / end.       */ `compact(?P<suffix>ed|ing)` +
 
-			/* Compaction type   */
+			/* Compaction type.   */
 			`\((?P<type>.*?)\)\s` +
-			/* Optional annotation*/ `?(\s*\[(?P<annotations>.*?)\]\s*)?` +
+			/* Optional annotation.*/ `?(\s*\[(?P<annotations>.*?)\]\s*)?` +
 
 			/* Start / end level */
 			`(?P<levels>L(?P<from>\d).*?(?:.*(?:\+|->)\sL(?P<to>\d))?` +
-			/* Bytes             */
+			/* Bytes.             */
 			`(?:.*?\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\))` +
 			/* Score */
 			`?(\s*(Score=\d+(\.\d+)))?)`,
@@ -209,22 +217,26 @@ var (
 
 	// Example memtable flush log lines:
 	// 23.1 and older:
-	//   I211213 16:23:48.903751 21136 3@vendor/github.com/cockroachdb/pebble/event.go:599 ⋮ [n9,pebble,s9] 24 [JOB 10] flushing 2 memtables to L0
-	//   I211213 16:23:49.134464 21136 3@vendor/github.com/cockroachdb/pebble/event.go:603 ⋮ [n9,pebble,s9] 26 [JOB 10] flushed 2 memtables to L0 [1535806] (1.3 M), in 0.2s, output rate 5.8 M/s
+	//   I211213 16:23:48.903751 21136 3@vendor/github.com/cockroachdb/pebble/event.go:599 ⋮ [n9,pebble,s9] 24 [JOB
+	//     10] flushing 2 memtables to L0
+	//   I211213 16:23:49.134464 21136 3@vendor/github.com/cockroachdb/pebble/event.go:603 ⋮ [n9,pebble,s9] 26 [JOB
+	//     10] flushed 2 memtables to L0 [1535806] (1.3 M), in 0.2s, output rate 5.8 M/s
 	// current:
 	//   I211213 16:23:48.903751 21136
-	//   3@vendor/github.com/cockroachdb/pebble/event.go:599 ⋮ [n9,pebble,s9] 24 [JOB 10] flushing 2 memtables (1.4MB)  to L0
+	//   3@vendor/github.com/cockroachdb/pebble/event.go:599 ⋮ [n9,pebble,s9] 24 [JOB 10] flushing 2 memtables
+	//     (1.4MB)  to L0
 	//   I211213 16:23:49.134464 21136
-	//   3@vendor/github.com/cockroachdb/pebble/event.go:603 ⋮ [n9,pebble,s9] 26 [JOB 10] flushed 2 memtables (1.4MB) to L0 [1535806] (1.3MB), in 0.2s, output rate 5.8MB/s
+	//   3@vendor/github.com/cockroachdb/pebble/event.go:603 ⋮ [n9,pebble,s9] 26 [JOB 10] flushed 2 memtables
+	//     (1.4MB) to L0 [1535806] (1.3MB), in 0.2s, output rate 5.8MB/s
 	//
 	// NOTE: we use the log timestamp to compute the flush duration rather than
 	// the Pebble log output.
 	flushPattern = regexp.MustCompile(
 		`^..*` +
-			/* Job ID                       */ `\[JOB (?P<job>\d+)]\s` +
-			/* Compaction type              */ `flush(?P<suffix>ed|ing)\s` +
+			/* Job ID.                       */ `\[JOB (?P<job>\d+)]\s` +
+			/* Compaction type.              */ `flush(?P<suffix>ed|ing)\s` +
 			/* Memtable count; size (23.2+) */ `\d+ memtables? (\([^)]+\))?` +
-			/* SSTable Bytes                */ `(?:.*?\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\))?`,
+			/* SSTable Bytes.                */ `(?:.*?\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\))?`,
 	)
 	flushPatternSuffixIdx = flushPattern.SubexpIndex("suffix")
 	flushPatternJobIdx    = flushPattern.SubexpIndex("job")
@@ -232,31 +244,38 @@ var (
 
 	// Example ingested log lines:
 	// 23.1 and older:
-	//   I220228 16:01:22.487906 18476248525 3@vendor/github.com/cockroachdb/pebble/ingest.go:637 ⋮ [n24,pebble,s24] 33430782  [JOB 10211226] ingested L0:21818678 (1.8 K), L0:21818683 (1.2 K), L0:21818679 (1.6 K), L0:21818680 (1.1 K), L0:21818681 (1.1 K), L0:21818682 (160 M)
+	//   I220228 16:01:22.487906 18476248525 3@vendor/github.com/cockroachdb/pebble/ingest.go:637 ⋮ [n24,pebble,s24]
+	//     33430782  [JOB 10211226] ingested L0:21818678 (1.8 K), L0:21818683 (1.2 K), L0:21818679 (1.6 K),
+	//     L0:21818680 (1.1 K), L0:21818681 (1.1 K), L0:21818682 (160 M)
 	// current:
-	//   I220228 16:01:22.487906 18476248525 3@vendor/github.com/cockroachdb/pebble/ingest.go:637 ⋮ [n24,pebble,s24] 33430782  [JOB 10211226] ingested L0:21818678 (1.8KB), L0:21818683 (1.2KB), L0:21818679 (1.6KB), L0:21818680 (1.1KB), L0:21818681 (1.1KB), L0:21818682 (160MB)
+	//   I220228 16:01:22.487906 18476248525 3@vendor/github.com/cockroachdb/pebble/ingest.go:637 ⋮ [n24,pebble,s24]
+	//     33430782  [JOB 10211226] ingested L0:21818678 (1.8KB), L0:21818683 (1.2KB), L0:21818679 (1.6KB),
+	//     L0:21818680 (1.1KB), L0:21818681 (1.1KB), L0:21818682 (160MB)
 	//
 	ingestedPattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID           */ `\[JOB (?P<job>\d+)]\s` +
+			/* Job ID.           */ `\[JOB (?P<job>\d+)]\s` +
 			/* ingested */ `ingested\s`)
 	ingestedPatternJobIdx = ingestedPattern.SubexpIndex("job")
 	ingestedFilePattern   = regexp.MustCompile(
 		`L` +
-			/* Level       */ `(?P<level>\d):` +
+			/* Level.       */ `(?P<level>\d):` +
 			/* File number */ `(?P<file>\d+)` +
-			/* Remote      */ `(?:\(remote\))?\s` +
-			/* Bytes       */ `\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\)`)
+			/* Remote.      */ `(?:\(remote\))?\s` +
+			/* Bytes.       */ `\((?P<bytes>[0-9.]+( [BKMGTPE]|[KMGTPE]?B))\)`)
 	ingestedFilePatternLevelIdx = ingestedFilePattern.SubexpIndex("level")
 	ingestedFilePatternFileIdx  = ingestedFilePattern.SubexpIndex("file")
 	ingestedFilePatternBytesIdx = ingestedFilePattern.SubexpIndex("bytes")
 
 	// flushable ingestions
 	//
-	// I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226] flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) + L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) + L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s
+	// I230831 04:13:28.824280 3780 3@pebble/event.go:685 ⋮ [n10,s10,pebble] 365  [JOB 226]
+	// flushed 6 ingested flushables L0:024334 (1.5KB) + L0:024339 (1.0KB) +
+	// L0:024335 (1.9KB) + L0:024336 (1.1KB) + L0:024337 (1.1KB) +
+	// L0:024338 (12KB) in 0.0s (0.0s total), output rate 67MB/s.
 	flushableIngestedPattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID           */ `\[JOB (?P<job>\d+)]\s` +
+			/* Job ID.           */ `\[JOB (?P<job>\d+)]\s` +
 			/* match ingested flushable */ `flushed \d ingested flushable`)
 	flushableIngestedPatternJobIdx = flushableIngestedPattern.SubexpIndex("job")
 
@@ -271,10 +290,12 @@ var (
 	readAmpPatternValueIdx = readAmpPattern.SubexpIndex("value")
 
 	// Example blob file rewrite start and end log lines:
-	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5] 1216554  [JOB 284925] rewrote blob file (B000006, 000006) (209B) -> (B000006, 000010) (203B), in 0.2s (0.35s total)
+	//   I211215 14:26:56.318543 51831533 3@vendor/github.com/cockroachdb/pebble/compaction.go:1886 ⋮ [n5,pebble,s5]
+	//     1216554  [JOB 284925] rewrote blob file (B000006, 000006) (209B) -> (B000006, 000010) (203B), in 0.2s
+	//     (0.35s total)
 	blobRewritePattern = regexp.MustCompile(
 		`^.*` +
-			/* Job ID            */ `\[JOB (?P<job>\d+)]\s` +
+			/* Job ID.            */ `\[JOB (?P<job>\d+)]\s` +
 			/* Match rewrite end logs only */ `rewrote blob file\s` +
 			/* Physical file number before rewrite */
 			`\([^,]+,\s*(?P<physicalFileBefore>\d+)\)\s+` +
@@ -324,7 +345,7 @@ const (
 	compactionTypeVirtualRewrite
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c compactionType) String() string {
 	switch c {
 	case compactionTypeDefault:
@@ -348,7 +369,7 @@ func (c compactionType) String() string {
 	case compactionTypeVirtualRewrite:
 		return "virtual-sst-rewrite"
 	default:
-		panic(errors.Newf("unknown compaction type: %s", c))
+		panic(errors.AssertionFailedf("unknown compaction type: %d", uint8(c)))
 	}
 }
 
@@ -379,7 +400,7 @@ func parseCompactionType(s string) (t compactionType, err error) {
 	default:
 		err = errors.Newf("unknown compaction type: %s", s)
 	}
-	return
+	return t, err
 }
 
 // compactionStart is a compaction start event.
@@ -413,10 +434,7 @@ func parseCompactionStart(matches []string) (compactionStart, error) {
 	}
 
 	// Parse input bytes.
-	inputBytes, err := sumInputBytes(matches[compactionPatternLevels])
-	if err != nil {
-		return start, errors.Newf("could not sum input bytes: %s", err)
-	}
+	inputBytes := sumInputBytes(matches[compactionPatternLevels])
 
 	// Parse from-level.
 	from, err := strconv.Atoi(matches[compactionPatternFromIdx])
@@ -615,7 +633,7 @@ func (c *logEventCollector) addCompactionEnd(end compactionEnd) {
 	key := nodeStoreJob{c.ctx.node, c.ctx.store, end.jobID}
 	start, ok := c.m[key]
 	if !ok {
-		_, _ = fmt.Fprintf(
+		_, _ = fmt.Fprintf( // A lost warning does not change the summary.
 			os.Stderr,
 			"compaction end event missing start event for %s; skipping\n", key,
 		)
@@ -670,7 +688,7 @@ func (c *logEventCollector) saveContext(ctx logContext) {
 // level is a level in the LSM. The WAL is level -1.
 type level int
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (l level) String() string {
 	if l == -1 {
 		return "WAL"
@@ -693,7 +711,7 @@ type compactionTypeCount map[compactionType]int
 // time. The window tracks:
 // - for each compaction type: counts, total bytes compacted, and total duration.
 // - total ingested bytes for each level
-// - read amp magnitudes
+// - read amp magnitudes.
 type windowSummary struct {
 	nodeID, storeID      int
 	tStart, tEnd         time.Time
@@ -713,7 +731,7 @@ type windowSummary struct {
 	longRunning          []event
 }
 
-// String implements fmt.Stringer, returning a formatted window summary.
+// String implements [fmt.Stringer], returning a formatted window summary.
 func (s windowSummary) String() string {
 	type fromToCount struct {
 		ft         fromTo
@@ -724,7 +742,7 @@ func (s windowSummary) String() string {
 		bytesDel   uint64
 		duration   time.Duration
 	}
-	var pairs []fromToCount
+	pairs := make([]fromToCount, 0, len(s.compactionCounts))
 	for k, v := range s.compactionCounts {
 		pairs = append(pairs, fromToCount{
 			ft:         k,
@@ -752,21 +770,22 @@ func (s windowSummary) String() string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("node: %s, store: %s\n", nodeID, storeID))
-	sb.WriteString(fmt.Sprintf("   from: %s\n", s.tStart.Format(timeFmtSlim)))
-	sb.WriteString(fmt.Sprintf("     to: %s\n", s.tEnd.Format(timeFmtSlim)))
+	fmt.Fprintf(&sb, "node: %s, store: %s\n", nodeID, storeID)
+	fmt.Fprintf(&sb, "   from: %s\n", s.tStart.Format(timeFmtSlim))
+	fmt.Fprintf(&sb, "     to: %s\n", s.tEnd.Format(timeFmtSlim))
 	var count, sum int
 	for _, ra := range s.readAmps {
 		count++
 		sum += ra.readAmp
 	}
-	sb.WriteString(fmt.Sprintf("  r-amp: %.1f\n", float64(sum)/float64(count)))
+	fmt.Fprintf(&sb, "  r-amp: %.1f\n", float64(sum)/float64(count))
 	sb.WriteString("\n")
 
 	// Print flush+ingest statistics.
 	{
 		var flushIngestRows []flushIngestTableRow
-		var totalCount, totalBytes int
+		var totalCount int
+		var totalBytes uint64
 		var totalTime time.Duration
 
 		if s.flushedCount > 0 {
@@ -779,11 +798,11 @@ func (s windowSummary) String() string {
 				Duration: s.flushedTime.Truncate(time.Second).String(),
 			})
 			totalCount += s.flushedCount
-			totalBytes += int(s.flushedBytes)
+			totalBytes += s.flushedBytes
 			totalTime += s.flushedTime
 		}
 
-		for l := 0; l < len(s.ingestedBytes); l++ {
+		for l := range len(s.ingestedBytes) {
 			if s.ingestedCount[l] == 0 {
 				continue
 			}
@@ -796,7 +815,7 @@ func (s windowSummary) String() string {
 				Duration: "",
 			})
 			totalCount += s.ingestedCount[l]
-			totalBytes += int(s.ingestedBytes[l])
+			totalBytes += s.ingestedBytes[l]
 		}
 
 		if len(flushIngestRows) > 0 {
@@ -805,7 +824,7 @@ func (s windowSummary) String() string {
 				From:     "",
 				To:       "",
 				Count:    totalCount,
-				Bytes:    uint64(totalBytes),
+				Bytes:    totalBytes,
 				Duration: totalTime.Truncate(time.Second).String(),
 			})
 
@@ -818,7 +837,7 @@ func (s windowSummary) String() string {
 
 	// Print compactions statistics.
 	if len(s.compactionCounts) > 0 {
-		var compactionRows []compactionTableRow
+		compactionRows := make([]compactionTableRow, 0, len(pairs)+1)
 		var totalDef, totalMove, totalElision, totalDel, totalBlob, totalVirtual, totalCopy, totalTombstone, totalRewrite int
 		var totalBytesIn, totalBytesOut, totalBytesMoved, totalBytesDel uint64
 		var totalTime time.Duration
@@ -830,10 +849,10 @@ func (s windowSummary) String() string {
 			del := p.counts[compactionTypeDeleteOnly]
 			blob := p.counts[compactionTypeBlobRewrite]
 			virtual := p.counts[compactionTypeVirtualRewrite]
-			copy := p.counts[compactionTypeCopy]
+			copied := p.counts[compactionTypeCopy]
 			tombstone := p.counts[compactionTypeTombstoneDensity]
 			rewrite := p.counts[compactionTypeRewrite]
-			total := def + move + elision + del + blob + virtual + copy + tombstone + rewrite
+			total := def + move + elision + del + blob + virtual + copied + tombstone + rewrite
 
 			compactionRows = append(compactionRows, compactionTableRow{
 				Kind:       "compact",
@@ -845,7 +864,7 @@ func (s windowSummary) String() string {
 				Delete:     del,
 				Blob:       blob,
 				Virtual:    virtual,
-				Copy:       copy,
+				Copy:       copied,
 				Tombstone:  tombstone,
 				Rewrite:    rewrite,
 				Count:      total,
@@ -862,7 +881,7 @@ func (s windowSummary) String() string {
 			totalDel += del
 			totalBlob += blob
 			totalVirtual += virtual
-			totalCopy += copy
+			totalCopy += copied
 			totalTombstone += tombstone
 			totalRewrite += rewrite
 			totalBytesIn += p.bytesIn
@@ -907,11 +926,12 @@ func (s windowSummary) String() string {
 			if e.compaction != nil {
 				c := e.compaction
 				kind := "compact"
-				if c.fromLevel == -1 {
+				switch {
+				case c.fromLevel == -1:
 					kind = "flush"
-				} else if c.fromLevel == -2 {
+				case c.fromLevel == -2:
 					kind = "blob"
-				} else if c.cType == compactionTypeVirtualRewrite {
+				case c.cType == compactionTypeVirtualRewrite:
 					kind = "virtual"
 				}
 				longRunningRows = append(longRunningRows, longRunningTableRow{
@@ -1052,7 +1072,7 @@ func (a *aggregator) aggregate() []windowSummary {
 	}
 
 	var windows []windowSummary
-	var j int // index for read-amps
+	var j int // index for read-amps.
 	finishWindow := func(cur *windowSummary) {
 		// Collect read-amp values for the previous window.
 		var readAmps []readAmp
@@ -1160,7 +1180,6 @@ func (a *aggregator) aggregate() []windowSummary {
 			} else {
 				curWindow.compactionTime[ft] += e.timeEnd.Sub(e.timeStart)
 			}
-
 		}
 		// Add "long-running" events. Those that start in this window
 		// that have duration longer than a.longRunningLimit (configurable via
@@ -1185,9 +1204,9 @@ func (a *aggregator) aggregate() []windowSummary {
 func parseLog(path string, b *logEventCollector) error {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "opening log")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	s := bufio.NewScanner(f)
 	for s.Scan() {
@@ -1230,7 +1249,7 @@ func parseLog(path string, b *logEventCollector) error {
 			continue
 		}
 	}
-	return s.Err()
+	return errors.Wrapf(s.Err(), "reading %q", path)
 }
 
 // parseLogContext extracts contextual information from the log line (e.g. the
@@ -1385,7 +1404,7 @@ func parseRemainingIngestLogLine(jobID int, line string, b *logEventCollector) e
 	return nil
 }
 
-// parseReadAmp attempts to parse the current line as a read amp value
+// parseReadAmp attempts to parse the current line as a read amp value.
 func parseReadAmp(line string, b *logEventCollector) error {
 	matches := readAmpPattern.FindStringSubmatch(line)
 	if matches == nil {
@@ -1499,12 +1518,12 @@ func runCompactionLogs(cmd *cobra.Command, args []string) error {
 
 	window, err := cmd.Flags().GetDuration("window")
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading flag window")
 	}
 
 	longRunningLimit, err := cmd.Flags().GetDuration("long-running-limit")
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading flag long-running-limit")
 	}
 	if longRunningLimit == 0 {
 		// Off by default. Set to infinite duration.
@@ -1514,23 +1533,24 @@ func runCompactionLogs(cmd *cobra.Command, args []string) error {
 	// Aggregate the lines.
 	a := newAggregator(window, longRunningLimit, b.events, b.readAmps)
 	summaries := a.aggregate()
+	stdout := errprint.New(cmd.OutOrStdout())
 	for _, s := range summaries {
-		fmt.Printf("%s\n", s)
+		stdout.Printf("%s\n", s)
 	}
 
 	// After the summaries, print accumulated parsing errors to stderr.
 	for _, e := range b.errors {
 		fmt.Fprintf(os.Stderr, "-\n%s: %s\nError: %s\n", filepath.Base(e.path), e.line, e.err)
 	}
-	return nil
+	return errors.Wrap(stdout.Err(), "writing summaries")
 }
 
 // unHumanize performs the opposite of humanize.Bytes.Uint64 (e.g. "10B",
 // "10MB") or the 23.1 humanize.IEC.Uint64 (e.g. "10 B", "10 M"), converting a
 // human-readable value into a raw number of bytes.
 func unHumanize(s string) uint64 {
-	if len(s) < 2 || !(s[0] >= '0' && s[0] <= '9') {
-		panic(errors.Newf("invalid bytes value %q", s))
+	if len(s) < 2 || (s[0] < '0' || s[0] > '9') {
+		panic(errors.AssertionFailedf("invalid bytes value %q", s))
 	}
 	if s[len(s)-1] == 'B' {
 		s = s[:len(s)-1]
@@ -1567,7 +1587,7 @@ func unHumanize(s string) uint64 {
 
 // sumInputBytes takes a string as input and returns the sum of the
 // human-readable sizes, as an integer number of bytes.
-func sumInputBytes(s string) (total uint64, _ error) {
+func sumInputBytes(s string) (total uint64) {
 	var (
 		open bool
 		b    bytes.Buffer
@@ -1586,5 +1606,5 @@ func sumInputBytes(s string) (total uint64, _ error) {
 			}
 		}
 	}
-	return
+	return total
 }

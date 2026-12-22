@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package compressionanalyzer analyzes how existing blocks compress under
+// different compression settings.
 package compressionanalyzer
 
 import (
@@ -9,8 +11,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/crlib/crtime"
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/sstable/block"
+	"github.com/cockroachdb/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // BlockAnalyzer is used to evaluate the performance and compressibility of different
@@ -24,6 +28,7 @@ type BlockAnalyzer struct {
 	buf2          []byte
 }
 
+// NewBlockAnalyzer returns a BlockAnalyzer. It must be closed after use.
 func NewBlockAnalyzer() *BlockAnalyzer {
 	a := &BlockAnalyzer{}
 	for i, p := range Profiles {
@@ -47,9 +52,10 @@ func (a *BlockAnalyzer) ResetCompressors() {
 	}
 }
 
+// Close releases the analyzer's compressors and decompressors.
 func (a *BlockAnalyzer) Close() {
-	for _, c := range a.compressors {
-		c.Close()
+	for i := range a.compressors {
+		a.compressors[i].Close()
 	}
 	for _, d := range a.decompressors {
 		d.Close()
@@ -60,37 +66,38 @@ func (a *BlockAnalyzer) Close() {
 
 // Block analyzes a block by measuring its compressibility and the performance
 // of various compression algorithms on it.
-func (a *BlockAnalyzer) Block(kind block.Kind, block []byte) {
-	size := MakeBlockSize(len(block))
-	compressed, _ := a.minLZFastest.Compress(a.buf1[:0], block)
-	compressibility := MakeCompressibility(len(block), len(compressed))
+func (a *BlockAnalyzer) Block(kind block.Kind, data []byte) {
+	size := MakeBlockSize(len(data))
+	compressed, _ := a.minLZFastest.Compress(a.buf1[:0], data)
+	compressibility := MakeCompressibility(len(data), len(compressed))
 	bucket := &a.b[kind][size][compressibility]
-	bucket.UncompressedSize.Add(float64(len(block)))
+	bucket.UncompressedSize.Add(float64(len(data)))
 	for i := range a.compressors {
-		a.runExperiment(&bucket.Experiments[i], block, kind, &a.compressors[i], a.decompressors)
+		a.runExperiment(&bucket.Experiments[i], data, kind, &a.compressors[i], a.decompressors)
 	}
 }
 
+// Buckets returns the results collected so far.
 func (a *BlockAnalyzer) Buckets() *Buckets {
 	return &a.b
 }
 
 func (a *BlockAnalyzer) runExperiment(
 	pa *PerProfile,
-	block []byte,
+	data []byte,
 	blockKind block.Kind,
 	compressor *block.Compressor,
 	decompressors [compression.NumAlgorithms]compression.Decompressor,
 ) {
 	// buf1 will hold the compressed data; it can get a bit larger in the worst
-	// case, add a bit of head
-	a.buf1 = ensureLen(a.buf1, len(block)+32)
-	a.buf2 = ensureLen(a.buf2, len(block))
+	// case, add a bit of head.
+	a.buf1 = ensureLen(a.buf1, len(data)+32)
+	a.buf2 = ensureLen(a.buf2, len(data))
 	// Yield the processor, reducing the chance that we get preempted during
 	// Compress.
 	runtime.Gosched()
 	t1 := crtime.NowMono()
-	ci, compressed := compressor.Compress(a.buf1[:0], block, blockKind)
+	ci, compressed := compressor.Compress(a.buf1[:0], data, blockKind)
 	compressionTime := t1.Elapsed()
 
 	// Yield the processor, reducing the chance that we get preempted during
@@ -98,14 +105,14 @@ func (a *BlockAnalyzer) runExperiment(
 	runtime.Gosched()
 	t2 := crtime.NowMono()
 	if err := decompressors[ci.Algorithm()].DecompressInto(a.buf2, compressed); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "decompressing a block that was just compressed"))
 	}
 	decompressionTime := t2.Elapsed()
 
 	// CPU times are in nanoseconds per uncompressed byte.
-	pa.CompressionTime.Add(float64(compressionTime)/float64(len(block)), uint64(len(block)))
-	pa.DecompressionTime.Add(float64(decompressionTime)/float64(len(block)), uint64(len(block)))
-	pa.CompressionRatio.Add(float64(len(block))/float64(len(compressed)), uint64(len(block)))
+	pa.CompressionTime.Add(float64(compressionTime)/float64(len(data)), uint64(len(data)))
+	pa.DecompressionTime.Add(float64(decompressionTime)/float64(len(data)), uint64(len(data)))
+	pa.CompressionRatio.Add(float64(len(data))/float64(len(compressed)), uint64(len(data)))
 }
 
 func ensureLen(b []byte, n int) []byte {

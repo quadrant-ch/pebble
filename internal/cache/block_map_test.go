@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // The Pebble block cache can be configured with a capacity of GBs or 10s of
@@ -23,6 +23,7 @@ import (
 // for the number of entries in a shard.
 const benchSize = 32 * 1024
 
+// BenchmarkGoMapInsert measures the performance of inserts into a Go map.
 func BenchmarkGoMapInsert(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -44,6 +45,7 @@ func BenchmarkGoMapInsert(b *testing.B) {
 	}
 }
 
+// BenchmarkSwissMapInsert measures the performance of inserts into a block map.
 func BenchmarkSwissMapInsert(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -71,6 +73,8 @@ func BenchmarkSwissMapInsert(b *testing.B) {
 	runtime.KeepAlive(e)
 }
 
+// BenchmarkGoMapLookupHit measures the performance of successful lookups in a
+// Go map.
 func BenchmarkGoMapLookupHit(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -92,10 +96,12 @@ func BenchmarkGoMapLookupHit(b *testing.B) {
 	}
 
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 }
 
+// BenchmarkSwissMapLookupHit measures the performance of successful lookups in
+// a block map.
 func BenchmarkSwissMapLookupHit(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -118,12 +124,14 @@ func BenchmarkSwissMapLookupHit(b *testing.B) {
 
 	b.StopTimer()
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 	runtime.KeepAlive(e)
 	m.Close()
 }
 
+// BenchmarkGoMapLookupMiss measures the performance of failed lookups in a Go
+// map.
 func BenchmarkGoMapLookupMiss(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -147,10 +155,12 @@ func BenchmarkGoMapLookupMiss(b *testing.B) {
 	}
 
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 }
 
+// BenchmarkSwissMapLookupMiss measures the performance of failed lookups in a
+// block map.
 func BenchmarkSwissMapLookupMiss(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	keys := make([]key, benchSize)
@@ -175,7 +185,7 @@ func BenchmarkSwissMapLookupMiss(b *testing.B) {
 
 	b.StopTimer()
 	if testing.Verbose() {
-		fmt.Fprintln(io.Discard, p)
+		_, _ = fmt.Fprintln(io.Discard, p)
 	}
 	runtime.KeepAlive(e)
 	m.Close()

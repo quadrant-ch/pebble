@@ -6,9 +6,9 @@ package testutils
 
 import "math/rand/v2"
 
-// RandIntInRange returns a value in [min, max)
-func RandIntInRange(r *rand.Rand, min, max int) int {
-	return min + r.IntN(max-min)
+// RandIntInRange returns a value in [minValue, maxValue).
+func RandIntInRange(r *rand.Rand, minValue, maxValue int) int {
+	return minValue + r.IntN(maxValue-minValue)
 }
 
 var randLetters = []byte("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -21,7 +21,7 @@ func RandBytes(r *rand.Rand, size int) []byte {
 	}
 
 	arr := make([]byte, size)
-	for i := 0; i < len(arr); i++ {
+	for i := range arr {
 		arr[i] = randLetters[r.IntN(len(randLetters))]
 	}
 	return arr

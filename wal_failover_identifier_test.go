@@ -9,10 +9,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 // TestWALFailoverIdentifier tests the WAL failover identifier mechanism, which
@@ -50,23 +53,23 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		db, err := Open("testdb", opts)
 		require.NoError(t, err, "failed to open database")
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 
 		// Check that identifier file exists in secondary directory.
 		identifierFile := mem.PathJoin("secondary", wal.StableIdentifierFilename)
-		failoverId, err := mem.Open(identifierFile)
+		failoverID, err := mem.Open(identifierFile)
 		require.NoError(t, err)
 
 		// Read the identifier from the file.
-		defer failoverId.Close()
+		defer func() { _ = failoverID.Close() }()
 		data := make([]byte, 100)
-		n, err := failoverId.Read(data)
-		if err != nil && err != io.EOF {
+		n, err := failoverID.Read(data)
+		if err != nil && !errors.Is(err, io.EOF) {
 			t.Fatalf("failed to read identifier file: %v", err)
 		}
 
 		identifier := strings.TrimSpace(string(data[:n]))
-		require.True(t, identifier != "", "expected identifier to be written to file")
+		require.NotEmpty(t, identifier, "expected identifier to be written to file")
 		t.Logf("identifier from stable_identifier file: %q", identifier)
 
 		// Check that the identifier is written to the OPTIONS file.
@@ -83,7 +86,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		optionsF, err := mem.Open(optionsFile)
 		require.NoError(t, err, "failed to open OPTIONS file")
-		defer optionsF.Close()
+		defer func() { _ = optionsF.Close() }()
 
 		optionsData, err := io.ReadAll(optionsF)
 		require.NoError(t, err, "failed to read OPTIONS file")
@@ -100,7 +103,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 	t.Run("identifier_mismatch_error", func(t *testing.T) {
 		mem := vfs.NewMem()
 		secondaryDir := "secondary"
-		err := mem.MkdirAll(secondaryDir, 0755)
+		err := mem.MkdirAll(secondaryDir, 0o755)
 		require.NoError(t, err)
 
 		// Create a secondary directory with a different identifier.
@@ -131,7 +134,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		// The system should adopt the existing identifier from the secondary directory.
 		mem := vfs.NewMem()
 		identifierFile := mem.PathJoin("secondary", wal.StableIdentifierFilename)
-		err := mem.MkdirAll("secondary", 0755)
+		err := mem.MkdirAll("secondary", 0o755)
 		require.NoError(t, err)
 
 		// Write an existing identifier to the secondary directory.
@@ -149,7 +152,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		db, err := Open("testdb", opts)
 		require.NoError(t, err, "should succeed and adopt the existing identifier")
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 
 		// Verify that the OPTIONS file now contains the adopted identifier.
 		entries, err := mem.List("testdb")
@@ -165,7 +168,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 
 		optionsF, err := mem.Open(optionsFile)
 		require.NoError(t, err, "failed to open OPTIONS file")
-		defer optionsF.Close()
+		defer func() { _ = optionsF.Close() }()
 
 		optionsData, err := io.ReadAll(optionsF)
 		require.NoError(t, err, "failed to read OPTIONS file")
@@ -200,7 +203,7 @@ func TestWALFailoverIdentifier(t *testing.T) {
 		require.NoError(t, err)
 		data, err := io.ReadAll(f)
 		require.NoError(t, err)
-		f.Close()
+		require.NoError(t, f.Close())
 		generatedID := strings.TrimSpace(string(data))
 		require.NotEmpty(t, generatedID, "expected identifier to be generated")
 		t.Logf("generated identifier: %q", generatedID)
@@ -237,7 +240,7 @@ func writeTestIdentifier(fs vfs.FS, filename, identifier string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	_, err = io.WriteString(f, identifier)
 	if err != nil {

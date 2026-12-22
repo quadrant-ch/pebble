@@ -19,12 +19,13 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/prometheus/client_golang/prometheus"
 	io_prometheus_client "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 func (p *dirProber) printStateForTesting() string {
@@ -43,7 +44,7 @@ func (m *failoverMonitor) printStateForTesting() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	fmt.Fprintf(&b, "dir index: %d", m.mu.dirIndex)
-	if !(m.mu.lastFailBackTime == time.Time{}) {
+	if !m.mu.lastFailBackTime.IsZero() {
 		fmt.Fprintf(
 			&b, " failback time: %s", time.Duration(m.mu.lastFailBackTime.UnixNano()).String())
 	}
@@ -107,6 +108,7 @@ func (m *manualTime) advance(duration time.Duration) {
 	m.mu.now = now
 	// Fire off any tickers.
 	for e := m.mu.tickers.Front(); e != nil; e = e.Next() {
+		//nolint:forcetypeassert // The list only holds *manualTicker values.
 		t := e.Value.(*manualTicker)
 		for !t.nextTick.After(now) {
 			select {
@@ -159,6 +161,7 @@ func (t *manualTicker) ch() <-chan time.Time {
 	return t.channel
 }
 
+// TestDirProber runs data-driven tests of the directory prober.
 func TestDirProber(t *testing.T) {
 	memFS := vfs.NewMem()
 	var ts *manualTime
@@ -181,7 +184,7 @@ func TestDirProber(t *testing.T) {
 							return "duplicate inject-errors"
 						}
 						injs = make([]errorfs.Injector, len(cmdArg.Vals))
-						for i := 0; i < len(cmdArg.Vals); i++ {
+						for i := range len(cmdArg.Vals) {
 							inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 							if err != nil {
 								return fmt.Sprintf("%s: %s", cmdArg.Vals[i], err.Error())
@@ -198,7 +201,7 @@ func TestDirProber(t *testing.T) {
 							return err.Error()
 						}
 					default:
-						return fmt.Sprintf("unknown arg %s", cmdArg.Key)
+						return "unknown arg " + cmdArg.Key
 					}
 				}
 				fsToWrap := vfs.FS(memFS)
@@ -246,9 +249,9 @@ func TestDirProber(t *testing.T) {
 				require.True(t, ok)
 				dur, err := time.ParseDuration(durArg.Vals[0])
 				require.NoError(t, err)
-				mean, max := prober.getMeanMax(dur)
+				mean, maxDur := prober.getMeanMax(dur)
 				return fmt.Sprintf("mean: %s, max: %s, state:%s",
-					mean.String(), max.String(), prober.printStateForTesting())
+					mean.String(), maxDur.String(), prober.printStateForTesting())
 
 			case "advance-time":
 				durArg, ok := td.Arg("dur")
@@ -262,11 +265,13 @@ func TestDirProber(t *testing.T) {
 				return fmt.Sprintf("now: %dms", ts.now().UnixNano()/int64(time.Millisecond))
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
 
+// TestManagerFailover runs data-driven tests of failover between the primary
+// and secondary directories.
 func TestManagerFailover(t *testing.T) {
 	errorToStr := func(err error) string {
 		if err != nil {
@@ -275,18 +280,10 @@ func TestManagerFailover(t *testing.T) {
 		return "ok"
 	}
 	waitForOngoingLatencyOrErr := func(t *testing.T, td *datadriven.TestData, ww *failoverWriter) {
-		const sleepDur = time.Millisecond
-		for i := 0; i < 20000; i++ {
+		require.Eventually(t, func() bool {
 			r := ww.recorderForCurDir()
-			if r.ongoingOperationStart.Load() != 0 {
-				return
-			}
-			if r.error.Load() != nil {
-				return
-			}
-			time.Sleep(sleepDur)
-		}
-		t.Fatalf("waitForOngoingLatencyOrErr expired at %s", td.Pos)
+			return r.ongoingOperationStart.Load() != 0 || r.error.Load() != nil
+		}, 20*time.Second, time.Millisecond, "waitForOngoingLatencyOrErr expired at %s", td.Pos)
 	}
 	var proberIterationForTesting chan struct{}
 	var monitorIterationForTesting chan struct{}
@@ -324,7 +321,7 @@ func TestManagerFailover(t *testing.T) {
 							return "duplicate inject-errors"
 						}
 						injs = make([]errorfs.Injector, len(cmdArg.Vals))
-						for i := 0; i < len(cmdArg.Vals); i++ {
+						for i := range len(cmdArg.Vals) {
 							inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 							if err != nil {
 								return fmt.Sprintf("%s: %s", cmdArg.Vals[i], err.Error())
@@ -334,7 +331,7 @@ func TestManagerFailover(t *testing.T) {
 					case "reuse-fs", "disable-failover":
 						// Ignore, already handled above.
 					default:
-						return fmt.Sprintf("unknown arg %s", cmdArg.Key)
+						return "unknown arg " + cmdArg.Key
 					}
 				}
 				fsToWrap := vfs.FS(memFS)
@@ -358,8 +355,8 @@ func TestManagerFailover(t *testing.T) {
 					FailoverWriteAndSyncLatency: prometheus.NewHistogram(prometheus.HistogramOpts{}),
 					WriteWALSyncOffsets:         func() bool { return false },
 				}
-				require.NoError(t, memFS.MkdirAll(dirs[primaryDirIndex], 0755))
-				require.NoError(t, memFS.MkdirAll(dirs[secondaryDirIndex], 0755))
+				require.NoError(t, memFS.MkdirAll(dirs[primaryDirIndex], 0o755))
+				require.NoError(t, memFS.MkdirAll(dirs[secondaryDirIndex], 0o755))
 				// All thresholds are 50ms.
 				o.FailoverOptions = FailoverOptions{
 					PrimaryDirProbeInterval:      100 * time.Millisecond,
@@ -394,7 +391,7 @@ func TestManagerFailover(t *testing.T) {
 				if err != nil {
 					return err.Error()
 				}
-				fw = w.(*failoverWriter)
+				fw = testutils.CheckedCast[*failoverWriter](t, w)
 				return "ok"
 
 			case "close-writer":
@@ -445,8 +442,8 @@ func TestManagerFailover(t *testing.T) {
 					fmt.Fprintf(&b, "  failover: switches %d pri-dur %s sec-dur %s\n", stats.Failover.DirSwitchCount,
 						stats.Failover.PrimaryWriteDuration.String(), stats.Failover.SecondaryWriteDuration.String())
 					var latencyProto io_prometheus_client.Metric
-					stats.Failover.FailoverWriteAndSyncLatency.Write(&latencyProto)
-					latencySampleCount := *latencyProto.Histogram.SampleCount
+					require.NoError(t, stats.Failover.FailoverWriteAndSyncLatency.Write(&latencyProto))
+					latencySampleCount := latencyProto.GetHistogram().GetSampleCount()
 					if latencySampleCount > 0 {
 						fmt.Fprintf(&b, "  latency sample count: %d\n", latencySampleCount)
 					}
@@ -547,12 +544,13 @@ func TestManagerFailover(t *testing.T) {
 				return b.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
 
 func sendWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch chan<- struct{}) {
+	//nolint:forbidigo // The timeout only ends a run that hangs.
 	timer := time.NewTimer(20 * time.Second)
 	select {
 	case ch <- struct{}{}:
@@ -563,6 +561,7 @@ func sendWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch 
 }
 
 func recvWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch <-chan struct{}) {
+	//nolint:forbidigo // The timeout only ends a run that hangs.
 	timer := time.NewTimer(20 * time.Second)
 	select {
 	case <-ch:
@@ -572,6 +571,8 @@ func recvWithDeadline(t *testing.T, td *datadriven.TestData, waitStr string, ch 
 	}
 }
 
+// TestFailoverManager_Quiesce tests that the failover manager shuts down
+// cleanly under random filesystem latency.
 func TestFailoverManager_Quiesce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		seed := time.Now().UnixNano()
@@ -609,6 +610,8 @@ func TestFailoverManager_Quiesce(t *testing.T) {
 	})
 }
 
+// TestFailoverManager_SecondaryIsWritable tests that initialization returns an
+// error when the secondary directory is not writable.
 func TestFailoverManager_SecondaryIsWritable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -673,6 +676,7 @@ func TestFailoverManager_AllFilesDeletable(t *testing.T) {
 		// Create a new log file and write random data to it.
 		w, err := m.Create(NumWAL(i), i)
 		require.NoError(t, err)
+		//nolint:intrange // The bound is redrawn on every iteration; a range loop would change the random sequence.
 		for j := 0; j < testutils.RandIntInRange(rng, 1, 4); j++ {
 			data := testutils.RandBytes(rng, testutils.RandIntInRange(rng, 1, 1024))
 			_, err = w.WriteRecord(data, SyncOptions{}, nil)
@@ -702,7 +706,7 @@ func TestFailoverManager_AllFilesDeletable(t *testing.T) {
 		allDeletableLogs = append(allDeletableLogs, toDelete...)
 		// Delete any of the obolsete log files that we collected.
 		for _, dl := range allDeletableLogs {
-			require.NoError(t, dl.FS.Remove(dl.Path))
+			require.NoError(t, dl.Remove(dl.Path))
 		}
 		allDeletableLogs = allDeletableLogs[:0]
 

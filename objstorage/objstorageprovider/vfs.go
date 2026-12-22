@@ -11,10 +11,11 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 type localSubsystem struct {
@@ -73,7 +74,7 @@ func (ls *localLockedState) objChanged(meta objstorage.ObjectMetadata) {
 
 func (p *provider) localPath(
 	fileType base.FileType, fileNum base.DiskFileNum, tier base.StorageTier,
-) (vfs.FS, string) {
+) (fs vfs.FS, path string) {
 	fs, dir := p.localTierFS(tier)
 	return fs, base.MakeFilepath(fs, dir, fileType, fileNum)
 }
@@ -87,7 +88,7 @@ func (p *provider) localFS(tier base.StorageTier) vfs.FS {
 
 // localTierFS returns the filesystem and directory backing the given tier. It
 // falls back to the hot tier when no cold tier filesystem is configured.
-func (p *provider) localTierFS(tier base.StorageTier) (vfs.FS, string) {
+func (p *provider) localTierFS(tier base.StorageTier) (fs vfs.FS, dir string) {
 	if coldFS := p.st.Local.ColdTier.FS; tier == base.ColdTier && coldFS != nil {
 		return coldFS, p.st.Local.ColdTier.FSDirName
 	}
@@ -122,11 +123,11 @@ func (p *provider) metaPath(
 //
 // Assumes the path was already validated by base.ParseFilename.
 func offsetFromMetaPath(filename string) (startOffset int64, ok bool) {
-	idx := strings.LastIndexByte(filename, '.')
-	if idx == -1 {
+	_, after, ok := strings.CutLast(filename, ".")
+	if !ok {
 		return 0, false
 	}
-	startOffset, err := strconv.ParseInt(filename[idx+1:], 10, 64)
+	startOffset, err := strconv.ParseInt(after, 10, 64)
 	if err != nil {
 		return 0, false
 	}
@@ -134,7 +135,7 @@ func offsetFromMetaPath(filename string) (startOffset int64, ok bool) {
 }
 
 func (p *provider) localOpenForReading(
-	ctx context.Context, meta objstorage.ObjectMetadata, opts objstorage.OpenOptions,
+	meta objstorage.ObjectMetadata, opts objstorage.OpenOptions,
 ) (objstorage.Readable, error) {
 	fs := p.localFS(meta.Local.Tier)
 	filename := meta.Local.Path
@@ -237,6 +238,8 @@ func (p *provider) localInit() error {
 					o.AssertValid()
 				}
 				p.mu.knownObjects[o.DiskFileNum] = o
+			default:
+				// The provider only tracks tables and blob files.
 			}
 		}
 	}
@@ -272,13 +275,16 @@ func (p *provider) localInit() error {
 					} else {
 						p.mu.knownObjects[o.DiskFileNum] = o
 					}
+				default:
+					// The provider only tracks tables and blob files.
 				}
 			}
 		}
 		p.mu.local.coldTier.metaFiles = make(map[fileTypeAndNum]metaFileInfo)
 		// Look through the hot tier files to find any metadata files.
 		for _, filename := range listing {
-			if metaFileType, fileNum, ok := base.ParseFilename(p.st.Local.FS, filename); ok && metaFileType == base.FileTypeBlobMeta {
+			metaFileType, fileNum, ok := base.ParseFilename(p.st.Local.FS, filename)
+			if ok && metaFileType == base.FileTypeBlobMeta {
 				startOffset, ok := offsetFromMetaPath(filename)
 				if !ok {
 					p.st.Logger.Errorf("could not parse offset component for %q", filename)

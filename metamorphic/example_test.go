@@ -9,9 +9,10 @@ import (
 	"io"
 	"math/rand/v2"
 
-	"github.com/cockroachdb/pebble/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
+// ExampleExecute demonstrates running random operations against a database.
 func ExampleExecute() {
 	const seed = 1698702489658104000
 	rng := rand.New(rand.NewPCG(0, seed))

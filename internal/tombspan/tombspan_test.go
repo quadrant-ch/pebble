@@ -11,16 +11,20 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestSet runs data-driven tests of Set.
 func TestSet(t *testing.T) {
 	runSetTest(t, "testdata/set")
 }
 
+// TestPartialPromotion runs data-driven tests of Set where only parts of a
+// tombstone can be promoted.
 func TestPartialPromotion(t *testing.T) {
 	runSetTest(t, "testdata/partial_promotion")
 }
@@ -31,7 +35,7 @@ func runSetTest(t *testing.T, path string) {
 	var versions []*manifest.Version
 
 	parseWideTombstone := func(line string) WideTombstone {
-		// Example: L1.1 [a,b) seqnums{point=[1-2], range=[3-4]}
+		// Example: L1.1 [a,b) seqnums{point=[1-2], range=[3-4]}.
 		var h WideTombstone
 		p := strparse.MakeParser(`-[]()={}.,`, line)
 		h.Level = p.Level()
@@ -97,7 +101,7 @@ func runSetTest(t *testing.T, path string) {
 			excise := td.HasArg("exciseAllowed")
 			picked, ok := set.PickCompaction(versions[versionIndex], excise)
 			if !ok {
-				return fmt.Sprintf("none\n%s", set.String())
+				return "none\n" + set.String()
 			}
 			return fmt.Sprintf("%s\n%s", picked.String(), set.String())
 		case "mark-as-compacting":
@@ -106,7 +110,7 @@ func runSetTest(t *testing.T, path string) {
 			tables[base.DiskFileNum(tableNum)].CompactionState = manifest.CompactionStateCompacting
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

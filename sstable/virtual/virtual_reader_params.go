@@ -1,20 +1,24 @@
+// Package virtual contains the parameters for reading virtual sstables.
 package virtual
 
-import "github.com/cockroachdb/pebble/internal/base"
+import "github.com/quadrant-ch/pebble/v2/internal/base"
 
-// VirtualReaderParams are the parameters necessary for a reader to read virtual sstables.
+// VirtualReaderParams are the parameters necessary for a reader to read virtual
+// sstables.
+//
+//nolint:revive // The name is part of the public API; renaming it would break callers.
 type VirtualReaderParams struct {
 	Lower   base.InternalKey
 	Upper   base.InternalKey
 	FileNum base.FileNum
 }
 
-// Constrain bounds will narrow the start, end bounds if they do not fit within
+// ConstrainBounds will narrow the start, end bounds if they do not fit within
 // the virtual sstable. The function will return if the new end key is
 // inclusive.
 func (v *VirtualReaderParams) ConstrainBounds(
 	start, end []byte, endInclusive bool, compare func([]byte, []byte) int,
-) (lastKeyInclusive bool, first []byte, last []byte) {
+) (lastKeyInclusive bool, first, last []byte) {
 	first = start
 	if start == nil || compare(start, v.Lower.UserKey) < 0 {
 		first = v.Lower.UserKey

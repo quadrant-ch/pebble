@@ -6,19 +6,22 @@ package vfs_test
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"os"
 	"os/exec"
 	"testing"
 
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var lockFilename = flag.String("lockfile", "", "File to lock. A non-empty value implies a child process.")
 
-func spawn(prog, filename string) ([]byte, error) {
-	return exec.Command(prog, "-lockfile", filename, "-test.v",
+func spawn(ctx context.Context, prog, filename string) ([]byte, error) {
+	//nolint:gosec // G204, G702: the test runs its own binary again.
+	return exec.CommandContext(ctx, prog, "-lockfile", filename, "-test.v",
 		"-test.run=TestLock$").CombinedOutput()
 }
 
@@ -32,14 +35,14 @@ func TestLock(t *testing.T) {
 	if child {
 		filename = *lockFilename
 	} else {
-		f, err := os.CreateTemp("", "golang-pebble-db-testlock-")
+		f, err := os.CreateTemp(t.TempDir(), "golang-pebble-db-testlock-")
 		require.NoError(t, err)
 
 		filename = f.Name()
 		// NB: On Windows, locking will fail if the file is already open by the
 		// current process, so we close the lockfile here.
 		require.NoError(t, f.Close())
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 	}
 
 	// Avoid truncating an existing, non-empty file.
@@ -56,7 +59,7 @@ func TestLock(t *testing.T) {
 
 	if !child {
 		t.Logf("Spawning child, should fail to grab lock.")
-		out, err := spawn(os.Args[0], filename)
+		out, err := spawn(t.Context(), os.Args[0], filename)
 		if err == nil {
 			t.Fatalf("Attempt to grab open lock should have failed.\n%s", out)
 		}
@@ -73,7 +76,7 @@ func TestLock(t *testing.T) {
 
 	if !child {
 		t.Logf("Spawning child, should successfully grab lock.")
-		if out, err := spawn(os.Args[0], filename); err != nil {
+		if out, err := spawn(t.Context(), os.Args[0], filename); err != nil {
 			t.Fatalf("Attempt to re-open lock should have succeeded: %v\n%s",
 				err, out)
 		}
@@ -81,15 +84,17 @@ func TestLock(t *testing.T) {
 	}
 }
 
+// TestLockSameProcess tests that a file cannot be locked twice by the same
+// process.
 func TestLockSameProcess(t *testing.T) {
-	f, err := os.CreateTemp("", "pebble-testlocksameprocess-")
+	f, err := os.CreateTemp(t.TempDir(), "pebble-testlocksameprocess-")
 	require.NoError(t, err)
 	filename := f.Name()
 
 	// NB: On Windows, locking will fail if the file is already open by the
 	// current process, so we close the lockfile here.
 	require.NoError(t, f.Close())
-	defer os.Remove(filename)
+	defer func() { _ = os.Remove(filename) }()
 
 	lock1, err := vfs.Default.Lock(filename)
 	require.NoError(t, err)

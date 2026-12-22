@@ -15,7 +15,10 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"maps"
+	"math"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -23,19 +26,26 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/vfs"
 	"golang.org/x/perf/benchfmt"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+)
+
+// Units of the reported benchmark values.
+const (
+	unitBytes    = "bytes"
+	unitSecPerOp = "sec/op"
 )
 
 // A Pacer paces replay of a workload, determining when to apply the next
@@ -44,7 +54,7 @@ type Pacer interface {
 	pace(r *Runner, step workloadStep) time.Duration
 }
 
-// computeReadAmp calculates the read amplification from a manifest.Version
+// computeReadAmp calculates the read amplification from a manifest.Version.
 func computeReadAmp(v *manifest.Version, l0Organizer *manifest.L0Organizer) int {
 	refRAmp := l0Organizer.ReadAmplification()
 	for _, lvl := range v.Levels[1:] {
@@ -73,7 +83,7 @@ func waitForReadAmpLE(r *Runner, rAmp int) {
 // may be useful for examining performance under high read amplification.
 type Unpaced struct{}
 
-func (Unpaced) pace(*Runner, workloadStep) (d time.Duration) { return }
+func (Unpaced) pace(*Runner, workloadStep) (d time.Duration) { return d }
 
 // PaceByReferenceReadAmp implements Pacer by applying each new write following
 // the collected workloads read amplification.
@@ -115,7 +125,7 @@ type Metrics struct {
 		BytesIntoL0 uint64
 		// BytesWeightedByLevel is calculated as the number of bytes ingested
 		// into a level multiplied by the level's distance from the bottommost
-		// level (L6), summed across all levels. It can be used to guage how
+		// level (L6), summed across all levels. It can be used to gauge how
 		// effective heuristics are at ingesting files into lower levels, saving
 		// write amplification.
 		BytesWeightedByLevel uint64
@@ -164,6 +174,7 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 		label  string
 		values []benchfmt.Value
 	}
+	//nolint:prealloc // The literal allocates the slice; preallocating would only add a copy.
 	groups := []benchmarkSection{
 		{label: "CompactionCounts", values: []benchfmt.Value{
 			{Value: float64(m.CompactionCounts.Total), Unit: "compactions"},
@@ -182,29 +193,29 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 		// space amplification continuously is prohibitvely expensive (it
 		// requires totally compacting a copy of the LSM).
 		{label: "DatabaseSize/mean", values: []benchfmt.Value{
-			{Value: m.TotalSize.Mean(), Unit: "bytes"},
+			{Value: m.TotalSize.Mean(), Unit: unitBytes},
 		}},
 		{label: "DatabaseSize/max", values: []benchfmt.Value{
-			{Value: float64(m.TotalSize.Max()), Unit: "bytes"},
+			{Value: float64(m.TotalSize.Max()), Unit: unitBytes},
 		}},
 		// Time applying the workload and time waiting for compactions to
 		// quiesce after the workload has completed.
 		{label: "DurationWorkload", values: []benchfmt.Value{
-			{Value: m.WorkloadDuration.Seconds(), Unit: "sec/op"},
+			{Value: m.WorkloadDuration.Seconds(), Unit: unitSecPerOp},
 		}},
 		{label: "DurationQuiescing", values: []benchfmt.Value{
-			{Value: m.QuiesceDuration.Seconds(), Unit: "sec/op"},
+			{Value: m.QuiesceDuration.Seconds(), Unit: unitSecPerOp},
 		}},
 		{label: "DurationPaceDelay", values: []benchfmt.Value{
-			{Value: m.PaceDuration.Seconds(), Unit: "sec/op"},
+			{Value: m.PaceDuration.Seconds(), Unit: unitSecPerOp},
 		}},
 		// Estimated compaction debt, sampled after every workload step and
 		// compaction.
 		{label: "EstimatedDebt/mean", values: []benchfmt.Value{
-			{Value: m.EstimatedDebt.Mean(), Unit: "bytes"},
+			{Value: m.EstimatedDebt.Mean(), Unit: unitBytes},
 		}},
 		{label: "EstimatedDebt/max", values: []benchfmt.Value{
-			{Value: float64(m.EstimatedDebt.Max()), Unit: "bytes"},
+			{Value: float64(m.EstimatedDebt.Max()), Unit: unitBytes},
 		}},
 		{label: "ExciseDuringIngestion", values: []benchfmt.Value{
 			{Value: float64(m.Ingest.ExciseIngestCount), Unit: "excise"},
@@ -213,10 +224,10 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 			{Value: m.Final.Flush.WriteThroughput.Utilization(), Unit: "util"},
 		}},
 		{label: "IngestedIntoL0", values: []benchfmt.Value{
-			{Value: float64(m.Ingest.BytesIntoL0), Unit: "bytes"},
+			{Value: float64(m.Ingest.BytesIntoL0), Unit: unitBytes},
 		}},
 		{label: "IngestWeightedByLevel", values: []benchfmt.Value{
-			{Value: float64(m.Ingest.BytesWeightedByLevel), Unit: "bytes"},
+			{Value: float64(m.Ingest.BytesWeightedByLevel), Unit: unitBytes},
 		}},
 		{label: "ReadAmp/mean", values: []benchfmt.Value{
 			{Value: m.ReadAmp.Mean(), Unit: "files"},
@@ -240,7 +251,7 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 
 	for _, reason := range []string{"L0", "memtable"} {
 		groups = append(groups, benchmarkSection{
-			label: fmt.Sprintf("WriteStall/%s", reason),
+			label: "WriteStall/" + reason,
 			values: []benchfmt.Value{
 				{Value: float64(m.WriteStalls[reason]), Unit: "stalls"},
 				{Value: float64(m.WriteStallsDuration[reason].Seconds()), Unit: "stallsec/op"},
@@ -256,7 +267,7 @@ func (m *Metrics) WriteBenchmarkString(name string, w io.Writer) error {
 			Values: grp.values,
 		})
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "writing benchmark result %s", grp.label)
 		}
 	}
 	return nil
@@ -293,7 +304,7 @@ type Runner struct {
 		readAmp          SampledMetric
 		tombstoneCount   SampledMetric
 		totalSize        SampledMetric
-		paceDurationNano atomic.Uint64
+		paceDurationNano atomic.Int64
 		workloadDuration time.Duration
 		writeBytes       atomic.Uint64
 		writeThroughput  SampledMetric
@@ -377,6 +388,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	r.Opts.EnsureDefaults()
 	r.readerOpts = r.Opts.MakeReaderOptions()
 	r.Opts.DisableWAL = true
+	//nolint:contextcheck // Open takes no context.
 	r.d, err = pebble.Open(r.RunDir, r.Opts)
 	if err != nil {
 		return err
@@ -415,7 +427,7 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 		if !alreadyCompleted {
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return errors.Wrap(ctx.Err(), "waiting for compactions")
 			case <-compactionCh:
 				// A compaction or flush completed. Fall through to
 				// refreshing dbMetrics.
@@ -442,10 +454,10 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 		// Collect sample metrics. These metrics are calculated by sampling
 		// every time we collect metrics.
 		r.metrics.readAmp.record(int64(m.ReadAmp()))
-		r.metrics.estimatedDebt.record(int64(m.Compact.EstimatedDebt))
-		r.metrics.tombstoneCount.record(int64(m.Keys.TombstoneCount))
-		r.metrics.totalSize.record(int64(m.DiskSpaceUsage()))
-		r.metrics.writeThroughput.record(int64(r.metrics.writeBytes.Load()))
+		r.metrics.estimatedDebt.record(saturatingInt64(m.Compact.EstimatedDebt))
+		r.metrics.tombstoneCount.record(saturatingInt64(m.Keys.TombstoneCount))
+		r.metrics.totalSize.record(saturatingInt64(m.DiskSpaceUsage()))
+		r.metrics.writeThroughput.record(saturatingInt64(r.metrics.writeBytes.Load()))
 
 		compactionCount, alreadyCompleted, compactionCh = r.nextCompactionOrFlushCompletes(compactionCount)
 		// Consider whether replaying is complete. There are two necessary
@@ -469,12 +481,14 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 		var quiesced bool
 		quiesced, lastStarted = r.compactionsAppearQuiesced(lastStarted)
 		if workloadExhausted && !alreadyCompleted && quiesced {
+			quiesceTimer := time.NewTimer(time.Second)
 			select {
 			case <-compactionCh:
+				quiesceTimer.Stop()
 				// A new compaction just finished; compactions have not
 				// quiesced.
 				continue
-			case <-time.After(time.Second):
+			case <-quiesceTimer.C:
 				// No compactions completed. If it still looks like they've
 				// quiesced according to the metrics, consider them quiesced.
 				// Save the metrics snapshot so Wait() can use the metrics
@@ -509,11 +523,12 @@ func (r *Runner) refreshMetrics(ctx context.Context) error {
 // window NumInProgress > 0 but started == completed, and using
 // NumInProgress would prevent quiescence detection during cascading
 // compactions.
-func (r *Runner) compactionsAppearQuiesced(lastStarted int64) (bool, int64) {
+func (r *Runner) compactionsAppearQuiesced(lastStarted int64) (quiesced bool, started int64) {
 	r.compactionOrFlushMu.Lock()
 	defer r.compactionOrFlushMu.Unlock()
-	s := r.compactionOrFlushMu.started
-	return s == r.compactionOrFlushMu.completed && s == lastStarted, s
+	started = r.compactionOrFlushMu.started
+	quiesced = started == lastStarted && r.compactionOrFlushMu.completed == started
+	return quiesced, started
 }
 
 // nextCompactionOrFlushCompletes may be used to be notified when a new
@@ -553,6 +568,7 @@ func (r *Runner) nextCompactionOrFlushCompletes(
 func (r *Runner) Wait() (Metrics, error) {
 	err := r.errgroup.Wait()
 	if storedErr := r.err.Load(); storedErr != nil {
+		//nolint:forcetypeassert // r.err only stores errors.
 		err = storedErr.(error)
 	}
 	// Use the metrics snapshot from when quiescence was confirmed. Fall
@@ -564,8 +580,10 @@ func (r *Runner) Wait() (Metrics, error) {
 	}
 	total := pm.Total()
 	var ingestBytesWeighted uint64
-	for l := 0; l < len(pm.Levels); l++ {
-		ingestBytesWeighted += pm.Levels[l].TablesIngested.Bytes * uint64(len(pm.Levels)-l-1)
+	levelWeight := uint64(len(pm.Levels))
+	for l := range pm.Levels {
+		levelWeight--
+		ingestBytesWeighted += pm.Levels[l].TablesIngested.Bytes * levelWeight
 	}
 
 	m := Metrics{
@@ -585,12 +603,8 @@ func (r *Runner) Wait() (Metrics, error) {
 	}
 
 	r.writeStallMetrics.Lock()
-	for reason, count := range r.writeStallMetrics.countByReason {
-		m.WriteStalls[reason] = count
-	}
-	for reason, duration := range r.writeStallMetrics.durationByReason {
-		m.WriteStallsDuration[reason] = duration
-	}
+	maps.Copy(m.WriteStalls, r.writeStallMetrics.countByReason)
+	maps.Copy(m.WriteStallsDuration, r.writeStallMetrics.durationByReason)
 	r.writeStallMetrics.Unlock()
 	m.CompactionCounts.Total = pm.Compact.Count
 	m.CompactionCounts.Default = pm.Compact.DefaultCount
@@ -623,10 +637,10 @@ type workloadStep struct {
 	ve   manifest.VersionEdit
 	// readAmp estimation for the LSM *before* ve was applied.
 	previousReadAmp int
-	// non-nil for flushStepKind
+	// non-nil for flushStepKind.
 	flushBatch     *pebble.Batch
 	tablesToIngest []string
-	// exciseSpan is set for ingestAndExciseStepKind
+	// exciseSpan is set for ingestAndExciseStepKind.
 	exciseSpan           pebble.KeyRange
 	cumulativeWriteBytes uint64
 }
@@ -716,7 +730,7 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 		var step workloadStep
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return errors.Wrap(ctx.Err(), "applying workload steps")
 		case step, ok = <-r.steps:
 			if !ok {
 				// Exhausted the workload. Exit.
@@ -726,13 +740,14 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 		}
 
 		paceDur := r.Pacer.pace(r, step)
-		r.metrics.paceDurationNano.Add(uint64(paceDur))
+		r.metrics.paceDurationNano.Add(int64(paceDur))
 
 		switch step.kind {
 		case flushStepKind:
 			if err := step.flushBatch.Commit(&pebble.WriteOptions{Sync: false}); err != nil {
 				return err
 			}
+			//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 			_, err := r.d.AsyncFlush()
 			if err != nil {
 				return err
@@ -740,13 +755,17 @@ func (r *Runner) applyWorkloadSteps(ctx context.Context) error {
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
 			r.stepsApplied <- step
 		case ingestStepKind:
-			if err := r.d.Ingest(context.Background(), step.tablesToIngest); err != nil {
+			// Canceling the replay must not interrupt an ingestion.
+			if err := r.d.Ingest(context.WithoutCancel(ctx), step.tablesToIngest); err != nil {
 				return err
 			}
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
 			r.stepsApplied <- step
 		case ingestAndExciseStepKind:
-			if _, err := r.d.IngestAndExcise(context.Background(), step.tablesToIngest, nil /* shared */, nil /* external */, step.exciseSpan); err != nil {
+			// Canceling the replay must not interrupt an ingestion.
+			_, err := r.d.IngestAndExcise(context.WithoutCancel(ctx), step.tablesToIngest,
+				nil /* shared */, nil /* external */, step.exciseSpan)
+			if err != nil {
 				return err
 			}
 			r.metrics.writeBytes.Store(step.cumulativeWriteBytes)
@@ -793,7 +812,7 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 
 			rr := record.NewReader(f, 0 /* logNum */)
 			// A manifest's first record always holds the initial version state.
@@ -818,12 +837,14 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 			// Read the remaining of the manifests version edits, one-by-one.
 			for {
 				rec, err := rr.Next()
+				//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 				if err == io.EOF || record.IsInvalidRecord(err) {
 					break
 				} else if err != nil {
 					return err
 				}
 				var ve manifest.VersionEdit
+				//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 				if err = ve.Decode(rec); err == io.EOF || record.IsInvalidRecord(err) {
 					break
 				} else if err != nil {
@@ -933,12 +954,13 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 				case flushStepKind:
 					// Load all of the flushed sstables' keys into a batch.
 					s.flushBatch = r.d.NewBatch()
+					//nolint:contextcheck // Loading flushed keys takes no context.
 					err := loadFlushedSSTableKeys(s.flushBatch, r.WorkloadFS, r.WorkloadPath,
 						newFiles, blobRefMap, blobFileMap, provider, r.readerOpts, &flushBufs)
 					if err != nil {
 						return errors.Wrapf(err, "flush in %q at offset %d", manifestName, rr.Offset())
 					}
-					cumulativeWriteBytes += uint64(s.flushBatch.Len())
+					cumulativeWriteBytes += uint64(max(0, s.flushBatch.Len()))
 				case ingestStepKind, ingestAndExciseStepKind:
 					// Copy the ingested sstables into a staging area within the
 					// run dir. This is necessary for two reasons:
@@ -960,7 +982,7 @@ func (r *Runner) prepareWorkloadSteps(ctx context.Context) error {
 						if err != nil {
 							return errors.Wrapf(err, "stating %q", dst)
 						}
-						cumulativeWriteBytes += uint64(finfo.Size())
+						cumulativeWriteBytes += uint64(max(0, finfo.Size()))
 						s.tablesToIngest = append(s.tablesToIngest, dst)
 					}
 				case compactionStepKind:
@@ -1015,6 +1037,8 @@ func findWorkloadFiles(
 			sstables[base.PhysicalTableFileNum(fileNum)] = struct{}{}
 		case base.FileTypeBlob:
 			blobs[base.PhysicalTableFileNum(fileNum)] = struct{}{}
+		default:
+			// Replaying needs no other files.
 		}
 	}
 	if len(manifests) == 0 {
@@ -1046,12 +1070,8 @@ func findManifestStart(
 	if !dbDesc.Exists {
 		return 0, 0, nil
 	}
-	for index = 0; index < len(manifests); index++ {
-		if manifests[index] == dbManifest {
-			break
-		}
-	}
-	if index == len(manifests) {
+	index = slices.Index(manifests, dbManifest)
+	if index == -1 {
 		// The initial database state has a manifest that does not appear within
 		// the workload's set of manifests. This is possible if we began
 		// recording the workload at the same time as a manifest rotation, but
@@ -1109,7 +1129,7 @@ func loadFlushedSSTableKeys(
 			}
 			readable, err := objstorage.NewSimpleReadable(f)
 			if err != nil {
-				f.Close()
+				_ = f.Close()
 				return err
 			}
 			r, err := sstable.NewReader(context.Background(), readable, readOpts)
@@ -1146,12 +1166,15 @@ func loadFlushedSSTableKeys(
 			}
 
 			// Load all the range tombstones.
-			if iter, err := r.NewRawRangeDelIter(context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv); err != nil {
+			rangeDelIter, err := r.NewRawRangeDelIter(
+				context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv)
+			if err != nil {
 				return err
-			} else if iter != nil {
-				defer iter.Close()
-				s, err := iter.First()
-				for ; s != nil; s, err = iter.Next() {
+			}
+			if rangeDelIter != nil {
+				defer rangeDelIter.Close()
+				s, err := rangeDelIter.First()
+				for ; s != nil; s, err = rangeDelIter.Next() {
 					if err := rangedel.Encode(*s, func(k base.InternalKey, v []byte) error {
 						var key flushedKey
 						key.Trailer = k.Trailer
@@ -1169,12 +1192,15 @@ func loadFlushedSSTableKeys(
 			}
 
 			// Load all the range keys.
-			if iter, err := r.NewRawRangeKeyIter(context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv); err != nil {
+			rangeKeyIter, err := r.NewRawRangeKeyIter(
+				context.Background(), sstable.NoFragmentTransforms, sstable.NoReadEnv)
+			if err != nil {
 				return err
-			} else if iter != nil {
-				defer iter.Close()
-				s, err := iter.First()
-				for ; s != nil; s, err = iter.Next() {
+			}
+			if rangeKeyIter != nil {
+				defer rangeKeyIter.Close()
+				s, err := rangeKeyIter.First()
+				for ; s != nil; s, err = rangeKeyIter.Next() {
 					if err := rangekey.Encode(*s, func(k base.InternalKey, v []byte) error {
 						var key flushedKey
 						key.Trailer = k.Trailer
@@ -1206,7 +1232,7 @@ func loadFlushedSSTableKeys(
 
 	// Add the keys to the batch in the order they were committed when the
 	// workload was captured.
-	for i := 0; i < len(bufs.keys); i++ {
+	for i := range len(bufs.keys) {
 		var err error
 		switch bufs.keys[i].Kind() {
 		case base.InternalKeyKindDelete:
@@ -1219,7 +1245,11 @@ func loadFlushedSSTableKeys(
 			// the key we're reading from the sstable, so we must subtract the
 			// key length from the encoded value before calling b.DeleteSized,
 			// which will again add the key length before encoding.
-			err = b.DeleteSized(bufs.keys[i].UserKey, uint32(v-uint64(len(bufs.keys[i].UserKey))), nil)
+			//
+			// NB: A tombstone that already deleted its key has an empty value,
+			// so the subtraction can wrap around. The mask keeps the low bits.
+			size := uint32((v - uint64(len(bufs.keys[i].UserKey))) & math.MaxUint32)
+			err = b.DeleteSized(bufs.keys[i].UserKey, size, nil)
 		case base.InternalKeyKindSet, base.InternalKeyKindSetWithDelete:
 			err = b.Set(bufs.keys[i].UserKey, bufs.keys[i].value, nil)
 		case base.InternalKeyKindMerge:

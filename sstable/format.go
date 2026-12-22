@@ -6,10 +6,11 @@ package sstable
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
 // TableFormat specifies the format version for sstables. The legacy LevelDB
@@ -28,7 +29,7 @@ const (
 	// TableFormatPebblev1 adds block properties.
 	TableFormatPebblev1
 
-	// TableFormatPebblev2 adds range keys
+	// TableFormatPebblev2 adds range keys.
 	TableFormatPebblev2
 
 	// TableFormatPebblev3 adds value blocks.
@@ -61,7 +62,10 @@ const (
 	TableFormatPebblev8
 
 	NumTableFormats
+)
 
+const (
+	// TableFormatMax is the newest table format.
 	TableFormatMax = NumTableFormats - 1
 
 	// TableFormatMinSupported is the minimum format supported by Pebble.  This
@@ -70,7 +74,7 @@ const (
 	TableFormatMinSupported = TableFormatPebblev1
 )
 
-var footerSizes [NumTableFormats]int = [NumTableFormats]int{
+var footerSizes = [NumTableFormats]int{
 	TableFormatLevelDB:   levelDBFooterLen,
 	TableFormatRocksDBv2: rocksDBFooterLen,
 	TableFormatPebblev1:  rocksDBFooterLen,
@@ -328,7 +332,7 @@ func (f TableFormat) newIndexIter() blockiter.Index {
 }
 
 // AsTuple returns the TableFormat's (Magic String, Version) tuple.
-func (f TableFormat) AsTuple() (string, uint32) {
+func (f TableFormat) AsTuple() (magic string, version uint32) {
 	switch f {
 	case TableFormatLevelDB:
 		return levelDBMagic, 0
@@ -387,7 +391,7 @@ func (f TableFormat) String() string {
 
 var tableFormatStrings = func() map[string]TableFormat {
 	strs := make(map[string]TableFormat, NumTableFormats)
-	for f := TableFormatUnspecified; f < NumTableFormats; f++ {
+	for f := range NumTableFormats {
 		strs[f.String()] = f
 	}
 	return strs

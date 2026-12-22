@@ -8,8 +8,9 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // AdaptivePolicy implements base.TableFilterPolicy for Bloom filters. It
@@ -123,7 +124,8 @@ func MaxBitsPerKey(numKeys uint, maxFilterSize uint64) uint32 {
 			if sizeNext := FilterSize(numKeys, result+1); sizeNext <= maxFilterSize {
 				panic(errors.AssertionFailedf(
 					"MaxBitsPerKey invariant violated: FilterSize(%d, %d) = %d <= %d but returned %d",
-					errors.Safe(numKeys), errors.Safe(result+1), errors.Safe(sizeNext), errors.Safe(maxFilterSize), errors.Safe(result)))
+					errors.Safe(numKeys), errors.Safe(result+1), errors.Safe(sizeNext), errors.Safe(maxFilterSize),
+					errors.Safe(result)))
 			}
 		}
 	}

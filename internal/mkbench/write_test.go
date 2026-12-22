@@ -19,6 +19,8 @@ var (
 	}
 )
 
+// TestParseWrite_FromScratch tests parsing write benchmark data without
+// existing summaries.
 func TestParseWrite_FromScratch(t *testing.T) {
 	maybeSkip(t)
 
@@ -26,7 +28,7 @@ func TestParseWrite_FromScratch(t *testing.T) {
 		// Set up the output directory for the test.
 		testDir := t.TempDir()
 		summaryDir := filepath.Join(testDir, "write-throughput")
-		err := os.Mkdir(summaryDir, 0700)
+		err := os.Mkdir(summaryDir, 0o700)
 		require.NoError(t, err)
 
 		// Write out the new summary file.
@@ -51,6 +53,8 @@ func TestParseWrite_FromScratch(t *testing.T) {
 	}
 }
 
+// TestParseWrite_Existing tests parsing write benchmark data with existing
+// summaries.
 func TestParseWrite_Existing(t *testing.T) {
 	maybeSkip(t)
 
@@ -58,7 +62,7 @@ func TestParseWrite_Existing(t *testing.T) {
 		// Set up the output directory for the test.
 		testDir := t.TempDir()
 		summaryDir := filepath.Join(testDir, "write-throughput")
-		err := os.Mkdir(summaryDir, 0700)
+		err := os.Mkdir(summaryDir, 0o700)
 		require.NoError(t, err)
 
 		// Copy all files into the test dir excluding one day.
@@ -77,9 +81,9 @@ func TestParseWrite_Existing(t *testing.T) {
 		require.Error(t, err)
 
 		// The only per-run *summary.json files are for the days we did not remove
-		// (i.e. 20211028/**-summary.json)
+		// (i.e. 20211028/**-summary.json).
 		var perRunFiles []string
-		err = filepath.Walk(summaryDir, func(path string, info os.FileInfo, err error) error {
+		err = filepath.Walk(summaryDir, func(path string, _ os.FileInfo, _ error) error {
 			basename := filepath.Base(path)
 			if strings.HasSuffix(basename, "-summary.json") {
 				perRunFiles = append(perRunFiles, basename)

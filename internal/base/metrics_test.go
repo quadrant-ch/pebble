@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestThroughputMetric tests merging throughput metrics and computing rates.
 func TestThroughputMetric(t *testing.T) {
 	m1 := ThroughputMetric{
 		Bytes:        10,
@@ -31,6 +32,7 @@ func TestThroughputMetric(t *testing.T) {
 	require.EqualValues(t, 10*1000, m1.PeakRate())
 }
 
+// TestThroughputMetric_Subtract tests subtracting throughput metrics.
 func TestThroughputMetric_Subtract(t *testing.T) {
 	m1 := ThroughputMetric{
 		Bytes:        10,
@@ -49,6 +51,7 @@ func TestThroughputMetric_Subtract(t *testing.T) {
 	require.Equal(t, 81*time.Millisecond, m2.IdleDuration)
 }
 
+// TestGaugeSampleMetric tests adding samples to and merging gauge metrics.
 func TestGaugeSampleMetric(t *testing.T) {
 	g1 := GaugeSampleMetric{}
 	g1.AddSample(10)
@@ -56,12 +59,13 @@ func TestGaugeSampleMetric(t *testing.T) {
 	g2 := GaugeSampleMetric{}
 	g2.Merge(g1)
 	g2.AddSample(60)
-	require.EqualValues(t, 30, g2.Mean())
+	require.InDelta(t, 30, g2.Mean(), 0)
 	require.EqualValues(t, 3, g2.count)
-	require.EqualValues(t, 15, g1.Mean())
+	require.InDelta(t, 15, g1.Mean(), 0)
 	require.EqualValues(t, 2, g1.count)
 }
 
+// TestGaugeSampleMetricSubtract tests subtracting gauge metrics.
 func TestGaugeSampleMetricSubtract(t *testing.T) {
 	g1 := GaugeSampleMetric{}
 	g2 := GaugeSampleMetric{}
@@ -75,5 +79,4 @@ func TestGaugeSampleMetricSubtract(t *testing.T) {
 
 	require.Equal(t, int64(20), g1.sampleSum)
 	require.Equal(t, int64(2), g1.count)
-
 }

@@ -14,11 +14,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
 	"github.com/pmezard/go-difflib/difflib"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestDefragmentingIter runs data-driven tests of DefragmentingIter.
 func TestDefragmentingIter(t *testing.T) {
 	comparer := testkeys.Comparer
 	cmp := comparer.Compare
@@ -26,14 +28,14 @@ func TestDefragmentingIter(t *testing.T) {
 	alwaysEqual := DefragmentMethodFunc(func(_ base.CompareRangeSuffixes, _, _ *Span) bool { return true })
 	staticReducer := StaticDefragmentReducer
 	collectReducer := func(cur, next []Key) []Key {
-		c := append(cur, next...)
-		SortKeysByTrailer(c)
-		return c
+		cur = append(cur, next...)
+		SortKeysByTrailer(cur)
+		return cur
 	}
 
 	var buf bytes.Buffer
 	var spans []Span
-	datadriven.RunTest(t, "testdata/defragmenting_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/defragmenting_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		switch td.Cmd {
 		case "define":
@@ -59,7 +61,7 @@ func TestDefragmentingIter(t *testing.T) {
 					case "always":
 						equal = alwaysEqual
 					default:
-						return fmt.Sprintf("unknown reducer %s", val)
+						return "unknown reducer " + val
 					}
 				case "reducer":
 					if len(cmdArg.Vals) != 1 {
@@ -71,12 +73,12 @@ func TestDefragmentingIter(t *testing.T) {
 					case "static":
 						reducer = staticReducer
 					default:
-						return fmt.Sprintf("unknown reducer %s", val)
+						return "unknown reducer " + val
 					}
 				case "probes":
 					probes = parseProbes(cmdArg.Vals...)
 				default:
-					return fmt.Sprintf("unknown command: %s", cmd)
+					return "unknown command: " + cmd
 				}
 			}
 			innerIter := attachProbes(NewIter(cmp, spans), probeContext{log: &buf}, probes...)
@@ -93,13 +95,17 @@ func TestDefragmentingIter(t *testing.T) {
 	})
 }
 
+// TestDefragmentingIter_Randomized tests DefragmentingIter with random spans
+// and operations.
 func TestDefragmentingIter_Randomized(t *testing.T) {
 	seed := time.Now().UnixNano()
-	for i := int64(0); i < 100; i++ {
+	for i := range int64(100) {
 		testDefragmentingIteRandomizedOnce(t, seed+i)
 	}
 }
 
+// TestDefragmentingIter_RandomizedFixedSeed runs the randomized
+// DefragmentingIter test with a fixed seed.
 func TestDefragmentingIter_RandomizedFixedSeed(t *testing.T) {
 	const seed = 1648173101214881000
 	testDefragmentingIteRandomizedOnce(t, seed)
@@ -121,7 +127,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 	const maxRangeKeys = 15
 	var original, fragmented []Span
 	numRangeKeys := 1 + rng.IntN(maxRangeKeys)
-	for i := 0; i < numRangeKeys; i++ {
+	for i := range numRangeKeys {
 		startIdx := rng.Uint64N(ks.Count())
 		endIdx := rng.Uint64N(ks.Count())
 		for startIdx == endIdx {
@@ -162,8 +168,10 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 	fragmented = fragment(cmp, formatKey, fragmented)
 
 	var referenceIter, fragmentedIter DefragmentingIter
-	referenceIter.Init(comparer, NewIter(cmp, original), DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
-	fragmentedIter.Init(comparer, NewIter(cmp, fragmented), DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
+	referenceIter.Init(comparer, NewIter(cmp, original),
+		DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
+	fragmentedIter.Init(comparer, NewIter(cmp, fragmented),
+		DefragmentInternal, StaticDefragmentReducer, new(DefragmentingBuffers))
 
 	// Generate 100 random operations and run them against both iterators.
 	const numIterOps = 100
@@ -190,12 +198,11 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 		totalWeight += op.weight
 	}
 	var referenceHistory, fragmentedHistory bytes.Buffer
-	for i := 0; i < numIterOps; i++ {
+	for i := range numIterOps {
 		p := rng.IntN(totalWeight)
 		opIndex := 0
-		if i == 0 {
-			// First op is always a First().
-		} else {
+		// First op is always a First().
+		if i != 0 {
 			for i, op := range ops {
 				if p < op.weight {
 					opIndex = i
@@ -208,7 +215,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 		runIterOp(&referenceHistory, &referenceIter, op)
 		runIterOp(&fragmentedHistory, &fragmentedIter, op)
 		if !bytes.Equal(referenceHistory.Bytes(), fragmentedHistory.Bytes()) {
-			t.Fatal(debugContext(cmp, formatKey, original, fragmented,
+			t.Fatal(debugContext(original, fragmented,
 				referenceHistory.String(), fragmentedHistory.String()))
 		}
 		fmt.Fprintln(&referenceHistory)
@@ -234,8 +241,6 @@ func fragment(cmp base.Compare, formatKey base.FormatKey, spans []Span) []Span {
 }
 
 func debugContext(
-	cmp base.Compare,
-	formatKey base.FormatKey,
 	original, fragmented []Span,
 	refHistory, fragHistory string,
 ) string {

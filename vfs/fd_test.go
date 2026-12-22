@@ -12,25 +12,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestFileWrappersHaveFd tests that wrapped files expose the file descriptor of
+// the underlying file.
 func TestFileWrappersHaveFd(t *testing.T) {
 	// Use the real filesystem so that we can test vfs.Default, which returns
 	// files with Fd().
-	tmpf, err := os.CreateTemp("", "pebble-db-fd-file")
+	tmpf, err := os.CreateTemp(t.TempDir(), "pebble-db-fd-file")
 	require.NoError(t, err)
 	filename := tmpf.Name()
-	defer os.Remove(filename)
+	defer func() { _ = os.Remove(filename) }()
 
 	// File wrapper case 1: Check if diskHealthCheckingFile has Fd().
-	fs2, closer := WithDiskHealthChecks(Default, 10*time.Second, nil, func(info DiskSlowInfo) {})
+	fs2, closer := WithDiskHealthChecks(Default, 10*time.Second, nil, func(_ DiskSlowInfo) {})
 
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	f2, err := fs2.Open(filename)
 	require.NoError(t, err)
 	require.NotZero(t, f2.Fd())
-	require.NotEqual(t, f2.Fd(), InvalidFd)
+	require.NotEqual(t, InvalidFd, f2.Fd())
 	// File wrapper case 2: Check if syncingFile has Fd().
 	f3 := NewSyncingFile(f2, SyncingFileOptions{BytesPerSync: 8 << 10 /* 8 KB */})
 	require.NotZero(t, f3.Fd())
-	require.NotEqual(t, f3.Fd(), InvalidFd)
+	require.NotEqual(t, InvalidFd, f3.Fd())
 	require.NoError(t, f2.Close())
 }

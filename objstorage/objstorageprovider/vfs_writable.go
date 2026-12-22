@@ -7,9 +7,9 @@ package objstorageprovider
 import (
 	"bufio"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // NewFileWritable returns a Writable that uses a file as underlying storage.
@@ -44,6 +44,7 @@ func (w *fileBufferedWritable) Write(p []byte) error {
 			p[i] = 0xFF
 		}
 	}
+	//nolint:wrapcheck // This runs for every block, and the file's error already names the operation and path.
 	return err
 }
 

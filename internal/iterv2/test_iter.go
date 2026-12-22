@@ -10,10 +10,11 @@ import (
 	"sort"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // keyCmp is the comparison function used by TestIter.
@@ -29,8 +30,8 @@ type testEntry struct {
 	// range. The region starts at boundaries[regionIdx] and ends at
 	// boundaries[regionIdx+1].
 	regionIdx int
-	skipFwd   bool // skip during forward operations (First, SeekGE, Next)
-	skipBwd   bool // skip during backward operations (Last, SeekLT, Prev)
+	skipFwd   bool // skip during forward operations (First, SeekGE, Next).
+	skipBwd   bool // skip during backward operations (Last, SeekLT, Prev).
 }
 
 // TestIter is a simple implementation of InterleavingIter when all the point
@@ -43,17 +44,17 @@ type TestIter struct {
 	// Immutable inputs.
 	points          []base.InternalKV
 	spans           []keyspan.Span
-	extraBoundaries [][]byte // additional boundary keys (for spurious boundaries)
-	startKey        []byte   // overall range start (default lower)
-	endKey          []byte   // overall range end (default upper)
+	extraBoundaries [][]byte // additional boundary keys (for spurious boundaries).
+	startKey        []byte   // overall range start (default lower).
+	endKey          []byte   // overall range end (default upper).
 
-	// Rebuilt by init():
+	// Rebuilt by init():.
 	boundaries [][]byte
 	regionKeys [][]keyspan.Key
 	entries    []testEntry
 
-	idx         int  // -1 = before start, len(entries) = past end
-	dir         int8 // +1 forward, -1 backward; set in every positioning method
+	idx         int  // -1 = before start, len(entries) = past end.
+	dir         int8 // +1 forward, -1 backward; set in every positioning method.
 	kv          base.InternalKV
 	currentSpan Span
 
@@ -62,7 +63,7 @@ type TestIter struct {
 	// an index into t.entries.
 	filter func(idx int) bool
 
-	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE
+	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE.
 }
 
 var _ Iter = (*TestIter)(nil)
@@ -253,14 +254,14 @@ func (t *TestIter) init(lower, upper []byte) {
 			base.SeqNumMax,
 			base.InternalKeyKindSpanBoundary,
 		)
-		if i > 0 && !(effectiveUpper == nil && i == len(t.boundaries)-1) {
+		if i > 0 && (effectiveUpper != nil || i != len(t.boundaries)-1) {
 			t.entries = append(t.entries, testEntry{
 				kv:        base.InternalKV{K: bdryKey},
 				regionIdx: i - 1,
 				skipBwd:   true,
 			})
 		}
-		if i < len(t.boundaries)-1 && !(effectiveLower == nil && i == 0) {
+		if i < len(t.boundaries)-1 && (effectiveLower != nil || i != 0) {
 			t.entries = append(t.entries, testEntry{
 				kv:        base.InternalKV{K: bdryKey},
 				regionIdx: i,
@@ -444,7 +445,7 @@ func (t *TestIter) checkPrefixSeekBacktrack(
 			continue
 		}
 		if prevFilter != nil && !prevFilter(i) {
-			continue // entry was filtered by previous prefix, OK
+			continue // entry was filtered by previous prefix, OK.
 		}
 		panic(errors.AssertionFailedf(
 			"SeekPrefixGE(%s) with TrySeekUsingNext: "+
@@ -462,7 +463,7 @@ func (t *TestIter) seekLTInternal(key []byte) *base.InternalKV {
 }
 
 // SeekLT implements InternalIterator.
-func (t *TestIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (t *TestIter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	t.filter = nil
 	t.dir = -1
 	t.lastSeekIsPrefix = false
@@ -506,7 +507,7 @@ func (t *TestIter) SetBounds(lower, upper []byte) {
 // SetContext implements InternalIterator.
 func (t *TestIter) SetContext(_ context.Context) {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *TestIter) String() string { return "test-iter" }
 
 // TreeStepsNode implements treesteps.Node.

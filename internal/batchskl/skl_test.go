@@ -26,9 +26,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
 // length iterates over skiplist to give exact size.
@@ -90,9 +91,10 @@ func newTestSkiplist(storage *testStorage) *Skiplist {
 // Go GC may observe the pointer (while a GC write barrier is in effect) and
 // complain that the uninitialized value is a bad pointer. See 273e2665.
 func TestNoPointers(t *testing.T) {
-	require.False(t, testutils.AnyPointers(reflect.TypeOf(node{})))
+	require.False(t, testutils.AnyPointers(reflect.TypeFor[node]()))
 }
 
+// TestEmpty tests iterators over an empty skiplist.
 func TestEmpty(t *testing.T) {
 	key := makeKey("aaa")
 	l := newTestSkiplist(&testStorage{})
@@ -105,7 +107,7 @@ func TestEmpty(t *testing.T) {
 
 func assertKey(t *testing.T, key string, ik *base.InternalKey) {
 	require.NotNil(t, ik)
-	require.EqualValues(t, key, string(ik.UserKey))
+	require.Equal(t, key, string(ik.UserKey))
 }
 
 // TestBasic tests seeks and adds.
@@ -115,9 +117,9 @@ func TestBasic(t *testing.T) {
 	it := l.NewIter(nil, nil)
 
 	// Try adding values.
-	require.Nil(t, l.Add(d.add("key1")))
-	require.Nil(t, l.Add(d.add("key2")))
-	require.Nil(t, l.Add(d.add("key3")))
+	require.NoError(t, l.Add(d.add("key1")))
+	require.NoError(t, l.Add(d.add("key2")))
+	require.NoError(t, l.Add(d.add("key3")))
 
 	assertKey(t, "key1", it.SeekGE(makeKey("key"), base.SeekGEFlagsNone))
 	assertKey(t, "key1", it.SeekGE(makeKey("key1"), base.SeekGEFlagsNone))
@@ -127,37 +129,40 @@ func TestBasic(t *testing.T) {
 	assertKey(t, "key3", it.SeekGE(makeKey("key3"), base.SeekGEFlagsNone))
 }
 
+// TestSkiplistAdd tests adding keys to a skiplist.
 func TestSkiplistAdd(t *testing.T) {
 	d := &testStorage{}
 	l := newTestSkiplist(d)
 	it := l.NewIter(nil, nil)
 
 	// Add empty key.
-	require.Nil(t, l.Add(d.add("")))
+	require.NoError(t, l.Add(d.add("")))
 	assertKey(t, "", it.First())
 
 	// Add to empty list.
-	require.Nil(t, l.Add(d.add("00002")))
+	require.NoError(t, l.Add(d.add("00002")))
 	assertKey(t, "00002", it.SeekGE(makeKey("00002"), base.SeekGEFlagsNone))
 
 	// Add first element in non-empty list.
-	require.Nil(t, l.Add(d.add("00001")))
+	require.NoError(t, l.Add(d.add("00001")))
 	assertKey(t, "00001", it.SeekGE(makeKey("00001"), base.SeekGEFlagsNone))
 
 	// Add last element in non-empty list.
-	require.Nil(t, l.Add(d.add("00004")))
+	require.NoError(t, l.Add(d.add("00004")))
 	assertKey(t, "00004", it.SeekGE(makeKey("00004"), base.SeekGEFlagsNone))
 
 	// Add element in middle of list.
-	require.Nil(t, l.Add(d.add("00003")))
+	require.NoError(t, l.Add(d.add("00003")))
 	assertKey(t, "00003", it.SeekGE(makeKey("00003"), base.SeekGEFlagsNone))
 
 	// Try to add element that already exists.
-	require.Nil(t, l.Add(d.add("00002")))
+	require.NoError(t, l.Add(d.add("00002")))
 	require.Equal(t, 6, length(l))
 	require.Equal(t, 6, lengthRev(l))
 }
 
+// TestSkiplistAdd_Overflow tests that adding to a skiplist with a full nodes
+// buffer returns an error.
 func TestSkiplistAdd_Overflow(t *testing.T) {
 	// Regression test for cockroachdb/pebble#1258. The length of the nodes buffer
 	// cannot exceed the maximum allowable size.
@@ -185,13 +190,13 @@ func TestIteratorNext(t *testing.T) {
 	require.Nil(t, it.First())
 
 	for i := n - 1; i >= 0; i-- {
-		require.Nil(t, l.Add(d.add(fmt.Sprintf("%05d", i))))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i))))
 	}
 
 	k := it.First()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		require.NotNil(t, k)
-		require.EqualValues(t, fmt.Sprintf("%05d", i), string(k.UserKey))
+		require.Equal(t, fmt.Sprintf("%05d", i), string(k.UserKey))
 		k = it.Next()
 	}
 	require.Nil(t, k)
@@ -205,19 +210,20 @@ func TestIteratorPrev(t *testing.T) {
 	it := l.NewIter(nil, nil)
 	require.Nil(t, it.Last())
 
-	for i := 0; i < n; i++ {
-		l.Add(d.add(fmt.Sprintf("%05d", i)))
+	for i := range n {
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i))))
 	}
 
 	k := it.Last()
 	for i := n - 1; i >= 0; i-- {
 		require.NotNil(t, k)
-		require.EqualValues(t, fmt.Sprintf("%05d", i), string(k.UserKey))
+		require.Equal(t, fmt.Sprintf("%05d", i), string(k.UserKey))
 		k = it.Prev()
 	}
 	require.Nil(t, k)
 }
 
+// TestIteratorSeekGE tests SeekGE on a skiplist iterator.
 func TestIteratorSeekGE(t *testing.T) {
 	const n = 1000
 	d := &testStorage{}
@@ -227,7 +233,7 @@ func TestIteratorSeekGE(t *testing.T) {
 
 	// 1000, 1010, 1020, ..., 1990.
 	for i := n - 1; i >= 0; i-- {
-		require.Nil(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
 	}
 
 	assertKey(t, "01000", it.SeekGE(makeKey("01000"), base.SeekGEFlagsNone))
@@ -237,11 +243,12 @@ func TestIteratorSeekGE(t *testing.T) {
 	require.Nil(t, it.SeekGE(makeKey("99999"), base.SeekGEFlagsNone))
 
 	// Test seek for empty key.
-	require.Nil(t, l.Add(d.add("")))
+	require.NoError(t, l.Add(d.add("")))
 	assertKey(t, "", it.SeekGE([]byte{}, base.SeekGEFlagsNone))
 	assertKey(t, "", it.SeekGE(makeKey(""), base.SeekGEFlagsNone))
 }
 
+// TestIteratorSeekLT tests SeekLT on a skiplist iterator.
 func TestIteratorSeekLT(t *testing.T) {
 	const n = 100
 	d := &testStorage{}
@@ -251,7 +258,7 @@ func TestIteratorSeekLT(t *testing.T) {
 
 	// 1000, 1010, 1020, ..., 1990.
 	for i := n - 1; i >= 0; i-- {
-		require.Nil(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
+		require.NoError(t, l.Add(d.add(fmt.Sprintf("%05d", i*10+1000))))
 	}
 
 	require.Nil(t, it.SeekLT(makeKey("")))
@@ -262,7 +269,7 @@ func TestIteratorSeekLT(t *testing.T) {
 	assertKey(t, "01990", it.SeekLT(makeKey("99999")))
 
 	// Test seek for empty key.
-	require.Nil(t, l.Add(d.add("")))
+	require.NoError(t, l.Add(d.add("")))
 	require.Nil(t, it.SeekLT([]byte{}))
 	assertKey(t, "", it.SeekLT(makeKey("\x01")))
 }
@@ -335,7 +342,7 @@ func randomKey(rng *rand.Rand, b []byte) []byte {
 // Standard test. Some fraction is read. Some fraction is write. Writes have
 // to go through mutex lock.
 func BenchmarkReadWrite(b *testing.B) {
-	for i := 0; i <= 10; i++ {
+	for i := range 11 {
 		readFrac := float32(i) / 10.0
 		b.Run(fmt.Sprintf("frac_%d", i*10), func(b *testing.B) {
 			var buf [8]byte
@@ -347,7 +354,7 @@ func BenchmarkReadWrite(b *testing.B) {
 			rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				key := randomKey(rng, buf[:])
 				if rng.Float32() < readFrac {
 					_ = it.SeekGE(key, base.SeekGEFlagsNone)
@@ -361,6 +368,8 @@ func BenchmarkReadWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkOrderedWrite measures the performance of adding keys in increasing
+// order.
 func BenchmarkOrderedWrite(b *testing.B) {
 	var buf [8]byte
 	d := &testStorage{
@@ -369,13 +378,14 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	l := newTestSkiplist(d)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		binary.BigEndian.PutUint64(buf[:], uint64(i))
 		offset := d.addBytes(buf[:])
 		_ = l.Add(offset)
 	}
 }
 
+// BenchmarkIterNext measures the performance of Next on a skiplist iterator.
 func BenchmarkIterNext(b *testing.B) {
 	var buf [8]byte
 	d := &testStorage{
@@ -394,7 +404,7 @@ func BenchmarkIterNext(b *testing.B) {
 	it := l.NewIter(nil, nil)
 	b.ResetTimer()
 	var k *base.InternalKey
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if k == nil {
 			_ = it.First()
 		} else {
@@ -403,6 +413,7 @@ func BenchmarkIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkIterPrev measures the performance of Prev on a skiplist iterator.
 func BenchmarkIterPrev(b *testing.B) {
 	var buf [8]byte
 	d := &testStorage{
@@ -421,7 +432,7 @@ func BenchmarkIterPrev(b *testing.B) {
 	it := l.NewIter(nil, nil)
 	b.ResetTimer()
 	var k *base.InternalKey
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if k == nil {
 			_ = it.Last()
 		}

@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 )
 
 type valueSeparationMode uint8
@@ -73,7 +74,7 @@ type ValueSeparator struct {
 	currPendingReferences []pendingReference
 	// blobTiers holds the state for each storage tier of blob files being written.
 	//
-	// INVARIANT: sum(blobTiers.totalPreservedValueSize) == sum(currPendingReferencesValueSizes[preserved]=true)
+	// INVARIANT: sum(blobTiers.totalPreservedValueSize) == sum(currPendingReferencesValueSizes[preserved]=true).
 	blobTiers [base.NumStorageTiers]blobTierState
 }
 
@@ -104,6 +105,9 @@ type blobTierState struct {
 
 var _ ValueSeparation = &ValueSeparator{}
 
+// NewPreserveAllHotBlobReferences returns a ValueSeparator that preserves
+// existing references to hot tier blob files and never separates hot values
+// into new blob files.
 func NewPreserveAllHotBlobReferences(
 	inputBlobPhysicalFiles map[base.BlobFileID]*manifest.PhysicalBlobFile,
 	outputBlobReferenceDepth manifest.BlobReferenceDepth,
@@ -123,6 +127,8 @@ func NewPreserveAllHotBlobReferences(
 	}
 }
 
+// WriteNewBlobFilesOptions contains optional configuration for
+// NewWriteNewBlobFiles.
 type WriteNewBlobFilesOptions struct {
 	// InputBlobPhysicalFiles holds the *PhysicalBlobFile for every unique blob
 	// file referenced by input sstables. This may be nil if there are no input
@@ -133,6 +139,9 @@ type WriteNewBlobFilesOptions struct {
 	DisableValueSeparationBySuffix bool
 }
 
+// NewWriteNewBlobFiles returns a ValueSeparator that separates eligible values
+// into new blob files, rewriting any existing references to hot tier blob
+// files.
 func NewWriteNewBlobFiles(
 	comparer *base.Comparer,
 	newBlobObject func() (objstorage.Writable, objstorage.ObjectMetadata, error),
@@ -177,6 +186,7 @@ func (vs *ValueSeparator) SetNextOutputConfig(config ValueSeparationOutputConfig
 	vs.currentConfig = config
 }
 
+// OutputConfig implements the ValueSeparation interface.
 func (vs *ValueSeparator) OutputConfig() ValueSeparationOutputConfig {
 	return vs.currentConfig
 }
@@ -388,9 +398,10 @@ func (vs *ValueSeparator) closeWriters(
 		}
 		vs.blobTiers[i].writer.fileWriter = nil
 		meta := &manifest.PhysicalBlobFile{
-			FileNum:      writer.objMeta.DiskFileNum,
-			Size:         stats.FileLen,
-			ValueSize:    stats.UncompressedValueBytes,
+			FileNum:   writer.objMeta.DiskFileNum,
+			Size:      stats.FileLen,
+			ValueSize: stats.UncompressedValueBytes,
+			//nolint:forbidigo // The manifest records the wall-clock creation time of the file.
 			CreationTime: uint64(time.Now().Unix()),
 		}
 		meta.PopulateProperties(&stats.Properties)
@@ -444,7 +455,8 @@ func (vs *ValueSeparator) maybeCheckInvariants() {
 			}
 			accumulatedPreservedValueSize := vs.blobTiers[base.HotTier].totalPreservedValueSize
 			if totalValueSize != accumulatedPreservedValueSize {
-				panic(errors.AssertionFailedf("totalPreservedValueSize mismatch: %d != %d", errors.Safe(totalValueSize), errors.Safe(accumulatedPreservedValueSize)))
+				panic(errors.AssertionFailedf("totalPreservedValueSize mismatch: %d != %d",
+					errors.Safe(totalValueSize), errors.Safe(accumulatedPreservedValueSize)))
 			}
 		}
 	}

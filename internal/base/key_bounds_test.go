@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestUserKeyBoundary tests inclusive and exclusive user key boundaries.
 func TestUserKeyBoundary(t *testing.T) {
 	cmp := DefaultComparer.Compare
 	a := []byte("a")
@@ -32,20 +33,20 @@ func TestUserKeyBoundary(t *testing.T) {
 	require.True(t, bInclusive.IsUpperBoundFor(cmp, b))
 
 	ordered := []UserKeyBoundary{aExclusive, aInclusive, bExclusive, bInclusive}
-	for i := range ordered {
-		for j := range ordered {
+	for i, left := range ordered {
+		for j, right := range ordered {
 			expected := 0
 			if i < j {
 				expected = -1
 			} else if i > j {
 				expected = 1
 			}
-			require.Equalf(t, expected, ordered[i].CompareUpperBounds(cmp, ordered[j]),
-				"%v, %v", ordered[i], ordered[j])
+			require.Equalf(t, expected, left.CompareUpperBounds(cmp, right), "%v, %v", left, right)
 		}
 	}
 }
 
+// TestUserKeyBounds tests the methods of UserKeyBounds.
 func TestUserKeyBounds(t *testing.T) {
 	var ukb UserKeyBounds
 	cmp := DefaultComparer.Compare
@@ -142,7 +143,7 @@ func TestUserKeyBounds(t *testing.T) {
 	})
 
 	t.Run("Union", func(t *testing.T) {
-		// Identity
+		// Identity.
 		require.Equal(t, bb, bb.Union(cmp, bb))
 		require.Equal(t, bdi, bdi.Union(cmp, bdi))
 		require.Equal(t, bde, bde.Union(cmp, bde))

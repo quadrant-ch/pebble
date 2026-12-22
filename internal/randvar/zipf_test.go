@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestZeta tests computing the zeta function.
 func TestZeta(t *testing.T) {
 	var zetaTests = []struct {
 		n        uint64
@@ -37,7 +38,7 @@ func TestZeta(t *testing.T) {
 		{1000000, 0.99, 15.391849746},
 		{10000000, 0.99, 18.066242575},
 		// TODO(peter): The last test case takes an excessively long time to run (7s).
-		// {100000000, 0.99, 20.80293049},
+		// {100000000, 0.99, 20.80293049},.
 	}
 
 	t.Run("FromScratch", func(t *testing.T) {
@@ -55,7 +56,7 @@ func TestZeta(t *testing.T) {
 		var oldZetaN float64
 		var oldN uint64
 		for _, test := range zetaTests {
-			// If theta has changed, recompute from scratch
+			// If theta has changed, recompute from scratch.
 			if test.theta != oldTheta {
 				oldZetaN = computeZetaFromScratch(test.n, test.theta)
 				oldN = test.n
@@ -73,12 +74,14 @@ func TestZeta(t *testing.T) {
 	})
 }
 
+// TestZetaIncMax tests that increasing the maximum of a generator incrementally
+// is equivalent to starting with that maximum.
 func TestZetaIncMax(t *testing.T) {
 	// Construct a zipf generator covering the range [0,10] incrementally.
 	z0, err := NewZipf(0, 0, 0.99)
 	require.NoError(t, err)
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		z0.IncMax(1)
 	}
 
@@ -98,6 +101,7 @@ func TestZetaIncMax(t *testing.T) {
 	}
 }
 
+// TestNewZipf tests creating generators with valid and invalid parameters.
 func TestNewZipf(t *testing.T) {
 	var gens = []struct {
 		min, max uint64
@@ -113,6 +117,8 @@ func TestNewZipf(t *testing.T) {
 	}
 }
 
+// TestZipf draws values from Zipf and prints their distribution in verbose
+// mode.
 func TestZipf(t *testing.T) {
 	rng := NewRand()
 	z, err := NewZipf(0, 99, 0.99)
@@ -124,6 +130,6 @@ func TestZipf(t *testing.T) {
 	}
 
 	if testing.Verbose() {
-		dumpSamples(x)
+		dumpSamples(t, x)
 	}
 }

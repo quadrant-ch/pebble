@@ -9,10 +9,11 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // SingleSpanIter is an iterv2.Iter that exposes a single span containing a
@@ -360,7 +361,7 @@ func (i *SingleSpanIter) Close() error {
 // SetContext implements InternalIterator.
 func (i *SingleSpanIter) SetContext(_ context.Context) {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *SingleSpanIter) String() string {
 	t := i.keys[0].Trailer
 	return fmt.Sprintf("single-span-iter([%q, %q) %s#%d)",

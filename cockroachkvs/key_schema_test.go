@@ -18,21 +18,22 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/crlib/testutils/require"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 // TestKeySchema tests the cockroachKeyWriter and cockroachKeySeeker.
 func TestKeySchema(t *testing.T) {
 	for _, file := range []string{"suffix_types", "block_encoding", "seek"} {
 		t.Run(file, func(t *testing.T) {
-			runDataDrivenTest(t, fmt.Sprintf("testdata/%s", file))
+			runDataDrivenTest(t, "testdata/"+file)
 		})
 	}
 }
@@ -83,7 +84,7 @@ func runDataDrivenTest(t *testing.T, path string) {
 			var d colblk.DataBlockDecoder
 			bd := d.Init(&KeySchema, blockData)
 			require.NoError(t, iter.Init(&d, bd, blockiter.Transforms{}, colblk.NoTieringColumns()))
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf bytes.Buffer
 			var prevKey base.InternalKey
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
@@ -100,7 +101,7 @@ func runDataDrivenTest(t *testing.T, path string) {
 			var d colblk.DataBlockDecoder
 			bd := d.Init(&KeySchema, blockData)
 			require.NoError(t, iter.Init(&d, bd, blockiter.Transforms{}, colblk.NoTieringColumns()))
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf strings.Builder
 			for l := range crstrings.LinesSeq(td.Input) {
 				key := parseUserKey(l)
@@ -116,11 +117,13 @@ func runDataDrivenTest(t *testing.T, path string) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestKeySchema_RandomKeys tests that random keys can be written to and read
+// from a columnar data block.
 func TestKeySchema_RandomKeys(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -139,7 +142,8 @@ func TestKeySchema_RandomKeys(t *testing.T) {
 			UserKey: keys[i],
 			Trailer: pebble.MakeInternalKeyTrailer(0, pebble.InternalKeyKindSet),
 		}
-		enc.Add(ikey, keys[i], block.InPlaceValuePrefix(false), enc.KeyWriter.ComparePrev(keys[i]), false /* isObsolete */, base.KVMeta{})
+		enc.Add(ikey, keys[i], block.InPlaceValuePrefix(false),
+			enc.KeyWriter.ComparePrev(keys[i]), false /* isObsolete */, base.KVMeta{})
 	}
 	blk, _ := enc.Finish(len(keys), enc.Size())
 	blk = crbytes.CopyAligned(blk)
@@ -216,7 +220,7 @@ func randomSerializedEngineKey(r *rand.Rand, maxUserKeyLen int) []byte {
 	versionLen := possibleVersionLens[r.IntN(len(possibleVersionLens))]
 	serializedLen := userKeyLen + versionLen + 1
 	if versionLen > 0 {
-		serializedLen++ // sentinel
+		serializedLen++ // sentinel.
 	}
 	k := testutils.RandBytes(r, serializedLen)
 	k[userKeyLen] = 0x00

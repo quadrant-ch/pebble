@@ -2,7 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
-package base // import "github.com/cockroachdb/pebble/internal/base"
+package base
 
 import (
 	"cmp"
@@ -14,8 +14,9 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // SeqNum is a sequence number defining precedence among identical keys. A key
@@ -50,6 +51,7 @@ const (
 	SeqNumBatchBit SeqNum = 1 << 55
 )
 
+// String implements [fmt.Stringer].
 func (s SeqNum) String() string {
 	if s == SeqNumMax {
 		return "inf"
@@ -78,7 +80,7 @@ func (r SeqNumRange) Contains(seqNum SeqNum) bool {
 	return r.Low <= seqNum && seqNum <= r.High
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (r SeqNumRange) String() string {
 	return fmt.Sprintf("[#%s-#%s]", r.Low, r.High)
 }
@@ -98,9 +100,9 @@ const (
 	InternalKeyKindSet     InternalKeyKind = 1
 	InternalKeyKindMerge   InternalKeyKind = 2
 	InternalKeyKindLogData InternalKeyKind = 3
-	//InternalKeyKindColumnFamilyDeletion     InternalKeyKind = 4
-	//InternalKeyKindColumnFamilyValue        InternalKeyKind = 5
-	//InternalKeyKindColumnFamilyMerge        InternalKeyKind = 6
+	// InternalKeyKindColumnFamilyDeletion     InternalKeyKind = 4
+	// InternalKeyKindColumnFamilyValue        InternalKeyKind = 5
+	// InternalKeyKindColumnFamilyMerge        InternalKeyKind = 6.
 
 	// InternalKeyKindSingleDelete (SINGLEDEL) is a performance optimization
 	// solely for compactions (to reduce write amp and space amp). Readers other
@@ -110,16 +112,19 @@ const (
 	// InternalKeyKindSSTableInternalObsoleteBit, this is also necessary for
 	// correctness.
 	InternalKeyKindSingleDelete InternalKeyKind = 7
-	//InternalKeyKindColumnFamilySingleDelete InternalKeyKind = 8
-	//InternalKeyKindBeginPrepareXID          InternalKeyKind = 9
-	//InternalKeyKindEndPrepareXID            InternalKeyKind = 10
-	//InternalKeyKindCommitXID                InternalKeyKind = 11
-	//InternalKeyKindRollbackXID              InternalKeyKind = 12
-	//InternalKeyKindNoop                     InternalKeyKind = 13
-	//InternalKeyKindColumnFamilyRangeDelete  InternalKeyKind = 14
+	// InternalKeyKindColumnFamilySingleDelete InternalKeyKind = 8
+	// InternalKeyKindBeginPrepareXID          InternalKeyKind = 9
+	// InternalKeyKindEndPrepareXID            InternalKeyKind = 10
+	// InternalKeyKindCommitXID                InternalKeyKind = 11
+	// InternalKeyKindRollbackXID              InternalKeyKind = 12
+	// InternalKeyKindNoop                     InternalKeyKind = 13
+	// InternalKeyKindColumnFamilyRangeDelete  InternalKeyKind = 14.
+
+	// InternalKeyKindRangeDelete is a range deletion tombstone. It deletes the
+	// point keys within a key range.
 	InternalKeyKindRangeDelete InternalKeyKind = 15
-	//InternalKeyKindColumnFamilyBlobIndex    InternalKeyKind = 16
-	//InternalKeyKindBlobIndex                InternalKeyKind = 17
+	// InternalKeyKindColumnFamilyBlobIndex    InternalKeyKind = 16
+	// InternalKeyKindBlobIndex                InternalKeyKind = 17.
 
 	// InternalKeyKindSeparator is a key used for separator / successor keys
 	// written to sstable block indexes.
@@ -139,11 +144,13 @@ const (
 	// InternalKeyKindRangeKeyDelete removes all range keys within a key range.
 	// See the internal/rangekey package for more details.
 	InternalKeyKindRangeKeyDelete InternalKeyKind = 19
-	// InternalKeyKindRangeKeySet and InternalKeyKindRangeUnset represent
-	// keys that set and unset values associated with ranges of key
-	// space. See the internal/rangekey package for more details.
+	// InternalKeyKindRangeKeyUnset represents keys that unset values associated
+	// with ranges of key space. See the internal/rangekey package for more
+	// details.
 	InternalKeyKindRangeKeyUnset InternalKeyKind = 20
-	InternalKeyKindRangeKeySet   InternalKeyKind = 21
+	// InternalKeyKindRangeKeySet represents keys that set values associated with
+	// ranges of key space. See the internal/rangekey package for more details.
+	InternalKeyKindRangeKeySet InternalKeyKind = 21
 
 	InternalKeyKindRangeKeyMin InternalKeyKind = InternalKeyKindRangeKeyDelete
 	InternalKeyKindRangeKeyMax InternalKeyKind = InternalKeyKindRangeKeySet
@@ -176,7 +183,8 @@ const (
 	// InternalKeyKindIngestSSTWithBlobs is used to distinguish a batch that corresponds to
 	// the WAL entry for ingested sstables that are added to the flushable
 	// queue and have associated blob files. This InternalKeyKind cannot appear amongst
-	// other key kinds in a batch (with the exception of alongside InternalKeyKindExcise), or in an sstable.
+	// other key kinds in a batch (with the exception of alongside
+	// InternalKeyKindExcise), or in an sstable.
 	// The key contains the table number (varint), and the value contains blob file
 	// IDs (varint count + varint blob file IDs).
 	InternalKeyKindIngestSSTWithBlobs InternalKeyKind = 26
@@ -187,8 +195,8 @@ const (
 	// It is important that this key is larger than any other valid point key.
 	InternalKeyKindSpanBoundary InternalKeyKind = 30
 
-	// This maximum value isn't part of the file format. Future extensions may
-	// increase this value.
+	// InternalKeyKindMax is the largest internal key kind. This maximum value
+	// isn't part of the file format. Future extensions may increase this value.
 	//
 	// When constructing an internal key to pass to DB.Seek{GE,LE},
 	// internalKeyComparer sorts decreasing by kind (after sorting increasing by
@@ -204,7 +212,8 @@ const (
 	// SSTable or memtable (eg. InternalKeyKindExcise).
 	InternalKeyKindMaxForSSTable InternalKeyKind = InternalKeyKindDeleteSized
 
-	// Internal to the sstable format. Not exposed by any sstable iterator.
+	// InternalKeyKindSSTableInternalObsoleteBit is internal to the sstable
+	// format. Not exposed by any sstable iterator.
 	// Declared here to prevent definition of valid key kinds that set this bit.
 	InternalKeyKindSSTableInternalObsoleteBit  InternalKeyKind = 64
 	InternalKeyKindSSTableInternalObsoleteMask InternalKeyKind = 191
@@ -213,7 +222,7 @@ const (
 	// zero sequence number.
 	InternalKeyZeroSeqnumMaxTrailer InternalKeyTrailer = 255
 
-	// A marker for an invalid key.
+	// InternalKeyKindInvalid is a marker for an invalid key.
 	InternalKeyKindInvalid InternalKeyKind = InternalKeyKindSSTableInternalObsoleteMask
 
 	// InternalKeyRangeDeleteSentinel is the marker for a range delete sentinel
@@ -230,7 +239,7 @@ const (
 	InternalKeyBoundaryRangeKey = (InternalKeyTrailer(SeqNumMax) << 8) | InternalKeyTrailer(InternalKeyKindRangeKeySet)
 )
 
-// Assert InternalKeyKindSSTableInternalObsoleteBit > InternalKeyKindMax
+// Assert InternalKeyKindSSTableInternalObsoleteBit > InternalKeyKindMax.
 const _ = uint(InternalKeyKindSSTableInternalObsoleteBit - InternalKeyKindMax - 1)
 
 var internalKeyKindNames = []string{
@@ -254,6 +263,7 @@ var internalKeyKindNames = []string{
 	InternalKeyKindInvalid:            "INVALID",
 }
 
+// String implements [fmt.Stringer].
 func (k InternalKeyKind) String() string {
 	if int(k) < len(internalKeyKindNames) {
 		return internalKeyKindNames[k]
@@ -280,7 +290,7 @@ func MakeTrailer(seqNum SeqNum, kind InternalKeyKind) InternalKeyTrailer {
 	return (InternalKeyTrailer(seqNum) << 8) | InternalKeyTrailer(kind)
 }
 
-// String imlements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (t InternalKeyTrailer) String() string {
 	return fmt.Sprintf("%s,%s", SeqNum(t>>8), InternalKeyKind(t&0xff))
 }
@@ -308,6 +318,8 @@ func (t InternalKeyTrailer) IsExclusiveSentinel() bool {
 // followed by 8-bytes of metadata:
 //   - 1 byte for the type of internal key: delete or set,
 //   - 7 bytes for a uint56 sequence number, in little-endian format.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type InternalKey struct {
 	UserKey []byte
 	Trailer InternalKeyTrailer
@@ -455,13 +467,13 @@ func (k InternalKey) EncodeTrailer() [8]byte {
 // to store the returned InternalKey.UserKey, though it is valid to pass a
 // nil. See the Separator type for details on separator keys.
 func (k InternalKey) Separator(
-	cmp Compare, sep Separator, buf []byte, other InternalKey,
+	compare Compare, sep Separator, buf []byte, other InternalKey,
 ) InternalKey {
 	if invariants.Enabled && (len(k.UserKey) == 0 || len(other.UserKey) == 0) {
 		panic(errors.AssertionFailedf("empty keys passed to Separator: %s, %s", k, other))
 	}
 	buf = sep(buf, k.UserKey, other.UserKey)
-	if len(buf) <= len(k.UserKey) && cmp(k.UserKey, buf) < 0 {
+	if len(buf) <= len(k.UserKey) && compare(k.UserKey, buf) < 0 {
 		// The separator user key is physically shorter than k.UserKey (if it is
 		// longer, we'll continue to use "k"), but logically after. Tack on the max
 		// sequence number to the shortened user key. Note that we could tack on
@@ -476,9 +488,9 @@ func (k InternalKey) Separator(
 // Successor returns a successor key such that k <= x. A simple implementation
 // may return k unchanged. The buf parameter may be used to store the returned
 // InternalKey.UserKey, though it is valid to pass a nil.
-func (k InternalKey) Successor(cmp Compare, succ Successor, buf []byte) InternalKey {
+func (k InternalKey) Successor(compare Compare, succ Successor, buf []byte) InternalKey {
 	buf = succ(buf, k.UserKey)
-	if (len(k.UserKey) == 0 || len(buf) <= len(k.UserKey)) && cmp(k.UserKey, buf) < 0 {
+	if (len(k.UserKey) == 0 || len(buf) <= len(k.UserKey)) && compare(k.UserKey, buf) < 0 {
 		// The successor user key is physically shorter that k.UserKey (if it is
 		// longer, we'll continue to use "k"), but logically after. Tack on the max
 		// sequence number to the shortened user key. Note that we could tack on
@@ -508,8 +520,8 @@ func (k InternalKey) SeqNum() SeqNum {
 // IsUpperBoundFor returns true if a range ending in k contains the userKey:
 // either userKey < k.UserKey or they are equal and k is not an exclusive
 // sentinel.
-func (k InternalKey) IsUpperBoundFor(cmp Compare, userKey []byte) bool {
-	c := cmp(userKey, k.UserKey)
+func (k InternalKey) IsUpperBoundFor(compare Compare, userKey []byte) bool {
+	c := compare(userKey, k.UserKey)
 	return c < 0 || (c == 0 && !k.IsExclusiveSentinel())
 }
 
@@ -521,7 +533,7 @@ func (k InternalKey) Visible(snapshot, batchSnapshot SeqNum) bool {
 
 // Visible returns true if a key with the provided sequence number is visible at
 // the specified snapshot sequence numbers.
-func Visible(seqNum SeqNum, snapshot, batchSnapshot SeqNum) bool {
+func Visible(seqNum, snapshot, batchSnapshot SeqNum) bool {
 	// There are two snapshot sequence numbers, one for committed keys and one
 	// for batch keys. If a seqNum is less than `snapshot`, then seqNum
 	// corresponds to a committed key that is visible. If seqNum has its batch
@@ -604,7 +616,7 @@ type prettyInternalKey struct {
 	formatKey FormatKey
 }
 
-func (k prettyInternalKey) Format(s fmt.State, c rune) {
+func (k prettyInternalKey) Format(s fmt.State, _ rune) {
 	fmt.Fprintf(s, "%s#%s,%s", k.formatKey(k.UserKey), k.SeqNum(), k.Kind())
 }
 
@@ -688,6 +700,7 @@ type KVMeta struct {
 	TieringAttribute TieringAttribute
 }
 
+// String implements [fmt.Stringer].
 func (m KVMeta) String() string {
 	if !m.IsSet() {
 		return "<no meta>"
@@ -739,6 +752,7 @@ func (kv *InternalKV) IsExclusiveSentinel() bool {
 	return kv.K.IsExclusiveSentinel()
 }
 
+// String implements [fmt.Stringer].
 func (kv *InternalKV) String() string {
 	if kv == nil {
 		return "<nil>"
@@ -782,8 +796,8 @@ func (asn *AtomicSeqNum) Add(delta SeqNum) SeqNum {
 }
 
 // CompareAndSwap executes the compare-and-swap operation.
-func (asn *AtomicSeqNum) CompareAndSwap(old, new SeqNum) bool {
-	return asn.value.CompareAndSwap(uint64(old), uint64(new))
+func (asn *AtomicSeqNum) CompareAndSwap(old, updated SeqNum) bool {
+	return asn.value.CompareAndSwap(uint64(old), uint64(updated))
 }
 
 // InternalKeyBounds represents set of keys (smallest, largest) used for the
@@ -804,8 +818,9 @@ type InternalKeyBounds struct {
 	largestTrailer      InternalKeyTrailer
 }
 
-func (ikr *InternalKeyBounds) Contains(cmp Compare, key []byte) bool {
-	return cmp(key, ikr.SmallestUserKey()) >= 0 && ikr.Largest().IsUpperBoundFor(cmp, key)
+// Contains returns true if the given user key falls within the bounds.
+func (ikr *InternalKeyBounds) Contains(compare Compare, key []byte) bool {
+	return compare(key, ikr.SmallestUserKey()) >= 0 && ikr.Largest().IsUpperBoundFor(compare, key)
 }
 
 // SetInternalKeyBounds copies input keys rather than retaining aliases.
@@ -816,11 +831,15 @@ func (ikr *InternalKeyBounds) SetInternalKeyBounds(smallest, largest InternalKey
 	ikr.userKeySeparatorIdx = len(smallest.UserKey)
 }
 
+// SmallestUserKey returns the user key of the smallest bound.
+//
 //gcassert:inline
 func (ikr *InternalKeyBounds) SmallestUserKey() []byte {
 	return unsafe.Slice(unsafe.StringData(ikr.userKeyData), ikr.userKeySeparatorIdx)
 }
 
+// Smallest returns the smallest bound.
+//
 //gcassert:inline
 func (ikr *InternalKeyBounds) Smallest() InternalKey {
 	return InternalKey{
@@ -829,12 +848,16 @@ func (ikr *InternalKeyBounds) Smallest() InternalKey {
 	}
 }
 
+// LargestUserKey returns the user key of the largest bound.
+//
 //gcassert:inline
 func (ikr *InternalKeyBounds) LargestUserKey() []byte {
 	largestStart := unsafe.StringData(ikr.userKeyData[ikr.userKeySeparatorIdx:])
 	return unsafe.Slice(largestStart, len(ikr.userKeyData)-ikr.userKeySeparatorIdx)
 }
 
+// Largest returns the largest bound.
+//
 //gcassert:inline
 func (ikr *InternalKeyBounds) Largest() InternalKey {
 	ik := InternalKey{
@@ -844,20 +867,24 @@ func (ikr *InternalKeyBounds) Largest() InternalKey {
 	return ik
 }
 
+// SmallestTrailer returns the trailer of the smallest bound.
 func (ikr *InternalKeyBounds) SmallestTrailer() InternalKeyTrailer {
 	return ikr.smallestTrailer
 }
 
+// LargestTrailer returns the trailer of the largest bound.
 func (ikr *InternalKeyBounds) LargestTrailer() InternalKeyTrailer {
 	return ikr.largestTrailer
 }
 
+// SetSmallest sets the smallest bound, copying the user key.
 func (ikr *InternalKeyBounds) SetSmallest(ik InternalKey) {
 	ikr.userKeyData = string(ik.UserKey) + string(ikr.LargestUserKey())
 	ikr.smallestTrailer = ik.Trailer
 	ikr.userKeySeparatorIdx = len(ik.UserKey)
 }
 
+// SetLargest sets the largest bound, copying the user key.
 func (ikr *InternalKeyBounds) SetLargest(ik InternalKey) {
 	smallestUserKey := ikr.SmallestUserKey()
 	ikr.userKeyData = string(smallestUserKey) + string(ik.UserKey)
@@ -865,10 +892,14 @@ func (ikr *InternalKeyBounds) SetLargest(ik InternalKey) {
 	ikr.userKeySeparatorIdx = len(smallestUserKey)
 }
 
+// StorageTier identifies the storage tier that holds a file or value.
 type StorageTier uint8
 
 const (
+	// HotTier is the default, low-latency storage tier.
 	HotTier StorageTier = iota
+	// ColdTier is the storage tier for infrequently accessed data.
 	ColdTier
+	// NumStorageTiers is the number of storage tiers.
 	NumStorageTiers
 )

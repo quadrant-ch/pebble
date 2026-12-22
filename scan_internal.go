@@ -10,18 +10,19 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/inflight"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/inflight"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 const (
@@ -43,7 +44,9 @@ const (
 // level >= sharedLevelsStart) was found to not be in shared storage according
 // to objstorage.Provider, or not shareable for another reason such as for
 // containing keys newer than the snapshot sequence number.
-var ErrInvalidSkipSharedIteration = errors.New("pebble: cannot use skip-shared iteration due to non-shareable files in lower levels")
+var ErrInvalidSkipSharedIteration = errors.New(
+	"pebble: cannot use skip-shared iteration due to non-shareable files in lower levels",
+)
 
 // SharedSSTMeta represents an sstable on shared storage that can be ingested
 // by another pebble instance. This struct must contain all fields that are
@@ -159,29 +162,29 @@ func (d *DB) newInternalIter(
 	// compaction. The readState is unref'd by Iterator.Close().
 	var readState *readState
 	var vers *manifest.Version
+	seqNum := sOpts.seqNum
 	if sOpts.vers == nil {
-		if sOpts.readState != nil {
+		switch {
+		case sOpts.readState != nil:
 			readState = sOpts.readState
 			readState.ref()
-			vers = readState.current
-		} else {
+		case seqNum == 0:
+			readState, seqNum = d.loadReadStateAndSeqNum()
+		default:
 			readState = d.loadReadState()
-			vers = readState.current
 		}
+		vers = readState.current
 	} else {
 		vers = sOpts.vers
 		sOpts.vers.Ref()
 	}
-
-	// Determine the seqnum to read at after grabbing the read state (current and
-	// memtables) above.
-	seqNum := sOpts.seqNum
-	if seqNum == 0 {
-		seqNum = d.mu.versions.visibleSeqNum.Load()
+	if invariants.Enabled && seqNum == 0 {
+		panic(errors.AssertionFailedf("pebble: internal iterator without a seqnum"))
 	}
 
 	// Bundle various structures under a single umbrella in order to allocate
 	// them together.
+	//nolint:forcetypeassert // scanInternalIteratorIterAllocPool only holds *scanInternalIterAlloc values.
 	buf := scanInternalIteratorIterAllocPool.Get().(*scanInternalIterAlloc)
 	dbi := &buf.scanIter
 	*dbi = scanInternalIterator{
@@ -220,6 +223,7 @@ func (d *DB) newInternalIter(
 	if d.opts.private.disableLazyCombinedIteration {
 		dbi.opts.disableLazyCombinedIteration = true
 	}
+	//nolint:contextcheck // Iterators over an ingested flushable take no context.
 	return finishInitializingInternalIter(buf, dbi)
 }
 
@@ -259,6 +263,7 @@ func finishInitializingInternalIter(
 
 	// For internal iterators, we skip the lazy combined iteration optimization
 	// entirely, and create the range key iterator stack directly.
+	//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 	i.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 	if err := i.constructRangeKeyIter(); err != nil {
 		return nil, err
@@ -352,7 +357,7 @@ func (p *pointCollapsingIterator) SeekGE(key []byte, flags base.SeekGEFlags) *ba
 }
 
 // SeekLT implements the InternalIterator interface.
-func (p *pointCollapsingIterator) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (p *pointCollapsingIterator) SeekLT(_ []byte, _ base.SeekLTFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("unimplemented"))
 }
 
@@ -380,7 +385,7 @@ func (p *pointCollapsingIterator) verifySeqNum(kv *base.InternalKV) *base.Intern
 // start of the first user key we are interested in.
 func (p *pointCollapsingIterator) findNextEntry() *base.InternalKV {
 	p.saveKey()
-	// Saves a comparison in the fast path
+	// Saves a comparison in the fast path.
 	firstIteration := true
 	for p.iterKV != nil {
 		// NB: p.savedKey is either the current key (iff p.iterKV == firstKey),
@@ -398,7 +403,8 @@ func (p *pointCollapsingIterator) findNextEntry() *base.InternalKV {
 			// Fast forward to the next user key.
 			p.saveKey()
 			p.iterKV = p.iter.Next()
-			for p.iterKV != nil && p.savedKey.SeqNum() >= p.iterKV.SeqNum() && p.comparer.Equal(p.iterKV.K.UserKey, p.savedKey.UserKey) {
+			for p.iterKV != nil && p.savedKey.SeqNum() >= p.iterKV.SeqNum() &&
+				p.comparer.Equal(p.iterKV.K.UserKey, p.savedKey.UserKey) {
 				p.iterKV = p.iter.Next()
 			}
 			continue
@@ -507,7 +513,7 @@ func (p *pointCollapsingIterator) Next() *base.InternalKV {
 }
 
 // NextPrefix implements the InternalIterator interface.
-func (p *pointCollapsingIterator) NextPrefix(succKey []byte) *base.InternalKV {
+func (p *pointCollapsingIterator) NextPrefix(_ []byte) *base.InternalKV {
 	panic(errors.AssertionFailedf("unimplemented"))
 }
 
@@ -566,8 +572,9 @@ const (
 	IteratorLevelFlushable
 )
 
-// IteratorLevel is used with scanInternalIterator to surface additional iterator-specific info where possible.
-// Note: this is struct is only provided for point keys.
+// IteratorLevel is used with scanInternalIterator to surface additional
+// iterator-specific info where possible.
+// Note: this struct is only provided for point keys.
 type IteratorLevel struct {
 	Kind IteratorLevelKind
 	// FlushableIndex indicates the position within the flushable queue of this level.
@@ -592,6 +599,7 @@ type IteratorLevel struct {
 // *must* return the range delete as well as the range key unset/delete that did
 // the shadowing.
 type scanInternalIterator struct {
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx             context.Context
 	db              *DB
 	trackerHandle   inflight.Handle
@@ -637,7 +645,6 @@ type scanInternalIterator struct {
 // TODO(ssd) 2024-01-26: Potentially de-duplicate with
 // truncateSharedFile.
 func (d *DB) truncateExternalFile(
-	ctx context.Context,
 	lower, upper []byte,
 	level int,
 	file *manifest.TableMetadata,
@@ -673,11 +680,15 @@ func (d *DB) truncateExternalFile(
 	}
 
 	if cmp(sst.StartKey, sst.EndKey) > 0 {
-		return nil, base.AssertionFailedf("pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey)
+		return nil, base.AssertionFailedf(
+			"pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey,
+		)
 	}
 
 	if cmp(sst.StartKey, sst.EndKey) == 0 && !sst.EndKeyIsInclusive {
-		return nil, base.AssertionFailedf("pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey)
+		return nil, base.AssertionFailedf(
+			"pebble: invalid external file bounds after truncation [%q, %q)", sst.StartKey, sst.EndKey,
+		)
 	}
 
 	return sst, nil
@@ -707,7 +718,8 @@ func (d *DB) truncateSharedFile(
 		return nil, false, err
 	}
 	needsLowerTruncate := cmp(lower, file.Smallest().UserKey) > 0
-	needsUpperTruncate := cmp(upper, file.Largest().UserKey) < 0 || (cmp(upper, file.Largest().UserKey) == 0 && !file.Largest().IsExclusiveSentinel())
+	needsUpperTruncate := cmp(upper, file.Largest().UserKey) < 0 ||
+		(cmp(upper, file.Largest().UserKey) == 0 && !file.Largest().IsExclusiveSentinel())
 	// Fast path: file is entirely within [lower, upper).
 	if !needsLowerTruncate && !needsUpperTruncate {
 		return sst, false, nil
@@ -735,6 +747,7 @@ func (d *DB) truncateSharedFile(
 	}
 	// Check if we need to truncate on the left side. This means finding a new
 	// LargestPointKey and LargestRangeKey that is >= lower.
+	//nolint:dupl // The bounds mirror each other; a shared version would take every accessor as a parameter.
 	if needsLowerTruncate {
 		sst.SmallestPointKey.UserKey = sst.SmallestPointKey.UserKey[:0]
 		sst.SmallestPointKey.Trailer = 0
@@ -746,7 +759,8 @@ func (d *DB) truncateSharedFile(
 		if rangeDelIter != nil {
 			if span, err := rangeDelIter.SeekGE(lower); err != nil {
 				return nil, false, err
-			} else if span != nil && (len(sst.SmallestPointKey.UserKey) == 0 || base.InternalCompare(cmp, span.SmallestKey(), sst.SmallestPointKey) < 0) {
+			} else if span != nil && (len(sst.SmallestPointKey.UserKey) == 0 ||
+				base.InternalCompare(cmp, span.SmallestKey(), sst.SmallestPointKey) < 0) {
 				sst.SmallestPointKey.CopyFrom(span.SmallestKey())
 				foundPointKey = true
 			}
@@ -774,6 +788,7 @@ func (d *DB) truncateSharedFile(
 	}
 	// Check if we need to truncate on the right side. This means finding a new
 	// LargestPointKey and LargestRangeKey that is < upper.
+	//nolint:dupl // The bounds mirror each other; a shared version would take every accessor as a parameter.
 	if needsUpperTruncate {
 		sst.LargestPointKey.UserKey = sst.LargestPointKey.UserKey[:0]
 		sst.LargestPointKey.Trailer = 0
@@ -785,7 +800,8 @@ func (d *DB) truncateSharedFile(
 		if rangeDelIter != nil {
 			if span, err := rangeDelIter.SeekLT(upper); err != nil {
 				return nil, false, err
-			} else if span != nil && (len(sst.LargestPointKey.UserKey) == 0 || base.InternalCompare(cmp, span.LargestKey(), sst.LargestPointKey) > 0) {
+			} else if span != nil && (len(sst.LargestPointKey.UserKey) == 0 ||
+				base.InternalCompare(cmp, span.LargestKey(), sst.LargestPointKey) > 0) {
 				sst.LargestPointKey.CopyFrom(span.LargestKey())
 				foundPointKey = true
 			}
@@ -839,6 +855,7 @@ func (d *DB) truncateSharedFile(
 	if len(sst.Smallest.UserKey) == 0 {
 		return nil, true, nil
 	}
+	//nolint:contextcheck // The size estimate takes no context.
 	sst.Size, err = d.fileCache.estimateSize(file, sst.Smallest.UserKey, sst.Largest.UserKey)
 	if err != nil {
 		return nil, false, err
@@ -883,7 +900,8 @@ func scanInternalImpl(
 		firstLevelWithRemote := opts.skipLevelForOpts()
 		for level := firstLevelWithRemote; level < numLevels; level++ {
 			files := current.Levels[level].Iter()
-			for f := files.SeekGE(cmp, opts.LowerBound); f != nil && cmp(f.Smallest().UserKey, opts.UpperBound) < 0; f = files.Next() {
+			for f := files.SeekGE(cmp, opts.LowerBound); f != nil &&
+				cmp(f.Smallest().UserKey, opts.UpperBound) < 0; f = files.Next() {
 				if cmp(opts.LowerBound, f.Largest().UserKey) == 0 && f.Largest().IsExclusiveSentinel() {
 					continue
 				}
@@ -907,11 +925,15 @@ func scanInternalImpl(
 				}
 
 				if objMeta.IsExternal() && opts.VisitExternalFile == nil {
-					return errors.Wrapf(ErrInvalidSkipSharedIteration, "external file is present but no external file visitor is defined")
+					return errors.Wrapf(
+						ErrInvalidSkipSharedIteration, "external file is present but no external file visitor is defined",
+					)
 				}
 
 				if !base.Visible(f.SeqNums.High, seqNum, base.SeqNumMax) {
-					return errors.Wrapf(ErrInvalidSkipSharedIteration, "file %s contains keys newer than snapshot", objMeta.DiskFileNum)
+					return errors.Wrapf(
+						ErrInvalidSkipSharedIteration, "file %s contains keys newer than snapshot", objMeta.DiskFileNum,
+					)
 				}
 
 				if level != firstLevelWithRemote && (!objMeta.IsShared() && !objMeta.IsExternal()) {
@@ -928,11 +950,11 @@ func scanInternalImpl(
 					if skip {
 						continue
 					}
-					if err = opts.VisitSharedFile(sst); err != nil {
+					if err := opts.VisitSharedFile(sst); err != nil {
 						return err
 					}
 				} else if objMeta.IsExternal() {
-					sst, err := iter.db.truncateExternalFile(ctx, opts.LowerBound, opts.UpperBound, level, f, objMeta)
+					sst, err := iter.db.truncateExternalFile(opts.LowerBound, opts.UpperBound, level, f, objMeta)
 					if err != nil {
 						return err
 					}
@@ -940,7 +962,6 @@ func scanInternalImpl(
 						return err
 					}
 				}
-
 			}
 		}
 	}
@@ -1061,8 +1082,7 @@ func (i *scanInternalIterator) constructPointIter(
 	}
 
 	// Next are the memtables.
-	for j := len(memtables) - 1; j >= 0; j-- {
-		mem := memtables[j]
+	for j, mem := range slices.Backward(memtables) {
 		var iter internalIterator
 		// For ingested flushables, use newIterInternal to pass the blob
 		// value fetcher so that blob values can be read.
@@ -1089,7 +1109,7 @@ func (i *scanInternalIterator) constructPointIter(
 	mlevels = mlevels[:numMergingLevels]
 	levels = levels[:numLevelIters]
 	rangeDelLevels = rangeDelLevels[:numLevelIters]
-	i.opts.IterOptions.snapshotForHideObsoletePoints = i.seqNum
+	i.opts.snapshotForHideObsoletePoints = i.seqNum
 	i.opts.IterOptions.Category = category
 
 	addLevelIterForFiles := func(files manifest.LevelIterator, level manifest.Layer) {
@@ -1185,12 +1205,11 @@ func (i *scanInternalIterator) constructRangeKeyIter() error {
 	i.rangeKey.rangeKeyIter = i.rangeKey.iterConfig.Init(
 		i.comparer, i.seqNum, i.opts.LowerBound, i.opts.UpperBound,
 		nil /* hasPrefix */, nil /* prefix */, true, /* internalKeys */
-		&i.rangeKey.rangeKeyBuffers.internal)
+		&i.rangeKey.internal)
 
 	// Next are the flushables: memtables and large batches.
 	if i.readState != nil {
-		for j := len(i.readState.memtables) - 1; j >= 0; j-- {
-			mem := i.readState.memtables[j]
+		for _, mem := range slices.Backward(i.readState.memtables) {
 			// We only need to read from memtables which contain sequence numbers older
 			// than seqNum.
 			if logSeqNum := mem.logSeqNum; logSeqNum >= i.seqNum {
@@ -1288,6 +1307,7 @@ func (i *scanInternalIterator) unsafeRangeDel() *keyspan.Span {
 	type spanInternalIterator interface {
 		Span() *keyspan.Span
 	}
+	//nolint:forcetypeassert // Both iterators that pointKeyIter can hold have a Span method.
 	return i.pointKeyIter.(spanInternalIterator).Span()
 }
 
@@ -1377,7 +1397,7 @@ type scanInternalIterAlloc struct {
 }
 
 var scanInternalIteratorIterAllocPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &scanInternalIterAlloc{}
 	},
 }

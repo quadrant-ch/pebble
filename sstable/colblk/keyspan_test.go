@@ -16,15 +16,18 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// TestKeyspanBlock runs data-driven tests of writing and reading keyspan
+// blocks.
 func TestKeyspanBlock(t *testing.T) {
 	var buf bytes.Buffer
 	var kr KeyspanDecoder
@@ -48,9 +51,10 @@ func TestKeyspanBlock(t *testing.T) {
 			return buf.String()
 		case "finish":
 			sm, la := w.UnsafeBoundaryKeys()
-			fmt.Fprintf(&buf, "Boundaries: %s — %s\n", sm.Pretty(testkeys.Comparer.FormatKey), la.Pretty(testkeys.Comparer.FormatKey))
-			block := w.Finish()
-			kr.Init(block)
+			fmt.Fprintf(&buf, "Boundaries: %s — %s\n",
+				sm.Pretty(testkeys.Comparer.FormatKey), la.Pretty(testkeys.Comparer.FormatKey))
+			data := w.Finish()
+			kr.Init(data)
 			fmt.Fprint(&buf, kr.DebugString())
 			return buf.String()
 		case "iter":
@@ -67,7 +71,7 @@ func TestKeyspanBlock(t *testing.T) {
 			iter.init(base.DefaultComparer.Compare, &kr, transforms)
 			return keyspan.RunFragmentIteratorCmd(&iter, td.Input, nil)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -123,6 +127,8 @@ func TestKeyspanBlockPooling(t *testing.T) {
 	wg.Wait()
 }
 
+// BenchmarkKeyspanBlock_RangeDeletions measures the performance of writing and
+// iterating over range deletion blocks.
 func BenchmarkKeyspanBlock_RangeDeletions(b *testing.B) {
 	for _, numSpans := range []int{1, 10, 100} {
 		for _, keysPerSpan := range []int{1, 2, 5} {
@@ -136,6 +142,8 @@ func BenchmarkKeyspanBlock_RangeDeletions(b *testing.B) {
 }
 
 func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, keySize int) {
+	b.Helper()
+
 	var w KeyspanBlockWriter
 	w.Init(bytes.Equal)
 	format := fmt.Sprintf("%%0%dd", keySize)
@@ -148,13 +156,13 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 	for k := range keys {
 		keys[k] = fmt.Appendf([]byte{}, format, k)
 	}
-	for i := 0; i < numSpans; i++ {
+	for i := range numSpans {
 		s = keyspan.Span{
 			Start: keys[i],
 			End:   keys[i+1],
 			Keys:  s.Keys[:0],
 		}
-		for j := 0; j < keysPerSpan; j++ {
+		for j := range keysPerSpan {
 			t := base.MakeTrailer(base.SeqNum(j), base.InternalKeyKindRangeDelete)
 			s.Keys = append(s.Keys, keyspan.Key{Trailer: t})
 		}
@@ -172,7 +180,7 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 
 		b.ResetTimer()
 		var sum uint64
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if s, _ := it.SeekGE(keys[rng.IntN(len(keys))]); s != nil {
 				for _, k := range s.Keys {
 					sum += uint64(k.Trailer)
@@ -181,13 +189,13 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 		}
 		b.StopTimer()
 		b.ReportMetric(avgRowSize, "bytes/row")
-		fmt.Fprint(io.Discard, sum)
+		_, _ = fmt.Fprint(io.Discard, sum)
 	})
 	b.Run("Next", func(b *testing.B) {
 		_, _ = it.First()
 		b.ResetTimer()
 		var sum uint64
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			s, _ := it.Next()
 			if s == nil {
 				s, _ = it.First()
@@ -198,6 +206,6 @@ func benchmarkKeyspanBlockRangeDeletions(b *testing.B, numSpans, keysPerSpan, ke
 		}
 		b.StopTimer()
 		b.ReportMetric(avgRowSize, "bytes/row")
-		fmt.Fprint(io.Discard, sum)
+		_, _ = fmt.Fprint(io.Discard, sum)
 	})
 }

@@ -75,7 +75,7 @@ func TryToGenerateDiagram(keyFormat KeyFormat, opsData []byte) (string, error) {
 //	axisRow:    |----|----|----|
 //	labelRow:   a    bar  foo  zed
 //	pos:        a:0, bar:5, foo:10, zed:15
-func genAxis(keys []string) (axisRow string, labelRow string, pos map[string]int) {
+func genAxis(keys []string) (axisRow, labelRow string, pos map[string]int) {
 	const minSpaceBetweenKeys = 4
 	const minSpaceBetweenKeyLabels = 2
 	var a, b strings.Builder

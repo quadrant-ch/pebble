@@ -18,11 +18,13 @@ func AnyPointers(typ reflect.Type) bool {
 		return true
 	case kindNoPointer:
 		return false
+	case kindMaybeHasPointer:
+		// The answer depends on the element or field types.
 	}
 	switch kind {
 	case reflect.Struct:
-		for i := range typ.NumField() {
-			if AnyPointers(typ.Field(i).Type) {
+		for field := range typ.Fields() {
+			if AnyPointers(field.Type) {
 				return true
 			}
 		}

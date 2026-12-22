@@ -21,52 +21,66 @@ import (
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/rangekey"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/rangekey"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 const (
-	cacheDefaultSize                        = 8 << 20 // 8 MB
+	cacheDefaultSize                        = 8 << 20 // 8 MB.
 	defaultLevelMultiplier                  = 10
 	defaultVirtualTableUnreferencedFraction = 0.3
 )
 
-// Type aliases for types moved to internal/base package.
+// Type aliases for types defined in the internal/base package.
 // These provide public access to internal types needed by external users.
 type (
-	SpanPolicy                   = base.SpanPolicy
+	// SpanPolicy contains policies that apply to a range of the key space.
+	SpanPolicy = base.SpanPolicy
+	// ValueStoragePolicyAdjustment adjusts how values are stored within a span.
 	ValueStoragePolicyAdjustment = base.ValueStoragePolicyAdjustment
-	TieringPolicy                = base.TieringPolicy
-	TieringSpanID                = base.TieringSpanID
-	TieringAttribute             = base.TieringAttribute
-	TieringPolicyAndExtractor    = base.TieringPolicyAndExtractor
-	UserKeyBounds                = base.UserKeyBounds
+	// TieringPolicy configures when data within a span moves to cold storage.
+	TieringPolicy = base.TieringPolicy
+	// TieringSpanID identifies a span that has a tiering policy.
+	TieringSpanID = base.TieringSpanID
+	// TieringAttribute is a user-specified attribute of a key-value pair that is
+	// used to decide its storage tier.
+	TieringAttribute = base.TieringAttribute
+	// TieringPolicyAndExtractor combines a TieringPolicy with a function that
+	// extracts the TieringAttribute of a key-value pair.
+	TieringPolicyAndExtractor = base.TieringPolicyAndExtractor
+	// UserKeyBounds is a user key interval with an inclusive start boundary and an
+	// inclusive or exclusive end boundary.
+	UserKeyBounds = base.UserKeyBounds
 )
 
 type (
-	TableFilterPolicy  = base.TableFilterPolicy
+	// TableFilterPolicy creates writers and decoders for table filters.
+	TableFilterPolicy = base.TableFilterPolicy
+	// TableFilterDecoder checks keys against an encoded table filter.
 	TableFilterDecoder = base.TableFilterDecoder
 )
 
+// NoFilterPolicy implements the "none" filter policy.
 var NoFilterPolicy = base.NoFilterPolicy
 
 // KeySchema exports the colblk.KeySchema type.
@@ -91,7 +105,7 @@ type UserKeyPrefixBound = sstable.UserKeyPrefixBound
 type IterKeyType int8
 
 // DirLock represents a file lock on a directory. It may be passed to Open through
-// Options.Lock to elide lock aquisition during Open.
+// Options.Lock to elide lock acquisition during Open.
 type DirLock = base.DirLock
 
 // LockDirectory acquires the directory lock in the named directory, preventing
@@ -117,7 +131,7 @@ const (
 	IterKeyTypePointsAndRanges
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t IterKeyType) String() string {
 	switch t {
 	case IterKeyTypePointsOnly:
@@ -694,7 +708,7 @@ type Options struct {
 	// same as the compaction of 40KB of data.  We are a little
 	// conservative and allow approximately one seek for every 16KB
 	// of data before triggering a compaction.
-	// ```
+	// ```.
 	ReadCompactionRate int64
 
 	// ReadSamplingMultiplier is a multiplier for the readSamplingPeriod in
@@ -1097,7 +1111,7 @@ type Options struct {
 	// scheduled or not. The default is false (enabled). This option is only used
 	// externally when running a manual compaction, and internally for tests.
 	//
-	// Note that this field is only consulted while holding DB.mu, so it it safe
+	// Note that this field is only consulted while holding DB.mu, so it is safe
 	// for a test to modify it while holding DB.mu.
 	DisableAutomaticCompactions bool
 
@@ -1250,7 +1264,7 @@ type Options struct {
 	// for facilitating upgrade paths of unconfigurable functionality.
 	private struct {
 		// disableDeleteOnlyCompactions prevents the scheduling of delete-only
-		// compactions that drop sstables wholy covered by range tombstones or
+		// compactions that drop sstables wholly covered by range tombstones or
 		// range key tombstones.
 		disableDeleteOnlyCompactions bool
 
@@ -1273,6 +1287,36 @@ type Options struct {
 		// testingBeforeIngestApplyFunc when non-nil, is called when ingesting,
 		// before calling DB.ingestApply.
 		testingBeforeIngestApplyFunc func()
+
+		// testingBeforePublishFunc when non-nil, is called at the top of
+		// commitPipeline.publish. It fires for both regular commits and
+		// ingests (since both publish through commitPipeline.publish). Used
+		// by tests to widen the apply->publish race window in which a batch's
+		// data is already in the memtable, but visibleSeqNum has not yet been
+		// advanced. An ingest that installs its sstables in the version has
+		// already advanced visibleSeqNum when this is called (see
+		// DB.ingestApply).
+		testingBeforePublishFunc func()
+
+		// testingAfterEFOSAcquireIterStateFunc when non-nil, is called by
+		// EventuallyFileOnlySnapshot.acquireIterState after it has captured the
+		// state a new iterator or ScanInternal reads and released the EFOS's
+		// mutex, before the caller constructs the iterator. Used by tests to
+		// transition the EFOS to a file-only snapshot, and compact away the state
+		// it was protecting, within that window.
+		testingAfterEFOSAcquireIterStateFunc func()
+
+		// testingBeforeIterLoadReadStateFunc when non-nil, is called by
+		// DB.newIter and DB.getInternal right before they load the current
+		// read state. Used by tests to commit, flush and compact between the
+		// start of a read and the point where it pins the LSM.
+		testingBeforeIterLoadReadStateFunc func()
+
+		// testingAfterLoadReadStateAndSeqNumFunc when non-nil, is called by
+		// DB.loadReadStateAndSeqNum after it loads the read state and seqnum,
+		// before it returns them. Used by tests to change the LSM between the
+		// point where a read pins the LSM and its use of the pinned state.
+		testingAfterLoadReadStateAndSeqNumFunc func()
 
 		// timeNow returns the current time. It defaults to time.Now. It's
 		// configurable here so that tests can mock the current time.
@@ -1323,7 +1367,7 @@ type ValueSeparationPolicy struct {
 	MaxBlobReferenceDepth int
 	// RewriteMinimumAge specifies how old a blob file must be in order for it
 	// to be eligible for a rewrite that reclaims disk space. Lower values
-	// reduce space amplification at the cost of write amplification
+	// reduce space amplification at the cost of write amplification.
 	RewriteMinimumAge time.Duration
 	// GarbageRatioLowPriority is a value in the range [0, 1.0] configuring how
 	// aggressively blob files should be written in order to reduce space
@@ -1400,8 +1444,7 @@ func MakeStaticSpanPolicyFunc(cmp base.Compare, inputPolicies ...SpanPolicy) Spa
 		if len(r.Start) == 0 || len(r.End) == 0 || cmp(r.Start, r.End) >= 0 {
 			panic(errors.AssertionFailedf("invalid key range in input policy"))
 		}
-		uniqueKeys = append(uniqueKeys, r.Start)
-		uniqueKeys = append(uniqueKeys, r.End)
+		uniqueKeys = append(uniqueKeys, r.Start, r.End)
 	}
 	slices.SortFunc(uniqueKeys, cmp)
 	uniqueKeys = slices.CompactFunc(uniqueKeys, func(a, b []byte) bool { return cmp(a, b) == 0 })
@@ -1464,6 +1507,7 @@ type WALFailoverOptions struct {
 	wal.FailoverOptions
 }
 
+// Validate returns an error if the options are missing a required field.
 func (o *WALFailoverOptions) Validate() error {
 	if o.Secondary.FS == nil {
 		return errors.New("Secondary.FS is required")
@@ -1497,7 +1541,7 @@ var (
 	DBCompressionFastest = UniformDBCompressionSettings(block.FastestCompression)
 	DBCompressionFast    = func() DBCompressionSettings {
 		cs := DBCompressionSettings{Name: "Fast"}
-		for i := 0; i < manifest.NumLevels-1; i++ {
+		for i := range manifest.NumLevels - 1 {
 			cs.Levels[i] = block.FastestCompression
 		}
 		cs.Levels[manifest.NumLevels-1] = block.FastCompression
@@ -1505,7 +1549,7 @@ var (
 	}()
 	DBCompressionBalanced = func() DBCompressionSettings {
 		cs := DBCompressionSettings{Name: "Balanced"}
-		for i := 0; i < manifest.NumLevels-2; i++ {
+		for i := range manifest.NumLevels - 2 {
 			cs.Levels[i] = block.FastestCompression
 		}
 		cs.Levels[manifest.NumLevels-2] = block.FastCompression
@@ -1514,7 +1558,7 @@ var (
 	}()
 	DBCompressionGood = func() DBCompressionSettings {
 		cs := DBCompressionSettings{Name: "Good"}
-		for i := 0; i < manifest.NumLevels-2; i++ {
+		for i := range manifest.NumLevels - 2 {
 			cs.Levels[i] = block.FastestCompression
 		}
 		cs.Levels[manifest.NumLevels-2] = block.BalancedCompression
@@ -1653,7 +1697,7 @@ func (o *Options) EnsureDefaults() {
 	o.Comparer = o.Comparer.EnsureDefaults()
 
 	if o.BytesPerSync <= 0 {
-		o.BytesPerSync = 512 << 10 // 512 KB
+		o.BytesPerSync = 512 << 10 // 512 KB.
 	}
 	if o.Cleaner == nil {
 		o.Cleaner = DeleteCleaner{}
@@ -1666,6 +1710,7 @@ func (o *Options) EnsureDefaults() {
 	if o.IteratorStack == IteratorStackDefault {
 		// Default to V1; in invariant builds randomize the default.
 		o.IteratorStack = IteratorStackV1
+		//nolint:gosec // G404: the number only picks a variant in invariant builds.
 		if invariants.Enabled && rand.IntN(2) == 0 {
 			o.IteratorStack = IteratorStackV2
 		}
@@ -1674,7 +1719,7 @@ func (o *Options) EnsureDefaults() {
 		o.L0CompactionConcurrency = 10
 	}
 	if o.CompactionDebtConcurrency <= 0 {
-		o.CompactionDebtConcurrency = 1 << 30 // 1 GB
+		o.CompactionDebtConcurrency = 1 << 30 // 1 GB.
 	}
 	if o.CompactionGarbageFractionForMaxConcurrency == nil {
 		// When 40% of the DB is garbage, the compaction concurrency is at the
@@ -1685,8 +1730,8 @@ func (o *Options) EnsureDefaults() {
 		o.ValueSeparationPolicy = func() ValueSeparationPolicy {
 			return ValueSeparationPolicy{
 				Enabled:                  true,
-				MinimumSize:              256,     // 256 bytes
-				MinimumMVCCGarbageSize:   1 << 10, // 1 KiB
+				MinimumSize:              256,     // 256 bytes.
+				MinimumMVCCGarbageSize:   1 << 10, // 1 KiB.
 				MaxBlobReferenceDepth:    10,
 				RewriteMinimumAge:        5 * time.Minute,
 				GarbageRatioLowPriority:  0.10,
@@ -1737,10 +1782,10 @@ func (o *Options) EnsureDefaults() {
 		o.L0StopWritesThreshold = 12
 	}
 	if o.LBaseMaxBytes <= 0 {
-		o.LBaseMaxBytes = 64 << 20 // 64 MB
+		o.LBaseMaxBytes = 64 << 20 // 64 MB.
 	}
 	if o.TargetFileSizes[0] <= 0 {
-		o.TargetFileSizes[0] = 2 << 20 // 2 MB
+		o.TargetFileSizes[0] = 2 << 20 // 2 MB.
 	}
 	for i := 1; i < len(o.TargetFileSizes); i++ {
 		if o.TargetFileSizes[i] <= 0 {
@@ -1759,13 +1804,13 @@ func (o *Options) EnsureDefaults() {
 	}
 	o.EventListener.EnsureDefaults(o.Logger)
 	if o.MaxManifestFileSize == 0 {
-		o.MaxManifestFileSize = 128 << 20 // 128 MB
+		o.MaxManifestFileSize = 128 << 20 // 128 MB.
 	}
 	if o.MaxOpenFiles == 0 {
 		o.MaxOpenFiles = 1000
 	}
 	if o.MemTableSize <= 0 {
-		o.MemTableSize = 4 << 20 // 4 MB
+		o.MemTableSize = 4 << 20 // 4 MB.
 	}
 	if o.MemTableStopWritesThreshold <= 0 {
 		o.MemTableStopWritesThreshold = 2
@@ -1797,7 +1842,7 @@ func (o *Options) EnsureDefaults() {
 		o.FlushSplitBytes = 2 * o.TargetFileSizes[0]
 	}
 	if o.WALFailover != nil {
-		o.WALFailover.FailoverOptions.EnsureDefaults()
+		o.WALFailover.EnsureDefaults()
 	}
 	if o.UseDeprecatedCompensatedScore == nil {
 		o.UseDeprecatedCompensatedScore = func() bool { return false }
@@ -1827,26 +1872,30 @@ func (o *Options) EnsureDefaults() {
 		o.MultiLevelCompactionHeuristic = OptionWriteAmpHeuristic
 	}
 	if o.SpanPolicyFunc == nil {
-		o.SpanPolicyFunc = func(bounds base.UserKeyBounds) (base.SpanPolicy, error) { return base.SpanPolicy{}, nil }
+		o.SpanPolicyFunc = func(_ base.UserKeyBounds) (base.SpanPolicy, error) { return base.SpanPolicy{}, nil }
 	}
 	if o.VirtualTableRewriteUnreferencedFraction == nil {
 		o.VirtualTableRewriteUnreferencedFraction = func() float64 { return defaultVirtualTableUnreferencedFraction }
 	}
 	if o.Tiering.NowFn == nil {
+		//nolint:forbidigo // This is the default of the injectable time source.
 		o.Tiering.NowFn = time.Now
 	}
 	if o.private.timeNow == nil {
+		//nolint:forbidigo // This is the default of the injectable time source.
 		o.private.timeNow = time.Now
 	}
 }
 
 // TargetFileSize computes the target file size for the given output level.
-func (o *Options) TargetFileSize(outputLevel int, baseLevel int) int64 {
+func (o *Options) TargetFileSize(outputLevel, baseLevel int) int64 {
 	if outputLevel == 0 {
 		return o.TargetFileSizes[0]
 	}
 	if baseLevel > outputLevel {
-		panic(errors.AssertionFailedf("invalid base level %d (output level %d)", errors.Safe(baseLevel), errors.Safe(outputLevel)))
+		panic(errors.AssertionFailedf(
+			"invalid base level %d (output level %d)", errors.Safe(baseLevel), errors.Safe(outputLevel),
+		))
 	}
 	return o.TargetFileSizes[outputLevel-baseLevel+1]
 }
@@ -1892,6 +1941,10 @@ func (o *Options) Clone() *Options {
 	return &n
 }
 
+// walFailoverSection names the OPTIONS section that configures WAL failover.
+const walFailoverSection = "WAL Failover"
+
+// String returns the options in the OPTIONS file format.
 func (o *Options) String() string {
 	var buf bytes.Buffer
 
@@ -2001,19 +2054,19 @@ func (o *Options) String() string {
 	}
 
 	if o.WALFailover != nil {
-		unhealthyThreshold, _ := o.WALFailover.FailoverOptions.UnhealthyOperationLatencyThreshold()
+		unhealthyThreshold, _ := o.WALFailover.UnhealthyOperationLatencyThreshold()
 		fmt.Fprintf(&buf, "\n")
 		fmt.Fprintf(&buf, "[WAL Failover]\n")
 		fmt.Fprintf(&buf, "  secondary_dir=%s\n", o.WALFailover.Secondary.Dirname)
 		if o.WALFailover.Secondary.ID != "" {
 			fmt.Fprintf(&buf, "  secondary_identifier=%s\n", o.WALFailover.Secondary.ID)
 		}
-		fmt.Fprintf(&buf, "  primary_dir_probe_interval=%s\n", o.WALFailover.FailoverOptions.PrimaryDirProbeInterval)
-		fmt.Fprintf(&buf, "  healthy_probe_latency_threshold=%s\n", o.WALFailover.FailoverOptions.HealthyProbeLatencyThreshold)
-		fmt.Fprintf(&buf, "  healthy_interval=%s\n", o.WALFailover.FailoverOptions.HealthyInterval)
-		fmt.Fprintf(&buf, "  unhealthy_sampling_interval=%s\n", o.WALFailover.FailoverOptions.UnhealthySamplingInterval)
+		fmt.Fprintf(&buf, "  primary_dir_probe_interval=%s\n", o.WALFailover.PrimaryDirProbeInterval)
+		fmt.Fprintf(&buf, "  healthy_probe_latency_threshold=%s\n", o.WALFailover.HealthyProbeLatencyThreshold)
+		fmt.Fprintf(&buf, "  healthy_interval=%s\n", o.WALFailover.HealthyInterval)
+		fmt.Fprintf(&buf, "  unhealthy_sampling_interval=%s\n", o.WALFailover.UnhealthySamplingInterval)
 		fmt.Fprintf(&buf, "  unhealthy_operation_latency_threshold=%s\n", unhealthyThreshold)
-		fmt.Fprintf(&buf, "  elevated_write_stall_threshold_lag=%s\n", o.WALFailover.FailoverOptions.ElevatedWriteStallThresholdLag)
+		fmt.Fprintf(&buf, "  elevated_write_stall_threshold_lag=%s\n", o.WALFailover.ElevatedWriteStallThresholdLag)
 	}
 
 	for i := range o.Levels {
@@ -2052,13 +2105,13 @@ func parseOptions(s string, fns parseOptionsFuncs) error {
 		if j < 0 {
 			j = len(rem)
 		} else {
-			j += 1 // Include the newline.
+			j++ // Include the newline.
 		}
 		line := strings.TrimSpace(s[i : i+j])
 		startOff, endOff := i, i+j
 		i += j
 
-		if len(line) == 0 || line[0] == ';' || line[0] == '#' {
+		if line == "" || line[0] == ';' || line[0] == '#' {
 			// Skip blank lines and comments.
 			if fns.visitCommentOrWhitespace != nil {
 				if err := fns.visitCommentOrWhitespace(startOff, endOff, line); err != nil {
@@ -2139,7 +2192,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 		upperSet bool
 	}
 
-	visitKeyValue := func(i, j int, section, key, value string) error {
+	visitKeyValue := func(_, _ int, section, key, value string) error {
 		parseComparer := func(name string) (*Comparer, error) {
 			switch name {
 			case DefaultComparer.Name:
@@ -2150,6 +2203,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				if hooks != nil && hooks.NewComparer != nil {
 					return hooks.NewComparer(name)
 				}
+				//nolint:nilnil // A nil comparer means that the name is unknown, and the caller handles it.
 				return nil, nil
 			}
 		}
@@ -2345,6 +2399,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				o.DeletionPacing.BacklogTimeframe, err = time.ParseDuration(value)
 			case "multilevel_compaction_heuristic":
 				switch {
+				//nolint:goconst // The other uses of this string are unrelated.
 				case value == "none":
 					o.MultiLevelCompactionHeuristic = OptionNoMultiLevel
 				case strings.HasPrefix(value, "wamp"):
@@ -2451,7 +2506,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 
 		case section == "Value Separation":
 			valSepPolicySet = true
@@ -2487,9 +2542,9 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 
-		case section == "WAL Failover":
+		case section == walFailoverSection:
 			if o.WALFailover == nil {
 				o.WALFailover = new(WALFailoverOptions)
 			}
@@ -2526,7 +2581,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 
 		case strings.HasPrefix(section, "Level "):
 			m := regexp.MustCompile(`Level\s*"?(\d+)"?\s*$`).FindStringSubmatch(section)
@@ -2584,7 +2639,7 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 				}
 				return nil
 			}
-			return err
+			return errors.Wrapf(err, "pebble: parsing option %s.%s", errors.Safe(section), errors.Safe(key))
 		}
 		if hooks != nil && hooks.OnUnknown != nil {
 			hooks.OnUnknown(section+"."+key, value)
@@ -2626,6 +2681,8 @@ func (o *Options) Parse(s string, hooks *ParseHooks) error {
 // ErrMissingWALRecoveryDir is an error returned when a database is attempted to be
 // opened without supplying a Options.WALRecoveryDir entry for a directory that
 // may contain WALs required to recover a consistent database state.
+//
+//nolint:errname // The name is part of the public API; renaming it would break callers.
 type ErrMissingWALRecoveryDir struct {
 	Dir       string
 	ExtraInfo string
@@ -2639,6 +2696,8 @@ func (e ErrMissingWALRecoveryDir) Error() string {
 // ErrSecondaryIdentifierMismatch is an error returned when the secondary directory
 // identifier doesn't match the expected identifier, indicating the wrong disk
 // may have been mounted at the expected path.
+//
+//nolint:errname // The name is part of the public API; renaming it would break callers.
 type ErrSecondaryIdentifierMismatch struct {
 	ExpectedIdentifier string
 	ActualIdentifier   string
@@ -2657,10 +2716,10 @@ func (e ErrSecondaryIdentifierMismatch) Error() string {
 //
 // This function only looks at specific keys and does not error out if the
 // options are newer and contain unknown keys.
-func (o *Options) CheckCompatibility(storeDir string, previousOptions string) error {
+func (o *Options) CheckCompatibility(storeDir, previousOptions string) error {
 	previousWALDir := ""
 
-	visitKeyValue := func(i, j int, section, key, value string) error {
+	visitKeyValue := func(_, _ int, section, key, value string) error {
 		switch section + "." + key {
 		case "Options.comparer":
 			if value != o.Comparer.Name {
@@ -2678,7 +2737,9 @@ func (o *Options) CheckCompatibility(storeDir string, previousOptions string) er
 			previousWALDir = value
 		case "WAL Failover.secondary_dir":
 			previousWALSecondaryDir := value
-			if err := o.checkWALDir(storeDir, previousWALSecondaryDir, "WALFailover.Secondary changed from previous options"); err != nil {
+			if err := o.checkWALDir(
+				storeDir, previousWALSecondaryDir, "WALFailover.Secondary changed from previous options",
+			); err != nil {
 				return err
 			}
 		}
@@ -2733,7 +2794,10 @@ func (o *Options) checkWALDir(storeDir, walDir, errContext string) error {
 	}
 
 	if o.Unsafe.AllowMissingWALDirs {
-		o.Logger.Infof("directory %q may contain relevant WALs but is not in WALRecoveryDirs (AllowMissingWALDirs enabled)", walDir)
+		o.Logger.Infof(
+			"directory %q may contain relevant WALs but is not in WALRecoveryDirs (AllowMissingWALDirs enabled)",
+			walDir,
+		)
 		return nil
 	}
 
@@ -2767,9 +2831,9 @@ func (o *Options) Validate() error {
 		fmt.Fprintf(&buf, "L0StopWritesThreshold (%d) must be >= L0CompactionThreshold (%d)\n",
 			o.L0StopWritesThreshold, o.L0CompactionThreshold)
 	}
-	if uint64(o.MemTableSize) >= maxMemTableSize {
+	if o.MemTableSize >= maxMemTableSize {
 		fmt.Fprintf(&buf, "MemTableSize (%s) must be < %s\n",
-			humanize.Bytes.Uint64(uint64(o.MemTableSize)), humanize.Bytes.Uint64(maxMemTableSize))
+			humanize.Bytes.Uint64(o.MemTableSize), humanize.Bytes.Uint64(maxMemTableSize))
 	}
 	if o.MemTableStopWritesThreshold < 2 {
 		fmt.Fprintf(&buf, "MemTableStopWritesThreshold (%d) must be >= 2\n",
@@ -2802,7 +2866,8 @@ func (o *Options) Validate() error {
 			fmt.Fprintf(&buf, "ValueSeparationPolicy.MaxBlobReferenceDepth (%d) must be > 0\n", policy.MaxBlobReferenceDepth)
 		}
 		if policy.GarbageRatioHighPriority < policy.GarbageRatioLowPriority {
-			fmt.Fprintf(&buf, "ValueSeparationPolicy.GarbageRatioHighPriority (%f) must be >= ValueSeparationPolicy.GarbageRatioLowPriority (%f)\n",
+			fmt.Fprintf(&buf, "ValueSeparationPolicy.GarbageRatioHighPriority (%f) must be >= "+
+				"ValueSeparationPolicy.GarbageRatioLowPriority (%f)\n",
 				policy.GarbageRatioHighPriority, policy.GarbageRatioLowPriority)
 		}
 	}
@@ -2897,6 +2962,8 @@ func (d *DB) makeBlobWriterOptions(level int) blob.FileWriterOptions {
 	}
 }
 
+// MakeObjStorageProviderSettings returns the object storage provider settings
+// for a database in the given directory.
 func (o *Options) MakeObjStorageProviderSettings(dirname string) objstorageprovider.Settings {
 	s := objstorageprovider.Settings{
 		Logger: o.Logger,
@@ -3045,11 +3112,11 @@ func (o *Options) validateWALRecoveryDirIdentifier(d wal.Dir) error {
 		}
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	existingIdentifier, err := io.ReadAll(f)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading the WAL directory identifier")
 	}
 	trimmedIdentifier := strings.TrimSpace(string(existingIdentifier))
 	if trimmedIdentifier != d.ID {

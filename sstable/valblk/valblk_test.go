@@ -8,13 +8,17 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"strconv"
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestHandleEncodeDecode tests that decoding an encoded value handle returns
+// the original.
 func TestHandleEncodeDecode(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []Handle{
@@ -31,6 +35,8 @@ func TestHandleEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestValueBlocksIndexHandleEncodeDecode tests that decoding an encoded index
+// handle returns the original.
 func TestValueBlocksIndexHandleEncodeDecode(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []IndexHandle{
@@ -56,13 +62,15 @@ func TestValueBlocksIndexHandleEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestLittleEndianGetPut tests encoding and decoding integers with the minimal
+// number of bytes.
 func TestLittleEndianGetPut(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []uint64{
 		0, (1 << 10) - 1, (1 << 25) + 1, math.MaxUint32, math.MaxUint64, rand.Uint64()}
 	var buf [8]byte
 	for _, tc := range testCases {
-		t.Run(fmt.Sprintf("%d", tc), func(t *testing.T) {
+		t.Run(strconv.FormatUint(tc, 10), func(t *testing.T) {
 			length := lenLittleEndian(tc)
 			b := buf[:length:length]
 			littleEndianPut(tc, b, length)

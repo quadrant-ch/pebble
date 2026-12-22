@@ -11,11 +11,60 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
-// A TieringHistogramBlockWriter writes a tiering histogram block. The block
+// KindAndTier identifies the kind of bytes a histogram covers and, for blob
+// references from an sstable, the storage tier of the referenced value.
+type KindAndTier uint8
+
+const (
+	// SSTableInPlaceValueBytes is the histogram for values stored inside the
+	// sstable.
+	SSTableInPlaceValueBytes KindAndTier = iota
+	// SSTableBlobReferenceHotBytes is the histogram for blob references from the
+	// sstable to hot tier blob files only. The size is the size of the value.
+	SSTableBlobReferenceHotBytes
+	// SSTableBlobReferenceColdBytes is the histogram for blob references from the
+	// sstable to cold tier blob files only. The size is the size of the value.
+	SSTableBlobReferenceColdBytes
+	// NumKindAndTiers is the number of KindAndTier values.
+	NumKindAndTiers
+)
+
+// Key is a unique identifier for a histogram.
+type Key struct {
+	KindAndTier
+	base.TieringSpanID
+}
+
+func (k *Key) encode() []byte {
+	buf := make([]byte, 1+binary.MaxVarintLen64)
+	buf[0] = byte(k.KindAndTier)
+	n := binary.PutUvarint(buf[1:], uint64(k.TieringSpanID))
+	return buf[:1+n]
+}
+
+func (k *Key) decode(data []byte) error {
+	if len(data) < 2 {
+		return errors.AssertionFailedf("key too short")
+	}
+	kt := KindAndTier(data[0])
+	if kt >= NumKindAndTiers {
+		return errors.AssertionFailedf("invalid KindAndTier %d", errors.Safe(kt))
+	}
+	id, n := binary.Uvarint(data[1:])
+	if n <= 0 {
+		return errors.AssertionFailedf("cannot decode TieringSpanID")
+	}
+	*k = Key{KindAndTier: kt, TieringSpanID: base.TieringSpanID(id)}
+	return nil
+}
+
+// TieringHistogramBlockWriter writes a tiering histogram block. It is
+// instantiated for each output file that requires tiering histograms. The block
 // records StatsHistograms for rows being written to a sstable or blob file.
 // There is a one-to-one mapping between TieringHistogramBlockWriter and files;
 // for example, writing a key-value pair that will be value-separated requires
@@ -56,52 +105,6 @@ import (
 //	├── Key{SSTableBlobReferenceHotBytes,  SpanID=1} → StatsHistogram
 //	├── Key{SSTableBlobReferenceColdBytes, SpanID=1} → StatsHistogram
 //	└── ...
-type KindAndTier uint8
-
-const (
-	// SSTableInPlaceValueBytes is the histogram for values stored inside the
-	// sstable.
-	SSTableInPlaceValueBytes KindAndTier = iota
-	// SSTableBlobReferenceHotBytes is the histogram for blob references from the
-	// sstable to hot tier blob files only. The size is the size of the value.
-	SSTableBlobReferenceHotBytes
-	// SSTableBlobReferenceColdBytes is the histogram for blob references from the
-	// sstable to cold tier blob files only. The size is the size of the value.
-	SSTableBlobReferenceColdBytes
-	NumKindAndTiers
-)
-
-// Key is a unique identifier for a histogram.
-type Key struct {
-	KindAndTier
-	base.TieringSpanID
-}
-
-func (k *Key) encode() []byte {
-	buf := make([]byte, 1+binary.MaxVarintLen64)
-	buf[0] = byte(k.KindAndTier)
-	n := binary.PutUvarint(buf[1:], uint64(k.TieringSpanID))
-	return buf[:1+n]
-}
-
-func (k *Key) decode(data []byte) error {
-	if len(data) < 2 {
-		return errors.AssertionFailedf("key too short")
-	}
-	kt := KindAndTier(data[0])
-	if kt >= NumKindAndTiers {
-		return errors.AssertionFailedf("invalid KindAndTier %d", errors.Safe(kt))
-	}
-	id, n := binary.Uvarint(data[1:])
-	if n <= 0 {
-		return errors.AssertionFailedf("cannot decode TieringSpanID")
-	}
-	*k = Key{KindAndTier: kt, TieringSpanID: base.TieringSpanID(id)}
-	return nil
-}
-
-// TieringHistogramBlockWriter is instantiated for each output file that
-// requires tiering histograms.
 type TieringHistogramBlockWriter struct {
 	writers map[Key]*histogramWriter
 	// Per-sstable summary counters.
@@ -110,6 +113,8 @@ type TieringHistogramBlockWriter struct {
 	hotAndColdBlobRefBytes uint64
 }
 
+// Add records a value of the given size in the histogram for the KindAndTier
+// and tiering span.
 func (w *TieringHistogramBlockWriter) Add(
 	kt KindAndTier, spanID base.TieringSpanID, attr base.TieringAttribute, bytes uint64,
 ) {

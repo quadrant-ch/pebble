@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/valsep"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/valsep"
 )
 
 // Result stores the result of a compaction - more specifically, the "data" part
@@ -195,6 +196,7 @@ func (r *Runner) WriteTable(
 	tw.SetValueSeparationProps(uint64(config.MinimumSize), config.DisableValueSeparationBySuffix)
 
 	r.tables = append(r.tables, OutputTable{
+		//nolint:forbidigo // The manifest stores the wall clock time of the creation.
 		CreationTime: time.Now(),
 		ObjMeta:      objMeta,
 	})
@@ -294,6 +296,9 @@ func (r *Runner) writeKeysToTable(
 			}
 			r.lastRangeKeySpan.CopyFrom(r.iter.Span())
 			continue
+
+		default:
+			// Point keys are added below.
 		}
 
 		valueLen := kv.V.Len()
@@ -305,7 +310,9 @@ func (r *Runner) writeKeysToTable(
 		// If the key might be garbage (all requirements of
 		// sstable.IsLikelyMVCCGarbage are met), we eagerly separate the value
 		// into a blob file.
-		if err := valueSeparation.Add(tw, kv, r.iter.ForceObsoleteDueToRangeDel(), isLikelyMVCCGarbage, r.iter.GetCurrentMeta()); err != nil {
+		if err := valueSeparation.Add(
+			tw, kv, r.iter.ForceObsoleteDueToRangeDel(), isLikelyMVCCGarbage, r.iter.GetCurrentMeta(),
+		); err != nil {
 			return nil, err
 		}
 		if r.iter.SnapshotPinned() {

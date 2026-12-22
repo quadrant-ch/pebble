@@ -10,9 +10,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
 // ShouldSplit indicates whether a compaction should split between output files.
@@ -166,7 +167,7 @@ func NewOutputSplitter(
 
 // boundaryReached is the callback registered with Frontiers; it runs whenever
 // the frontier advances past the current boundary.
-func (s *OutputSplitter) boundaryReached(key []byte) (nextBoundary []byte) {
+func (s *OutputSplitter) boundaryReached(_ []byte) (nextBoundary []byte) {
 	// The passed key can be past the next boundary.
 	s.reachedBoundary = s.nextBoundary
 	if !s.nextBoundary.isGrandparent {
@@ -406,7 +407,7 @@ func (f *frontier) Init(frontiers *Frontiers, initialKey []byte, reached frontie
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (f *frontier) String() string {
 	return string(f.key)
 }
@@ -460,10 +461,10 @@ func (f *Frontiers) Init(cmp base.Compare) {
 	f.cmp = cmp
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (f *Frontiers) String() string {
 	var buf bytes.Buffer
-	for i := 0; i < len(f.items); i++ {
+	for i := range len(f.items) {
 		if i > 0 {
 			fmt.Fprint(&buf, ", ")
 		}
@@ -527,7 +528,7 @@ func (f *Frontiers) pop() *frontier {
 
 func (f *Frontiers) up(j int) {
 	for {
-		i := (j - 1) / 2 // parent
+		i := (j - 1) / 2 // parent.
 		if i == j || !f.less(j, i) {
 			break
 		}
@@ -540,12 +541,12 @@ func (f *Frontiers) down(i0, n int) bool {
 	i := i0
 	for {
 		j1 := 2*i + 1
-		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow
+		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow.
 			break
 		}
-		j := j1 // left child
+		j := j1 // left child.
 		if j2 := j1 + 1; j2 < n && f.less(j2, j1) {
-			j = j2 // = 2*i + 2  // right child
+			j = j2 // = 2*i + 2  // right child.
 		}
 		if !f.less(j, i) {
 			break

@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
@@ -24,34 +26,40 @@ type mockFile struct {
 	syncAndWriteDuration time.Duration
 }
 
+// stall blocks for as long as the simulated disk operation takes.
+func (m mockFile) stall() {
+	//nolint:forbidigo // The sleep simulates a slow disk for the health check, which measures real time.
+	time.Sleep(m.syncAndWriteDuration)
+}
+
 func (m mockFile) Close() error {
 	return nil
 }
 
-func (m mockFile) Read(p []byte) (n int, err error) {
+func (m mockFile) Read(_ []byte) (n int, err error) {
 	panic("unimplemented")
 }
 
-func (m mockFile) ReadAt(p []byte, off int64) (n int, err error) {
+func (m mockFile) ReadAt(_ []byte, _ int64) (n int, err error) {
 	panic("unimplemented")
 }
 
 func (m mockFile) Write(p []byte) (n int, err error) {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return len(p), nil
 }
 
-func (m mockFile) WriteAt(p []byte, ofs int64) (n int, err error) {
-	time.Sleep(m.syncAndWriteDuration)
+func (m mockFile) WriteAt(p []byte, _ int64) (n int, err error) {
+	m.stall()
 	return len(p), nil
 }
 
-func (m mockFile) Prefetch(offset, length int64) error {
+func (m mockFile) Prefetch(_, _ int64) error {
 	panic("unimplemented")
 }
 
 func (m mockFile) Preallocate(int64, int64) error {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return nil
 }
 
@@ -64,17 +72,17 @@ func (m mockFile) Fd() uintptr {
 }
 
 func (m mockFile) Sync() error {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return nil
 }
 
 func (m mockFile) SyncData() error {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return nil
 }
 
 func (m mockFile) SyncTo(int64) (fullSync bool, err error) {
-	time.Sleep(m.syncAndWriteDuration)
+	m.stall()
 	return false, nil
 }
 
@@ -121,7 +129,7 @@ func (m mockFS) Open(name string, opts ...OpenOption) (File, error) {
 }
 
 func (m mockFS) OpenReadWrite(
-	name string, category DiskWriteCategory, opts ...OpenOption,
+	_ string, _ DiskWriteCategory, _ ...OpenOption,
 ) (File, error) {
 	panic("unimplemented")
 }
@@ -221,6 +229,8 @@ func (m mockFS) Unwrap() FS { return nil }
 
 var _ FS = &mockFS{}
 
+// TestDiskHealthChecking_WriteStatsCollector tests that written bytes are
+// attributed to the write category.
 func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 	writeBuffer := []byte("test")
 	writeSizeInBytes := uint64(len(writeBuffer))
@@ -258,16 +268,16 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.desc, func(t *testing.T) {
 			statsCollector := NewDiskWriteStatsCollector()
-			mockFS := &mockFS{create: func(name string, category DiskWriteCategory) (File, error) {
+			mockFS := &mockFS{create: func(_ string, _ DiskWriteCategory) (File, error) {
 				return mockFile{syncAndWriteDuration: 0}, nil
 			}}
-			fs, closer := WithDiskHealthChecks(mockFS, time.Millisecond, statsCollector, func(info DiskSlowInfo) {})
-			defer closer.Close()
+			fs, closer := WithDiskHealthChecks(mockFS, time.Millisecond, statsCollector, func(_ DiskSlowInfo) {})
+			defer func() { _ = closer.Close() }()
 
 			for _, category := range tc.writeCategories {
 				f, err := fs.Create("test", category)
 				require.NoError(t, err)
-				for i := 0; i < tc.numWrites; i++ {
+				for range tc.numWrites {
 					n, err := f.Write(writeBuffer)
 					require.NoError(t, err)
 					require.Equal(t, writeSizeInBytes, uint64(n))
@@ -281,6 +291,7 @@ func TestDiskHealthChecking_WriteStatsCollector(t *testing.T) {
 	}
 }
 
+// TestDiskHealthChecking_File tests that slow file operations are reported.
 func TestDiskHealthChecking_File(t *testing.T) {
 	oldTickInterval := defaultTickInterval
 	defaultTickInterval = time.Millisecond
@@ -296,42 +307,37 @@ func TestDiskHealthChecking_File(t *testing.T) {
 
 	fiveKB := make([]byte, 5*writeSizePrecision)
 	testCases := []struct {
-		op               OpType
-		writeSize        int
-		writeDuration    time.Duration
-		fn               func(f File)
-		createWriteDelta time.Duration
+		op            OpType
+		writeSize     int
+		writeDuration time.Duration
+		fn            func(f File)
 	}{
 		{
 			op:            OpTypeWrite,
-			writeSize:     5 * writeSizePrecision, // five KB
+			writeSize:     5 * writeSizePrecision, // five KB.
 			writeDuration: 100 * time.Millisecond,
-			fn:            func(f File) { f.Write(fiveKB) },
+			fn:            func(f File) { _, _ = f.Write(fiveKB) },
 		},
 		{
 			op:            OpTypeSync,
 			writeSize:     0,
 			writeDuration: 100 * time.Millisecond,
-			fn:            func(f File) { f.Sync() },
+			fn:            func(f File) { _ = f.Sync() },
 		},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.op.String(), func(t *testing.T) {
 			diskSlow := make(chan DiskSlowInfo, 3)
-			mockFS := &mockFS{create: func(name string, category DiskWriteCategory) (File, error) {
+			mockFS := &mockFS{create: func(_ string, _ DiskWriteCategory) (File, error) {
 				return mockFile{syncAndWriteDuration: tc.writeDuration}, nil
 			}}
 			fs, closer := WithDiskHealthChecks(mockFS, slowThreshold, nil,
 				func(info DiskSlowInfo) {
 					diskSlow <- info
 				})
-			defer closer.Close()
+			defer func() { _ = closer.Close() }()
 			dhFile, _ := fs.Create("test", WriteCategoryUnspecified)
-			defer dhFile.Close()
-
-			// Writing after file creation tests computation of delta between file
-			// creation time & write time.
-			time.Sleep(tc.createWriteDelta)
+			defer func() { _ = dhFile.Close() }()
 
 			tc.fn(dhFile)
 
@@ -343,6 +349,7 @@ func TestDiskHealthChecking_File(t *testing.T) {
 				}
 				require.Equal(t, tc.writeSize, i.WriteSize)
 				require.Equal(t, tc.op, i.OpType)
+			//nolint:forbidigo // The timeout only ends a run that hangs.
 			case <-time.After(10 * time.Second):
 				t.Fatal("disk stall detector did not detect slow disk operation")
 			}
@@ -350,6 +357,8 @@ func TestDiskHealthChecking_File(t *testing.T) {
 	}
 }
 
+// TestDiskHealthChecking_NotTooManyOps tests that all operation types fit in
+// the packed representation.
 func TestDiskHealthChecking_NotTooManyOps(t *testing.T) {
 	numBitsForOpType := 64 - deltaBits - writeSizeBits
 	numOpTypesAllowed := int(math.Pow(2, float64(numBitsForOpType)))
@@ -357,6 +366,8 @@ func TestDiskHealthChecking_NotTooManyOps(t *testing.T) {
 	require.LessOrEqual(t, numOpTypes, numOpTypesAllowed)
 }
 
+// TestDiskHealthChecking_File_PackingAndUnpacking tests packing and unpacking
+// the state of an operation, including values that are out of range.
 func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 	testCases := []struct {
 		desc          string
@@ -389,7 +400,7 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 		{
 			desc:          "delta negative",
 			delta:         -5,
-			writeSize:     5120, // 5 KB
+			writeSize:     5120, // 5 KB.
 			opType:        OpTypeWrite,
 			wantDelta:     0,
 			wantWriteSize: 5120,
@@ -402,16 +413,16 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 			writeSize:     2097152000, // too big!
 			opType:        OpTypeWrite,
 			wantDelta:     231 * time.Millisecond,
-			wantWriteSize: 1073740800, // (2^20-1) * writeSizePrecision ~= a bit less than one GB
+			wantWriteSize: 1073740800, // (2^20-1) * writeSizePrecision ~= a bit less than one GB.
 		},
 		// Write size in bytes is max representable less than the ceiling.
 		{
 			desc:          "write size barely not truncated",
 			delta:         231 * time.Millisecond,
-			writeSize:     1073739776, // max representable less than the ceiling
+			writeSize:     1073739776, // max representable less than the ceiling.
 			opType:        OpTypeWrite,
 			wantDelta:     231 * time.Millisecond,
-			wantWriteSize: 1073739776, // since can fit, unchanged
+			wantWriteSize: 1073739776, // since can fit, unchanged.
 		},
 	}
 	for _, tc := range testCases {
@@ -426,14 +437,16 @@ func TestDiskHealthChecking_File_PackingAndUnpacking(t *testing.T) {
 	}
 }
 
+// TestDiskHealthChecking_File_Underflow tests that an operation panics when the
+// time since the file was created is too large to be packed.
 func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 	f := &mockFile{}
 	hcFile := newDiskHealthCheckingFile(f, 1*time.Second, "test-category", nil,
-		func(opType OpType, writeSizeInBytes int, duration time.Duration) {
+		func(_ OpType, _ int, _ time.Duration) {
 			// We expect to panic before sending the event.
 			t.Fatalf("unexpected slow disk event")
 		})
-	defer hcFile.Close()
+	defer func() { _ = hcFile.Close() }()
 
 	t.Run("too large delta leads to panic", func(t *testing.T) {
 		// Given the packing scheme, 35 years of process uptime will lead to a delta
@@ -443,7 +456,7 @@ func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 
 		// Assert that the time since tCreate (in milliseconds) is indeed greater
 		// than the max delta that can fit.
-		require.True(t, tCreate.Elapsed().Milliseconds() > 1<<deltaBits-1)
+		require.Greater(t, tCreate.Elapsed().Milliseconds(), int64(1<<deltaBits-1))
 
 		// Attempting to start the clock for a new operation on the file should
 		// trigger a panic, as the calculated delta from the file creation time would
@@ -456,7 +469,7 @@ func TestDiskHealthChecking_File_Underflow(t *testing.T) {
 		tCreate := crtime.NowMono() - crtime.Mono(34*time.Hour*24*365)
 		hcFile.createTime = tCreate
 
-		require.True(t, tCreate.Elapsed().Milliseconds() < 1<<deltaBits-1)
+		require.Less(t, tCreate.Elapsed().Milliseconds(), int64(1<<deltaBits-1))
 		require.NotPanics(t, func() { _, _ = hcFile.Write([]byte("should be fine")) })
 	})
 }
@@ -469,11 +482,11 @@ var (
 // the provided channel on filesystem operations.
 func filesystemOpsMockFS(ch chan struct{}) *mockFS {
 	return &mockFS{
-		create: func(name string, category DiskWriteCategory) (File, error) {
+		create: func(_ string, _ DiskWriteCategory) (File, error) {
 			<-ch
 			return nil, errInjected
 		},
-		link: func(oldname, newname string) error {
+		link: func(_, _ string) error {
 			<-ch
 			return errInjected
 		},
@@ -481,19 +494,19 @@ func filesystemOpsMockFS(ch chan struct{}) *mockFS {
 			<-ch
 			return errInjected
 		},
-		remove: func(name string) error {
+		remove: func(_ string) error {
 			<-ch
 			return errInjected
 		},
-		removeAll: func(name string) error {
+		removeAll: func(_ string) error {
 			<-ch
 			return errInjected
 		},
-		rename: func(oldname, newname string) error {
+		rename: func(_, _ string) error {
 			<-ch
 			return errInjected
 		},
-		reuseForWrite: func(oldname, newname string, category DiskWriteCategory) (File, error) {
+		reuseForWrite: func(_, _ string, _ DiskWriteCategory) (File, error) {
 			<-ch
 			return nil, errInjected
 		},
@@ -506,7 +519,7 @@ func stallFilesystemOperations(fs FS) []filesystemOperation {
 			"create", OpTypeCreate, func() {
 				f, _ := fs.Create("foo", WriteCategoryUnspecified)
 				if f != nil {
-					f.Close()
+					_ = f.Close()
 				}
 			},
 		},
@@ -537,6 +550,8 @@ type filesystemOperation struct {
 	f      func()
 }
 
+// TestDiskHealthChecking_Filesystem tests that slow filesystem operations are
+// reported.
 func TestDiskHealthChecking_Filesystem(t *testing.T) {
 	const stallThreshold = 10 * time.Millisecond
 	if runtime.GOOS == "windows" {
@@ -561,8 +576,8 @@ func TestDiskHealthChecking_Filesystem(t *testing.T) {
 			}
 		})
 
-	defer closer.Close()
-	fs.(*diskHealthCheckingFS).tickInterval = 5 * time.Millisecond
+	defer func() { _ = closer.Close() }()
+	testutils.CheckedCast[*diskHealthCheckingFS](t, fs).tickInterval = 5 * time.Millisecond
 	ops := stallFilesystemOperations(fs)
 	for _, o := range ops {
 		t.Run(o.name, func(t *testing.T) {
@@ -573,7 +588,7 @@ func TestDiskHealthChecking_Filesystem(t *testing.T) {
 			// and sends to the `unstall` channel.
 			o.f()
 			after := stallCount.Load()
-			require.Greater(t, int(after-before), 0)
+			require.Positive(t, int(after-before))
 		})
 	}
 }
@@ -588,7 +603,7 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 	const stallThreshold = 10 * time.Millisecond
 	stallChan := make(chan struct{}, 1)
 	mockFS := &mockFS{
-		create: func(name string, category DiskWriteCategory) (File, error) {
+		create: func(_ string, _ DiskWriteCategory) (File, error) {
 			<-stallChan
 			return &mockFile{}, nil
 		},
@@ -604,25 +619,25 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 				stalled <- info.Path
 			}
 		})
-	fs.(*diskHealthCheckingFS).tickInterval = 5 * time.Millisecond
+	testutils.CheckedCast[*diskHealthCheckingFS](t, fs).tickInterval = 5 * time.Millisecond
 
 	var wg sync.WaitGroup
 	for _, filename := range files {
-		filename := filename
 		// Create will stall, and the detector should write to the stalled channel
 		// with the filename.
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			f, _ := fs.Create(filename, WriteCategoryUnspecified)
 			if f != nil {
-				f.Close()
+				if err := f.Close(); err != nil {
+					t.Error(err)
+				}
 			}
-		}()
+		})
 
 		select {
 		case stalledPath := <-stalled:
 			require.Equal(t, filename, stalledPath)
+		//nolint:forbidigo // The timeout only ends a run that hangs.
 		case <-time.After(10 * time.Second):
 			t.Fatalf("timed out waiting for stall")
 		}
@@ -637,6 +652,8 @@ func TestDiskHealthChecking_Filesystem_Close(t *testing.T) {
 	wg.Wait()
 }
 
+// TestDiskSlowInfo tests that the string form of DiskSlowInfo includes the
+// operation, path, size and duration.
 func TestDiskSlowInfo(t *testing.T) {
 	info := DiskSlowInfo{
 		Path:      "/some/really/deep/path/to/wal/000123.log",
@@ -647,13 +664,13 @@ func TestDiskSlowInfo(t *testing.T) {
 
 	result := info.String()
 
-	// Essential information should be present
+	// Essential information should be present.
 	require.Contains(t, result, "disk slowness detected")
 	require.Contains(t, result, "write")
 	require.Contains(t, result, filepath.FromSlash(info.Path))
 	require.Contains(t, result, "(123 bytes)")
 	require.Contains(t, result, "5.0s")
 
-	// Should not contain just the filename without full path
+	// Should not contain just the filename without full path.
 	require.NotContains(t, result, " 000123.log ")
 }

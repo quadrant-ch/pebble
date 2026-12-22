@@ -5,12 +5,13 @@
 package manual
 
 // #include <stdlib.h>
-import "C"
+import "C" //nolint:gocritic // dupImport: cgo adds its own import of unsafe. A line above would be C code.
 import (
 	"math/rand/v2"
+	//nolint:gocritic // dupImport: cgo adds its own import of unsafe.
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // The go:linkname directives provides backdoor access to private functions in

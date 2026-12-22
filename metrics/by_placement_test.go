@@ -7,10 +7,12 @@ package metrics
 import (
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestByPlacement_GetPtr tests Get, Set and Ptr of ByPlacement.
 func TestByPlacement_GetPtr(t *testing.T) {
 	var bp CountAndSizeByPlacement
 	bp.Local = CountAndSize{Count: 10, Bytes: 1000}
@@ -21,16 +23,17 @@ func TestByPlacement_GetPtr(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 20, Bytes: 2000}, bp.Get(base.Shared))
 	require.Equal(t, CountAndSize{Count: 30, Bytes: 3000}, bp.Get(base.External))
 
-	// Verify we get pointers to the actual fields
+	// Verify we get pointers to the actual fields.
 	require.Equal(t, &bp.Local, bp.Ptr(base.Local))
 	require.Equal(t, &bp.Shared, bp.Ptr(base.Shared))
 	require.Equal(t, &bp.External, bp.Ptr(base.External))
 
-	// Verify modifications through pointer affect the original
+	// Verify modifications through pointer affect the original.
 	bp.Ptr(base.Local).Inc(500)
 	require.Equal(t, CountAndSize{Count: 11, Bytes: 1500}, bp.Get(base.Local))
 }
 
+// TestByPlacement_Accumulate tests CountAndSizeByPlacement.Accumulate.
 func TestByPlacement_Accumulate(t *testing.T) {
 	var bp1, bp2 CountAndSizeByPlacement
 
@@ -49,10 +52,11 @@ func TestByPlacement_Accumulate(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 55, Bytes: 5500}, bp1.External)
 }
 
+// TestByPlacement_Inc_Dec tests CountAndSizeByPlacement.Inc and Dec.
 func TestByPlacement_Inc_Dec(t *testing.T) {
 	var bp CountAndSizeByPlacement
 
-	// Test Inc
+	// Test Inc.
 	bp.Inc(1000, base.Local)
 	bp.Inc(2000, base.Shared)
 	bp.Inc(3000, base.External)
@@ -61,7 +65,7 @@ func TestByPlacement_Inc_Dec(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 1, Bytes: 2000}, bp.Shared)
 	require.Equal(t, CountAndSize{Count: 1, Bytes: 3000}, bp.External)
 
-	// Test Dec
+	// Test Dec.
 	bp.Dec(500, base.Local)
 	bp.Dec(1000, base.Shared)
 
@@ -70,6 +74,7 @@ func TestByPlacement_Inc_Dec(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 1, Bytes: 3000}, bp.External)
 }
 
+// TestByPlacement_Deduct tests CountAndSizeByPlacement.Deduct.
 func TestByPlacement_Deduct(t *testing.T) {
 	bp1 := CountAndSizeByPlacement{
 		ByPlacement: ByPlacement[CountAndSize]{
@@ -94,6 +99,7 @@ func TestByPlacement_Deduct(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 20, Bytes: 2000}, bp1.External)
 }
 
+// TestByPlacement_Total tests CountAndSizeByPlacement.Total.
 func TestByPlacement_Total(t *testing.T) {
 	bp := CountAndSizeByPlacement{
 		ByPlacement: ByPlacement[CountAndSize]{
@@ -107,10 +113,11 @@ func TestByPlacement_Total(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 60, Bytes: 6000}, total)
 }
 
+// TestFileCountsAndSizes_Inc_Dec tests FileCountsAndSizes.Inc and Dec.
 func TestFileCountsAndSizes_Inc_Dec(t *testing.T) {
 	var cs FileCountsAndSizes
 
-	// Add files at different placements
+	// Add files at different placements.
 	cs.Inc(base.FileTypeTable, 1000, base.Local)
 	cs.Inc(base.FileTypeTable, 2000, base.Shared)
 	cs.Inc(base.FileTypeBlob, 3000, base.External)
@@ -123,7 +130,7 @@ func TestFileCountsAndSizes_Inc_Dec(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 1, Bytes: 3000}, cs.BlobFiles.External)
 	require.Equal(t, CountAndSize{Count: 1, Bytes: 500}, cs.Other)
 
-	// Subtract files
+	// Subtract files.
 	cs.Dec(base.FileTypeTable, 1000, base.Local)
 	cs.Dec(base.FileTypeLog, 500, base.Local)
 
@@ -131,6 +138,8 @@ func TestFileCountsAndSizes_Inc_Dec(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 0, Bytes: 0}, cs.Other)
 }
 
+// TestFileCountsAndSizes_Accumulate_Deduct tests FileCountsAndSizes.Accumulate
+// and Deduct.
 func TestFileCountsAndSizes_Accumulate_Deduct(t *testing.T) {
 	cs1 := FileCountsAndSizes{
 		Tables: CountAndSizeByPlacement{
@@ -162,7 +171,7 @@ func TestFileCountsAndSizes_Accumulate_Deduct(t *testing.T) {
 		Other: CountAndSize{Count: 1, Bytes: 100},
 	}
 
-	// Test Accumulate
+	// Test Accumulate.
 	sum := cs1
 	sum.Accumulate(cs2)
 
@@ -171,11 +180,12 @@ func TestFileCountsAndSizes_Accumulate_Deduct(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 4, Bytes: 800}, sum.BlobFiles.External)
 	require.Equal(t, CountAndSize{Count: 3, Bytes: 400}, sum.Other)
 
-	// Test Deduct
+	// Test Deduct.
 	sum.Deduct(cs2)
 	require.Equal(t, cs1, sum)
 }
 
+// TestFileCountsAndSizes_Total tests FileCountsAndSizes.Total.
 func TestFileCountsAndSizes_Total(t *testing.T) {
 	cs := FileCountsAndSizes{
 		Tables: CountAndSizeByPlacement{
@@ -196,6 +206,7 @@ func TestFileCountsAndSizes_Total(t *testing.T) {
 	require.Equal(t, CountAndSize{Count: 20, Bytes: 3900}, total)
 }
 
+// TestFileCountsAndSizes_String tests the string form of FileCountsAndSizes.
 func TestFileCountsAndSizes_String(t *testing.T) {
 	testCases := []struct {
 		name     string

@@ -9,13 +9,16 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestGenerateAlphabetKey tests the keys generated for various indexes.
 func TestGenerateAlphabetKey(t *testing.T) {
 	testCases := []struct {
 		i     uint64
@@ -60,6 +63,8 @@ func TestGenerateAlphabetKey(t *testing.T) {
 	}
 }
 
+// TestKeyCount tests the number of keys for various alphabet sizes and key
+// lengths.
 func TestKeyCount(t *testing.T) {
 	type params struct {
 		n, l int
@@ -84,6 +89,7 @@ func TestKeyCount(t *testing.T) {
 	}
 }
 
+// TestFullKeyspaces tests the keys of complete keyspaces.
 func TestFullKeyspaces(t *testing.T) {
 	testCases := []struct {
 		ks   Keyspace
@@ -103,7 +109,9 @@ func TestFullKeyspaces(t *testing.T) {
 		},
 		{
 			alphabet{[]byte("abc"), 3, 0, 0, 1},
-			"a aa aaa aab aac ab aba abb abc ac aca acb acc b ba baa bab bac bb bba bbb bbc bc bca bcb bcc c ca caa cab cac cb cba cbb cbc cc cca ccb ccc",
+			"a aa aaa aab aac ab aba abb abc ac aca acb acc " +
+				"b ba baa bab bac bb bba bbb bbc bc bca bcb bcc " +
+				"c ca caa cab cac cb cba cbb cbc cc cca ccb ccc",
 		},
 		{
 			alphabet{[]byte("abc"), 3, 7, 10, 1},
@@ -115,6 +123,7 @@ func TestFullKeyspaces(t *testing.T) {
 	}
 }
 
+// TestSlice tests the keys of sliced keyspaces.
 func TestSlice(t *testing.T) {
 	testCases := []struct {
 		orig Keyspace
@@ -134,6 +143,7 @@ func TestSlice(t *testing.T) {
 	}
 }
 
+// TestSuffix tests creating, splitting and comparing keys with suffixes.
 func TestSuffix(t *testing.T) {
 	ks := Alpha(3)
 	require.Equal(t, "a@1", string(KeyAt(ks, 0, 1)))
@@ -170,6 +180,7 @@ func TestSuffix(t *testing.T) {
 	}
 }
 
+// TestSuffixLen tests the length of suffixes.
 func TestSuffixLen(t *testing.T) {
 	testCases := map[int64]int{
 		0:    2,
@@ -192,6 +203,7 @@ func TestSuffixLen(t *testing.T) {
 	}
 }
 
+// TestDivvy runs data-driven tests of dividing a keyspace into parts.
 func TestDivvy(t *testing.T) {
 	var buf bytes.Buffer
 	datadriven.RunTest(t, "testdata/divvy", func(t *testing.T, d *datadriven.TestData) string {
@@ -217,7 +229,7 @@ func TestDivvy(t *testing.T) {
 func keyspaceToString(ks Keyspace) string {
 	var buf bytes.Buffer
 	b := make([]byte, ks.MaxLen())
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		n := ks.key(b, i)
 		if i > 0 {
 			buf.WriteRune(' ')
@@ -227,6 +239,8 @@ func keyspaceToString(ks Keyspace) string {
 	return buf.String()
 }
 
+// TestRandomPrefixInRange tests that random prefixes fall within the given
+// bounds.
 func TestRandomPrefixInRange(t *testing.T) {
 	testCases := []struct {
 		a, b            string
@@ -246,13 +260,13 @@ func TestRandomPrefixInRange(t *testing.T) {
 	}
 
 	for i, tc := range testCases {
-		t.Run(fmt.Sprintf("%v", i), func(t *testing.T) {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			rng := rand.New(rand.NewPCG(0, 0))
 			keys := make(map[string]struct{})
 			for i := 1; i < 100; i++ {
 				key := RandomPrefixInRange([]byte(tc.a), []byte(tc.b), rng)
-				require.True(t, compare([]byte(tc.a), key) <= 0)
-				require.True(t, compare(key, []byte(tc.b)) < 0)
+				require.LessOrEqual(t, compare([]byte(tc.a), key), 0)
+				require.Negative(t, compare(key, []byte(tc.b)))
 				keys[string(key)] = struct{}{}
 			}
 			if tc.maxPossibleKeys != 0 {
@@ -267,7 +281,7 @@ func TestRandomPrefixInRange(t *testing.T) {
 	t.Run("randomized", func(t *testing.T) {
 		rng := rand.New(rand.NewPCG(0, 0))
 		keys := [][]byte{[]byte("a"), []byte("zzz")}
-		for n := 0; n < 1000; n++ {
+		for range 1000 {
 			i := rng.IntN(len(keys) - 1)
 			j := i + 1 + rng.IntN(len(keys)-1-i)
 			a, b := keys[i], keys[j]
@@ -276,7 +290,7 @@ func TestRandomPrefixInRange(t *testing.T) {
 				// It is legal to return a.
 				continue
 			}
-			for k := 0; k < len(keys); k++ {
+			for k := range keys {
 				v := Comparer.Compare(key, keys[k])
 				if k <= i && v <= 0 || k >= j && v >= 0 {
 					t.Fatalf("RandomPrefixInRange(%q, %q) = %q; but Compare(%q,%q) = %d\n", a, b, key, key, keys[k], v)
@@ -288,6 +302,7 @@ func TestRandomPrefixInRange(t *testing.T) {
 	})
 }
 
+// TestOverflowPanic tests that counting keys panics when the count overflows.
 func TestOverflowPanic(t *testing.T) {
 	defer func() {
 		if r := recover(); r == nil {
@@ -299,6 +314,7 @@ func TestOverflowPanic(t *testing.T) {
 	keyCount(6, len(alpha))
 }
 
+// TestComparer tests that Comparer satisfies the comparer contract.
 func TestComparer(t *testing.T) {
 	if err := base.CheckComparer(Comparer,
 		[][]byte{[]byte("abc"), []byte("d"), []byte("ef")},
@@ -307,6 +323,8 @@ func TestComparer(t *testing.T) {
 	}
 }
 
+// TestIgnorableSuffix tests that Comparer ignores the ignorable suffix when
+// comparing points, but not when comparing range suffixes.
 func TestIgnorableSuffix(t *testing.T) {
 	require.Equal(t, 0, Comparer.Compare([]byte("foo@1"), []byte("foo@1_synthetic")))
 	require.Equal(t, 1, Comparer.Compare([]byte("foo@1"), []byte("foo@2_synthetic")))
@@ -323,7 +341,9 @@ func TestIgnorableSuffix(t *testing.T) {
 	require.Equal(t, 0, Comparer.ComparePointSuffixes([]byte("@1_synthetic"), []byte("@1_synthetic")))
 }
 
+// TestExtractKVMeta tests extracting tiering metadata from values.
 func TestExtractKVMeta(t *testing.T) {
 	require.Equal(t, base.KVMeta{}, ExtractKVMeta([]byte("foo")))
-	require.Equal(t, base.KVMeta{TieringSpanID: 1, TieringAttribute: 123}, ExtractKVMeta([]byte("foo;tiering:span=1,attr=123")))
+	require.Equal(t, base.KVMeta{TieringSpanID: 1, TieringAttribute: 123},
+		ExtractKVMeta([]byte("foo;tiering:span=1,attr=123")))
 }

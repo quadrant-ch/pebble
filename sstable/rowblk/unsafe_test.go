@@ -16,6 +16,7 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 )
 
+// TestDecodeVarint tests decoding varints of various lengths.
 func TestDecodeVarint(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	vals := []uint32{
@@ -36,11 +37,12 @@ func TestDecodeVarint(t *testing.T) {
 		binary.PutUvarint(buf, uint64(v))
 		u, _ := decodeVarint(unsafe.Pointer(&buf[0]))
 		if v != u {
-			fmt.Printf("%d %d\n", v, u)
+			t.Errorf("decodeVarint = %d, want %d", u, v)
 		}
 	}
 }
 
+// BenchmarkDecodeVarint measures the performance of decoding varints.
 func BenchmarkDecodeVarint(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	vals := make([]unsafe.Pointer, 10000)
@@ -52,16 +54,14 @@ func BenchmarkDecodeVarint(b *testing.B) {
 
 	b.ResetTimer()
 	var ptr unsafe.Pointer
-	for i, n := 0, 0; i < b.N; i += n {
-		n = len(vals)
-		if n > b.N-i {
-			n = b.N - i
-		}
-		for j := 0; j < n; j++ {
+	for i := 0; i < b.N; {
+		n := min(len(vals), b.N-i)
+		for j := range n {
 			_, ptr = decodeVarint(vals[j])
 		}
+		i += n
 	}
 	if testing.Verbose() {
-		fmt.Fprint(io.Discard, ptr)
+		_, _ = fmt.Fprint(io.Discard, ptr)
 	}
 }

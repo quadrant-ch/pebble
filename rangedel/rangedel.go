@@ -6,9 +6,9 @@
 package rangedel
 
 import (
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/sstable"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // Fragmenter exports the keyspan.Fragmenter type.

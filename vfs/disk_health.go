@@ -77,7 +77,7 @@ func (o OpType) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Print(redact.SafeString(o.String()))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (o OpType) String() string {
 	switch o {
 	case OpTypeWrite:
@@ -91,6 +91,7 @@ func (o OpType) String() string {
 	case OpTypeCreate:
 		return "create"
 	case OpTypeLink:
+		//nolint:goconst // The other uses of this string are unrelated.
 		return "link"
 	case OpTypeMkdirAll:
 		return "mkdirall"
@@ -157,6 +158,7 @@ func (d *DiskWriteStatsCollector) CreateStat(category DiskWriteCategory) *atomic
 
 // GetStats returns the aggregated metrics for all categories.
 func (d *DiskWriteStatsCollector) GetStats() []DiskWriteStatsAggregate {
+	//nolint:prealloc // Callers get a nil slice when nothing has been written.
 	var stats []DiskWriteStatsAggregate
 	d.mu.Lock()
 	for category, numBytes := range d.statsMap {
@@ -255,6 +257,7 @@ func (d *diskHealthCheckingFile) startTicker() {
 	}
 
 	go func() {
+		//nolint:forbidigo // The check polls real disk operations, and tests set tickInterval.
 		ticker := time.NewTicker(d.tickInterval)
 		defer ticker.Stop()
 
@@ -292,37 +295,42 @@ func (d *diskHealthCheckingFile) Fd() uintptr {
 	return d.file.Fd()
 }
 
-// Read implements (vfs.File).Read
+// Read implements (vfs.File).Read.
 func (d *diskHealthCheckingFile) Read(p []byte) (int, error) {
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return d.file.Read(p)
 }
 
-// ReadAt implements (vfs.File).ReadAt
+// ReadAt implements (vfs.File).ReadAt.
 func (d *diskHealthCheckingFile) ReadAt(p []byte, off int64) (int, error) {
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return d.file.ReadAt(p, off)
 }
 
-// Write implements the io.Writer interface.
+// Write implements the [io.Writer] interface.
 func (d *diskHealthCheckingFile) Write(p []byte) (n int, err error) {
 	d.timeDiskOp(OpTypeWrite, int64(len(p)), func() {
 		n, err = d.file.Write(p)
 	}, crtime.NowMono())
 	d.aggBytesWritten.Add(uint64(n))
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return n, err
 }
 
-// WriteAt implements the io.WriterAt interface.
+// WriteAt implements the [io.WriterAt] interface.
 func (d *diskHealthCheckingFile) WriteAt(p []byte, ofs int64) (n int, err error) {
 	d.timeDiskOp(OpTypeWrite, int64(len(p)), func() {
 		n, err = d.file.WriteAt(p, ofs)
 	}, crtime.NowMono())
 	d.aggBytesWritten.Add(uint64(n))
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return n, err
 }
 
-// Close implements the io.Closer interface.
+// Close implements the [io.Closer] interface.
 func (d *diskHealthCheckingFile) Close() error {
 	d.stopTicker()
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return d.file.Close()
 }
 
@@ -397,17 +405,15 @@ func (d *diskHealthCheckingFile) timeDiskOp(
 	op()
 }
 
-// Note the slight lack of symmetry between pack & unpack. pack takes an int64 for writeSizeInBytes, since
-// callers of pack use an int64. This is dictated by the vfs interface. unpack OTOH returns an int. This is
-// safe because the packing scheme implies we only actually need 32 bits.
+// Note the slight lack of symmetry between pack & unpack. pack takes an int64
+// for writeSizeInBytes, since callers of pack use an int64. This is dictated by
+// the vfs interface. unpack OTOH returns an int. This is safe
+// because the packing scheme implies we only actually need 32 bits.
 func pack(delta time.Duration, writeSizeInBytes int64, opType OpType) uint64 {
 	// We have no guarantee of clock monotonicity. If we have a small regression
 	// in the clock, we set deltaMillis to zero, so we can still catch the operation
 	// if happens to be slow.
-	deltaMillis := delta.Milliseconds()
-	if deltaMillis < 0 {
-		deltaMillis = 0
-	}
+	deltaMillis := max(delta.Milliseconds(), 0)
 	// As of 3/7/2023, the use of 40 bits for an delta provides ~34 years
 	// of effective monitoring time before the uint wraps around, at millisecond
 	// precision.
@@ -468,6 +474,7 @@ type DiskSlowInfo struct {
 	Duration time.Duration
 }
 
+// String implements [fmt.Stringer].
 func (i DiskSlowInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -640,15 +647,16 @@ func (d *diskHealthCheckingFS) timeFilesystemOp(
 			d.startTickerLocked()
 		}
 
-		for i := 0; i < len(d.mu.inflight); i++ {
-			if d.mu.inflight[i].startTime.Load() == 0 {
-				// This slot is not in use. Claim it.
-				s = d.mu.inflight[i]
-				s.name = name
-				s.opType = opType
-				s.startTime.Store(start)
-				break
+		for i := range len(d.mu.inflight) {
+			if d.mu.inflight[i].startTime.Load() != 0 {
+				continue
 			}
+			// This slot is not in use. Claim it.
+			s = d.mu.inflight[i]
+			s.name = name
+			s.opType = opType
+			s.startTime.Store(start)
+			break
 		}
 		// If we didn't find any unused slots, create a new slot and append it.
 		// This slot will exist forever. The number of slots will grow to the
@@ -677,6 +685,7 @@ func (d *diskHealthCheckingFS) startTickerLocked() {
 	d.mu.tickerRunning = true
 	stopper := d.mu.stopper
 	go func() {
+		//nolint:forbidigo // The check polls real disk operations, and tests set tickInterval.
 		ticker := time.NewTicker(d.tickInterval)
 		defer ticker.Stop()
 		type exceededSlot struct {
@@ -713,7 +722,7 @@ func (d *diskHealthCheckingFS) startTickerLocked() {
 						DiskSlowInfo{
 							Path:      exceededSlots[i].name,
 							OpType:    exceededSlots[i].opType,
-							WriteSize: 0, // writes at the fs level are not sized
+							WriteSize: 0, // writes at the fs level are not sized.
 							Duration:  now.Sub(exceededSlots[i].startTime),
 						})
 				}
@@ -724,7 +733,7 @@ func (d *diskHealthCheckingFS) startTickerLocked() {
 	}()
 }
 
-// Close implements io.Closer. Close stops the long-running goroutine that
+// Close implements [io.Closer]. Close stops the long-running goroutine that
 // monitors for slow filesystem metadata operations. Close may be called
 // multiple times. If the filesystem is used after Close has been called, a new
 // long-running goroutine will be created.
@@ -826,7 +835,7 @@ func (d *diskHealthCheckingFS) OpenReadWrite(
 	if err != nil {
 		return nil, err
 	}
-	return newDiskHealthCheckingFile(f, 0, category, d.statsCollector, func(opType OpType, writeSizeInBytes int, duration time.Duration) {}), nil
+	return newDiskHealthCheckingFile(f, 0, category, d.statsCollector, func(_ OpType, _ int, _ time.Duration) {}), nil
 }
 
 // OpenDir implements the FS interface.

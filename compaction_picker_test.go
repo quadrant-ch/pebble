@@ -25,15 +25,16 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/problemspans"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/problemspans"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func loadVersion(
@@ -45,7 +46,7 @@ func loadVersion(
 	opts.EnsureDefaults()
 	d.MaybeScanArgs(t, "l-base-max-bytes", &opts.LBaseMaxBytes)
 	var files [numLevels][]*manifest.TableMetadata
-	if len(d.Input) > 0 {
+	if d.Input != "" {
 		// Parse each line as
 		//
 		// <level>: <size> [compensation]
@@ -58,7 +59,7 @@ func loadVersion(
 			parts := strings.Split(data, " ")
 			parts[0] = strings.TrimSuffix(strings.TrimSpace(parts[0]), ":")
 			if len(parts) < 2 {
-				return nil, nil, nil, fmt.Sprintf("malformed test:\n%s", d.Input)
+				return nil, nil, nil, "malformed test:\n" + d.Input
 			}
 			level, err := strconv.Atoi(strings.TrimPrefix(parts[0], "L"))
 			if err != nil {
@@ -155,15 +156,15 @@ func parseTableMeta(t *testing.T, s string, opts *Options) (*manifest.TableMetad
 		base.ParseInternalKey(strings.TrimSpace(parts[1])),
 	)
 	for _, p := range fields {
-		if strings.HasPrefix(p, "size=") {
-			v, err := strconv.Atoi(strings.TrimPrefix(p, "size="))
+		if after, ok := strings.CutPrefix(p, "size="); ok {
+			v, err := strconv.Atoi(after)
 			if err != nil {
 				return nil, err
 			}
 			m.Size = uint64(v)
 		}
-		if strings.HasPrefix(p, "range-deletions-bytes-estimate=") {
-			v, err := strconv.Atoi(strings.TrimPrefix(p, "range-deletions-bytes-estimate="))
+		if after, ok := strings.CutPrefix(p, "range-deletions-bytes-estimate="); ok {
+			v, err := strconv.Atoi(after)
 			if err != nil {
 				return nil, err
 			}
@@ -185,7 +186,7 @@ func parseTableMeta(t *testing.T, s string, opts *Options) (*manifest.TableMetad
 }
 
 // parseCompactionLines parse in-progress compactions in the form of:
-// L0 000001 -> L2 000005
+// L0 000001 -> L2 000005.
 func parseCompactionLines(
 	t *testing.T, compactionLines []string, fileMetas [manifest.NumLevels][]*manifest.TableMetadata,
 ) ([]compactionInfo, error) {
@@ -206,7 +207,7 @@ func parseCompactionLines(
 					return nil, err
 				}
 				if len(info.inputs) > 0 && info.inputs[len(info.inputs)-1].level == level {
-					// eg, L0 -> L0 compaction or L6 -> L6 compaction
+					// eg, L0 -> L0 compaction or L6 -> L6 compaction.
 					continue
 				}
 				if info.outputLevel < level {
@@ -258,6 +259,8 @@ func parseCompactionLines(
 	return inProgressCompactions, nil
 }
 
+// TestCompactionPickerByScoreLevelMaxBytes runs data-driven tests of the
+// maximum size computed for each level.
 func TestCompactionPickerByScoreLevelMaxBytes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.RunTest(t, "testdata/compaction_picker_level_max_bytes",
@@ -280,11 +283,13 @@ func TestCompactionPickerByScoreLevelMaxBytes(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCompactionPickerTargetLevel runs data-driven tests of which level the
+// compaction picker chooses, given the in-progress compactions.
 func TestCompactionPickerTargetLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var vers *manifest.Version
@@ -326,7 +331,9 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 		latest.l0Organizer.ResetForTesting(vers)
 	}
 
-	pickAuto := func(env compactionEnv, pickerByScore *compactionPickerByScore) (ptc *pickedTableCompaction, allowedCompactions int) {
+	pickAuto := func(
+		env compactionEnv, pickerByScore *compactionPickerByScore,
+	) (ptc *pickedTableCompaction, allowedCompactions int) {
 		inProgressCompactions := len(env.inProgressCompactions)
 		allowedCompactions = pickerByScore.getCompactionConcurrency()
 		if inProgressCompactions >= allowedCompactions {
@@ -336,7 +343,7 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 		if pc == nil {
 			return nil, allowedCompactions
 		}
-		return pc.(*pickedTableCompaction), allowedCompactions
+		return testutils.CheckedCast[*pickedTableCompaction](t, pc), allowedCompactions
 	}
 
 	datadriven.RunTest(t, "testdata/compaction_picker_target_level",
@@ -351,7 +358,7 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 				//
 				// init l-base-max-bytes=<LBaseMaxBytes>
 				// <level>: <size> [compensation]
-				// <level>: <size> [compensation]
+				// <level>: <size> [compensation].
 				var errMsg string
 				vers, latest, opts, errMsg = loadVersion(t, d)
 				// This test limits the count based on the L0 read amp, compaction
@@ -533,11 +540,13 @@ func TestCompactionPickerTargetLevel(t *testing.T) {
 
 				return fmt.Sprintf("L%d->L%d, retryLater = %v", pc.startLevel.level, pc.outputLevel.level, retryLater)
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCompactionPickerEstimatedCompactionDebt runs data-driven tests of the
+// estimated compaction debt.
 func TestCompactionPickerEstimatedCompactionDebt(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.RunTest(t, "testdata/compaction_picker_estimated_debt",
@@ -554,11 +563,13 @@ func TestCompactionPickerEstimatedCompactionDebt(t *testing.T) {
 				return fmt.Sprintf("%d\n", p.estimatedCompactionDebt())
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCompactionPickerL0 runs data-driven tests of picking compactions out of
+// L0.
 func TestCompactionPickerL0(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -679,12 +690,15 @@ func TestCompactionPickerL0(t *testing.T) {
 				pc = picker.pickAutoNonScore(env)
 			}
 			if pc != nil {
-				ptc = pc.(*pickedTableCompaction)
+				ptc = testutils.CheckedCast[*pickedTableCompaction](t, pc)
 			}
 			var result strings.Builder
 			if ptc != nil {
 				checkClone(t, ptc)
-				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				fmt.Fprintf(&result, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&result, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
 				if !ptc.outputLevel.files.Empty() {
@@ -715,21 +729,29 @@ func TestCompactionPickerL0(t *testing.T) {
 			if ptc == nil {
 				return "no compaction"
 			}
-			c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
-			return fmt.Sprintf("%d", c.maxOutputFileSize)
+			c := newCompaction(
+				context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+				neverSeparateValues,
+			)
+			return strconv.FormatUint(c.maxOutputFileSize, 10)
 		case "max-overlap-bytes":
 			if ptc == nil {
 				return "no compaction"
 			}
-			c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
-			return fmt.Sprintf("%d", c.maxOverlapBytes)
+			c := newCompaction(
+				context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+				neverSeparateValues,
+			)
+			return strconv.FormatUint(c.maxOverlapBytes, 10)
 		}
-		return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+		return "unrecognized command: " + td.Cmd
 	})
 }
 
 const noSharedStorage = false
 
+// TestCompactionPickerConcurrency runs data-driven tests of how the compaction
+// concurrency limits affect picking.
 func TestCompactionPickerConcurrency(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -741,7 +763,6 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 	var inProgressCompactions []compactionInfo
 
 	datadriven.RunTest(t, "testdata/compaction_picker_concurrency", func(t *testing.T, td *datadriven.TestData) string {
-
 		switch td.Cmd {
 		case "define":
 			inProgressCompactions = nil
@@ -815,13 +836,16 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 				if pc != nil {
 					// TODO(jackson): Expand the interface and adapt the test so
 					// we don't need to cast.
-					ptc = pc.(*pickedTableCompaction)
+					ptc = testutils.CheckedCast[*pickedTableCompaction](t, pc)
 				}
 			}
 			var result strings.Builder
 			fmt.Fprintf(&result, "picker.getCompactionConcurrency: %d\n", allowedCompactions)
 			if pc != nil {
-				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				fmt.Fprintf(&result, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&result, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
 				if !ptc.outputLevel.files.Empty() {
@@ -836,11 +860,13 @@ func TestCompactionPickerConcurrency(t *testing.T) {
 			return result.String()
 
 		default:
-			return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+			return "unrecognized command: " + td.Cmd
 		}
 	})
 }
 
+// TestCompactionPickerPickReadTriggered runs data-driven tests of picking
+// read-triggered compactions.
 func TestCompactionPickerPickReadTriggered(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -918,9 +944,9 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 			if rcList.size == 0 {
 				sb.WriteString("(none)")
 			}
-			for i := 0; i < rcList.size; i++ {
+			for i := range rcList.size {
 				rc := rcList.at(i)
-				sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+				fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 			}
 			return sb.String()
 
@@ -941,7 +967,7 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 				fmt.Fprintf(&result, "picked non-score-based compaction:\n")
 			}
 			if pc != nil {
-				ptc = pc.(*pickedTableCompaction)
+				ptc = testutils.CheckedCast[*pickedTableCompaction](t, pc)
 			}
 			if ptc != nil {
 				fmt.Fprintf(&result, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
@@ -954,7 +980,7 @@ func TestCompactionPickerPickReadTriggered(t *testing.T) {
 			}
 			return result.String()
 		}
-		return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+		return "unrecognized command: " + td.Cmd
 	})
 }
 
@@ -977,6 +1003,8 @@ func (d alwaysMultiLevel) pick(
 func (d alwaysMultiLevel) allowL0() bool  { return false }
 func (d alwaysMultiLevel) String() string { return "always" }
 
+// TestPickedCompactionSetupInputs runs data-driven tests of setting up the
+// inputs of a picked compaction.
 func TestPickedCompactionSetupInputs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -990,7 +1018,7 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 			args := d.CmdArgs
 
 			if len(args) > 0 && args[0].Key == "avail-bytes" {
-				require.Equal(t, 1, len(args[0].Vals))
+				require.Len(t, args[0].Vals, 1)
 				var err error
 				availBytes, err = strconv.ParseUint(args[0].Vals[0], 10, 64)
 				require.NoError(t, err)
@@ -1034,7 +1062,6 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 					}
 					if pc.startLevel.level == -1 {
 						pc.startLevel.level = level
-
 					} else if pc.outputLevel.level == -1 {
 						if pc.startLevel.level >= level {
 							return fmt.Sprintf("startLevel=%d >= outputLevel=%d\n", pc.startLevel.level, level)
@@ -1126,12 +1153,13 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 				fmt.Fprintf(&buf, "init-multi-level(%d,%d,%d)\n", pc.startLevel.level, extraLevel,
 					pc.outputLevel.level)
 				fmt.Fprintf(&buf, "Original WriteAmp %.2f; ML WriteAmp %.2f\n", origPC.predictedWriteAmp(), pc.predictedWriteAmp())
-				fmt.Fprintf(&buf, "Original OverlappingRatio %.2f; ML OverlappingRatio %.2f\n", origPC.overlappingRatio(), pc.overlappingRatio())
+				fmt.Fprintf(&buf, "Original OverlappingRatio %.2f; ML OverlappingRatio %.2f\n",
+					origPC.overlappingRatio(), pc.overlappingRatio())
 			}
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	}
 
@@ -1156,10 +1184,12 @@ func TestPickedCompactionSetupInputs(t *testing.T) {
 		setupInputTest)
 }
 
+// TestPickedCompactionExpandInputs runs data-driven tests of expanding
+// compaction inputs to include tables that share user keys.
 func TestPickedCompactionExpandInputs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	var files []*manifest.TableMetadata
 
 	parseMeta := func(s string) *manifest.TableMetadata {
@@ -1181,7 +1211,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 			switch d.Cmd {
 			case "define":
 				files = nil
-				if len(d.Input) == 0 {
+				if d.Input == "" {
 					return ""
 				}
 				for data := range crstrings.LinesSeq(d.Input) {
@@ -1189,10 +1219,10 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 					meta.TableNum = base.TableNum(len(files))
 					files = append(files, meta)
 				}
-				manifest.SortBySmallest(files, cmp)
+				manifest.SortBySmallest(files, compare)
 				// Verify that the tables have no user key overlap.
 				for i := 1; i < len(files); i++ {
-					if !checkTableBoundary(files[i-1], files[i], cmp) {
+					if !checkTableBoundary(files[i-1], files[i], compare) {
 						d.Fatalf(t, "overlapping tables: %s and %s", files[i-1], files[i])
 					}
 				}
@@ -1209,7 +1239,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 				pc.version = newVersion(opts, filesLevelled)
 
 				if len(d.CmdArgs) != 1 {
-					return fmt.Sprintf("%s expects 1 argument", d.Cmd)
+					return d.Cmd + " expects 1 argument"
 				}
 				index, err := strconv.ParseInt(d.CmdArgs[0].String(), 10, 64)
 				if err != nil {
@@ -1219,7 +1249,7 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 				// Advance the iterator to position `index`.
 				iter := pc.version.Levels[pc.startLevel.level].Iter()
 				_ = iter.First()
-				for i := int64(0); i < index; i++ {
+				for range index {
 					_ = iter.Next()
 				}
 
@@ -1230,11 +1260,13 @@ func TestPickedCompactionExpandInputs(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCompactionOutputFileSize runs data-driven tests of the target output file
+// size of a picked compaction.
 func TestCompactionOutputFileSize(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := DefaultOptions()
@@ -1289,10 +1321,13 @@ func TestCompactionOutputFileSize(t *testing.T) {
 			})
 			var buf bytes.Buffer
 			if pc != nil {
-				ptc := pc.(*pickedTableCompaction)
+				ptc := testutils.CheckedCast[*pickedTableCompaction](t, pc)
 				fmt.Fprintf(&buf, "L%d -> L%d\n", ptc.startLevel.level, ptc.outputLevel.level)
 				fmt.Fprintf(&buf, "L%d: %s\n", ptc.startLevel.level, tableNums(ptc.startLevel.files))
-				c := newCompaction(context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				c := newCompaction(
+					context.TODO(), ptc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				fmt.Fprintf(&buf, "maxOutputFileSize: %d\n", c.maxOutputFileSize)
 			} else {
 				return "nil"
@@ -1300,11 +1335,13 @@ func TestCompactionOutputFileSize(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+			return "unrecognized command: " + td.Cmd
 		}
 	})
 }
 
+// TestCompactionPickerCompensatedSize tests the compensated size of tables with
+// tombstones.
 func TestCompactionPickerCompensatedSize(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -1347,6 +1384,8 @@ func TestCompactionPickerCompensatedSize(t *testing.T) {
 	}
 }
 
+// TestCompactionPickerPickFile runs data-driven tests of which file in a level
+// is picked for compaction.
 func TestCompactionPickerPickFile(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var problemSpans *problemspans.ByLevel
@@ -1386,7 +1425,7 @@ func TestCompactionPickerPickFile(t *testing.T) {
 			return s
 
 		case "file-sizes":
-			return runTableFileSizesCmd(td, d)
+			return runTableFileSizesCmd(d)
 
 		case "build":
 			if err := runBuildCmd(td, d, d.opts.FS); err != nil {
@@ -1446,17 +1485,17 @@ func TestCompactionPickerPickFile(t *testing.T) {
 				if env == nil {
 					return
 				}
-				p := d.mu.versions.picker.(*compactionPickerByScore)
+				p := testutils.CheckedCast[*compactionPickerByScore](t, d.mu.versions.picker)
 				lf, ok = pickCompactionSeedFile(p.vers, &p.latestVersionState.virtualBackings,
 					d.opts, level, level+1, env.earliestSnapshotSeqNum, problemSpans)
 			}()
 			if !ok {
 				return "(none)"
 			}
-			return lf.TableMetadata.String()
+			return lf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -1496,6 +1535,8 @@ func (c *pausableCleaner) resume() {
 	c.cond.Broadcast()
 }
 
+// TestCompactionPickerScores runs data-driven tests of the level scores
+// computed by the compaction picker.
 func TestCompactionPickerScores(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cleaner := newPausableCleaner(DeleteCleaner{})
@@ -1625,35 +1666,30 @@ func TestCompactionPickerScores(t *testing.T) {
 				}
 				d.mu.Unlock()
 			case "version-edit":
-				func() {
-					for {
-						d.mu.Lock()
-						wait := len(d.mu.compact.inProgress) > 0
-						for c := range d.mu.compact.inProgress {
-							wait = wait && !c.VersionEditApplied()
-						}
-						d.mu.Unlock()
-						if !wait {
-							return
-						}
-						// d.mu.compact.cond isn't notified until the compaction
-						// is removed from inProgress, so we need to just sleep
-						// and check again soon.
-						time.Sleep(10 * time.Millisecond)
+				// d.mu.compact.cond isn't notified until the compaction is
+				// removed from inProgress, so we need to poll.
+				applied := pollUntil(5*time.Minute, 10*time.Millisecond, func() bool {
+					d.mu.Lock()
+					defer d.mu.Unlock()
+					wait := len(d.mu.compact.inProgress) > 0
+					for c := range d.mu.compact.inProgress {
+						wait = wait && !c.VersionEditApplied()
 					}
-				}()
+					return !wait
+				})
+				require.True(t, applied, "no compaction applied its version edit")
 			default:
 				t.Fatalf("unrecognized `wait-for-compaction` value: %q", waitFor)
 			}
 
 			buf.Reset()
 			tw := tabwriter.NewWriter(&buf, 2, 1, 4, ' ', 0)
-			fmt.Fprintf(tw, "Level\tSize\tScore\tFill factor\tCompensated fill factor\n")
+			_, _ = fmt.Fprintf(tw, "Level\tSize\tScore\tFill factor\tCompensated fill factor\n")
 			for l, lm := range d.Metrics().Levels {
-				fmt.Fprintf(tw, "L%d\t%s\t%.2f\t%.2f\t%.2f\n", l, humanize.Bytes.Uint64(lm.AggregateSize()).String(),
+				_, _ = fmt.Fprintf(tw, "L%d\t%s\t%.2f\t%.2f\t%.2f\n", l, humanize.Bytes.Uint64(lm.AggregateSize()).String(),
 					lm.Score, lm.FillFactor, lm.CompensatedFillFactor)
 			}
-			tw.Flush()
+			require.NoError(t, tw.Flush())
 			return buf.String()
 
 		case "wait-compactions":
@@ -1668,7 +1704,7 @@ func TestCompactionPickerScores(t *testing.T) {
 			return runWaitForTableStatsCmd(td, d)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -1686,9 +1722,9 @@ func checkClone(t *testing.T, pc *pickedTableCompaction) {
 	pcClone := pc.clone()
 	require.Equal(t, pc.String(), pcClone.String())
 
-	// ensure all input files are in new address
+	// ensure all input files are in new address.
 	for i := range pc.inputs {
-		// Len could be zero if setup inputs rejected a level
+		// Len could be zero if setup inputs rejected a level.
 		if pc.inputs[i].files.Len() > 0 {
 			require.NotEqual(t, &pc.inputs[i], &pcClone.inputs[i])
 		}
@@ -1700,8 +1736,8 @@ func checkClone(t *testing.T, pc *pickedTableCompaction) {
 	}
 }
 
-func checkTableBoundary(a, b *manifest.TableMetadata, cmp base.Compare) (ok bool) {
-	c := cmp(a.PointKeyBounds.LargestUserKey(), b.PointKeyBounds.SmallestUserKey())
+func checkTableBoundary(a, b *manifest.TableMetadata, compare base.Compare) (ok bool) {
+	c := compare(a.PointKeyBounds.LargestUserKey(), b.PointKeyBounds.SmallestUserKey())
 	return c < 0 || (c == 0 && a.PointKeyBounds.Largest().IsExclusiveSentinel())
 }
 

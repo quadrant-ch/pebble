@@ -12,10 +12,13 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/testutils"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
+// TestRunLengthBitmap runs data-driven tests of encoding and decoding
+// run-length encoded bitmaps.
 func TestRunLengthBitmap(t *testing.T) {
 	var enc BitmapRunLengthEncoder
 	var encodedBuf []byte
@@ -28,10 +31,11 @@ func TestRunLengthBitmap(t *testing.T) {
 			enc.Init()
 			var i int
 			for _, r := range td.Input {
-				if r == '1' {
+				switch r {
+				case '1':
 					enc.Set(i)
 					i++
-				} else if r == '0' {
+				case '0':
 					i++
 				}
 			}
@@ -52,11 +56,12 @@ func TestRunLengthBitmap(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestRunLengthBitmap_Randomized tests encoding and decoding random bitmaps.
 func TestRunLengthBitmap_Randomized(t *testing.T) {
 	prng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0))
 
@@ -72,7 +77,7 @@ func TestRunLengthBitmap_Randomized(t *testing.T) {
 		cutoff := prng.ExpFloat64()
 		ltCutoff := prng.IntN(2) == 1
 
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if prng.Float64() < cutoff {
 				if ltCutoff {
 					enc.Set(i)

@@ -58,6 +58,7 @@ func (a *annotator[T, M]) nodeAnnotation(n *node[M]) (t *T, cacheOK bool) {
 	// If the annotation already has a cached value, we can return it without
 	// recomputing anything.
 	if val := n.annot.cachedValues[a.idx].Load(); val != nil {
+		//nolint:forcetypeassert // The slot at a.idx only stores values of this annotator.
 		return val.(*T), true
 	}
 

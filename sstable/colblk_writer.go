@@ -13,18 +13,19 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/sstable/tieredmeta"
-	"github.com/cockroachdb/pebble/sstable/valblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tieredmeta"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
 )
 
 // RawColumnWriter is a sstable RawWriter that writes sstables with
@@ -58,7 +59,7 @@ type RawColumnWriter struct {
 	topLevelIndexBlock        colblk.IndexBlockWriter
 	rangeDelBlock             colblk.KeyspanBlockWriter
 	rangeKeyBlock             colblk.KeyspanBlockWriter
-	valueBlock                *valblk.Writer // nil iff WriterOptions.DisableValueBlocks=true
+	valueBlock                *valblk.Writer // nil iff WriterOptions.DisableValueBlocks=true.
 	blobRefLivenessIndexBlock blobRefValueLivenessWriter
 	tieringHistogramBlock     tieredmeta.TieringHistogramBlockWriter
 	// filterWriter accumulates the filter block. If not nil, the filter writer
@@ -137,8 +138,10 @@ func newColumnarWriter(
 		disableKeyOrderChecks: o.internal.DisableKeyOrderChecks,
 	}
 	w.layout.Init(writable, o)
-	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
-	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
+	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
 	w.dataBlock.Init(o.KeySchema, o.TableFormat.TieringColumnConfig())
 	w.indexBlock.Init()
 	w.topLevelIndexBlock.Init()
@@ -146,10 +149,11 @@ func newColumnarWriter(
 	w.rangeKeyBlock.Init(w.comparer.Equal)
 	w.tieringHistogramBlock = tieredmeta.TieringHistogramBlockWriter{}
 	if !o.DisableValueBlocks {
-		flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+		flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+			o.AllocatorSizeClasses)
 		// We use the value block writer in the same goroutine so it's safe to share
 		// the physBlockMaker.
-		w.valueBlock = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(compressedSize int) {})
+		w.valueBlock = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(_ int) {})
 	}
 	if o.FilterPolicy != base.NoFilterPolicy {
 		w.filterWriter = o.FilterPolicy.NewWriter()
@@ -160,7 +164,7 @@ func newColumnarWriter(
 		numBlockPropertyCollectors++
 	}
 	if numBlockPropertyCollectors > maxPropertyCollectors {
-		panic(errors.New("pebble: too many block property collectors"))
+		panic(errors.AssertionFailedf("pebble: too many block property collectors"))
 	}
 	w.blockPropCollectors = make([]BlockPropertyCollector, 0, numBlockPropertyCollectors)
 	for _, constructFn := range o.BlockPropertyCollectors {
@@ -327,7 +331,7 @@ func (w *RawColumnWriter) EncodeSpan(span keyspan.Span) error {
 			case base.InternalKeyKindRangeKeyUnset:
 				w.props.NumRangeKeyUnsets++
 			default:
-				panic(errors.Errorf("pebble: invalid range key type: %s", k.Kind()))
+				panic(errors.AssertionFailedf("pebble: invalid range key type: %s", k.Kind()))
 			}
 		}
 		for i := range w.blockPropCollectors {
@@ -386,6 +390,8 @@ func (w *RawColumnWriter) Add(
 		if w.opts.IsStrictObsolete {
 			return errors.Errorf("MERGE not supported in a strict-obsolete sstable")
 		}
+	default:
+		// All other kinds are point keys that need no check.
 	}
 
 	eval, err := w.evaluatePoint(key, len(value))
@@ -496,6 +502,8 @@ func (w *RawColumnWriter) addWithBlobHandleInternal(
 		return errors.Newf("%s must be added through EncodeSpan", key.Kind())
 	case base.InternalKeyKindMerge:
 		return errors.Errorf("MERGE does not support blob value handles")
+	default:
+		// All other kinds are point keys that need no check.
 	}
 
 	eval, err := w.evaluatePoint(key, int(hotHandle.ValueLen))
@@ -542,13 +550,18 @@ func (w *RawColumnWriter) addWithBlobHandleInternal(
 	w.props.NumValuesInBlobFiles++
 
 	// Track liveness for hot handle.
-	if err := w.blobRefLivenessIndexBlock.addLiveValue(hotHandle.ReferenceID, hotHandle.BlockID, hotHandle.ValueID, uint64(hotHandle.ValueLen)); err != nil {
+	if err := w.blobRefLivenessIndexBlock.addLiveValue(
+		hotHandle.ReferenceID, hotHandle.BlockID, hotHandle.ValueID, uint64(hotHandle.ValueLen),
+	); err != nil {
 		return err
 	}
 
 	// Track liveness for secondary handle if present.
 	if secondaryHandle != nil {
-		if err := w.blobRefLivenessIndexBlock.addLiveValue(secondaryHandle.ReferenceID, secondaryHandle.BlockID, secondaryHandle.ValueID, uint64(secondaryHandle.ValueLen)); err != nil {
+		if err := w.blobRefLivenessIndexBlock.addLiveValue(
+			secondaryHandle.ReferenceID, secondaryHandle.BlockID, secondaryHandle.ValueID,
+			uint64(secondaryHandle.ValueLen),
+		); err != nil {
 			return err
 		}
 	}
@@ -567,7 +580,8 @@ func (w *RawColumnWriter) addWithBlobHandleInternal(
 			case base.ColdTier:
 				kindAndTier = tieredmeta.SSTableBlobReferenceColdBytes
 			default:
-				panic(errors.AssertionFailedf("unexpected tier %s", errors.Safe(w.opts.BlobReferenceTierGetter(hotHandle.ReferenceID))))
+				panic(errors.AssertionFailedf("unexpected tier %s",
+					errors.Safe(w.opts.BlobReferenceTierGetter(hotHandle.ReferenceID))))
 			}
 			w.tieringHistogramBlock.Add(kindAndTier, meta.TieringSpanID, meta.TieringAttribute, uint64(hotHandle.ValueLen))
 		}
@@ -595,7 +609,8 @@ func (w *RawColumnWriter) internalAdd(
 	if secondaryHandle == nil {
 		w.dataBlock.Add(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta)
 	} else {
-		w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta, secondaryHandle)
+		w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete,
+			meta, secondaryHandle)
 	}
 
 	// Now that we've appended the KV pair, we can compute the exact size of the
@@ -613,7 +628,8 @@ func (w *RawColumnWriter) internalAdd(
 		if secondaryHandle == nil {
 			w.dataBlock.Add(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta)
 		} else {
-			w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp, eval.isObsolete, meta, secondaryHandle)
+			w.dataBlock.AddWithSecondaryBlobHandle(key, valueStoredWithKey, valuePrefix, eval.kcmp,
+				eval.isObsolete, meta, secondaryHandle)
 		}
 		w.pendingDataBlockSize = w.dataBlock.Size()
 	} else {
@@ -625,7 +641,8 @@ func (w *RawColumnWriter) internalAdd(
 
 	for i := range w.blockPropCollectors {
 		v := valueStoredWithKey
-		if key.Kind() == base.InternalKeyKindSet || key.Kind() == base.InternalKeyKindSetWithDelete || !valuePrefix.IsInPlaceValue() {
+		if key.Kind() == base.InternalKeyKindSet || key.Kind() == base.InternalKeyKindSetWithDelete ||
+			!valuePrefix.IsInPlaceValue() {
 			// Values for SET, SETWITHDEL keys are not required to be in-place,
 			// and may not even be read by the compaction, so pass nil values.
 			// Block property collectors in such Pebble DB's must not look at
@@ -671,6 +688,8 @@ func (w *RawColumnWriter) internalAdd(
 		w.dataBlock.deletionSize += len(key.UserKey)
 	case InternalKeyKindMerge:
 		w.props.NumMergeOperands++
+	default:
+		// All other kinds only count as entries.
 	}
 	w.props.RawKeySize += uint64(key.Size())
 	w.props.RawValueSize += uint64(valueLen)
@@ -839,7 +858,7 @@ func (w *RawColumnWriter) enqueueDataBlock(
 			w.validator.Set(v)
 		}
 		if err := v.Validate(serializedBlock, w.comparer, w.opts.KeySchema); err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "writer produced an invalid data block"))
 		}
 	}
 
@@ -880,7 +899,7 @@ func (w *RawColumnWriter) enqueuePhysicalBlock(
 		// data block's props first.
 		dataBlockProps = slices.Clone(dataBlockProps)
 
-		if err = w.finishIndexBlock(w.indexBlock.Rows() - 1); err != nil {
+		if err := w.finishIndexBlock(w.indexBlock.Rows() - 1); err != nil {
 			return err
 		}
 		// finishIndexBlock reset the index block builder, and we can
@@ -1023,6 +1042,7 @@ func (w *RawColumnWriter) drainWriteQueue() {
 	}
 }
 
+// Close implements the RawWriter interface. It finishes writing the table.
 func (w *RawColumnWriter) Close() (err error) {
 	defer func() {
 		if w.valueBlock != nil {
@@ -1188,7 +1208,7 @@ func (w *RawColumnWriter) Close() (err error) {
 			// is always read sequentially and cached in a heap located object. This
 			// reduces table size without a significant impact on performance.
 			raw.RestartInterval = propertiesBlockRestartInterval
-			if err = w.props.saveToRowWriter(w.opts.TableFormat, &raw); err != nil {
+			if err := w.props.saveToRowWriter(w.opts.TableFormat, &raw); err != nil {
 				return err
 			}
 			toWrite = raw.Finish()
@@ -1227,9 +1247,10 @@ func (w *RawColumnWriter) rewriteSuffixes(
 		return errors.Wrap(err, "reading layout")
 	}
 	// Copy data blocks in parallel, rewriting suffixes as we go.
-	blocks, err := rewriteDataBlocksInParallel(r, sstBytes, wo, l.Data, from, to, concurrency, w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
-		return colblk.NewDataBlockRewriter(wo.KeySchema, w.comparer, wo.TableFormat.TieringColumnConfig())
-	})
+	blocks, err := rewriteDataBlocksInParallel(r, sstBytes, wo, l.Data, from, to, concurrency,
+		w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
+			return colblk.NewDataBlockRewriter(wo.KeySchema, w.comparer, wo.TableFormat.TieringColumnConfig())
+		})
 	if err != nil {
 		return errors.Wrap(err, "rewriting data blocks")
 	}
@@ -1382,9 +1403,12 @@ func (w *RawColumnWriter) copyDataBlocks(
 			panic(errors.AssertionFailedf("pebble: copyDataBlocks called with blocks out of order"))
 		}
 		start := i
-		// Note the i++ in the initializing condition; this means we will always flush at least
+		// Note the i++ before the loop; this means we will always flush at least
 		// one block.
-		for i++; i < len(blocks) && (blocks[i].bh.Length+blocks[i].bh.Offset+block.TrailerLen-blocks[start].bh.Offset) <= uint64(readSizeTarget); i++ {
+		i++
+		for i < len(blocks) &&
+			(blocks[i].bh.Length+blocks[i].bh.Offset+block.TrailerLen-blocks[start].bh.Offset) <= uint64(readSizeTarget) {
+			i++
 		}
 		// i points to one index past the last block we want to read.
 		if err := readAndFlushBlocks(start, i-1); err != nil {
@@ -1397,7 +1421,7 @@ func (w *RawColumnWriter) copyDataBlocks(
 // addDataBlock adds a raw uncompressed data block to the table as-is. It's specifically used
 // by the sstable copier that can copy parts of an sstable to a new sstable,
 // using CopySpan().
-func (w *RawColumnWriter) addDataBlock(b, sep []byte, bhp block.HandleWithProperties) error {
+func (w *RawColumnWriter) addDataBlock(b, sep []byte, _ block.HandleWithProperties) error {
 	// Compress and checksum the data block and send it to the write queue.
 	pb := w.layout.physBlockMaker.Make(b, blockkind.SSTableData, block.NoFlags)
 	if err := w.enqueuePhysicalBlock(pb.Take(), sep); err != nil {

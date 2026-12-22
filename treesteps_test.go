@@ -12,14 +12,15 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TestTreeSteps tests the treesteps recording for various iterator types,
@@ -64,8 +65,11 @@ func TestTreeSteps(t *testing.T) {
 			case "level-iter":
 				v := d.DebugCurrentVersion()
 				var opts IterOptions
-				iter := newLevelIter(t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[1].Iter(), manifest.Level(1), internalIterOpts{})
-				defer iter.Close()
+				iter := newLevelIter(
+					t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[1].Iter(), manifest.Level(1),
+					internalIterOpts{},
+				)
+				defer func() { _ = iter.Close() }()
 				rec := treeStepsStartRecording(t, td, iter)
 				out := itertest.RunInternalIterCmd(t, td, iter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -79,7 +83,10 @@ func TestTreeSteps(t *testing.T) {
 						continue
 					}
 					var opts IterOptions
-					li := newLevelIter(t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[l].Iter(), manifest.Level(l), internalIterOpts{})
+					li := newLevelIter(
+						t.Context(), opts, testkeys.Comparer, d.newIters, v.Levels[l].Iter(), manifest.Level(l),
+						internalIterOpts{},
+					)
 					levelIters = append(levelIters, mergingIterLevel{iter: li})
 					li.initRangeDel(&levelIters[len(levelIters)-1])
 				}
@@ -87,7 +94,7 @@ func TestTreeSteps(t *testing.T) {
 				miter.forceEnableSeekOpt = true
 				var stats base.InternalIteratorStats
 				miter.init(nil /* opts */, &stats, d.cmp, d.split, levelIters...)
-				defer miter.Close()
+				defer func() { _ = miter.Close() }()
 				rec := treeStepsStartRecording(t, td, miter)
 				out := itertest.RunInternalIterCmd(t, td, miter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -98,7 +105,7 @@ func TestTreeSteps(t *testing.T) {
 				var opts IterOptions
 				iter := newLevelIterV2(t.Context(), opts, testkeys.Comparer, d.newIters,
 					v.Levels[1].Iter(), manifest.Level(1), internalIterOpts{})
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				rec := treeStepsStartRecording(t, td, iter)
 				out := itertest.RunInternalIterCmd(t, td, iter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -117,7 +124,7 @@ func TestTreeSteps(t *testing.T) {
 					levelIters = append(levelIters, li)
 				}
 				miter := newMergingIterV2(d.opts.Comparer, base.SeqNumMax, levelIters...)
-				defer miter.Close()
+				defer func() { _ = miter.Close() }()
 				rec := treeStepsStartRecording(t, td, miter)
 				out := itertest.RunInternalIterCmd(t, td, miter, itertest.Verbose)
 				url := rec.Finish().URL()
@@ -146,9 +153,8 @@ func treeStepsStartRecording(
 	if depth != 0 {
 		opts = append(opts, treesteps.MaxTreeDepth(depth))
 	}
-	name := td.Pos
 	// Make the name consistent across platforms.
-	name = strings.ReplaceAll(td.Pos, "\\", "/")
+	name := strings.ReplaceAll(td.Pos, "\\", "/")
 	// Remove the line number, as that will change the URL when unrelated parts of
 	// the test file change.
 	name = strings.SplitN(name, ":", 2)[0]

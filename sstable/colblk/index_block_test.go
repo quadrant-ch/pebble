@@ -15,14 +15,16 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
+// TestIndexBlock runs data-driven tests of writing and reading index blocks.
 func TestIndexBlock(t *testing.T) {
 	var decoder IndexBlockDecoder
 	var buf bytes.Buffer
@@ -137,7 +139,7 @@ func TestIndexIterInitHandle(t *testing.T) {
 		cv := ch.Get(base.DiskFileNum(1), 0, base.MakeLevel(0), cache.CategorySSTableData)
 		require.NotNil(t, cv)
 		require.NoError(t, it.InitHandle(testkeys.Comparer, block.CacheBufferHandle(cv), blockiter.NoTransforms))
-		defer it.Close()
+		defer func() { _ = it.Close() }()
 		require.True(t, it.First())
 		bh, err := it.BlockHandleWithProperties()
 		require.NoError(t, err)
@@ -154,10 +156,10 @@ func TestIndexIterInitHandle(t *testing.T) {
 
 	const workers = 8
 	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
+	for range workers {
 		wg.Go(func() {
 			var iter IndexIter
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				getBlockAndIterate(&iter)
 			}
 		})

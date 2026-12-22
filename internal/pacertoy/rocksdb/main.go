@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Command rocksdb simulates the pacing of user writes, flushes and compactions
+// in RocksDB.
 package main
 
 import (
@@ -12,18 +14,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/rate"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 const (
 	// Max rate for all compactions. This is intentionally set low enough that
 	// user writes will have to be delayed.
-	maxCompactionRate = 80 << 20 // 80 MB/s
+	maxCompactionRate = 80 << 20 // 80 MB/s.
 
-	memtableSize          = 64 << 20 // 64 MB
+	memtableSize          = 64 << 20 // 64 MB.
 	memtableStopThreshold = 2 * memtableSize
-	maxWriteRate          = 30 << 20 // 30 MB/s
-	startingWriteRate     = 30 << 20 // 30 MB/s
+	maxWriteRate          = 30 << 20 // 30 MB/s.
+	startingWriteRate     = 30 << 20 // 30 MB/s.
 
 	l0SlowdownThreshold   = 4
 	l0CompactionThreshold = 1
@@ -121,7 +123,7 @@ func newDB() *DB {
 	db.maxSSTableSizes = make([]int64, numLevels-1)
 	db.sstables = make([]atomic.Int64, numLevels-1)
 	base := int64(levelRatio)
-	for i := uint64(0); i < numLevels-2; i++ {
+	for i := range uint64(numLevels - 2) {
 		// Each level is 10 times larger than the one above it.
 		db.maxSSTableSizes[i] = memtableSize * l0CompactionThreshold * base
 		base *= levelRatio
@@ -155,12 +157,13 @@ func (db *DB) drainCompaction() {
 		l0Table := db.L0[0]
 		db.compactionMu.Unlock()
 
-		for i, size := int64(0), int64(0); i < *l0Table; i += size {
-			size = 10000 + rng.Int64N(500)
+		for i := int64(0); i < *l0Table; {
+			size := 10000 + rng.Int64N(500)
 			if size > (*l0Table - i) {
 				size = *l0Table - i
 			}
 			db.compactionPacer.drain(size)
+			i += size
 		}
 
 		db.compactionMu.Lock()
@@ -184,13 +187,14 @@ func (db *DB) drainCompaction() {
 		totalCompactionBytes := int64(tablesToCompact * memtableSize)
 		db.compactionPacer.fill(totalCompactionBytes)
 
-		for t := 0; t < tablesToCompact; t++ {
-			for i, size := int64(0), int64(0); i < memtableSize; i += size {
-				size = 10000 + rng.Int64N(500)
+		for range tablesToCompact {
+			for i := int64(0); i < memtableSize; {
+				size := 10000 + rng.Int64N(500)
 				if size > (totalCompactionBytes - i) {
 					size = totalCompactionBytes - i
 				}
 				db.compactionPacer.drain(size)
+				i += size
 			}
 
 			db.delayUserWrites()
@@ -227,8 +231,8 @@ func (db *DB) drainMemtable() {
 		memtable := db.memtables[0]
 		db.mu.Unlock()
 
-		for i, size := int64(0), int64(0); i < *memtable; i += size {
-			size = 1000 + rng.Int64N(50)
+		for i := int64(0); i < *memtable; {
+			size := 1000 + rng.Int64N(50)
 			if size > (*memtable - i) {
 				size = *memtable - i
 			}
@@ -236,6 +240,7 @@ func (db *DB) drainMemtable() {
 			db.drain.Add(size)
 
 			db.fillCompaction(size)
+			i += size
 		}
 
 		db.delayUserWrites()
@@ -306,7 +311,7 @@ func (db *DB) fillMemtable(size int64) {
 
 // simulateWrite simulates user writes.
 func simulateWrite(db *DB) {
-	limiter := rate.NewLimiter(10<<20, 10<<20) // 10 MB/s
+	limiter := rate.NewLimiter(10<<20, 10<<20) // 10 MB/s.
 	fmt.Printf("filling at 10 MB/sec\n")
 
 	setRate := func(mb int) {

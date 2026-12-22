@@ -9,11 +9,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/randvar"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
+// TestKeyManager_AddKey tests that adding a key returns whether it is new.
 func TestKeyManager_AddKey(t *testing.T) {
 	m := newKeyManager(1 /* numInstances */, TestkeysKeyFormat)
 	require.Empty(t, m.globalKeys)
@@ -64,18 +66,19 @@ func mustParseObjID(s string) objID {
 
 func printKeys(w io.Writer, keys [][]byte) {
 	if len(keys) == 0 {
-		fmt.Fprintln(w, "(none)")
+		_, _ = fmt.Fprintln(w, "(none)")
 		return
 	}
 	for i, key := range keys {
 		if i > 0 {
-			fmt.Fprint(w, ", ")
+			_, _ = fmt.Fprint(w, ", ")
 		}
-		fmt.Fprintf(w, "%q", key)
+		_, _ = fmt.Fprintf(w, "%q", key)
 	}
-	fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w)
 }
 
+// TestKeyManager runs data-driven tests of the key manager.
 func TestKeyManager(t *testing.T) {
 	var buf bytes.Buffer
 	km := newKeyManager(1 /* numInstances */, TestkeysKeyFormat)
@@ -145,9 +148,10 @@ func TestKeyManager(t *testing.T) {
 	})
 }
 
+// TestOpWrittenKeys tests that opWrittenKeys handles every operation.
 func TestOpWrittenKeys(t *testing.T) {
 	for name, info := range methods {
-		t.Run(name, func(t *testing.T) {
+		t.Run(name, func(_ *testing.T) {
 			// Any operations that exist in methods but are not handled in
 			// opWrittenKeys will result in a panic, failing the subtest.
 			opWrittenKeys(info.constructor())
@@ -155,6 +159,8 @@ func TestOpWrittenKeys(t *testing.T) {
 	}
 }
 
+// TestLoadPrecedingKeys tests that loading preceding operations adds their keys
+// to the key manager.
 func TestLoadPrecedingKeys(t *testing.T) {
 	rng := randvar.NewRand()
 	cfg := DefaultOpConfig()
@@ -177,6 +183,8 @@ func TestLoadPrecedingKeys(t *testing.T) {
 	require.Subset(t, km.globalKeyPrefixes, km2.globalKeyPrefixes)
 }
 
+// TestGenerateRandKeyInRange tests that random keys fall within the given
+// range, for each key format.
 func TestGenerateRandKeyInRange(t *testing.T) {
 	rng := randvar.NewRand()
 
@@ -185,10 +193,10 @@ func TestGenerateRandKeyInRange(t *testing.T) {
 			km := newKeyManager(1 /* numInstances */, kf)
 			g := kf.NewGenerator(km, rng, DefaultOpConfig())
 			// Seed 100 initial keys.
-			for i := 0; i < 100; i++ {
+			for range 100 {
 				_ = g.RandKey(1.0)
 			}
-			for i := 0; i < 100; i++ {
+			for range 100 {
 				a := g.RandKey(0.01)
 				b := g.RandKey(0.01)
 				// Ensure unique prefixes; required by RandKeyInRange.
@@ -199,7 +207,7 @@ func TestGenerateRandKeyInRange(t *testing.T) {
 					a, b = b, a
 				}
 				kr := pebble.KeyRange{Start: a, End: b}
-				for j := 0; j < 10; j++ {
+				for range 10 {
 					k := g.RandKeyInRange(0.05, kr)
 					if kf.Comparer.Compare(k, a) < 0 {
 						t.Errorf("generated random key %q outside range %s", k, kr)

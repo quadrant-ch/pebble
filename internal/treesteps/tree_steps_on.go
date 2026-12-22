@@ -18,6 +18,7 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
+// Enabled is true if treesteps recordings are supported in this build.
 const Enabled = true
 
 // StartRecording starts a new recording that captures step-by-step propagation
@@ -132,7 +133,7 @@ func NodeInfof(node Node, format string, args ...any) NodeInfo {
 }
 
 // AddPropf adds a property to the NodeInfo.
-func (ni *NodeInfo) AddPropf(key string, format string, args ...any) {
+func (ni *NodeInfo) AddPropf(key, format string, args ...any) {
 	ni.properties = append(ni.properties, [2]string{key, fmt.Sprintf(format, args...)})
 }
 
@@ -144,7 +145,7 @@ func (ni *NodeInfo) AddChildren(nodes ...Node) {
 		if n == nil {
 			continue
 		}
-		if val := reflect.ValueOf(n); val.Kind() == reflect.Ptr && val.IsNil() {
+		if val := reflect.ValueOf(n); val.Kind() == reflect.Pointer && val.IsNil() {
 			continue
 		}
 		ni.children = append(ni.children, n)

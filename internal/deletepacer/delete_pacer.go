@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package deletepacer paces the deletion of obsolete files.
 package deletepacer
 
 import (
@@ -13,9 +14,10 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/metrics"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/metrics"
 )
 
 // DiskFreeSpaceFn returns the current amount of free space on the disk in
@@ -148,6 +150,7 @@ func (dp *DeletePacer) Close() {
 func (dp *DeletePacer) mainLoop() {
 	defer dp.waitGroup.Done()
 
+	//nolint:forbidigo // Tests run the pacer in a synctest bubble, which controls this timer.
 	timer := time.NewTimer(time.Duration(0))
 	defer timer.Stop()
 

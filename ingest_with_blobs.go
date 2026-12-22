@@ -5,10 +5,9 @@
 package pebble
 
 import (
-	"context"
-
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/objstorage"
+
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // LocalSSTables represents a set of sstables on local disk to be ingested into
@@ -44,7 +43,7 @@ func closeReadables(readables []objstorage.Readable) error {
 }
 
 func createBlobReadables(
-	ctx context.Context, opts *Options, blobPaths []string,
+	opts *Options, blobPaths []string,
 ) ([]objstorage.Readable, error) {
 	readables := make([]objstorage.Readable, 0, len(blobPaths))
 	for _, path := range blobPaths {

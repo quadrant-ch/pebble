@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package binaryfuse implements a table filter policy based on binary fuse
+// filters.
 package binaryfuse
 
 import (
@@ -9,9 +11,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse/bitpacking"
 	"github.com/zeebo/xxh3"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse/bitpacking"
 )
 
 // Family name for binary fuse filters.

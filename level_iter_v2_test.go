@@ -13,11 +13,12 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 // TestLevelIterV2 runs datadriven tests for levelIterV2 using fake per-file
@@ -146,11 +147,11 @@ func TestLevelIterV2(t *testing.T) {
 				context.Background(), opts, cmp, newIters,
 				slice.Iter(), manifest.Level(1), internalIterOpts{},
 			)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return iterv2.RunIterOps(t, iter, d.Input)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

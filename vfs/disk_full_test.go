@@ -36,6 +36,8 @@ var filesystemWriteOps = map[string]func(FS) error{
 	"Rename":    func(fs FS) error { return fs.Rename("foo", "bar") },
 }
 
+// TestOnDiskFull_FS tests that the callback is invoked and the operation is
+// retried when a filesystem operation runs out of space.
 func TestOnDiskFull_FS(t *testing.T) {
 	for name, fn := range filesystemWriteOps {
 		t.Run(name, func(t *testing.T) {
@@ -59,6 +61,8 @@ func TestOnDiskFull_FS(t *testing.T) {
 	}
 }
 
+// TestOnDiskFull_File tests that the callback is invoked and the operation is
+// retried when a file write or sync runs out of space.
 func TestOnDiskFull_File(t *testing.T) {
 	t.Run("Write", func(t *testing.T) {
 		innerFS := &enospcMockFS{bytesWritten: 6}
@@ -108,6 +112,8 @@ func TestOnDiskFull_File(t *testing.T) {
 	})
 }
 
+// TestOnDiskFull_Concurrent tests that the callback is invoked once for
+// concurrent writes that run out of space.
 func TestOnDiskFull_Concurrent(t *testing.T) {
 	const concurrentWriters = 10
 	innerFS := &enospcMockFS{}
@@ -181,35 +187,35 @@ func (fs *enospcMockFS) maybeENOSPC() error {
 	return nil
 }
 
-func (fs *enospcMockFS) Create(name string, category DiskWriteCategory) (File, error) {
+func (fs *enospcMockFS) Create(_ string, _ DiskWriteCategory) (File, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
 	}
 	return &enospcMockFile{fs: fs}, nil
 }
 
-func (fs *enospcMockFS) Link(oldname, newname string) error {
+func (fs *enospcMockFS) Link(_, _ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) Remove(name string) error {
+func (fs *enospcMockFS) Remove(_ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) RemoveAll(name string) error {
+func (fs *enospcMockFS) RemoveAll(_ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) Rename(oldname, newname string) error {
+func (fs *enospcMockFS) Rename(_, _ string) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
@@ -217,7 +223,7 @@ func (fs *enospcMockFS) Rename(oldname, newname string) error {
 }
 
 func (fs *enospcMockFS) ReuseForWrite(
-	oldname, newname string, category DiskWriteCategory,
+	_, _ string, _ DiskWriteCategory,
 ) (File, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
@@ -225,17 +231,18 @@ func (fs *enospcMockFS) ReuseForWrite(
 	return &enospcMockFile{fs: fs}, nil
 }
 
-func (fs *enospcMockFS) MkdirAll(dir string, perm os.FileMode) error {
+func (fs *enospcMockFS) MkdirAll(_ string, _ os.FileMode) error {
 	if err := fs.maybeENOSPC(); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (fs *enospcMockFS) Lock(name string) (io.Closer, error) {
+func (fs *enospcMockFS) Lock(_ string) (io.Closer, error) {
 	if err := fs.maybeENOSPC(); err != nil {
 		return nil, err
 	}
+	//nolint:nilnil // The mock lock has nothing to close.
 	return nil, nil
 }
 
@@ -245,12 +252,8 @@ type enospcMockFile struct {
 }
 
 func (f *enospcMockFile) Write(b []byte) (int, error) {
-
 	if err := f.fs.maybeENOSPC(); err != nil {
-		n := len(b)
-		if f.fs.bytesWritten < n {
-			n = f.fs.bytesWritten
-		}
+		n := min(f.fs.bytesWritten, len(b))
 		return n, err
 	}
 	return len(b), nil
@@ -270,7 +273,7 @@ func BenchmarkOnDiskFull(b *testing.B) {
 	defer func() { require.NoError(b, f.Close()) }()
 
 	payload := []byte("hello world")
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_, err := f.Write(payload)
 		require.NoError(b, err)
 	}

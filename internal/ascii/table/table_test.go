@@ -5,14 +5,15 @@
 package table
 
 import (
-	"fmt"
 	"strconv"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/ascii"
+
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 )
 
+// TestTable tests rendering tables with various fields and options.
 func TestTable(t *testing.T) {
 	type Cat struct {
 		Name     string
@@ -54,8 +55,8 @@ func TestTable(t *testing.T) {
 		switch td.Cmd {
 		case "cats-tuple-index":
 			def = Define[Cat](
-				StringWithTupleIndex("idx", 3, AlignLeft, func(tupleIndex int, r Cat) string {
-					return fmt.Sprintf("%d", tupleIndex)
+				StringWithTupleIndex("idx", 3, AlignLeft, func(tupleIndex int, _ Cat) string {
+					return strconv.Itoa(tupleIndex)
 				}),
 				Div(),
 				String("name", 7, align, func(c Cat) string { return c.Name }),
@@ -80,11 +81,11 @@ func TestTable(t *testing.T) {
 			)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 		wb.Reset(1)
 		if td.HasArg("odd") {
-			def.FilterFn = func(tupleIndex int, c Cat) bool {
+			def.FilterFn = func(_ int, c Cat) bool {
 				return c.Age%2 == 1
 			}
 		}

@@ -13,9 +13,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
 // ScanConfig configures the scan benchmark.
@@ -60,11 +60,11 @@ func RunScan(dir string, common *CommonConfig, cfg *ScanConfig) {
 
 			rng := rand.New(rand.NewPCG(0, 1449168817))
 
-			for i := 0; i < count; {
+			for i := uint32(0); i < count; {
 				b := d.NewBatch()
 				var value []byte
 				for end := i + batch; i < end; i++ {
-					keys[i] = cockroachkvs.EncodeMVCCKey(nil, encodeUint32Ascending([]byte("key-"), uint32(i)), uint64(i+1), 0)
+					keys[i] = cockroachkvs.EncodeMVCCKey(nil, encodeUint32Ascending([]byte("key-"), i), uint64(i)+1, 0)
 					value = cfg.Values.Bytes(rng, value)
 					if err := b.Set(keys[i], value, nil); err != nil {
 						log.Fatal(err)
@@ -85,7 +85,7 @@ func RunScan(dir string, common *CommonConfig, cfg *ScanConfig) {
 
 			for i := range common.Concurrency {
 				wg.Go(func() {
-					rng := rand.New(rand.NewPCG(0, uint64(i)))
+					rng := rand.New(rand.NewPCG(0, mustConvert[uint64](i)))
 					startKeyBuf := append(make([]byte, 0, 64), []byte("key-")...)
 					endKeyBuf := append(make([]byte, 0, 64), []byte("key-")...)
 					minTS := encodeUint64Ascending(nil, math.MaxUint64)
@@ -93,10 +93,10 @@ func RunScan(dir string, common *CommonConfig, cfg *ScanConfig) {
 					for {
 						wait(limiter)
 
-						rows := int(rowDist.Uint64(rng))
-						startIdx := rng.Int32N(int32(len(keys) - rows))
-						startKey := encodeUint32Ascending(startKeyBuf[:4], uint32(startIdx))
-						endKey := encodeUint32Ascending(endKeyBuf[:4], uint32(startIdx+int32(rows)))
+						rows := mustConvert[int](rowDist.Uint64(rng))
+						startIdx := rng.Int32N(mustConvert[int32](len(keys) - rows))
+						startKey := encodeUint32Ascending(startKeyBuf[:4], mustConvert[uint32](startIdx))
+						endKey := encodeUint32Ascending(endKeyBuf[:4], mustConvert[uint32](int(startIdx)+rows))
 
 						var count int
 						var nbytes int64

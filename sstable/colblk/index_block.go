@@ -9,13 +9,14 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 const indexBlockCustomHeaderSize = 0
@@ -140,7 +141,7 @@ func (w *IndexBlockWriter) Finish(rows int) []byte {
 type IndexBlockDecoder struct {
 	separators RawBytes
 	offsets    UnsafeUints
-	lengths    UnsafeUints // only used for second-level index blocks
+	lengths    UnsafeUints // only used for second-level index blocks.
 	blockProps RawBytes
 	bd         BlockDecoder
 }
@@ -177,7 +178,7 @@ func (r *IndexBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node) {
 
 	n := tp.Child("index block header")
 	r.bd.HeaderToBinFormatter(f, n)
-	for i := 0; i < indexBlockColumnCount; i++ {
+	for i := range indexBlockColumnCount {
 		r.bd.ColumnToBinFormatter(f, n, i, int(r.bd.header.Rows))
 	}
 	f.HexBytesln(1, "block padding byte")
@@ -328,8 +329,8 @@ func (i *IndexIter) SeekGE(key []byte) bool {
 	// Invariant: f(index-1) == false, f(upper) == true.
 	index, upper := 0, i.n
 	for index < upper {
-		h := int(uint(index+upper) >> 1) // avoid overflow when computing h
-		// index ≤ h < upper
+		h := int(uint(index+upper) >> 1) // avoid overflow when computing h.
+		// index ≤ h < upper.
 
 		// TODO(jackson): Is Bytes.At or Bytes.Slice(Bytes.Offset(h),
 		// Bytes.Offset(h+1)) faster in this code?
@@ -342,9 +343,9 @@ func (i *IndexIter) SeekGE(key []byte) bool {
 		// separate columns and using bytes.Compare() on the prefix in the hot path.
 		c := i.compare(key, separator)
 		if c > 0 {
-			index = h + 1 // preserves f(index-1) == false
+			index = h + 1 // preserves f(index-1) == false.
 		} else {
-			upper = h // preserves f(upper) == true
+			upper = h // preserves f(upper) == true.
 		}
 	}
 	// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true  =>  answer is index.
@@ -392,6 +393,7 @@ func (i *IndexIter) Close() error {
 	return nil
 }
 
+// TreeStepsNode implements the treesteps.Node interface.
 func (i *IndexIter) TreeStepsNode() treesteps.NodeInfo {
 	ni := treesteps.NodeInfof(i, "colblk.IndexIter")
 	if i.Valid() {

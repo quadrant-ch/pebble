@@ -14,11 +14,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 type iterCmdOpts struct {
@@ -32,7 +34,7 @@ type iterCmdOpts struct {
 type IterOpt func(*iterCmdOpts)
 
 // A formatKV configures the formatting to use when presenting key-value pairs.
-type formatKV func(w io.Writer, key *base.InternalKey, v []byte, iter base.InternalIterator)
+type formatKV func(p *errprint.Printer, key *base.InternalKey, v []byte, iter base.InternalIterator)
 
 // Condensed configures RunInternalIterCmd to output condensed results without
 // values, collapsed onto a single line.
@@ -55,10 +57,10 @@ func Verbose(opts *iterCmdOpts) { opts.fmtKV = verboseFormatKV }
 func WithSpan(spanFunc func() *keyspan.Span) IterOpt {
 	return func(opts *iterCmdOpts) {
 		prevFmtKV := opts.fmtKV
-		opts.fmtKV = func(w io.Writer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
-			prevFmtKV(w, key, v, iter)
+		opts.fmtKV = func(p *errprint.Printer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
+			prevFmtKV(p, key, v, iter)
 			if s := spanFunc(); s != nil {
-				fmt.Fprintf(w, " / %s", s)
+				p.Printf(" / %s", s)
 			}
 		}
 	}
@@ -70,34 +72,34 @@ func WithStats(stats *base.InternalIteratorStats) IterOpt {
 	return func(opts *iterCmdOpts) { opts.stats = stats }
 }
 
-func defaultFormatKV(w io.Writer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
+func defaultFormatKV(p *errprint.Printer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
 	if key != nil {
-		fmt.Fprintf(w, "%s:%s", key.UserKey, v)
+		p.Printf("%s:%s", key.UserKey, v)
 	} else if err := iter.Error(); err != nil {
-		fmt.Fprintf(w, "err=%v", err)
+		p.Printf("err=%v", err)
 	} else {
-		fmt.Fprintf(w, ".")
+		p.Printf(".")
 	}
 }
 
 // condensedFormatKV is a FormatKV that outputs condensed results.
-func condensedFormatKV(w io.Writer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
+func condensedFormatKV(p *errprint.Printer, key *base.InternalKey, _ []byte, iter base.InternalIterator) {
 	if key != nil {
-		fmt.Fprintf(w, "<%s:%d>", key.UserKey, key.SeqNum())
+		p.Printf("<%s:%d>", key.UserKey, key.SeqNum())
 	} else if err := iter.Error(); err != nil {
-		fmt.Fprintf(w, "err=%v", err)
+		p.Printf("err=%v", err)
 	} else {
-		fmt.Fprint(w, ".")
+		p.Print(".")
 	}
 }
 
 // verboseFormatKV is a FormatKV that outputs verbose results.
-func verboseFormatKV(w io.Writer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
+func verboseFormatKV(p *errprint.Printer, key *base.InternalKey, v []byte, iter base.InternalIterator) {
 	if key != nil {
-		fmt.Fprintf(w, "%s:%s", key, v)
+		p.Printf("%s:%s", key, v)
 		return
 	}
-	defaultFormatKV(w, key, v, iter)
+	defaultFormatKV(p, key, v, iter)
 }
 
 // RunInternalIterCmd evaluates a datadriven command controlling an internal
@@ -116,12 +118,13 @@ func RunInternalIterCmd(
 func RunInternalIterCmdWriter(
 	t *testing.T, w io.Writer, d *datadriven.TestData, iter base.InternalIterator, opts ...IterOpt,
 ) {
+	p := errprint.New(w)
+	defer func() { require.NoError(t, p.Err()) }()
 	o := iterCmdOpts{fmtKV: defaultFormatKV}
 	for _, opt := range opts {
 		opt(&o)
 	}
 
-	var prefix []byte
 	var prevKey []byte
 	getKV := func(kv *base.InternalKV) (*base.InternalKey, []byte) {
 		if kv == nil {
@@ -143,25 +146,24 @@ func RunInternalIterCmdWriter(
 		var key *base.InternalKey
 		var value []byte
 		if o.showCommands {
-			fmt.Fprintf(w, "%*s: ", min(maxCmdLen, 40), line)
+			p.Printf("%*s: ", min(maxCmdLen, 40), line)
 		}
 		switch parts[0] {
 		case "seek-ge":
-			if !(len(parts) == 2 || (len(parts) == 3 && parts[2] == "try-seek-using-next")) {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				t.Fatalf("seek-ge <key> [<try-seek-using-next>]")
 			}
-			prefix = nil
 			var flags base.SeekGEFlags
 			if len(parts) == 3 {
 				flags = flags.EnableTrySeekUsingNext()
 			}
 			key, value = getKV(iter.SeekGE([]byte(strings.TrimSpace(parts[1])), flags))
 		case "seek-prefix-ge":
-			if !(len(parts) == 2 || (len(parts) == 3 && parts[2] == "try-seek-using-next")) {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				t.Fatalf("seek-prefix-ge <key> [<try-seek-using-next>]")
 			}
 			k := []byte(strings.TrimSpace(parts[1]))
-			prefix = testkeys.Comparer.Split.Prefix(k)
+			prefix := testkeys.Comparer.Split.Prefix(k)
 			var flags base.SeekGEFlags
 			if len(parts) == 3 {
 				flags = flags.EnableTrySeekUsingNext()
@@ -171,13 +173,10 @@ func RunInternalIterCmdWriter(
 			if len(parts) != 2 {
 				t.Fatalf("seek-lt <key>")
 			}
-			prefix = nil
 			key, value = getKV(iter.SeekLT([]byte(strings.TrimSpace(parts[1])), base.SeekLTFlagsNone))
 		case "first":
-			prefix = nil
 			key, value = getKV(iter.First())
 		case "last":
-			prefix = nil
 			key, value = getKV(iter.Last())
 		case "next":
 			key, value = getKV(iter.Next())
@@ -211,7 +210,7 @@ func RunInternalIterCmdWriter(
 				for i := range blockkind.NumKinds {
 					o.stats.BlockReads[i].BlockReadDuration = 0
 				}
-				fmt.Fprintln(w, o.stats.String())
+				p.Println(o.stats.String())
 			}
 			continue
 		case "reset-stats":
@@ -224,20 +223,23 @@ func RunInternalIterCmdWriter(
 			if len(parts) != 2 {
 				t.Fatalf("is-lower-bound <key>")
 			}
-			i := iter.(interface{ IsLowerBound(key []byte) bool })
-			fmt.Fprintf(w, "%v\n", i.IsLowerBound([]byte(parts[1])))
+			i, ok := iter.(interface{ IsLowerBound(key []byte) bool })
+			if !ok {
+				t.Fatalf("%T does not support is-lower-bound", iter)
+			}
+			p.Printf("%v\n", i.IsLowerBound([]byte(parts[1])))
 			continue
 		case "print":
 			if s, ok := iter.(fmt.Stringer); ok {
-				fmt.Fprintln(w, s.String())
+				p.Println(s.String())
 			}
 			continue
 		default:
 			t.Fatalf("unknown op: %s", parts[0])
 		}
-		o.fmtKV(w, key, value, iter)
+		o.fmtKV(p, key, value, iter)
 		if !o.withoutNewlines {
-			fmt.Fprintln(w)
+			p.Println()
 		}
 	}
 }

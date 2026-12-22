@@ -88,11 +88,11 @@ func (t *SegmentTree) Root() *SegmentNode {
 }
 
 // Add delta to the value for x.
-func (t *SegmentTree) Add(x int, delta int) {
+func (t *SegmentTree) Add(x, delta int) {
 	t.add(0, x, delta)
 }
 
-func (t *SegmentTree) add(nodeIdx int, x int, delta int) {
+func (t *SegmentTree) add(nodeIdx, x, delta int) {
 	n := &t.Nodes[nodeIdx]
 	if x < n.Start || n.End < x {
 		return
@@ -112,10 +112,10 @@ func (t *SegmentTree) Sum(x1, x2 int) int {
 	return t.sum(0, x1, x2)
 }
 
-func (t *SegmentTree) sum(nodeIdx int, x1, x2 int) (result int) {
+func (t *SegmentTree) sum(nodeIdx, x1, x2 int) (result int) {
 	n := &t.Nodes[nodeIdx]
 	if x2 < n.Start || n.End < x1 {
-		return
+		return result
 	}
 	if IsRecording(n) {
 		op := StartOpf(n, "sum(%d, %d)", x1, x2)
@@ -129,6 +129,8 @@ func (t *SegmentTree) sum(nodeIdx int, x1, x2 int) (result int) {
 	return t.sum(2*nodeIdx+1, x1, x2) + t.sum(2*nodeIdx+2, x1, x2)
 }
 
+// TestSegmentTree runs data-driven tests of recording operations on a segment
+// tree.
 func TestSegmentTree(t *testing.T) {
 	if !Enabled {
 		t.Skip("treesteps not available in this build")
@@ -184,7 +186,7 @@ func TestSegmentTreePassthrough(t *testing.T) {
 	if !Enabled {
 		t.Skip("treesteps not available in this build")
 	}
-	datadriven.RunTest(t, "testdata/passthrough", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/passthrough", func(_ *testing.T, _ *datadriven.TestData) string {
 		a := &nodeA{child: &nodeBWrapper{}}
 		r := StartRecording(a, "foo")
 		a.Op()

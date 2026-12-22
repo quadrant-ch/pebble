@@ -19,9 +19,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 const (
@@ -138,7 +140,7 @@ var Comparer = base.Comparer{
 }
 
 // EncodeMVCCKey encodes a MVCC key into dst, growing dst as necessary.
-func EncodeMVCCKey(dst []byte, key []byte, walltime uint64, logical uint32) []byte {
+func EncodeMVCCKey(dst, key []byte, walltime uint64, logical uint32) []byte {
 	if cap(dst) < len(key)+suffixLenWithSynthetic {
 		dst = make([]byte, 0, len(key)+suffixLenWithSynthetic)
 	}
@@ -159,15 +161,14 @@ func AppendTimestamp(key []byte, walltime uint64, logical uint32) []byte {
 		}
 		key = append(key, make([]byte, 9)...)
 		binary.BigEndian.PutUint64(key[len(key)-9:], walltime)
-		key[len(key)-1] = 9 // Version length byte
+		key[len(key)-1] = 9 // Version length byte.
 		return key
 	}
 	key = append(key, make([]byte, 13)...)
 	binary.BigEndian.PutUint64(key[len(key)-13:], walltime)
 	binary.BigEndian.PutUint32(key[len(key)-5:], logical)
-	key[len(key)-1] = 13 // Version length byte
+	key[len(key)-1] = 13 // Version length byte.
 	return key
-
 }
 
 // EncodeTimestamp encodes a MVCC timestamp into a key, returning the new key.
@@ -177,19 +178,19 @@ func EncodeTimestamp(key []byte, walltime uint64, logical uint32) []byte {
 	if logical == 0 {
 		if walltime == 0 {
 			key = key[:pos+1]
-			key[pos] = 0 // sentinel byte
+			key[pos] = 0 // sentinel byte.
 			return key
 		}
 
 		key = key[:pos+1+8+1]
-		key[pos] = 0 // sentinel byte
+		key[pos] = 0 // sentinel byte.
 		key[pos+1+8] = 9
 		binary.BigEndian.PutUint64(key[pos+1:], walltime)
 		return key
 	}
 
 	key = key[:pos+1+12+1]
-	key[pos] = 0 // sentinel byte
+	key[pos] = 0 // sentinel byte.
 	key[pos+1+8+4] = 13
 	binary.BigEndian.PutUint64(key[pos+1:], walltime)
 	binary.BigEndian.PutUint32(key[pos+1+8:], logical)
@@ -479,7 +480,8 @@ func normalizeVersionForCompare(a []byte) []byte {
 func normalizeEngineSuffixForCompare(a []byte) []byte {
 	// Check sentinel byte.
 	if invariants.Enabled && len(a) != int(a[len(a)-1]) {
-		panic(errors.AssertionFailedf("malformed suffix: %x (length byte is %d; but suffix is %d bytes)", errors.Safe(a), errors.Safe(a[len(a)-1]), errors.Safe(len(a))))
+		panic(errors.AssertionFailedf("malformed suffix: %x (length byte is %d; but suffix is %d bytes)",
+			errors.Safe(a), errors.Safe(a[len(a)-1]), errors.Safe(len(a))))
 	}
 	// Strip off sentinel byte.
 	a = a[:len(a)-1]
@@ -518,6 +520,8 @@ const (
 	cockroachColCount
 )
 
+// KeySchema is the columnar block key schema for the versioned keys defined by
+// this package. It stores the key prefix and the version in separate columns.
 var KeySchema = colblk.KeySchema{
 	Name:       "crdb1",
 	HeaderSize: 1,
@@ -712,20 +716,22 @@ func (kw *cockroachKeyWriter) MaterializeKey(dst []byte, i int) []byte {
 }
 
 func (kw *cockroachKeyWriter) WriteDebug(dst io.Writer, rows int) {
-	fmt.Fprint(dst, "prefixes: ")
-	kw.roachKeys.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "wall times: ")
-	kw.wallTimes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "logical times: ")
-	kw.logicalTimes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "untyped suffixes: ")
-	kw.untypedVersions.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "suffix types: ")
-	fmt.Fprintln(dst, kw.suffixTypes.String())
+	p := errprint.New(dst)
+	p.Print("prefixes: ")
+	kw.roachKeys.WriteDebug(p, rows)
+	p.Println()
+	p.Print("wall times: ")
+	kw.wallTimes.WriteDebug(p, rows)
+	p.Println()
+	p.Print("logical times: ")
+	kw.logicalTimes.WriteDebug(p, rows)
+	p.Println()
+	p.Print("untyped suffixes: ")
+	kw.untypedVersions.WriteDebug(p, rows)
+	p.Println()
+	p.Print("suffix types: ")
+	p.Println(kw.suffixTypes.String())
+	_ = p.Err() // WriteDebug has no way to return an error.
 }
 
 func (kw *cockroachKeyWriter) NumColumns() int {
@@ -788,11 +794,17 @@ func (ks *cockroachKeySeeker) init(
 	// BlockDecoder's type-specific convenience methods (e.g. PrefixBytes,
 	// Uints, etc) to avoid bd from escaping to the heap.
 	rows := uint32(bd.Rows())
-	ks.roachKeys = colblk.DecodeColumn(&bd, cockroachColRoachKey, rows, colblk.DataTypePrefixBytes, colblk.DecodePrefixBytes)
+	ks.roachKeys = colblk.DecodeColumn(
+		&bd, cockroachColRoachKey, rows, colblk.DataTypePrefixBytes, colblk.DecodePrefixBytes,
+	)
 	ks.roachKeyChanged = d.PrefixChanged()
-	ks.mvccWallTimes = colblk.DecodeColumn(&bd, cockroachColMVCCWallTime, rows, colblk.DataTypeUint, colblk.DecodeUnsafeUints)
+	ks.mvccWallTimes = colblk.DecodeColumn(
+		&bd, cockroachColMVCCWallTime, rows, colblk.DataTypeUint, colblk.DecodeUnsafeUints,
+	)
 	ks.mvccLogical = colblk.DecodeColumn(&bd, cockroachColMVCCLogical, rows, colblk.DataTypeUint, colblk.DecodeUnsafeUints)
-	ks.untypedVersions = colblk.DecodeColumn(&bd, cockroachColUntypedVersion, rows, colblk.DataTypeBytes, colblk.DecodeRawBytes)
+	ks.untypedVersions = colblk.DecodeColumn(
+		&bd, cockroachColUntypedVersion, rows, colblk.DataTypeBytes, colblk.DecodeRawBytes,
+	)
 	header := bd.Header()
 	header = header[:len(header)-colblk.DataBlockCustomHeaderSize]
 	if len(header) != 1 {
@@ -802,7 +814,7 @@ func (ks *cockroachKeySeeker) init(
 }
 
 // IsLowerBound is part of the KeySeeker interface.
-func (ks *cockroachKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) bool {
+func (ks *cockroachKeySeeker) IsLowerBound(k, syntheticSuffix []byte) bool {
 	roachKey, version, ok := DecodeEngineKey(k)
 	if !ok {
 		panic(errors.AssertionFailedf("invalid key %q", k))
@@ -877,7 +889,7 @@ func (ks *cockroachKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) boo
 
 // SeekGE is part of the KeySeeker interface.
 func (ks *cockroachKeySeeker) SeekGE(
-	key []byte, boundRow int, searchDir int8,
+	key []byte, _ int, _ int8,
 ) (row int, equalPrefix bool) {
 	si := Split(key)
 	row, eq := ks.roachKeys.Search(key[:si-1])
@@ -917,7 +929,8 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 	// If suffixTypes == hasMVCCSuffixes, all keys in the block have MVCC
 	// suffixes. Note that blocks that contain both MVCC and non-MVCC should be
 	// very rare, so it's ok to use the more general path below in that case.
-	if ks.suffixTypes == hasMVCCSuffixes && (len(seekSuffix) == withWall || len(seekSuffix) == withLogical || len(seekSuffix) == withSynthetic) {
+	if ks.suffixTypes == hasMVCCSuffixes &&
+		(len(seekSuffix) == withWall || len(seekSuffix) == withLogical || len(seekSuffix) == withSynthetic) {
 		// Fast path: seeking among MVCC versions using a MVCC timestamp.
 		seekWallTime := binary.BigEndian.Uint64(seekSuffix)
 		var seekLogicalTime uint32
@@ -928,7 +941,7 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 		// First check the suffix at index, because querying for the latest value is
 		// the most common case.
 		if latestWallTime := ks.mvccWallTimes.At(index); latestWallTime < seekWallTime ||
-			(latestWallTime == seekWallTime && uint32(ks.mvccLogical.At(index)) <= seekLogicalTime) {
+			(latestWallTime == seekWallTime && ks.mvccLogical.At(index) <= uint64(seekLogicalTime)) {
 			return index, true
 		}
 
@@ -941,14 +954,14 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 		u := nextPrefixRow
 
 		for l < u {
-			m := int(uint(l+u) >> 1) // avoid overflow when computing m
-			// l ≤ m < u
+			m := int(uint(l+u) >> 1) // avoid overflow when computing m.
+			// l ≤ m < u.
 			mWallTime := ks.mvccWallTimes.At(m)
 			if mWallTime < seekWallTime ||
-				(mWallTime == seekWallTime && uint32(ks.mvccLogical.At(m)) <= seekLogicalTime) {
-				u = m // preserves f(u) = true
+				(mWallTime == seekWallTime && ks.mvccLogical.At(m) <= uint64(seekLogicalTime)) {
+				u = m // preserves f(u) = true.
 			} else {
-				l = m + 1 // preserves f(l-1) = false
+				l = m + 1 // preserves f(l-1) = false.
 			}
 		}
 		return l, l < nextPrefixRow
@@ -969,8 +982,8 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 	l := index
 	u := nextPrefixRow
 	for l < u {
-		m := int(uint(l+u) >> 1) // avoid overflow when computing m
-		// l ≤ m < u
+		m := int(uint(l+u) >> 1) // avoid overflow when computing m.
+		// l ≤ m < u.
 		mVer := ks.untypedVersions.At(m)
 		if len(mVer) == 0 {
 			wallTime := ks.mvccWallTimes.At(m)
@@ -997,9 +1010,9 @@ func (ks *cockroachKeySeeker) seekGEOnSuffix(
 			}
 		}
 		if bytes.Compare(mVer, version) <= 0 {
-			u = m // preserves f(u) == true
+			u = m // preserves f(u) == true.
 		} else {
-			l = m + 1 // preserves f(l-1) == false
+			l = m + 1 // preserves f(l-1) == false.
 		}
 	}
 	return l, l < nextPrefixRow
@@ -1019,7 +1032,7 @@ func (ks *cockroachKeySeeker) MaterializeUserKey(
 	}
 
 	roachKeyLen := len(ki.Buf)
-	ptr := unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(ki.Buf))) + uintptr(roachKeyLen))
+	ptr := unsafe.Add(unsafe.Pointer(unsafe.SliceData(ki.Buf)), roachKeyLen)
 	mvccWall := ks.mvccWallTimes.At(row)
 	mvccLogical := uint32(ks.mvccLogical.At(row))
 	if mvccWall == 0 && mvccLogical == 0 {
@@ -1082,9 +1095,9 @@ func (ks *cockroachKeySeeker) MaterializeUserKeyWithSyntheticSuffix(
 
 	// Slice first, to check that the capacity is sufficient.
 	res := ki.Buf[:len(ki.Buf)+1+len(suffix)]
-	ptr := unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(ki.Buf))) + uintptr(len(ki.Buf)))
+	ptr := unsafe.Add(unsafe.Pointer(unsafe.SliceData(ki.Buf)), len(ki.Buf))
 	*(*byte)(ptr) = 0
-	memmove(unsafe.Pointer(uintptr(ptr)+1), unsafe.Pointer(unsafe.SliceData(suffix)), uintptr(len(suffix)))
+	memmove(unsafe.Add(ptr, 1), unsafe.Pointer(unsafe.SliceData(suffix)), uintptr(len(suffix)))
 	return res
 }
 
@@ -1122,7 +1135,7 @@ func (fk formatKey) Format(f fmt.State, c rune) {
 	i := Split(fk)
 	fmt.Fprintf(f, "%s", []byte(fk)[:i-1])
 	if i == len(fk) {
-		// Suffix-less
+		// Suffix-less.
 		return
 	}
 	fmt.Fprint(f, "@")
@@ -1136,7 +1149,7 @@ func FormatKeySuffix(suffix []byte) fmt.Formatter {
 
 type formatKeySuffix []byte
 
-func (fk formatKeySuffix) Format(f fmt.State, c rune) {
+func (fk formatKeySuffix) Format(f fmt.State, _ rune) {
 	switch len(fk) {
 	case suffixLenWithLockTable:
 		// Format as a UUID.
@@ -1173,6 +1186,8 @@ func (fk formatKeySuffix) Format(f fmt.State, c rune) {
 //     d. <WALLTIME-SECONDS>.<WALLTIME-NANOS>,<LOGICAL>
 //  2. A lock table key in the format: <STRENGTH-BYTE>,<TXNUUID>
 //  3. A raw hex-encoded string prefixed with "hex:".
+//
+// ParseFormattedKey panics if the key is malformed.
 func ParseFormattedKey(formattedKey string) []byte {
 	if strings.HasPrefix(formattedKey, "hex:") {
 		decoded, err := hex.DecodeString(formattedKey[4:])
@@ -1181,12 +1196,12 @@ func ParseFormattedKey(formattedKey string) []byte {
 		}
 		return decoded
 	}
-	i := strings.IndexByte(formattedKey, '@')
-	if i == -1 {
+	before, after, ok := strings.Cut(formattedKey, "@")
+	if !ok {
 		// Suffix-less.
 		return append([]byte(formattedKey), 0x00)
 	}
-	return append(append([]byte(formattedKey[:i]), 0x00), ParseFormattedKeySuffix(formattedKey[i+1:])...)
+	return append(append([]byte(before), 0x00), ParseFormattedKeySuffix(after)...)
 }
 
 // ParseFormattedKeySuffix parses a human-readable representation of a Cockroach
@@ -1199,6 +1214,8 @@ func ParseFormattedKey(formattedKey string) []byte {
 //     c. <WALLTIME-SECONDS>,<LOGICAL>
 //     d. <WALLTIME-SECONDS>.<WALLTIME-NANOS>,<LOGICAL>
 //  2. A lock table key in the format: <STRENGTH-BYTE>,<TXN-UUID>
+//
+// ParseFormattedKeySuffix panics if the suffix is malformed.
 func ParseFormattedKeySuffix(formattedSuffix string) []byte {
 	switch len(formattedSuffix) {
 	case 0:
@@ -1209,7 +1226,8 @@ func ParseFormattedKeySuffix(formattedSuffix string) []byte {
 		// The lock strength is encoded as a hexadecimal digit (2 chars),
 		// followed by a comma.
 		_, _ = hex.Decode(k, unsafe.Slice(unsafe.StringData(formattedSuffix), 2))
-		if err := decodeUUID(k[1:], unsafe.Slice(unsafe.StringData(formattedSuffix[3:]), len(formattedSuffix)-3)); err != nil {
+		uuid := formattedSuffix[3:]
+		if err := decodeUUID(k[1:], unsafe.Slice(unsafe.StringData(uuid), len(uuid))); err != nil {
 			panic(errors.Newf("invalid lock table suffix: %w", err))
 		}
 		k[len(k)-1] = suffixLenWithLockTable
@@ -1269,7 +1287,7 @@ var uuidGroupIndices = [][2]int{
 	{10, 16},
 }
 
-func decodeUUID(dst []byte, s []byte) error {
+func decodeUUID(dst, s []byte) error {
 	for g, indices := range uuidGroupIndices {
 		if len(s) < indices[1] {
 			return errors.Errorf("invalid UUID string: %q", s)

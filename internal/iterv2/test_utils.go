@@ -16,17 +16,19 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
-// TB is a subset of testing.TB used by CheckIter, allowing it to be used
+// TB is a subset of [testing.TB] used by CheckIter, allowing it to be used
 // without a direct dependency on the testing package.
 type TB interface {
 	Helper()
-	Logf(format string, args ...interface{})
-	Fatalf(format string, args ...interface{})
+	Logf(format string, args ...any)
+	Fatalf(format string, args ...any)
 	Failed() bool
 }
 
@@ -34,17 +36,31 @@ type TB interface {
 type TestOp int
 
 const (
+	// TestOpFirst calls First.
 	TestOpFirst TestOp = iota
+	// TestOpLast calls Last.
 	TestOpLast
+	// TestOpSeekGE calls SeekGE.
 	TestOpSeekGE
+	// TestOpSeekPrefixGE calls SeekPrefixGE.
 	TestOpSeekPrefixGE
+	// TestOpSeekLT calls SeekLT.
 	TestOpSeekLT
+	// TestOpNext calls Next.
 	TestOpNext
+	// TestOpPrev calls Prev.
 	TestOpPrev
+	// TestOpNextPrefix calls NextPrefix.
 	TestOpNextPrefix
+	// TestOpSetBounds calls SetBounds.
 	TestOpSetBounds
+	// TestOpSeekGEWithTrySeekUsingNext calls SeekGE with the TrySeekUsingNext
+	// flag.
 	TestOpSeekGEWithTrySeekUsingNext
+	// TestOpSeekPrefixGEWithTrySeekUsingNext calls SeekPrefixGE with the
+	// TrySeekUsingNext flag.
 	TestOpSeekPrefixGEWithTrySeekUsingNext
+	// NumTestOps is the number of test operations.
 	NumTestOps
 )
 
@@ -93,8 +109,8 @@ type CheckIterConfig struct {
 func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData, iter Iter) {
 	startKey, endKey := expected.StartKey, expected.EndKey
 	lower, upper := expected.Lower, expected.Upper
-	cmp := cfg.Comparer
-	if startKey != nil && endKey != nil && cmp.Compare(startKey, endKey) >= 0 {
+	comparer := cfg.Comparer
+	if startKey != nil && endKey != nil && comparer.Compare(startKey, endKey) >= 0 {
 		panic(errors.AssertionFailedf("invalid range [%q, %q)", startKey, endKey))
 	}
 	var totalWeight int
@@ -106,7 +122,7 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 	}
 
 	testIter := NewTestIter(expected)
-	checkIter := NewOpCheckIter(testIter, cmp, lower, upper)
+	checkIter := NewOpCheckIter(testIter, comparer, lower, upper)
 	if cfg.RequirePrefixChangeForTrySeekUsingNext {
 		checkIter.RequirePrefixChangeForTrySeekUsingNext()
 	}
@@ -125,6 +141,7 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 		// Pick a random operation based on weights.
 		r := rng.IntN(totalWeight)
 		var op TestOp
+		//nolint:intrange // The loop variable must equal the bound when no op is picked early.
 		for op = 0; op < NumTestOps-1; op++ {
 			r -= cfg.OpWeights[op]
 			if r < 0 {
@@ -157,14 +174,14 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 
 		case TestOpSeekPrefixGE:
 			opKey = cfg.KeyGenConfig.RandKey(rng)
-			prefix := cmp.Split.Prefix(opKey)
+			prefix := comparer.Split.Prefix(opKey)
 			doOp = func(iter Iter) *base.InternalKV {
 				return iter.SeekPrefixGE(prefix, opKey, base.SeekGEFlagsNone)
 			}
 
 		case TestOpSeekPrefixGEWithTrySeekUsingNext:
 			opKey = cfg.KeyGenConfig.RandKey(rng)
-			prefix := cmp.Split.Prefix(opKey)
+			prefix := comparer.Split.Prefix(opKey)
 			doOp = func(iter Iter) *base.InternalKV {
 				return iter.SeekPrefixGE(prefix, opKey, base.SeekGEFlagsNone.EnableTrySeekUsingNext())
 			}
@@ -186,7 +203,7 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 				// NextPrefix not applicable.
 				continue
 			}
-			succKey := cmp.ImmediateSuccessor(nil, cmp.Split.Prefix(lastKV.K.UserKey))
+			succKey := comparer.ImmediateSuccessor(nil, comparer.Split.Prefix(lastKV.K.UserKey))
 			doOp = func(iter Iter) *base.InternalKV {
 				return iter.NextPrefix(succKey)
 			}
@@ -250,9 +267,9 @@ func CheckIter(t TB, rng *rand.Rand, cfg CheckIterConfig, expected TestIterData,
 // KeyGenConfig controls how random keys and spans are generated.
 type KeyGenConfig struct {
 	MaxPrefixLen int
-	MaxSuffix    int         // 0 = no suffix
-	MinSeqNum    base.SeqNum // minimum sequence number (inclusive)
-	MaxSeqNum    base.SeqNum // maximum sequence number (inclusive)
+	MaxSuffix    int         // 0 = no suffix.
+	MinSeqNum    base.SeqNum // minimum sequence number (inclusive).
+	MaxSeqNum    base.SeqNum // maximum sequence number (inclusive).
 }
 
 // SimpleKeyConfig generates single-character prefix keys with no suffix and
@@ -396,6 +413,8 @@ func RandSpans(rng *rand.Rand, cfg KeyGenConfig, maxNum int) []keyspan.Span {
 	return spans
 }
 
+// RandBounds returns random bounds that fall within [startKey, endKey]. Either
+// bound can be nil.
 func RandBounds(rng *rand.Rand, cfg KeyGenConfig, startKey, endKey []byte) (lower, upper []byte) {
 	if rng.IntN(2) == 0 {
 		lower = cfg.RandKey(rng)
@@ -415,15 +434,18 @@ func RandBounds(rng *rand.Rand, cfg KeyGenConfig, startKey, endKey []byte) (lowe
 	return lower, upper
 }
 
+// RunIterOps runs the iterator operations in the input, one per line, and
+// returns a textual description of the results.
 func RunIterOps(t TB, iter Iter, input string) string {
 	t.Helper()
 	var lastKV *base.InternalKV
 	var buf bytes.Buffer
 	tw := tabwriter.NewWriter(&buf, 2, 1, 1, ' ', 0)
+	p := errprint.New(tw)
 	for line := range crstrings.LinesSeq(input) {
 		parts := strings.Fields(line)
 		cmd := parts[0]
-		fmt.Fprintf(tw, "%s:\t", line)
+		p.Printf("%s:\t", line)
 
 		var kv *base.InternalKV
 		switch cmd {
@@ -478,22 +500,24 @@ func RunIterOps(t TB, iter Iter, input string) string {
 				upper = []byte(parts[2])
 			}
 			iter.SetBounds(lower, upper)
-			fmt.Fprintf(tw, "ok\n")
+			p.Printf("ok\n")
 			continue
 		default:
 			t.Fatalf("ERROR: unknown op %q", cmd)
 		}
 		if err := iter.Error(); err != nil {
-			fmt.Fprintf(tw, "err=%v\n", err)
+			p.Printf("err=%v\n", err)
 			continue
 		}
 		if kv == nil {
-			fmt.Fprintf(tw, ".\n")
+			p.Printf(".\n")
 		} else {
-			fmt.Fprintf(tw, "%s %s\n", kv.K, iter.Span())
+			p.Printf("%s %s\n", kv.K, iter.Span())
 		}
 		lastKV = kv
 	}
-	_ = tw.Flush()
+	if err := errors.CombineErrors(p.Err(), tw.Flush()); err != nil {
+		t.Fatalf("ERROR: writing results: %v", err)
+	}
 	return buf.String()
 }

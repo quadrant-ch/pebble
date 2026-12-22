@@ -15,19 +15,20 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // New constructs a new metamorphic test that runs the provided operations
 // against a database using the provided TestOptions and outputs the history of
-// events to an io.Writer.
+// events to an [io.Writer].
 //
 // Note that the test aliases the TestOptions and can change the filesystems.
 //
@@ -48,8 +49,8 @@ type Test struct {
 	// The list of ops to execute. The ops refer to slots in the batches, iters,
 	// and snapshots slices.
 	ops       []op
-	opsWaitOn [][]int         // op index -> op indexes
-	opsDone   []chan struct{} // op index -> done channel
+	opsWaitOn [][]int         // op index -> op indexes.
+	opsDone   []chan struct{} // op index -> done channel.
 	idx       int
 	dir       string
 	h         *history
@@ -199,7 +200,7 @@ func (t *Test) init(
 			// during Open() can fail to create shared objects (leading to background
 			// errors which fail the metamorphic test).
 			if t.testOpts.sharedStorageEnabled {
-				if err := t.opts.FS.MkdirAll(dir, 0755); err != nil {
+				if err := t.opts.FS.MkdirAll(dir, 0o755); err != nil {
 					return err
 				}
 				providerSettings := opts.MakeObjStorageProviderSettings(dir)
@@ -207,7 +208,7 @@ func (t *Test) init(
 				if err != nil {
 					return errors.Wrapf(err, "opening objstorage provider")
 				}
-				err = objProvider.SetCreatorID(objstorage.CreatorID(i + 1))
+				err = objProvider.SetCreatorID(mustConvert[objstorage.CreatorID](i + 1))
 				err = errors.CombineErrors(err, objProvider.Close())
 				if err != nil {
 					return errors.Wrapf(err, "setting creator ID")
@@ -225,9 +226,8 @@ func (t *Test) init(
 		h.log.Printf("// db%d.Open() %v", i+1, err)
 	}
 
-	var err error
 	t.tmpDir = t.opts.FS.PathJoin(t.dir, "tmp")
-	if err = t.opts.FS.MkdirAll(t.tmpDir, 0755); err != nil {
+	if err := t.opts.FS.MkdirAll(t.tmpDir, 0o755); err != nil {
 		return err
 	}
 	if t.testOpts.strictFS {
@@ -241,11 +241,11 @@ func (t *Test) init(
 			if err != nil {
 				return err
 			}
-			if err = f.Sync(); err != nil {
+			if err := f.Sync(); err != nil {
 				return err
 			}
-			if err = f.Close(); err != nil {
-				return err
+			if err := f.Close(); err != nil {
+				return errors.Wrapf(err, "closing directory %q", dir)
 			}
 			if len(dir) == 1 {
 				break
@@ -275,7 +275,7 @@ func (t *Test) finalizeOptions() pebble.Options {
 	// Set up external/shared storage. These directories are created inside the
 	// test's data dir and can be shared among multiple dbs.
 	externalDir := o.FS.PathJoin(t.dir, "external")
-	if err := o.FS.MkdirAll(externalDir, 0755); err != nil {
+	if err := o.FS.MkdirAll(externalDir, 0o755); err != nil {
 		panic(errors.AssertionFailedf("failed to create directory %q: %s", externalDir, err))
 	}
 	// Even if externalStorageEnabled is false, the test uses externalStorage to
@@ -288,7 +288,7 @@ func (t *Test) finalizeOptions() pebble.Options {
 	// unconditionally.
 	if t.testOpts.sharedStorageEnabled || t.testOpts.initialStatePath != "" {
 		sharedDir := o.FS.PathJoin(t.dir, "shared")
-		if err := o.FS.MkdirAll(sharedDir, 0755); err != nil {
+		if err := o.FS.MkdirAll(sharedDir, 0o755); err != nil {
 			panic(errors.AssertionFailedf("failed to create directory %q: %s", sharedDir, err))
 		}
 		m[remote.MakeLocator("")] = remote.NewLocalFS(sharedDir, o.FS)
@@ -335,6 +335,7 @@ func (t *Test) restartDB(dbID objID) error {
 	if len(t.dbs) > 1 {
 		return nil
 	}
+	//nolint:forcetypeassert // Crash tests only run on an in-memory file system.
 	fs := vfs.Root(t.opts.FS).(*vfs.MemFS)
 	crashFS := fs.CrashClone(vfs.CrashCloneCfg{UnsyncedDataPercent: 0})
 	if err := db.Close(); err != nil {
@@ -387,7 +388,7 @@ func (t *Test) saveInMemoryDataInternal() error {
 	if rootFS := vfs.Root(t.opts.FS); rootFS != vfs.Default {
 		// t.opts.FS is an in-memory system; copy it to disk.
 		if err := os.RemoveAll(t.dir); err != nil {
-			return err
+			return errors.Wrapf(err, "removing %q", t.dir)
 		}
 		if _, err := vfs.Clone(rootFS, vfs.Default, t.dir, t.dir); err != nil {
 			return err
@@ -410,18 +411,18 @@ func (t *Test) saveInMemoryData() {
 // Step may be used instead of Execute to advance a test one operation at a
 // time.
 func (t *Test) Step() (more bool, operationOutput string, err error) {
-	more = t.step(t.h, func(format string, args ...interface{}) {
+	more = t.step(t.h, func(format string, args ...any) {
 		operationOutput = fmt.Sprintf(format, args...)
 	})
 	err = t.h.Error()
 	return more, operationOutput, err
 }
 
-func (t *Test) step(h *history, optionalRecordf func(string, ...interface{})) bool {
+func (t *Test) step(h *history, optionalRecordf func(string, ...any)) bool {
 	if t.idx >= len(t.ops) {
 		return false
 	}
-	t.runOp(t.idx, h.recorder(-1 /* thread */, t.idx, optionalRecordf))
+	t.runOp(t.idx, h.recorder(t.idx, optionalRecordf))
 	t.idx++
 	return true
 }
@@ -593,9 +594,9 @@ func (t *Test) getDB(id objID) *pebble.DB {
 // completes. This slice is sparse. Operations that are never used as
 // synchronization points may have a nil channel.
 func computeSynchronizationPoints(ops []op) (opsWaitOn [][]int, opsDone []chan struct{}) {
-	opsDone = make([]chan struct{}, len(ops)) // operation index -> done channel
-	opsWaitOn = make([][]int, len(ops))       // operation index -> operation index
-	lastOpReference := make(map[objID]int)    // objID -> operation index
+	opsDone = make([]chan struct{}, len(ops)) // operation index -> done channel.
+	opsWaitOn = make([][]int, len(ops))       // operation index -> operation index.
+	lastOpReference := make(map[objID]int)    // objID -> operation index.
 	for i, o := range ops {
 		// Find the last operation that involved the same receiver object. We at
 		// least need to wait on that operation.

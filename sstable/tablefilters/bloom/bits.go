@@ -37,7 +37,7 @@ func (f filterBits) cacheLine(h uint32) *[cacheLineSize]byte {
 
 //gcassert:inline
 func (f filterBits) probe(nProbes uint8, h uint32) bool {
-	delta := h>>17 | h<<15 // rotate right 17 bits
+	delta := h>>17 | h<<15 // rotate right 17 bits.
 	line := f.cacheLine(h)
 	for range nProbes {
 		// The bit position within the line is (h % cacheLineBits).
@@ -53,8 +53,8 @@ func (f filterBits) probe(nProbes uint8, h uint32) bool {
 }
 
 //gcassert:inline
-func (f filterBits) set(nProbes uint32, h uint32) {
-	delta := h>>17 | h<<15 // rotate right 17 bits
+func (f filterBits) set(nProbes, h uint32) {
+	delta := h>>17 | h<<15 // rotate right 17 bits.
 	line := f.cacheLine(h)
 	for range nProbes {
 		// The bit position within the line is (h % cacheLineBits).

@@ -3,7 +3,7 @@
 // the LICENSE file.
 
 // Package pebble provides an ordered key/value store.
-package pebble // import "github.com/cockroachdb/pebble"
+package pebble
 
 import (
 	"context"
@@ -18,31 +18,32 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/arenaskl"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytesprofile"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/inflight"
-	"github.com/cockroachdb/pebble/internal/invalidating"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/manual"
-	"github.com/cockroachdb/pebble/internal/problemspans"
-	"github.com/cockroachdb/pebble/internal/tombspan"
-	"github.com/cockroachdb/pebble/metrics"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/rangekey"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/cockroachdb/tokenbucket"
+
+	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytesprofile"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/inflight"
+	"github.com/quadrant-ch/pebble/v2/internal/invalidating"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
+	"github.com/quadrant-ch/pebble/v2/internal/problemspans"
+	"github.com/quadrant-ch/pebble/v2/internal/tombspan"
+	"github.com/quadrant-ch/pebble/v2/metrics"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/rangekey"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 const (
@@ -59,7 +60,7 @@ var (
 	// key.
 	ErrNotFound = base.ErrNotFound
 	// ErrClosed is panicked when an operation is performed on a closed snapshot or
-	// DB. Use errors.Is(err, ErrClosed) to check for this error.
+	// DB. Use [errors.Is](err, ErrClosed) to check for this error.
 	ErrClosed = errors.New("pebble: closed")
 	// ErrReadOnly is returned when a write operation is performed on a read-only
 	// database.
@@ -73,6 +74,8 @@ var (
 // Reader is a readable key/value store.
 //
 // It is safe to call Get and NewIter from concurrent goroutines.
+//
+//nolint:iface // Reader is public API; a test declares the same method set locally.
 type Reader interface {
 	// Get gets the value for the given key. It returns ErrNotFound if the DB
 	// does not contain the key.
@@ -104,6 +107,8 @@ type Reader interface {
 // Writer is a writable key/value store.
 //
 // Goroutine safety is dependent on the specific implementation.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Writer interface {
 	// Apply the operations contained in the batch to the DB.
 	//
@@ -259,11 +264,20 @@ type DB struct {
 	// but are still referenced by an inuse readState, as well as up to one
 	// memTable waiting to be reused and stored in d.memTableRecycle.
 	memTableCount    atomic.Int64
-	memTableReserved atomic.Int64 // number of bytes reserved in the cache for memtables
+	memTableReserved atomic.Int64 // number of bytes reserved in the cache for memtables.
 	// memTableRecycle holds a pointer to an obsolete memtable. The next
 	// memtable allocation will reuse this memtable if it has not already been
 	// recycled.
 	memTableRecycle atomic.Pointer[memTable]
+
+	// flushWaitSeqNum is nonzero when the flush scheduler found an immutable
+	// flushable that is not ready to be flushed only because its sequence
+	// numbers have not all been published (see DB.readyFlushablesLocked). It
+	// holds the visibleSeqNum the flushable is waiting for. It is set under
+	// DB.mu (see DB.armFlushWait). Once visibleSeqNum reaches it, the publisher
+	// that observes this clears it, by compare-and-swap and without DB.mu, and
+	// reschedules the flush (see DB.maybeScheduleFlushAfterPublish).
+	flushWaitSeqNum base.AtomicSeqNum
 
 	// The logical size of the current WAL.
 	logSize atomic.Uint64
@@ -314,6 +328,7 @@ type DB struct {
 	// bgCtx is cancelled when the DB is closing. Background goroutines
 	// (compactions, table stats loading) use this context so their I/O is
 	// unblocked during Close().
+	//nolint:containedctx // The context lives as long as the DB.
 	bgCtx       context.Context
 	bgCtxCancel context.CancelFunc
 	closedCh    chan struct{}
@@ -553,7 +568,7 @@ type DB struct {
 	problemSpans problemspans.ByLevel
 
 	// the time at database Open; may be used to compute metrics like effective
-	// compaction concurrency
+	// compaction concurrency.
 	openedAt time.Time
 
 	compressionCounters block.CompressionCounters
@@ -785,7 +800,7 @@ func (d *DB) ApplyNoSyncWait(batch *Batch, opts *WriteOptions) error {
 	return d.applyInternal(batch, opts, true)
 }
 
-// REQUIRES: noSyncWait => opts.Sync
+// REQUIRES: noSyncWait => opts.Sync.
 func (d *DB) applyInternal(batch *Batch, opts *WriteOptions, noSyncWait bool) error {
 	if err := d.closed.Load(); err != nil {
 		panic(err)
@@ -803,8 +818,8 @@ func (d *DB) applyInternal(batch *Batch, opts *WriteOptions, noSyncWait bool) er
 		panic(errors.AssertionFailedf("pebble: batch db mismatch: %p != %p", errors.Safe(batch.db), errors.Safe(d)))
 	}
 
-	sync := opts.GetSync()
-	if sync && d.opts.DisableWAL {
+	syncWAL := opts.GetSync()
+	if syncWAL && d.opts.DisableWAL {
 		return errors.New("pebble: WAL disabled")
 	}
 
@@ -834,7 +849,7 @@ func (d *DB) applyInternal(batch *Batch, opts *WriteOptions, noSyncWait bool) er
 			return err
 		}
 	}
-	if err := d.commit.Commit(batch, sync, noSyncWait); err != nil {
+	if err := d.commit.Commit(batch, syncWAL, noSyncWait); err != nil {
 		// There isn't much we can do on an error here. The commit pipeline will be
 		// horked at this point.
 		d.opts.Logger.Fatalf("pebble: fatal commit error: %v", err)
@@ -888,6 +903,7 @@ func (d *DB) commitApply(b *Batch, mem *memTable) error {
 	return nil
 }
 
+//nolint:gocritic // ptrToRefParam: the pointer receives the sync error.
 func (d *DB) commitWrite(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*memTable, error) {
 	var size int64
 	repr := b.Repr()
@@ -927,6 +943,7 @@ func (d *DB) commitWrite(b *Batch, syncWG *sync.WaitGroup, syncErr *error) (*mem
 		if b.flushable == nil {
 			err = d.mu.mem.mutable.prepare(b)
 		}
+		//nolint:err113,errorlint // This is the commit path, and prepare returns the sentinel unwrapped.
 		if b.flushable != nil || err == arenaskl.ErrArenaFull {
 			// Slow path.
 			// We need to acquire DB.mu and rotate the memtable.
@@ -981,7 +998,7 @@ type iterAlloc struct {
 func (i *iterAlloc) assertZeroed() {
 	v := reflect.ValueOf(i).Elem()
 	if err := assertZeroed(v); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "iterator allocation is not zeroed"))
 	}
 }
 
@@ -1006,14 +1023,14 @@ func assertZeroed(v reflect.Value) error {
 			return errors.AssertionFailedf("%s is not zeroed (%d len): %#v", errors.Safe(typ.Name()), errors.Safe(v.Len()), v)
 		}
 		resliced := v.Slice(0, v.Cap())
-		for i := 0; i < resliced.Len(); i++ {
+		for i := range resliced.Len() {
 			if err := assertZeroed(resliced.Index(i)); err != nil {
 				return errors.Wrapf(err, "[%d]", i)
 			}
 		}
 		return nil
 	case reflect.Struct:
-		for i := 0; i < typ.NumField(); i++ {
+		for i := range typ.NumField() {
 			if typ.Field(i).Tag.Get("invariants") == "reused" {
 				continue
 			}
@@ -1022,11 +1039,13 @@ func assertZeroed(v reflect.Value) error {
 			}
 		}
 		return nil
+	default:
+		return errors.AssertionFailedf("%s (%s) is not zeroed: %#v", errors.Safe(typ.Name()), typ.Kind(), v)
 	}
-	return errors.AssertionFailedf("%s (%s) is not zeroed: %#v", errors.Safe(typ.Name()), typ.Kind(), v)
 }
 
 func newIterAlloc() *iterAlloc {
+	//nolint:forcetypeassert // iterAllocPool only holds *iterAlloc values.
 	buf := iterAllocPool.Get().(*iterAlloc)
 	if invariants.Enabled {
 		buf.assertZeroed()
@@ -1035,7 +1054,7 @@ func newIterAlloc() *iterAlloc {
 }
 
 var iterAllocPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &iterAlloc{}
 	},
 }
@@ -1055,11 +1074,12 @@ type iterV2Alloc struct {
 func (i *iterV2Alloc) assertZeroed() {
 	v := reflect.ValueOf(i).Elem()
 	if err := assertZeroed(v); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "iterator allocation is not zeroed"))
 	}
 }
 
 func newIterV2Alloc() *iterV2Alloc {
+	//nolint:forcetypeassert // iterV2AllocPool only holds *iterV2Alloc values.
 	buf := iterV2AllocPool.Get().(*iterV2Alloc)
 	if invariants.Enabled {
 		buf.assertZeroed()
@@ -1068,7 +1088,7 @@ func newIterV2Alloc() *iterV2Alloc {
 }
 
 var iterV2AllocPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &iterV2Alloc{}
 	},
 }
@@ -1079,12 +1099,12 @@ var iterV2AllocPool = sync.Pool{
 //   - Classic snapshot: Only `seqNum` is set. The latest readState will be used
 //     and the specified seqNum will be used as the snapshot seqNum.
 //   - EventuallyFileOnlySnapshot (EFOS) behaving as a classic snapshot. Only
-//     the `seqNum` is set. The latest readState will be used
-//     and the specified seqNum will be used as the snapshot seqNum.
+//     `seqNum` and `readState` are set. The readState was loaded while the
+//     EFOS still protected seqNum from compactions (see
+//     EventuallyFileOnlySnapshot.acquireIterState); it is referenced again by
+//     the iterator.
 //   - EFOS in file-only state: Only `seqNum` and `vers` are set. All the
 //     relevant SSTs are referenced by the *version.
-//   - EFOS that has been excised but is in alwaysCreateIters mode (tests only).
-//     Only `seqNum` and `readState` are set.
 type snapshotIterOpts struct {
 	seqNum    base.SeqNum
 	vers      *manifest.Version
@@ -1138,18 +1158,31 @@ func (d *DB) newIter(
 				readState = newIterOpts.snapshot.readState
 				readState.ref()
 			} else {
-				// NB: loadReadState() calls readState.ref().
-				readState = d.loadReadState()
+				if fn := d.opts.private.testingBeforeIterLoadReadStateFunc; fn != nil {
+					fn()
+				}
+				// NB: loadReadState() and loadReadStateAndSeqNum() call
+				// readState.ref().
+				if seqNum == 0 {
+					// Without a snapshot, read at the visibleSeqNum loaded together
+					// with the read state (current version and memtables), which
+					// makes the read an exact view of the LSM at that seqnum. See
+					// loadReadStateAndSeqNum.
+					readState, seqNum = d.loadReadStateAndSeqNum()
+				} else {
+					// A snapshot read loads the read state after the snapshot's
+					// seqnum: every key below that seqnum was in the LSM by then,
+					// and flushes and compactions preserve the keys visible to
+					// registered snapshots.
+					readState = d.loadReadState()
+				}
 			}
 		} else {
-			// vers != nil
+			// vers != nil.
 			newIterOpts.snapshot.vers.Ref()
 		}
-
-		// Determine the seqnum to read at after grabbing the read state (current and
-		// memtables) above.
-		if seqNum == 0 {
-			seqNum = d.mu.versions.visibleSeqNum.Load()
+		if invariants.Enabled && seqNum == 0 {
+			panic(errors.AssertionFailedf("pebble: iterator without a seqnum"))
 		}
 		newIters = d.newIters
 		newIterRangeKey = d.tableNewRangeKeyIter
@@ -1208,44 +1241,44 @@ func (d *DB) newIter(
 // It's invoked to perform the initial initialization of an Iterator during
 // NewIter or Clone, and to perform reinitialization due to a change in
 // IterOptions by a call to Iterator.SetOptions.
-func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
+func (i *Iterator) finishInitializingIter(ctx context.Context) {
 	var memtables flushableList
-	if dbi.readState != nil {
-		memtables = dbi.readState.memtables
+	if i.readState != nil {
+		memtables = i.readState.memtables
 	}
-	if dbi.opts.OnlyReadGuaranteedDurable {
+	if i.opts.OnlyReadGuaranteedDurable {
 		memtables = nil
 	} else {
 		// We only need to read from memtables which contain sequence numbers older
 		// than seqNum. Trim off newer memtables.
-		for i := len(memtables) - 1; i >= 0; i-- {
-			if logSeqNum := memtables[i].logSeqNum; logSeqNum < dbi.seqNum {
+		for n := len(memtables) - 1; n >= 0; n-- {
+			if logSeqNum := memtables[n].logSeqNum; logSeqNum < i.seqNum {
 				break
 			}
-			memtables = memtables[:i]
+			memtables = memtables[:n]
 		}
 	}
 
-	if dbi.opts.pointKeys() {
-		// Construct the point iterator, initializing dbi.pointIter to point to
-		// dbi.merging. If this is called during a SetOptions call and this
-		// Iterator has already initialized dbi.merging, constructPointIter is a
-		// noop and an initialized pointIter already exists in dbi.pointIter.
-		if dbi.pointIter == nil {
-			internalOpts := dbi.makeInternalIterOpts(memtables)
-			if dbi.allocV2 != nil {
-				dbi.constructPointIterV2(ctx, memtables, internalOpts)
+	if i.opts.pointKeys() {
+		// Construct the point iterator, initializing i.pointIter to point to
+		// i.merging. If this is called during a SetOptions call and this
+		// Iterator has already initialized i.merging, constructPointIter is a
+		// noop and an initialized pointIter already exists in i.pointIter.
+		if i.pointIter == nil {
+			internalOpts := i.makeInternalIterOpts(memtables)
+			if i.allocV2 != nil {
+				i.constructPointIterV2(ctx, memtables, internalOpts)
 			} else {
-				dbi.constructPointIter(ctx, memtables, internalOpts)
+				i.constructPointIter(ctx, memtables, internalOpts)
 			}
 		}
-		dbi.iter = dbi.pointIter
+		i.iter = i.pointIter
 	} else {
-		dbi.iter = emptyIter
+		i.iter = emptyIter
 	}
 
-	if dbi.opts.rangeKeys() {
-		dbi.rangeKeyMasking.init(dbi, dbi.comparer)
+	if i.opts.rangeKeys() {
+		i.rangeKeyMasking.init(i, i.comparer)
 
 		// When iterating over both point and range keys, don't create the
 		// range-key iterator stack immediately if we can avoid it. This
@@ -1255,11 +1288,11 @@ func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
 		//
 		// Lazy combined iteration is not possible if a batch or a memtable
 		// contains any range keys.
-		useLazyCombinedIteration := dbi.rangeKey == nil &&
-			dbi.opts.KeyTypes == IterKeyTypePointsAndRanges &&
-			(dbi.batch == nil || dbi.batch.batch.countRangeKeys == 0) &&
-			!dbi.batchOnlyIter &&
-			!dbi.opts.disableLazyCombinedIteration
+		useLazyCombinedIteration := i.rangeKey == nil &&
+			i.opts.KeyTypes == IterKeyTypePointsAndRanges &&
+			(i.batch == nil || i.batch.batch.countRangeKeys == 0) &&
+			!i.batchOnlyIter &&
+			!i.opts.disableLazyCombinedIteration
 		if useLazyCombinedIteration {
 			// The user requested combined iteration, and there's no indexed
 			// batch currently containing range keys that would prevent lazy
@@ -1274,62 +1307,63 @@ func (dbi *Iterator) finishInitializingIter(ctx context.Context) {
 		}
 
 		if useLazyCombinedIteration {
-			dbi.lazyCombinedIter = lazyCombinedIter{
-				parent:    dbi,
-				pointIter: dbi.pointIter,
+			i.lazyCombinedIter = lazyCombinedIter{
+				parent:    i,
+				pointIter: i.pointIter,
 				combinedIterState: combinedIterState{
 					initialized: false,
 				},
 			}
-			if dbi.allocV2 != nil {
+			if i.allocV2 != nil {
 				// The TriggerIter is the first level of mergingIterV2.
 				// Arm it so it fires when iteration enters a region with
 				// possible range-key sets.
-				dbi.triggerIter.Reset(&dbi.lazyCombinedIter.combinedIterState)
+				i.triggerIter.Reset(&i.lazyCombinedIter.combinedIterState)
 			}
-			dbi.iter = &dbi.lazyCombinedIter
-			dbi.iter = invalidating.MaybeWrapIfInvariants(dbi.iter)
+			i.iter = &i.lazyCombinedIter
+			i.iter = invalidating.MaybeWrapIfInvariants(i.iter)
 		} else {
-			dbi.lazyCombinedIter.combinedIterState = combinedIterState{
+			i.lazyCombinedIter.combinedIterState = combinedIterState{
 				initialized: true,
 			}
-			if dbi.rangeKey == nil {
-				dbi.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
-				dbi.constructRangeKeyIter()
+			if i.rangeKey == nil {
+				//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
+				i.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
+				i.constructRangeKeyIter()
 			} else {
-				dbi.rangeKey.iterConfig.SetBounds(dbi.opts.LowerBound, dbi.opts.UpperBound)
+				i.rangeKey.iterConfig.SetBounds(i.opts.LowerBound, i.opts.UpperBound)
 			}
 
-			// Wrap the point iterator (currently dbi.iter) with an interleaving
+			// Wrap the point iterator (currently i.iter) with an interleaving
 			// iterator that interleaves range keys pulled from
-			// dbi.rangeKey.rangeKeyIter.
+			// i.rangeKey.rangeKeyIter.
 			//
 			// NB: The interleaving iterator is always reinitialized, even if
-			// dbi already had an initialized range key iterator, in case the point
+			// i already had an initialized range key iterator, in case the point
 			// iterator changed or the range key masking suffix changed.
-			dbi.rangeKey.iiter.Init(dbi.comparer, dbi.iter, dbi.rangeKey.rangeKeyIter,
+			i.rangeKey.iiter.Init(i.comparer, i.iter, i.rangeKey.rangeKeyIter,
 				keyspan.InterleavingIterOpts{
-					Mask:       &dbi.rangeKeyMasking,
-					LowerBound: dbi.opts.LowerBound,
-					UpperBound: dbi.opts.UpperBound,
+					Mask:       &i.rangeKeyMasking,
+					LowerBound: i.opts.LowerBound,
+					UpperBound: i.opts.UpperBound,
 				})
-			dbi.iter = &dbi.rangeKey.iiter
+			i.iter = &i.rangeKey.iiter
 		}
 	} else {
-		// !dbi.opts.rangeKeys()
+		// !i.opts.rangeKeys()
 		//
 		// Reset the combined iterator state. The initialized=true ensures the
 		// iterator doesn't unnecessarily try to switch to combined iteration.
-		dbi.lazyCombinedIter.combinedIterState = combinedIterState{initialized: true}
+		i.lazyCombinedIter.combinedIterState = combinedIterState{initialized: true}
 	}
-	if dbi.allocV2 != nil {
-		if !dbi.lazyCombinedIter.combinedIterState.initialized {
+	if i.allocV2 != nil {
+		if !i.lazyCombinedIter.combinedIterState.initialized {
 			// Arm the TriggerIter so it fires when iteration enters a region with
 			// possible range-key sets.
-			dbi.triggerIter.Reset(&dbi.lazyCombinedIter.combinedIterState)
+			i.triggerIter.Reset(&i.lazyCombinedIter.combinedIterState)
 		} else {
 			// Disarm the TriggerIter.
-			dbi.triggerIter.Reset(nil)
+			i.triggerIter.Reset(nil)
 		}
 	}
 }
@@ -1420,29 +1454,28 @@ func (i *Iterator) constructPointIter(
 		if i.batch.batch.index == nil {
 			// This isn't an indexed batch. We shouldn't have gotten this far.
 			panic(errors.AssertionFailedf("creating an iterator over an unindexed batch"))
-		} else {
-			i.batch.batch.initInternalIter(&i.opts, &i.batch.pointIter)
-			i.batch.batch.initRangeDelIter(&i.opts, &i.batch.rangeDelIter, i.batch.batchSeqNum)
-			// Only include the batch's rangedel iterator if it's non-empty.
-			// This requires some subtle logic in the case a rangedel is later
-			// written to the batch and the view of the batch is refreshed
-			// during a call to SetOptions—in this case, we need to reconstruct
-			// the point iterator to add the batch rangedel iterator.
-			var rangeDelIter keyspan.FragmentIterator
-			if i.batch.rangeDelIter.Count() > 0 {
-				rangeDelIter = &i.batch.rangeDelIter
-			}
-			mlevels = append(mlevels, mergingIterLevel{
-				iter:         &i.batch.pointIter,
-				rangeDelIter: rangeDelIter,
-			})
 		}
+		i.batch.batch.initInternalIter(&i.opts, &i.batch.pointIter)
+		i.batch.batch.initRangeDelIter(&i.opts, &i.batch.rangeDelIter, i.batch.batchSeqNum)
+		// Only include the batch's rangedel iterator if it's non-empty.
+		// This requires some subtle logic in the case a rangedel is later
+		// written to the batch and the view of the batch is refreshed
+		// during a call to SetOptions—in this case, we need to reconstruct
+		// the point iterator to add the batch rangedel iterator.
+		var rangeDelIter keyspan.FragmentIterator
+		if i.batch.rangeDelIter.Count() > 0 {
+			rangeDelIter = &i.batch.rangeDelIter
+		}
+		mlevels = append(mlevels, mergingIterLevel{
+			iter:         &i.batch.pointIter,
+			rangeDelIter: rangeDelIter,
+		})
 	}
 
 	if !i.batchOnlyIter {
 		// Next are the memtables.
-		for j := len(memtables) - 1; j >= 0; j-- {
-			mem := memtables[j]
+		//nolint:contextcheck // Iterators over an ingested flushable take no context.
+		for _, mem := range slices.Backward(memtables) {
 			var iter internalIterator
 			// For ingested flushables, use newIterInternal to pass the blob
 			// value fetcher so that blob values can be read.
@@ -1499,6 +1532,7 @@ func (i *Iterator) constructPointIter(
 		buf.merging.batchSnapshot = i.batch.batchSeqNum
 	}
 	buf.merging.combinedIterState = &i.lazyCombinedIter.combinedIterState
+	//nolint:forcetypeassert // The merging iterator and its invariants wrapper are both a topLevelIterator.
 	i.pointIter = invalidating.MaybeWrapIfInvariants(&buf.merging).(topLevelIterator)
 	i.merging = &buf.merging
 }
@@ -1524,7 +1558,7 @@ func (i *Iterator) constructPointIterV2(
 	// allow reusing the iterator stack in more cases (see iterator.SetOptions).
 	hasTriggerIter := !i.batchOnlyIter
 	if hasTriggerIter {
-		numMergingLevels++ // TriggerIter
+		numMergingLevels++ // TriggerIter.
 	}
 	if i.batch != nil {
 		numMergingLevels++
@@ -1578,13 +1612,14 @@ func (i *Iterator) constructPointIterV2(
 		i.batch.pointInterleavingIter.Init(i.comparer,
 			&i.batch.pointIter,
 			rangeDelIter,
-			nil, nil, // startKey, endKey: unbounded
+			nil, nil, // startKey, endKey: unbounded.
 			i.opts.LowerBound, i.opts.UpperBound)
 		bld.AddLevel(&i.batch.pointInterleavingIter)
 	}
 
 	if !i.batchOnlyIter {
 		// 2. Memtable iterators (newest to oldest).
+		//nolint:contextcheck // Iterators over an ingested flushable take no context.
 		for _, mem := range slices.Backward(memtables) {
 			if fi, ok := mem.flushable.(*ingestedFlushable); ok {
 				flushableLevelIter, flushableRangeDelIter := fi.newItersV2(&i.opts, internalOpts)
@@ -1598,7 +1633,7 @@ func (i *Iterator) constructPointIterV2(
 			rangeDelIter := mem.newRangeDelIter(&i.opts)
 			iiter := bld.InterleavingIter()
 			iiter.Init(i.comparer, pointIter, rangeDelIter,
-				nil, nil, // startKey, endKey: unbounded
+				nil, nil, // startKey, endKey: unbounded.
 				i.opts.LowerBound, i.opts.UpperBound)
 			bld.AddLevel(iiter)
 		}
@@ -1684,6 +1719,7 @@ func makePointIterV2Builder(
 
 func (bld *pointIterV2Builder) AddLevel(iter iterv2.Iter) {
 	if invariants.Enabled {
+		//nolint:gosec // G404: the number only picks a check in invariant builds.
 		switch rand.IntN(10) {
 		case 0:
 			iter = iterv2.NewInvalidating(iter)
@@ -1728,7 +1764,7 @@ func (d *DB) NewBatch(opts ...BatchOption) *Batch {
 	return newBatch(d, opts...)
 }
 
-// NewBatchWithSize is mostly identical to NewBatch, but it will allocate the
+// NewBatchWithSize is mostly identical to NewBatch, but it will allocate
 // the specified memory space for the internal slice in advance.
 func (d *DB) NewBatchWithSize(size int, opts ...BatchOption) *Batch {
 	return newBatchWithSize(d, size, opts...)
@@ -1808,8 +1844,8 @@ func (d *DB) NewEventuallyFileOnlySnapshot(keyRanges []KeyRange) *EventuallyFile
 	if err := d.closed.Load(); err != nil {
 		panic(err)
 	}
-	for i := range keyRanges {
-		if i > 0 && d.cmp(keyRanges[i-1].End, keyRanges[i].Start) > 0 {
+	for i := 1; i < len(keyRanges); i++ {
+		if d.cmp(keyRanges[i-1].End, keyRanges[i].Start) > 0 {
 			panic(errors.AssertionFailedf("pebble: key ranges for eventually-file-only-snapshot not in order"))
 		}
 	}
@@ -1940,7 +1976,8 @@ func (d *DB) Close() error {
 	d.mu.Lock()
 	// Sanity check compaction metrics.
 	if invariants.Enabled {
-		if d.mu.compact.compactingCount > 0 || d.mu.compact.downloadingCount > 0 || d.mu.versions.atomicInProgressBytes.Load() > 0 {
+		if d.mu.compact.compactingCount > 0 || d.mu.compact.downloadingCount > 0 ||
+			d.mu.versions.atomicInProgressBytes.Load() > 0 {
 			panic(errors.AssertionFailedf("compacting counts not 0 on close"))
 		}
 	}
@@ -1960,7 +1997,7 @@ func (d *DB) Close() error {
 
 	// If the options include a closer to 'close' the filesystem, close it.
 	if d.opts.private.fsCloser != nil {
-		d.opts.private.fsCloser.Close()
+		err = firstError(err, d.opts.private.fsCloser.Close())
 	}
 
 	// Return an error if the user failed to close all open snapshots.
@@ -1993,7 +2030,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 	d.mu.Lock()
 	maxLevelWithFiles := 1
 	cur := d.mu.versions.currentVersion()
-	for level := 0; level < numLevels; level++ {
+	for level := range numLevels {
 		overlaps := cur.Overlaps(level, base.UserKeyBoundsInclusive(start, end))
 		if !overlaps.Empty() {
 			maxLevelWithFiles = level + 1
@@ -2002,6 +2039,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 
 	// Determine if any memtable overlaps with the compaction range. We wait for
 	// any such overlap to flush (initiating a flush if necessary).
+	//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 	mem, err := func() (*flushableEntry, error) {
 		// Check to see if any files overlap with any of the memtables. The queue
 		// is ordered from oldest to newest with the mutable memtable being the
@@ -2010,7 +2048,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 		for i := len(d.mu.mem.queue) - 1; i >= 0; i-- {
 			mem := d.mu.mem.queue[i]
 			var anyOverlaps bool
-			mem.computePossibleOverlaps(func(b bounded) shouldContinue {
+			mem.computePossibleOverlaps(func(_ bounded) shouldContinue {
 				anyOverlaps = true
 				return stopIteration
 			}, KeyRange{Start: start, End: end})
@@ -2025,7 +2063,8 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 				d.mu.Unlock()
 				d.commit.mu.Lock()
 				d.mu.Lock()
-				defer d.commit.mu.Unlock() //nolint:deferloop
+				//nolint:deferloop,gocritic // deferInLoop: the function returns in this iteration.
+				defer d.commit.mu.Unlock()
 				if mem.flushable == d.mu.mem.mutable {
 					// Only flush if the active memtable is unchanged.
 					err = d.makeRoomForWrite(nil)
@@ -2035,6 +2074,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 			d.maybeScheduleFlush()
 			return mem, err
 		}
+		//nolint:nilnil // A nil memtable means that nothing overlaps the range.
 		return nil, nil
 	}()
 
@@ -2047,6 +2087,7 @@ func (d *DB) Compact(ctx context.Context, start, end []byte, parallelize bool) e
 		select {
 		case <-mem.flushed:
 		case <-ctx.Done():
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 		}
 	}
@@ -2151,6 +2192,7 @@ func (d *DB) manualCompact(
 		select {
 		case <-ctx.Done():
 			cancelPendingCompactions()
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 		case err := <-compaction.done:
 			if err != nil {
@@ -2222,7 +2264,7 @@ func (d *DB) AsyncFlush() (<-chan struct{}, error) {
 
 // Metrics returns metrics about the database.
 func (d *DB) Metrics() *Metrics {
-	metrics := &Metrics{}
+	dbMetrics := &Metrics{}
 	walStats := d.mu.log.manager.Stats()
 
 	d.mu.Lock()
@@ -2230,160 +2272,160 @@ func (d *DB) Metrics() *Metrics {
 	vers.Ref()
 	defer vers.Unref()
 
-	metrics.Levels = d.mu.versions.metrics.Levels
-	metrics.Compact = d.mu.versions.metrics.Compact
-	metrics.Ingest = d.mu.versions.metrics.Ingest
-	metrics.Flush = d.mu.versions.metrics.Flush
-	metrics.Keys = d.mu.versions.metrics.Keys
+	dbMetrics.Levels = d.mu.versions.metrics.Levels
+	dbMetrics.Compact = d.mu.versions.metrics.Compact
+	dbMetrics.Ingest = d.mu.versions.metrics.Ingest
+	dbMetrics.Flush = d.mu.versions.metrics.Flush
+	dbMetrics.Keys = d.mu.versions.metrics.Keys
 
-	metrics.Compact.EstimatedDebt = d.mu.versions.picker.estimatedCompactionDebt()
-	metrics.Compact.InProgressBytes = d.mu.versions.atomicInProgressBytes.Load()
+	dbMetrics.Compact.EstimatedDebt = d.mu.versions.picker.estimatedCompactionDebt()
+	dbMetrics.Compact.InProgressBytes = d.mu.versions.atomicInProgressBytes.Load()
 	// TODO(radu): split this to separate the download compactions.
-	metrics.Compact.NumInProgress = int64(d.mu.compact.compactingCount + d.mu.compact.downloadingCount)
-	metrics.Compact.MarkedFiles = vers.MarkedForCompaction.Count()
-	metrics.Compact.Duration = d.mu.compact.duration
+	dbMetrics.Compact.NumInProgress = int64(d.mu.compact.compactingCount + d.mu.compact.downloadingCount)
+	dbMetrics.Compact.MarkedFiles = vers.MarkedForCompaction.Count()
+	dbMetrics.Compact.Duration = d.mu.compact.duration
 	for c := range d.mu.compact.inProgress {
 		if !c.IsFlush() {
-			metrics.Compact.Duration += d.opts.private.timeNow().Sub(c.BeganAt())
+			dbMetrics.Compact.Duration += d.opts.private.timeNow().Sub(c.BeganAt())
 		}
 	}
-	metrics.Compact.NumProblemSpans = d.problemSpans.Len()
+	dbMetrics.Compact.NumProblemSpans = d.problemSpans.Len()
 
 	for _, m := range d.mu.mem.queue {
-		metrics.MemTable.Size += m.totalBytes()
+		dbMetrics.MemTable.Size += m.totalBytes()
 	}
-	metrics.Snapshots.Count = d.mu.snapshots.count()
-	if metrics.Snapshots.Count > 0 {
-		metrics.Snapshots.EarliestSeqNum = d.mu.snapshots.earliest()
+	dbMetrics.Snapshots.Count = d.mu.snapshots.count()
+	if dbMetrics.Snapshots.Count > 0 {
+		dbMetrics.Snapshots.EarliestSeqNum = d.mu.snapshots.earliest()
 	}
-	metrics.Snapshots.PinnedKeys = d.mu.snapshots.cumulativePinnedCount
-	metrics.Snapshots.PinnedSize = d.mu.snapshots.cumulativePinnedSize
-	metrics.MemTable.Count = int64(len(d.mu.mem.queue))
-	metrics.MemTable.ZombieCount = d.memTableCount.Load() - metrics.MemTable.Count
-	metrics.MemTable.ZombieSize = uint64(d.memTableReserved.Load()) - metrics.MemTable.Size
-	metrics.MemTable.CumulativeFlushableMemBytes =
+	dbMetrics.Snapshots.PinnedKeys = d.mu.snapshots.cumulativePinnedCount
+	dbMetrics.Snapshots.PinnedSize = d.mu.snapshots.cumulativePinnedSize
+	dbMetrics.MemTable.Count = int64(len(d.mu.mem.queue))
+	dbMetrics.MemTable.ZombieCount = d.memTableCount.Load() - dbMetrics.MemTable.Count
+	dbMetrics.MemTable.ZombieSize = uint64(d.memTableReserved.Load()) - dbMetrics.MemTable.Size
+	dbMetrics.MemTable.CumulativeFlushableMemBytes =
 		d.mu.mem.cumulativeImmutableFlushableInuseBytes + d.mu.mem.mutable.inuseBytes()
-	metrics.WAL.ObsoleteFiles = int64(walStats.ObsoleteFileCount)
-	metrics.WAL.ObsoletePhysicalSize = walStats.ObsoleteFileSize
-	metrics.WAL.Files = int64(walStats.LiveFileCount)
+	dbMetrics.WAL.ObsoleteFiles = int64(walStats.ObsoleteFileCount)
+	dbMetrics.WAL.ObsoletePhysicalSize = walStats.ObsoleteFileSize
+	dbMetrics.WAL.Files = int64(walStats.LiveFileCount)
 	// The current WAL's size (d.logSize) is the logical size, which may be less
 	// than the WAL's physical size if it was recycled. walStats.LiveFileSize
 	// includes the physical size of all live WALs, but for the current WAL it
 	// reflects the physical size when it was opened. So it is possible that
 	// d.atomic.logSize has exceeded that physical size. We allow for this
 	// anomaly.
-	metrics.WAL.PhysicalSize = walStats.LiveFileSize
-	metrics.WAL.BytesIn = d.logBytesIn.Load()
-	metrics.WAL.Size = d.logSize.Load()
+	dbMetrics.WAL.PhysicalSize = walStats.LiveFileSize
+	dbMetrics.WAL.BytesIn = d.logBytesIn.Load()
+	dbMetrics.WAL.Size = d.logSize.Load()
 	for i, n := 0, len(d.mu.mem.queue)-1; i < n; i++ {
-		metrics.WAL.Size += d.mu.mem.queue[i].logSize
+		dbMetrics.WAL.Size += d.mu.mem.queue[i].logSize
 	}
-	metrics.WAL.BytesWritten = metrics.Levels[0].TableBytesIn + metrics.WAL.Size
-	metrics.WAL.Failover = walStats.Failover
+	dbMetrics.WAL.BytesWritten = dbMetrics.Levels[0].TableBytesIn + dbMetrics.WAL.Size
+	dbMetrics.WAL.Failover = walStats.Failover
 
 	if p := d.mu.versions.picker; p != nil {
 		compactions := d.getInProgressCompactionInfoLocked(nil)
 		m := p.getMetrics(compactions)
 		for level, lm := range m.levels {
-			metrics.Levels[level].Score = lm.score
-			metrics.Levels[level].FillFactor = lm.fillFactor
-			metrics.Levels[level].CompensatedFillFactor = lm.compensatedFillFactor
+			dbMetrics.Levels[level].Score = lm.score
+			dbMetrics.Levels[level].FillFactor = lm.fillFactor
+			dbMetrics.Levels[level].CompensatedFillFactor = lm.compensatedFillFactor
 		}
 	}
-	metrics.Table.Physical.Zombie = d.mu.versions.zombieTables.Metrics()
-	metrics.BlobFiles.Zombie = d.mu.versions.zombieBlobs.Metrics()
+	dbMetrics.Table.Physical.Zombie = d.mu.versions.zombieTables.Metrics()
+	dbMetrics.BlobFiles.Zombie = d.mu.versions.zombieBlobs.Metrics()
 
 	// Populate obsolete blob/table metrics from both the not-yet-enqueued lists
 	// in the versionSet, and what is already in the delete pacer queue.
 	deletePacerMetrics := d.deletePacer.Metrics()
-	metrics.Table.Physical.Obsolete = deletePacerMetrics.InQueue.Tables
+	dbMetrics.Table.Physical.Obsolete = deletePacerMetrics.InQueue.Tables
 	for _, fi := range d.mu.versions.obsoleteTables {
-		metrics.Table.Physical.Obsolete.Inc(fi.FileSize, fi.Placement)
+		dbMetrics.Table.Physical.Obsolete.Inc(fi.FileSize, fi.Placement)
 	}
-	metrics.BlobFiles.Obsolete = deletePacerMetrics.InQueue.BlobFiles
+	dbMetrics.BlobFiles.Obsolete = deletePacerMetrics.InQueue.BlobFiles
 	for _, fi := range d.mu.versions.obsoleteBlobs {
-		metrics.BlobFiles.Obsolete.Inc(fi.FileSize, fi.Placement)
+		dbMetrics.BlobFiles.Obsolete.Inc(fi.FileSize, fi.Placement)
 	}
 
-	metrics.private.optionsFileSize = d.optionsFileSize
+	dbMetrics.private.optionsFileSize = d.optionsFileSize
 
 	d.mu.versions.logLock()
-	metrics.private.manifestFileSize = uint64(d.mu.versions.currentManifestSize())
+	dbMetrics.private.manifestFileSize = uint64(d.mu.versions.currentManifestSize())
 	backingStats := d.mu.versions.latest.virtualBackings.Stats()
 	blobStats, _ := d.mu.versions.latest.blobFiles.Stats()
 	d.mu.versions.logUnlock()
 
-	metrics.WALMetrics.PrimaryFileOpLatency = d.mu.log.metrics.PrimaryFileOpLatency
-	metrics.WALMetrics.SecondaryFileOpLatency = d.mu.log.metrics.SecondaryFileOpLatency
-	if err := metrics.WALMetrics.Merge(&d.mu.log.metrics.LogWriterMetrics); err != nil {
+	dbMetrics.WALMetrics.PrimaryFileOpLatency = d.mu.log.metrics.PrimaryFileOpLatency
+	dbMetrics.WALMetrics.SecondaryFileOpLatency = d.mu.log.metrics.SecondaryFileOpLatency
+	if err := dbMetrics.WALMetrics.Merge(&d.mu.log.metrics.LogWriterMetrics); err != nil {
 		d.opts.Logger.Errorf("metrics error: %s", err)
 	}
-	metrics.Flush.WriteThroughput = d.mu.compact.flushWriteThroughput
+	dbMetrics.Flush.WriteThroughput = d.mu.compact.flushWriteThroughput
 	if d.mu.compact.flushing {
-		metrics.Flush.NumInProgress = 1
+		dbMetrics.Flush.NumInProgress = 1
 	}
 
-	metrics.Table.PendingStatsCollectionCount = int64(len(d.mu.tableStats.pending))
-	metrics.Table.InitialStatsCollectionComplete = d.mu.tableStats.loadedInitial
+	dbMetrics.Table.PendingStatsCollectionCount = int64(len(d.mu.tableStats.pending))
+	dbMetrics.Table.InitialStatsCollectionComplete = d.mu.tableStats.loadedInitial
 
 	d.mu.Unlock()
 
 	// The table disk usage is due to physical tables plus backings for virtual tables.
 	tableDiskUsage := d.tableDiskUsageAnnotator.MultiLevelAnnotation(vers.Levels[:])
-	metrics.Table.Physical.Live.Local = tableDiskUsage.Local.Physical
-	metrics.Table.Physical.Live.Shared = tableDiskUsage.Shared.Physical
-	metrics.Table.Physical.Live.External = tableDiskUsage.External.Physical
-	metrics.Table.Physical.Live.Accumulate(backingStats)
+	dbMetrics.Table.Physical.Live.Local = tableDiskUsage.Local.Physical
+	dbMetrics.Table.Physical.Live.Shared = tableDiskUsage.Shared.Physical
+	dbMetrics.Table.Physical.Live.External = tableDiskUsage.External.Physical
+	dbMetrics.Table.Physical.Live.Accumulate(backingStats)
 
 	// TODO(jackson): Consider making these metrics optional.
 	aggProps := tablePropsAnnotator.MultiLevelAnnotation(vers.Levels[:])
-	metrics.Keys.RangeKeySetsCount = aggProps.NumRangeKeySets
-	metrics.Keys.TombstoneCount = aggProps.NumDeletions
+	dbMetrics.Keys.RangeKeySetsCount = aggProps.NumRangeKeySets
+	dbMetrics.Keys.TombstoneCount = aggProps.NumDeletions
 
 	delBytes := deletionBytesAnnotator.MultiLevelAnnotation(vers.Levels[:])
-	metrics.Table.Garbage.PointDeletionsBytesEstimate = delBytes.PointDels
-	metrics.Table.Garbage.RangeDeletionsBytesEstimate = delBytes.RangeDels
+	dbMetrics.Table.Garbage.PointDeletionsBytesEstimate = delBytes.PointDels
+	dbMetrics.Table.Garbage.RangeDeletionsBytesEstimate = delBytes.RangeDels
 
-	for i := 0; i < numLevels; i++ {
+	for i := range numLevels {
 		aggProps := tablePropsAnnotator.LevelAnnotation(vers.Levels[i])
-		metrics.Levels[i].Additional.ValueBlocksSize = aggProps.ValueBlocksSize
-		metrics.Table.Compression.MergeWith(&aggProps.CompressionMetrics)
+		dbMetrics.Levels[i].Additional.ValueBlocksSize = aggProps.ValueBlocksSize
+		dbMetrics.Table.Compression.MergeWith(&aggProps.CompressionMetrics)
 	}
 
-	metrics.BlobFiles.Live = d.blobFileDiskUsageAnnotator.Annotation(&vers.BlobFiles)
+	dbMetrics.BlobFiles.Live = d.blobFileDiskUsageAnnotator.Annotation(&vers.BlobFiles)
 
-	metrics.BlobFiles.ValueSize = blobStats.ValueSize
-	metrics.BlobFiles.ReferencedValueSize = blobStats.ReferencedValueSize
-	metrics.BlobFiles.ReferencedBackingValueSize = blobStats.ReferencedBackingValueSize
+	dbMetrics.BlobFiles.ValueSize = blobStats.ValueSize
+	dbMetrics.BlobFiles.ReferencedValueSize = blobStats.ReferencedValueSize
+	dbMetrics.BlobFiles.ReferencedBackingValueSize = blobStats.ReferencedBackingValueSize
 
 	blobCompressionMetrics := blobCompressionStatsAnnotator.Annotation(&vers.BlobFiles)
-	metrics.BlobFiles.Compression.MergeWith(&blobCompressionMetrics)
+	dbMetrics.BlobFiles.Compression.MergeWith(&blobCompressionMetrics)
 
-	metrics.CompressionCounters.LogicalBytesCompressed = d.compressionCounters.LoadCompressed()
-	metrics.CompressionCounters.LogicalBytesDecompressed = d.compressionCounters.LoadDecompressed()
+	dbMetrics.CompressionCounters.LogicalBytesCompressed = d.compressionCounters.LoadCompressed()
+	dbMetrics.CompressionCounters.LogicalBytesDecompressed = d.compressionCounters.LoadDecompressed()
 
-	metrics.BlockCache = d.opts.Cache.Metrics()
-	metrics.FileCache, metrics.Filter = d.fileCache.Metrics()
-	metrics.TableIters = d.fileCache.IterCount()
-	metrics.CategoryStats = d.fileCache.SSTStatsCollector().GetStats()
+	dbMetrics.BlockCache = d.opts.Cache.Metrics()
+	dbMetrics.FileCache, dbMetrics.Filter = d.fileCache.Metrics()
+	dbMetrics.TableIters = d.fileCache.IterCount()
+	dbMetrics.CategoryStats = d.fileCache.SSTStatsCollector().GetStats()
 
-	metrics.DeletePacer = deletePacerMetrics
+	dbMetrics.DeletePacer = deletePacerMetrics
 
-	metrics.SecondaryCacheMetrics = d.objProvider.Metrics()
+	dbMetrics.SecondaryCacheMetrics = d.objProvider.Metrics()
 
-	metrics.Uptime = d.opts.private.timeNow().Sub(d.openedAt)
+	dbMetrics.Uptime = d.opts.private.timeNow().Sub(d.openedAt)
 
-	metrics.manualMemory = manual.GetMetrics()
+	dbMetrics.manualMemory = manual.GetMetrics()
 
-	return metrics
+	return dbMetrics
 }
 
 // sstablesOptions hold the optional parameters to retrieve TableInfo for all sstables.
 type sstablesOptions struct {
-	// set to true will return the sstable properties in TableInfo
+	// set to true will return the sstable properties in TableInfo.
 	withProperties bool
 
-	// if set, return sstables that overlap the key range (end-exclusive)
+	// if set, return sstables that overlap the key range (end-exclusive).
 	start []byte
 	end   []byte
 
@@ -2451,7 +2493,7 @@ var backingTypeToString = [backingTypeCount]string{
 	BackingTypeExternal:      "external",
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (b BackingType) String() string {
 	return backingTypeToString[b]
 }
@@ -2477,6 +2519,7 @@ type SSTableInfo struct {
 	// ApproximateSpanBytes describes the approximate number of bytes within the
 	// sstable that fall within a particular span. It's populated only when the
 	// ApproximateSpanBytes option is passed into DB.SSTables.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	ApproximateSpanBytes uint64 `json:"ApproximateSpanBytes,omitempty"`
 
 	// Properties is the sstable properties of this table. If Virtual is true,
@@ -2734,6 +2777,7 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 			// recheck the predicate periodically, which we do by signaling the
 			// condition variable.
 			if timer == nil {
+				//nolint:forbidigo // A stalled writer must wake up in real time; timeNow has no timers.
 				timer = time.AfterFunc(time.Second, d.mu.compact.cond.Broadcast)
 			} else {
 				timer.Reset(time.Second)
@@ -2831,7 +2875,7 @@ func (d *DB) makeRoomForWrite(b *Batch) error {
 		// b == nil
 		//
 		// This is a manual forced flush.
-		logSeqNum = base.SeqNum(d.mu.versions.logSeqNum.Load())
+		logSeqNum = d.mu.versions.logSeqNum.Load()
 		imm.flushForced = true
 		// If we are manually flushing and we used less than half of the bytes in
 		// the memtable, don't increase the size for the next memtable. This
@@ -2849,7 +2893,7 @@ func (d *DB) makeRoomForWrite(b *Batch) error {
 		// memtable rotation allocates a memtable sufficiently large. We also
 		// held d.commit.mu for the entirety of this function, ensuring that no
 		// other committers may have reserved memory in the new memtable yet.
-		if err == arenaskl.ErrArenaFull {
+		if errors.Is(err, arenaskl.ErrArenaFull) {
 			panic(errors.AssertionFailedf("memtable still full after rotation"))
 		}
 		return err
@@ -2932,10 +2976,10 @@ func (d *DB) rotateWAL() (newLogNum base.DiskFileNum, prevLogSize uint64) {
 		d.opts.Logger.Fatalf("pebble: error closing WAL; data loss possible if we continue: %s", err)
 	}
 	prevLogSize = uint64(offset)
-	metrics := d.mu.log.writer.Metrics()
+	logMetrics := d.mu.log.writer.Metrics()
 
 	d.mu.Lock()
-	if err := d.mu.log.metrics.LogWriterMetrics.Merge(&metrics); err != nil {
+	if err := d.mu.log.metrics.Merge(&logMetrics); err != nil {
 		d.opts.Logger.Errorf("metrics error: %s", err)
 	}
 
@@ -2968,7 +3012,7 @@ func (d *DB) getInProgressCompactionInfoLocked(finishing compaction) (rv []compa
 			rv = append(rv, c.Info())
 		}
 	}
-	return
+	return rv
 }
 
 func inProgressL0Compactions(inProgress []compactionInfo) []manifest.L0Compaction {
@@ -3063,7 +3107,7 @@ type LSMKeyStatistics struct {
 	// Levels contains statistics only for point keys. Range deletions and range keys will
 	// appear in Accumulated but not Levels.
 	Levels [numLevels]KeyStatistics
-	// BytesRead represents the logical, pre-compression size of keys and values read
+	// BytesRead represents the logical, pre-compression size of keys and values read.
 	BytesRead uint64
 }
 
@@ -3087,7 +3131,10 @@ func (d *DB) ScanStatistics(
 	if opts.LimitBytesPerSecond != 0 {
 		const minBytesPerSec = 100 * 1024
 		if opts.LimitBytesPerSecond < minBytesPerSec {
-			return stats, errors.Newf("pebble: ScanStatistics read bandwidth limit %d is below minimum %d", opts.LimitBytesPerSecond, minBytesPerSec)
+			return stats, errors.Newf(
+				"pebble: ScanStatistics read bandwidth limit %d is below minimum %d", opts.LimitBytesPerSecond,
+				minBytesPerSec,
+			)
 		}
 		// Each "token" roughly corresponds to a byte that was read.
 		tb.Init(tokenbucket.TokensPerSecond(opts.LimitBytesPerSecond), tokenbucket.Tokens(1024))
@@ -3124,7 +3171,7 @@ func (d *DB) ScanStatistics(
 			stats.BytesRead += uint64(key.Size() + value.Len())
 			return nil
 		},
-		VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+		VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 			stats.Accumulated.KindsCount[InternalKeyKindRangeDelete]++
 			stats.BytesRead += uint64(len(start) + len(end))
 			return nil

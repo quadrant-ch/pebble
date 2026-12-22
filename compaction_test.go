@@ -29,21 +29,22 @@ import (
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/compact"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/compact"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 func newVersion(opts *Options, files [numLevels][]*manifest.TableMetadata) *manifest.Version {
@@ -99,7 +100,7 @@ func (p *compactionPickerForTesting) estimatedCompactionDebt() uint64 {
 func (p *compactionPickerForTesting) forceBaseLevel1() {}
 
 func (p *compactionPickerForTesting) pickHighPrioritySpaceCompaction(
-	env compactionEnv,
+	_ compactionEnv,
 ) pickedCompaction {
 	return nil
 }
@@ -125,10 +126,12 @@ func (p *compactionPickerForTesting) pickAutoScore(env compactionEnv) (pc picked
 	return pickAutoLPositive(env, p.opts, p.vers, p.latest.l0Organizer, cInfo, p.baseLevel)
 }
 
-func (p *compactionPickerForTesting) pickAutoNonScore(env compactionEnv) (pc pickedCompaction) {
+func (p *compactionPickerForTesting) pickAutoNonScore(_ compactionEnv) (pc pickedCompaction) {
 	return nil
 }
 
+// TestPickCompaction tests picking compactions from versions with various files
+// in each level.
 func TestPickCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -544,8 +547,11 @@ func TestPickCompaction(t *testing.T) {
 		vs.picker = &tc.picker
 		pc, got := vs.picker.pickAutoScore(compactionEnv{diskAvailBytes: math.MaxUint64}), ""
 		if pc != nil {
-			tableCompaction := pc.(*pickedTableCompaction)
-			c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+			tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
+			c := newCompaction(
+				context.TODO(), tableCompaction, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+				neverSeparateValues,
+			)
 
 			gotStart := fileNums(c.startLevel.files)
 			gotML := ""
@@ -559,7 +565,6 @@ func TestPickCompaction(t *testing.T) {
 			if tc.wantMulti != observedMulti {
 				t.Fatalf("Expected Multi %t; Observed Multi %t, for %s", tc.wantMulti, observedMulti, got)
 			}
-
 		}
 		if got != tc.want {
 			t.Fatalf("%s:\ngot  %q\nwant %q", tc.desc, got, tc.want)
@@ -567,6 +572,8 @@ func TestPickCompaction(t *testing.T) {
 	}
 }
 
+// TestAutomaticFlush tests that a memtable is flushed when it fills up, and the
+// resulting LSM.
 func TestAutomaticFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -615,7 +622,7 @@ func TestAutomaticFlush(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%v", err)
 		}
-		defer provider.Close()
+		defer func() { _ = provider.Close() }()
 		for _, levelMetadata := range v.Levels {
 			for meta := range levelMetadata.All() {
 				if meta.Virtual {
@@ -623,9 +630,11 @@ func TestAutomaticFlush(t *testing.T) {
 				}
 				err := func() error {
 					fetcher, blobContext := sstable.LoadValBlobContext(&v.BlobFiles, d.fileCache, &meta.BlobReferences)
-					defer fetcher.Close()
+					defer func() { _ = fetcher.Close() }()
 
-					f, err := provider.OpenForReading(context.Background(), base.FileTypeTable, meta.TableBacking.DiskFileNum, objstorage.OpenOptions{})
+					f, err := provider.OpenForReading(
+						context.Background(), base.FileTypeTable, meta.TableBacking.DiskFileNum, objstorage.OpenOptions{},
+					)
 					if err != nil {
 						return errors.WithStack(err)
 					}
@@ -634,7 +643,7 @@ func TestAutomaticFlush(t *testing.T) {
 						err = errors.CombineErrors(err, f.Close())
 						return errors.WithStack(err)
 					}
-					defer r.Close()
+					defer func() { _ = r.Close() }()
 					iter, err := r.NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, blobContext)
 					if err != nil {
 						return errors.WithStack(err)
@@ -686,14 +695,12 @@ func TestAutomaticFlush(t *testing.T) {
 		}
 
 		// try backs off to allow any writes to the memfs to complete.
-		err := try(100*time.Microsecond, 20*time.Second, func() error {
+		err := try(func() error {
 			gotMem, gotDisk, err := getAll()
 			if err != nil {
 				return err
 			}
-			if testing.Verbose() {
-				fmt.Printf("mem=%s (%s) disk=%s (%s)\n", gotMem, tc.wantMem, gotDisk, tc.wantDisk)
-			}
+			t.Logf("mem=%s (%s) disk=%s (%s)", gotMem, tc.wantMem, gotDisk, tc.wantDisk)
 
 			if gotMem != tc.wantMem {
 				return errors.Errorf("mem: got %q, want %q", gotMem, tc.wantMem)
@@ -712,6 +719,8 @@ func TestAutomaticFlush(t *testing.T) {
 	}
 }
 
+// TestValidateVersionEdit tests that a version edit with invalid user keys in
+// its new tables is rejected.
 func TestValidateVersionEdit(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -725,9 +734,9 @@ func TestValidateVersionEdit(t *testing.T) {
 		return nil
 	}
 
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	newFileMeta := func(smallest, largest base.InternalKey) *manifest.TableMetadata {
-		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(cmp, smallest, largest)
+		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(compare, smallest, largest)
 		m.InitPhysicalBacking()
 		return m
 	}
@@ -889,7 +898,7 @@ func runCompactionTest(
 	testData string,
 	minVersion, maxVersion FormatMajorVersion,
 	verbose bool,
-	cmp *Comparer,
+	comparer *Comparer,
 ) {
 	defer leaktest.AfterTest(t)()
 
@@ -953,7 +962,7 @@ func runCompactionTest(
 			EventListener:               logEventListener,
 			FormatMajorVersion:          randVersion,
 			Logger:                      testutils.Logger{T: t},
-			Comparer:                    cmp,
+			Comparer:                    comparer,
 			CompactionConcurrencyRange: func() (int, int) {
 				return concurrencyLow, concurrencyHigh
 			},
@@ -1002,7 +1011,7 @@ func runCompactionTest(
 		}
 		d.mu.compact.inProgress[ongoingCompaction] = struct{}{}
 		d.mu.compact.compactingCount++
-		return
+		return ongoingCompaction
 	}
 
 	// d.mu must be held when calling.
@@ -1044,11 +1053,11 @@ func runCompactionTest(
 			}
 			s := describeLSM(d, verbose)
 			if td.HasArg("hide-file-num") {
-				re := regexp.MustCompile(`([0-9]*):\[`)
+				re := regexp.MustCompile(`(\d*):\[`)
 				s = re.ReplaceAllString(s, "[")
 			}
 			if td.HasArg("hide-size") {
-				re := regexp.MustCompile(` size:([0-9]*)`)
+				re := regexp.MustCompile(` size:(\d*)`)
 				s = re.ReplaceAllString(s, "")
 			}
 			return s
@@ -1072,7 +1081,7 @@ func runCompactionTest(
 				s = d.mu.versions.currentVersion().DebugString()
 			}
 			if td.HasArg("hide-size") {
-				re := regexp.MustCompile(` size:([0-9]*)`)
+				re := regexp.MustCompile(` size:(\d*)`)
 				s = re.ReplaceAllString(s, "")
 			}
 			return s
@@ -1091,7 +1100,7 @@ func runCompactionTest(
 			return fmt.Sprintf("would excise %d files.\n%s", len(ve.DeletedTables), ve.DebugString(base.DefaultFormatter))
 
 		case "file-sizes":
-			return runTableFileSizesCmd(td, d)
+			return runTableFileSizesCmd(d)
 
 		case "flush":
 			if err := d.Flush(); err != nil {
@@ -1147,7 +1156,7 @@ func runCompactionTest(
 				d.mu.versions.logLock()
 				env := d.makeCompactionEnvLocked()
 				require.NotNil(t, env)
-				picker := d.mu.versions.picker.(*compactionPickerByScore)
+				picker := testutils.CheckedCast[*compactionPickerByScore](t, d.mu.versions.picker)
 				pc := picker.pickBlobFileRewriteCompactionLowPriority(*env)
 				if pc == nil {
 					d.mu.versions.logUnlock()
@@ -1172,7 +1181,7 @@ func runCompactionTest(
 				d.mu.versions.logLock()
 				env := d.makeCompactionEnvLocked()
 				require.NotNil(t, env)
-				picker := d.mu.versions.picker.(*compactionPickerByScore)
+				picker := testutils.CheckedCast[*compactionPickerByScore](t, d.mu.versions.picker)
 				pc := picker.pickVirtualRewriteCompaction(*env)
 				if pc == nil {
 					d.mu.versions.logUnlock()
@@ -1199,7 +1208,7 @@ func runCompactionTest(
 		case "validate-blob-reference-index-block":
 			var inputTables []*manifest.TableMetadata
 			for line := range crstrings.LinesSeq(td.Input) {
-				// Parse the file number from the filename
+				// Parse the file number from the filename.
 				fileName := strings.TrimSuffix(line, ".sst")
 				fileNum, err := strconv.ParseUint(fileName, 10, 64)
 				if err != nil {
@@ -1256,7 +1265,7 @@ func runCompactionTest(
 						// the lock and explicitly trigger the scheduler's granting
 						// mechanism to run the cached compaction.
 						d.mu.Unlock()
-						d.compactionScheduler.(*ConcurrencyLimitScheduler).TriggerGrantingForTest()
+						testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).TriggerGrantingForTest()
 						d.mu.Lock()
 						continue
 					}
@@ -1296,10 +1305,10 @@ func runCompactionTest(
 			}()
 
 			// Wait until the manual compaction is queued.
-			err := try(100*time.Microsecond, 20*time.Second, func() error {
+			err := try(func() error {
 				select {
-				case <-ch:
-					td.Fatalf(t, "manual compaction did not block for ongoing\n%s", s)
+				case err := <-ch:
+					td.Fatalf(t, "manual compaction did not block for ongoing: %v\n%s", err, s)
 				default:
 				}
 
@@ -1316,8 +1325,9 @@ func runCompactionTest(
 
 			// Make sure the manual compaction doesn't complete.
 			select {
-			case <-ch:
-				td.Fatalf(t, "manual compaction did not block for ongoing\n%s", s)
+			case err := <-ch:
+				td.Fatalf(t, "manual compaction did not block for ongoing: %v\n%s", err, s)
+			//nolint:forbidigo // The compaction must stay blocked, and that has no event.
 			case <-time.After(10 * time.Millisecond):
 			}
 
@@ -1325,7 +1335,7 @@ func runCompactionTest(
 			deleteOngoingCompaction(ongoingCompaction)
 			ongoingCompaction = nil
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(-1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(-1)
 			// If the ongoing compaction conflicted with the manual compaction,
 			// the CompactionScheduler may believe there is no waiting compaction.
 			// So explicitly call maybeScheduleCompaction.
@@ -1363,7 +1373,7 @@ func runCompactionTest(
 			}()
 			var compErr error
 			var compDone bool
-			err := try(100*time.Microsecond, 20*time.Second, func() error {
+			err := try(func() error {
 				select {
 				case compErr = <-ch:
 					// Unexpected, since compaction should be blocked.
@@ -1406,7 +1416,7 @@ func runCompactionTest(
 			ongoingCompaction = nil
 			numQueuedManualCompactions := len(d.mu.compact.manual)
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(-1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(-1)
 			return fmt.Sprintf(
 				"manual compaction cancelled: %s, current queued compactions: %d\n%s",
 				compErr.Error(), numQueuedManualCompactions, s)
@@ -1437,7 +1447,7 @@ func runCompactionTest(
 			d.mu.Lock()
 			ongoingCompaction = createOngoingCompaction([]byte(start), []byte(end), levels)
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(+1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(+1)
 			return ""
 
 		case "remove-ongoing-compaction":
@@ -1445,7 +1455,7 @@ func runCompactionTest(
 			deleteOngoingCompaction(ongoingCompaction)
 			ongoingCompaction = nil
 			d.mu.Unlock()
-			d.compactionScheduler.(*ConcurrencyLimitScheduler).adjustRunningCompactionsForTesting(-1)
+			testutils.CheckedCast[*ConcurrencyLimitScheduler](t, d.compactionScheduler).adjustRunningCompactionsForTesting(-1)
 
 			return ""
 
@@ -1490,7 +1500,7 @@ func runCompactionTest(
 				// Remove empty lines.
 				i := 0
 				for ; i < len(lines); i++ {
-					if len(lines[i]) != 0 {
+					if lines[i] != "" {
 						break
 					}
 				}
@@ -1508,7 +1518,7 @@ func runCompactionTest(
 				// Remove empty lines.
 				i := 0
 				for ; i < len(lines); i++ {
-					if len(lines[i]) != 0 {
+					if lines[i] != "" {
 						break
 					}
 				}
@@ -1530,7 +1540,7 @@ func runCompactionTest(
 				if len(args) < 2 {
 					td.Fatalf(t, "expected span and policy, got: %s", line)
 				}
-				// First arg should be keys in the form <start>,<end>
+				// First arg should be keys in the form <start>,<end>.
 				keys := strings.Split(args[0], ",")
 				policy := base.SpanPolicy{
 					KeyRange: KeyRange{
@@ -1577,7 +1587,7 @@ func runCompactionTest(
 			d.opts.SpanPolicyFunc = MakeStaticSpanPolicyFunc(d.cmp, spanPolicies...)
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil {
@@ -1688,6 +1698,8 @@ func TestCompaction(t *testing.T) {
 	})
 }
 
+// TestCompactionOutputLevel runs data-driven tests of the output level of a
+// compaction, given its start level and the base level.
 func TestCompactionOutputLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1705,19 +1717,24 @@ func TestCompactionOutputLevel(t *testing.T) {
 
 			switch d.Cmd {
 			case "compact":
-				var start, base int
+				var start, baseLevel int
 				d.ScanArgs(t, "start", &start)
-				d.ScanArgs(t, "base", &base)
-				pc := newPickedTableCompaction(opts, version, l0Organizer, start, defaultOutputLevel(start, base), base)
-				c := newCompaction(context.TODO(), pc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+				d.ScanArgs(t, "base", &baseLevel)
+				pc := newPickedTableCompaction(version, l0Organizer, start, defaultOutputLevel(start, baseLevel), baseLevel)
+				c := newCompaction(
+					context.TODO(), pc, opts, time.Now(), nil /* provider */, noopGrantHandle{}, noSharedStorage,
+					neverSeparateValues,
+				)
 				return fmt.Sprintf("output=%d", c.outputLevel.level)
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCompactionTombstones runs data-driven tests of compactions that are
+// triggered by tombstones.
 func TestCompactionTombstones(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1729,7 +1746,7 @@ func TestCompactionTombstones(t *testing.T) {
 		}
 	}()
 
-	var compactInfo []*CompactionInfo // protected by d.mu
+	var compactInfo []*CompactionInfo // protected by d.mu.
 
 	compactionString := func() string {
 		for d.mu.compact.compactProcesses > 0 {
@@ -1870,7 +1887,7 @@ func TestCompactionTombstones(t *testing.T) {
 				return s
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
@@ -1891,6 +1908,8 @@ func closeAllSnapshots(d *DB) error {
 	return nil
 }
 
+// TestCompactionReadTriggeredQueue runs data-driven tests of the queue of
+// read-triggered compactions.
 func TestCompactionReadTriggeredQueue(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1940,7 +1959,7 @@ func TestCompactionReadTriggeredQueue(t *testing.T) {
 				return showRC(rc)
 			case "print-size":
 				// Print the size of the queue.
-				return fmt.Sprintf("%d", queue.size)
+				return strconv.Itoa(queue.size)
 			case "print-queue":
 				// Print each element of the queue on a separate line.
 				var sb strings.Builder
@@ -1948,13 +1967,13 @@ func TestCompactionReadTriggeredQueue(t *testing.T) {
 					sb.WriteString("(empty)")
 				}
 
-				for i := 0; i < queue.size; i++ {
+				for i := range queue.size {
 					rc := queue.at(i)
 					sb.WriteString(showRC(rc))
 				}
 				return sb.String()
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		},
 	)
@@ -1968,6 +1987,8 @@ func (qu *readCompactionQueue) at(i int) *readCompaction {
 	return qu.queue[i]
 }
 
+// TestCompactionReadTriggered runs data-driven tests of read-triggered
+// compactions.
 func TestCompactionReadTriggered(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -1978,7 +1999,7 @@ func TestCompactionReadTriggered(t *testing.T) {
 		}
 	}()
 
-	var compactInfo *CompactionInfo // protected by d.mu
+	var compactInfo *CompactionInfo // protected by d.mu.
 
 	compactionString := func() string {
 		for d.mu.compact.compactingCount > 0 {
@@ -2058,9 +2079,9 @@ func TestCompactionReadTriggered(t *testing.T) {
 				if d.mu.compact.readCompactions.size == 0 {
 					sb.WriteString("(none)")
 				}
-				for i := 0; i < d.mu.compact.readCompactions.size; i++ {
+				for i := range d.mu.compact.readCompactions.size {
 					rc := d.mu.compact.readCompactions.at(i)
-					sb.WriteString(fmt.Sprintf("(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end)))
+					fmt.Fprintf(&sb, "(level: %d, start: %s, end: %s)\n", rc.level, string(rc.start), string(rc.end))
 				}
 				d.mu.Unlock()
 				return sb.String()
@@ -2083,11 +2104,13 @@ func TestCompactionReadTriggered(t *testing.T) {
 				return s
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
 
+// TestCompactionAllowZeroSeqNum runs data-driven tests of whether a compaction
+// can zero sequence numbers.
 func TestCompactionAllowZeroSeqNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2099,7 +2122,7 @@ func TestCompactionAllowZeroSeqNum(t *testing.T) {
 		}
 	}()
 
-	metaRE := regexp.MustCompile(`^L([0-9]+):([^-]+)-(.+)$`)
+	metaRE := regexp.MustCompile(`^L(\d+):([^-]+)-(.+)$`)
 	var tableNum base.TableNum
 	parseMeta := func(s string) (level int, meta *manifest.TableMetadata) {
 		match := metaRE.FindStringSubmatch(s)
@@ -2198,22 +2221,24 @@ func TestCompactionAllowZeroSeqNum(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
 
+// TestCompactionErrorOnUserKeyOverlap runs data-driven tests of detecting
+// compaction outputs that overlap in user keys.
 func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	parseMeta := func(s string) *manifest.TableMetadata {
 		parts := strings.Split(s, "-")
 		if len(parts) != 2 {
 			t.Fatalf("malformed table spec: %s", s)
 		}
 		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(
-			cmp,
+			compare,
 			base.ParseInternalKey(strings.TrimSpace(parts[0])),
 			base.ParseInternalKey(strings.TrimSpace(parts[1])),
 		)
@@ -2225,7 +2250,7 @@ func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 	}
 
 	datadriven.RunTest(t, "testdata/compaction_error_on_user_key_overlap",
-		func(t *testing.T, d *datadriven.TestData) string {
+		func(_ *testing.T, d *datadriven.TestData) string {
 			switch d.Cmd {
 			case "error-on-user-key-overlap":
 				c := &tableCompaction{comparer: DefaultComparer}
@@ -2249,7 +2274,7 @@ func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 				return result
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
@@ -2260,14 +2285,14 @@ func TestCompactionErrorOnUserKeyOverlap(t *testing.T) {
 func TestCompactionErrorCleanup(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// protected by d.mu
+	// protected by d.mu.
 	var (
 		initialSetupDone bool
 		tablesCreated    []base.DiskFileNum
 	)
 
 	mem := vfs.NewMem()
-	ii := errorfs.OnIndex(math.MaxInt32) // start disabled
+	ii := errorfs.OnIndex(math.MaxInt32) // start disabled.
 	opts := &Options{
 		FS: errorfs.Wrap(mem, errorfs.ErrInjected.If(ii)),
 		EventListener: &EventListener{
@@ -2335,17 +2360,19 @@ func TestCompactionErrorCleanup(t *testing.T) {
 	}
 }
 
+// TestCompactionCheckOrdering runs data-driven tests of checking the ordering
+// of compaction inputs.
 func TestCompactionCheckOrdering(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	cmp := DefaultComparer.Compare
+	compare := DefaultComparer.Compare
 	parseMeta := func(s string) *manifest.TableMetadata {
 		parts := strings.Split(s, "-")
 		if len(parts) != 2 {
 			t.Fatalf("malformed table spec: %s", s)
 		}
 		m := (&manifest.TableMetadata{}).ExtendPointKeyBounds(
-			cmp,
+			compare,
 			base.ParseInternalKey(strings.TrimSpace(parts[0])),
 			base.ParseInternalKey(strings.TrimSpace(parts[1])),
 		)
@@ -2384,7 +2411,8 @@ func TestCompactionCheckOrdering(t *testing.T) {
 				}
 
 				for data := range crstrings.LinesSeq(d.Input) {
-					if data[0] == 'L' && len(data) == 4 {
+					switch {
+					case data[0] == 'L' && len(data) == 4:
 						// Format L0.{sublevel}.
 						switchSublevel()
 						level, err := strconv.Atoi(data[1:2])
@@ -2404,25 +2432,26 @@ func TestCompactionCheckOrdering(t *testing.T) {
 							files = &startFiles
 						}
 						parsingSublevel = true
-					} else if data[0] == 'L' {
+					case data[0] == 'L':
 						switchSublevel()
 						level, err := strconv.Atoi(data[1:])
 						if err != nil {
 							return err.Error()
 						}
-						if c.startLevel.level == -1 {
+						switch {
+						case c.startLevel.level == -1:
 							c.startLevel.level = level
 							files = &startFiles
-						} else if c.outputLevel.level == -1 {
+						case c.outputLevel.level == -1:
 							if c.startLevel.level >= level {
 								return fmt.Sprintf("startLevel=%d >= outputLevel=%d\n", c.startLevel.level, level)
 							}
 							c.outputLevel.level = level
 							files = &outputFiles
-						} else {
+						default:
 							return "outputLevel already set\n"
 						}
-					} else {
+					default:
 						meta := parseMeta(data)
 						meta.TableNum = tableNum
 						tableNum++
@@ -2471,11 +2500,14 @@ func TestCompactionCheckOrdering(t *testing.T) {
 				return result
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestCompactFlushQueuedMemTableAndFlushMetrics tests that a manual compaction
+// flushes an overlapping queued memtable, and that the flush metrics are
+// updated.
 func TestCompactFlushQueuedMemTableAndFlushMetrics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2516,31 +2548,29 @@ func TestCompactFlushQueuedMemTableAndFlushMetrics(t *testing.T) {
 
 		require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("a\x00"), false))
 		d.mu.Lock()
-		require.Equal(t, 1, len(d.mu.mem.queue))
+		require.Len(t, d.mu.mem.queue, 1)
 		d.mu.Unlock()
 		// Flush metrics are updated after and non-atomically with the memtable
 		// being removed from the queue.
-		for begin := time.Now(); ; {
-			metrics := d.Metrics()
+		var metrics *Metrics
+		flushed := pollUntil(2*time.Second, time.Millisecond, func() bool {
+			metrics = d.Metrics()
 			require.NotNil(t, metrics)
-			if metrics.Flush.WriteThroughput.Bytes >= 50*1024 {
-				// The writes (during which the flush is idle) and the flush work
-				// should not be so fast as to be unrealistic. If these turn out to be
-				// flaky we could instead inject a clock.
-				tinyInterval := 50 * time.Microsecond
-				testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.WorkDuration, tinyInterval)
-				testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.IdleDuration, tinyInterval)
-				break
-			}
-			if time.Since(begin) > 2*time.Second {
-				t.Fatal("flush did not happen")
-			}
-			time.Sleep(time.Millisecond)
-		}
+			return metrics.Flush.WriteThroughput.Bytes >= 50*1024
+		})
+		require.True(t, flushed, "flush did not happen")
+		// The writes (during which the flush is idle) and the flush work
+		// should not be so fast as to be unrealistic. If these turn out to be
+		// flaky we could instead inject a clock.
+		tinyInterval := 50 * time.Microsecond
+		testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.WorkDuration, tinyInterval)
+		testutils.DurationIsAtLeast(t, metrics.Flush.WriteThroughput.IdleDuration, tinyInterval)
 		require.NoError(t, d.Close())
 	})
 }
 
+// TestCompactFlushQueuedLargeBatch tests that a manual compaction flushes an
+// overlapping queued large batch.
 func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2562,7 +2592,7 @@ func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 	// queued but not automatically flushed.
 	d.mu.Lock()
 	d.largeBatchThreshold = d.opts.MemTableSize / 8
-	require.Equal(t, 1, len(d.mu.mem.queue))
+	require.Len(t, d.mu.mem.queue, 1)
 	d.mu.Unlock()
 
 	// Set a record with a large value. This will be transformed into a large
@@ -2574,12 +2604,14 @@ func TestCompactFlushQueuedLargeBatch(t *testing.T) {
 
 	require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("a\x00"), false))
 	d.mu.Lock()
-	require.Equal(t, 1, len(d.mu.mem.queue))
+	require.Len(t, d.mu.mem.queue, 1)
 	d.mu.Unlock()
 
 	require.NoError(t, d.Close())
 }
 
+// TestFlushError tests that a flush is retried after errors creating the
+// sstable.
 func TestFlushError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2609,13 +2641,15 @@ func TestFlushError(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestAdjustGrandparentOverlapBytesForFlush tests that the maximum grandparent
+// overlap is increased for small flushes, to limit the number of output files.
 func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// 500MB in Lbase
-	var lbaseFiles []*manifest.TableMetadata
+	// 500MB in Lbase.
+	lbaseFiles := make([]*manifest.TableMetadata, 0, 100)
 	const lbaseSize = 5 << 20
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		m := &manifest.TableMetadata{Size: lbaseSize, TableNum: base.TableNum(i)}
 		m.InitPhysicalBacking()
 		lbaseFiles =
@@ -2650,6 +2684,8 @@ func TestAdjustGrandparentOverlapBytesForFlush(t *testing.T) {
 	}
 }
 
+// TestCompactionInvalidBounds tests that a manual compaction with an empty or
+// inverted key range returns an error.
 func TestCompactionInvalidBounds(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2660,12 +2696,14 @@ func TestCompactionInvalidBounds(t *testing.T) {
 	opts.WithFSDefaults()
 	db, err := Open("", testingRandomized(t, opts))
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	require.NoError(t, db.Compact(context.Background(), []byte("a"), []byte("b"), false))
 	require.Error(t, db.Compact(context.Background(), []byte("a"), []byte("a"), false))
 	require.Error(t, db.Compact(context.Background(), []byte("b"), []byte("a"), false))
 }
 
+// TestMarkedForCompaction runs data-driven tests of compactions of files that
+// are marked for compaction.
 func TestMarkedForCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2786,7 +2824,7 @@ func TestMarkedForCompaction(t *testing.T) {
 			return s
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil {
@@ -2993,8 +3031,200 @@ func TestCompactionValueBlockReadError(t *testing.T) {
 	require.Equal(t, l6Tables, d.Metrics().Levels[6].Tables.Count)
 	v, closer, err := snap.Get([]byte("a"))
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	require.Equal(t, oldValue, string(v))
+}
+
+// TestCompactionInputReadError checks that a failed read of an input sstable
+// fails the compaction that needs it and loses no data. The inputs hold point
+// keys alongside range keys, so positioning the compaction iterator on its
+// first key reads point blocks and range key blocks. The test fails each sstable
+// read of the compaction in turn, each time in a fresh store that was reopened
+// with a cold cache, until the compaction finishes without reaching the failing
+// read. With a point read after reopening, the compaction only has to read the
+// range key blocks; without it, it also reads the point blocks.
+func TestCompactionInputReadError(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for _, format := range []FormatMajorVersion{FormatMinSupported, FormatNewest} {
+		for _, tc := range []compactionReadErrorCase{
+			{format: format, rangeKeys: true, warm: true},
+			{format: format, rangeKeys: true, warm: false},
+			{format: format, rangeKeys: false, warm: false},
+		} {
+			name := fmt.Sprintf("format=%d/rangekeys=%t/warm=%t", format, tc.rangeKeys, tc.warm)
+			t.Run(name, func(t *testing.T) {
+				const maxReads = 1000
+				failures := 0
+				for index := int32(0); ; index++ {
+					require.Less(t, index, int32(maxReads), "compaction reads did not end")
+					var res compactionReadErrorResult
+					t.Run(fmt.Sprintf("read=%d", index), func(t *testing.T) {
+						testCompactionInputReadError(t, tc, index, &res)
+					})
+					if !res.injected {
+						t.Logf("%d of %d injected read errors failed the compaction", failures, index)
+						break
+					}
+					if res.failed {
+						failures++
+					}
+				}
+				// The compaction is the first to read some blocks, such as the
+				// range key blocks, so some injected errors must fail it.
+				require.Positive(t, failures, "no injected read error failed a compaction")
+			})
+		}
+	}
+}
+
+// compactionReadErrorCase describes the store of one case of
+// TestCompactionInputReadError.
+type compactionReadErrorCase struct {
+	format FormatMajorVersion
+	// rangeKeys adds a range key to each input table.
+	rangeKeys bool
+	// warm reads one point key after reopening, before the compaction.
+	warm bool
+}
+
+// compactionReadErrorResult describes the outcome of one case of
+// TestCompactionInputReadError.
+type compactionReadErrorResult struct {
+	// injected is set if the compaction reached the failing read.
+	injected bool
+	// failed is set if the compaction returned an error.
+	failed bool
+}
+
+// testCompactionInputReadError runs one case of TestCompactionInputReadError:
+// it fails the sstable read with the given index during a manual compaction,
+// and records the outcome in res as soon as it is known.
+func testCompactionInputReadError(
+	t *testing.T, tc compactionReadErrorCase, index int32, res *compactionReadErrorResult,
+) {
+	const dir = "db"
+	const numKeys = 200
+	counter := &errorfs.Counter{Injector: errorfs.ErrInjected.If(errorfs.And(
+		errorfs.OpKindIn("OpFileReadAt", errorfs.MakeOpKinds(errorfs.OpFileReadAt)),
+		errorfs.PathMatch(dir+"/*.sst"),
+		errorfs.OnIndex(index),
+	))}
+	toggle := &errorfs.Toggle{Injector: counter}
+	fs := errorfs.Wrap(vfs.NewMem(), toggle)
+	open := func() *DB {
+		d, err := Open(dir, readErrorTestOptions(t, fs, tc.format))
+		require.NoError(t, err)
+		return d
+	}
+	key := func(i int) []byte { return fmt.Appendf(nil, "k%03d", i) }
+
+	// Write two overlapping tables, each with every point key and optionally a
+	// range key, so that the compaction must merge them.
+	d := open()
+	for table, value := range []string{"old", "new"} {
+		for i := range numKeys {
+			require.NoError(t, d.Set(key(i), fmt.Appendf(nil, "%s-%03d", value, i), Sync))
+		}
+		if tc.rangeKeys {
+			suffix := fmt.Appendf(nil, "@%d", table+1)
+			require.NoError(t, d.RangeKeySet(key(table*50), key(numKeys-table*50), suffix, []byte(value), Sync))
+		}
+		require.NoError(t, d.Flush())
+	}
+	want := dumpPointsAndRangeKeys(t, d)
+	require.Equal(t, numKeys, strings.Count(want, "="))
+	require.NoError(t, d.Close())
+
+	// Reopen with a cold cache, and optionally warm it with a point read.
+	d = open()
+	defer func() { require.NoError(t, d.Close()) }()
+	if tc.warm {
+		v, closer, err := d.Get(key(numKeys / 2))
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprintf("new-%03d", numKeys/2), string(v))
+		require.NoError(t, closer.Close())
+	}
+	require.EqualValues(t, 2, d.Metrics().Levels[0].Tables.Count)
+
+	toggle.On()
+	err := d.Compact(context.Background(), key(0), key(numKeys), false)
+	toggle.Off()
+	res.injected = counter.Load() > 0
+	res.failed = err != nil
+	if !res.injected {
+		require.NoError(t, err)
+	} else if res.failed {
+		require.ErrorIs(t, err, counter.LastError())
+		// The failed compaction keeps its inputs.
+		require.EqualValues(t, 2, d.Metrics().Levels[0].Tables.Count)
+		requireContents(t, d, want, "after the failed compaction")
+	}
+
+	// Every key survives a reopen, whether or not the compaction failed.
+	require.NoError(t, d.Close())
+	d = open()
+	requireContents(t, d, want, fmt.Sprintf("after reopening (compaction error: %v)", err))
+
+	// A failed compaction can be retried without the fault.
+	require.NoError(t, d.Compact(context.Background(), key(0), key(numKeys), false))
+	require.Zero(t, d.Metrics().Levels[0].Tables.Count)
+	requireContents(t, d, want, "after the retried compaction")
+	require.NoError(t, d.Close())
+	d = open()
+	requireContents(t, d, want, "after reopening the retried compaction")
+}
+
+// requireContents checks that the store holds the point keys and range keys
+// described by want, as returned by dumpPointsAndRangeKeys.
+func requireContents(t *testing.T, d *DB, want, when string) {
+	t.Helper()
+	got := dumpPointsAndRangeKeys(t, d)
+	require.Equal(t, strings.Count(want, "="), strings.Count(got, "="), "point keys %s", when)
+	require.Equal(t, strings.Count(want, "@"), strings.Count(got, "@"), "range keys %s", when)
+	require.Equal(t, want, got, "contents %s", when)
+}
+
+// readErrorTestOptions returns options for a store on fs whose reads tests fail
+// on purpose, with no background work that would read tables.
+func readErrorTestOptions(t *testing.T, fs vfs.FS, format FormatMajorVersion) *Options {
+	opts := new(Options)
+	opts.FS = fs
+	opts.Comparer = testkeys.Comparer
+	opts.FormatMajorVersion = format
+	opts.DisableAutomaticCompactions = true
+	opts.DisableTableStats = true
+	opts.Logger = testutils.Logger{T: t}
+	return opts
+}
+
+// dumpPointsAndRangeKeys returns a line for each position of an iterator over
+// point keys and range keys, with the position's point value and range keys.
+func dumpPointsAndRangeKeys(t *testing.T, d *DB) string {
+	t.Helper()
+	iterOpts := new(IterOptions)
+	iterOpts.KeyTypes = IterKeyTypePointsAndRanges
+	iter, err := d.NewIter(iterOpts)
+	require.NoError(t, err)
+	var b strings.Builder
+	for valid := iter.First(); valid; valid = iter.Next() {
+		b.Write(iter.Key())
+		hasPoint, hasRange := iter.HasPointAndRange()
+		if hasPoint {
+			fmt.Fprintf(&b, " =%s", iter.Value())
+		}
+		if hasRange {
+			start, end := iter.RangeBounds()
+			fmt.Fprintf(&b, " [%s,%s)", start, end)
+			for _, rk := range iter.RangeKeys() {
+				fmt.Fprintf(&b, " %s:%s", rk.Suffix, rk.Value)
+			}
+		}
+		b.WriteByte('\n')
+	}
+	require.NoError(t, iter.Error())
+	require.NoError(t, iter.Close())
+	return b.String()
 }
 
 // TestSharedObjectDeletePacing tests that we don't throttle shared object
@@ -3033,32 +3263,20 @@ func TestSharedObjectDeletePacing(t *testing.T) {
 		require.NoError(t, d.Compact(context.Background(), []byte(key(i)), []byte(key(i)+"1"), false))
 	}
 
-	done := make(chan struct{})
-	go func() {
-		err = d.DeleteRange([]byte(key(5)), []byte(key(9)), nil)
-		if err == nil {
-			err = d.Compact(context.Background(), []byte(key(5)), []byte(key(9)), false)
-		}
-		// Wait for objects to be deleted.
-		for {
-			time.Sleep(10 * time.Millisecond)
-			if len(d.objProvider.List()) < numKeys-2 {
-				break
-			}
-		}
-		close(done)
-	}()
-
-	select {
-	case <-time.After(60 * time.Second):
-		// Don't close the DB in this case (the goroutine above might panic).
-		t.Fatalf("compaction timed out, possibly due to incorrect deletion pacing")
-	case <-done:
-	}
-	require.NoError(t, err)
-	d.Close()
+	const timeout = 60 * time.Second
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
+	require.NoError(t, d.DeleteRange([]byte(key(5)), []byte(key(9)), nil))
+	require.NoError(t, d.Compact(ctx, []byte(key(5)), []byte(key(9)), false))
+	deleted := pollUntil(timeout, 10*time.Millisecond, func() bool {
+		return len(d.objProvider.List()) < numKeys-2
+	})
+	require.True(t, deleted, "objects were not deleted, possibly due to incorrect deletion pacing")
+	require.NoError(t, d.Close())
 }
 
+// WriteErrorInjector is an errorfs.Injector that, while enabled, fails file
+// writes.
 type WriteErrorInjector struct {
 	enabled atomic.Bool
 }
@@ -3066,6 +3284,7 @@ type WriteErrorInjector struct {
 // TODO(jackson): Replace WriteErrorInjector with use of primitives in errorfs,
 // adding new primitives as necessary.
 
+// String implements [fmt.Stringer].
 func (i *WriteErrorInjector) String() string { return "FileWrites(ErrInjected)" }
 
 // enable enables error injection for the vfs.FS.
@@ -3096,7 +3315,7 @@ var _ errorfs.Injector = &WriteErrorInjector{}
 func TestCompactionErrorStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	// protected by d.mu
+	// protected by d.mu.
 	var (
 		useInjector   bool
 		tablesCreated []base.DiskFileNum
@@ -3180,6 +3399,8 @@ func TestCompactionErrorStats(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestCompactionCorruption tests that compactions keep making progress on other
+// keys when a table is corrupt.
 func TestCompactionCorruption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3233,7 +3454,7 @@ func TestCompactionCorruption(t *testing.T) {
 
 	var now crtime.AtomicMono
 	now.Store(1)
-	d.problemSpans.InitForTesting(manifest.NumLevels, d.cmp, func() crtime.Mono { return now.Load() })
+	d.problemSpans.InitForTesting(manifest.NumLevels, d.cmp, now.Load)
 
 	startWorkload := func(minKey, maxKey byte) (stop func()) {
 		var shouldStop atomic.Bool
@@ -3245,6 +3466,7 @@ func TestCompactionCorruption(t *testing.T) {
 			}
 			cha := rand.NewChaCha8(valSeed)
 			for !shouldStop.Load() {
+				//nolint:forbidigo // The pause paces the random workload.
 				time.Sleep(time.Millisecond)
 				if m := d.Metrics(); m.Compact.NumInProgress > 0 {
 					// Pause the workload while there are compactions happening (we run
@@ -3285,12 +3507,8 @@ func TestCompactionCorruption(t *testing.T) {
 		wait := func(what string, fn func() bool) {
 			// Decrease to 5 * time.Second to repro flakes.
 			const timeout = 2 * time.Minute
-			start := time.Now()
-			for !fn() {
-				if time.Since(start) > timeout {
-					td.Fatalf(t, "timeout waiting for %s\n%s\n", what, d.DebugString())
-				}
-				time.Sleep(10 * time.Millisecond)
+			if !pollUntil(timeout, 10*time.Millisecond, fn) {
+				td.Fatalf(t, "timeout waiting for %s\n%s\n", what, d.DebugString())
 			}
 		}
 		memLogger.Infof("%s: %s", td.Pos, td.FullCmd())
@@ -3300,28 +3518,10 @@ func TestCompactionCorruption(t *testing.T) {
 			require.NoError(t, runBuildRemoteCmd(td, d, remoteStorage))
 
 		case "ingest-external":
-			require.NoError(t, runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"))
+			require.NoError(t, runIngestExternalCmd(t, td, d, remoteStorage))
 
 		case "move-remote-object":
-			if len(td.CmdArgs) < 2 {
-				td.Fatalf(t, "build <path> <new-path> argument missing")
-			}
-			before := td.CmdArgs[0].String()
-			after := td.CmdArgs[1].String()
-			ctx := context.Background()
-			reader, objSize, err := remoteStorage.ReadObject(ctx, before)
-			require.NoError(t, err)
-			buf := make([]byte, objSize)
-			require.NoError(t, reader.ReadAt(ctx, buf, 0))
-			require.NoError(t, reader.Close())
-			require.NoError(t, remoteStorage.Delete(before))
-			writer, err := remoteStorage.CreateObject(after)
-			require.NoError(t, err)
-			n, err := writer.Write(buf)
-			require.NoError(t, err)
-			require.Equal(t, len(buf), n)
-			require.NoError(t, writer.Close())
-			return fmt.Sprintf("%s -> %s", before, after)
+			return runMoveRemoteObjectCmd(t, td, remoteStorage)
 
 		case "wait-for-problem-span":
 			wait("problem span", func() bool {
@@ -3362,7 +3562,7 @@ func TestCompactionCorruption(t *testing.T) {
 			})
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 
 		return ""
@@ -3380,7 +3580,7 @@ func hasExternalFiles(d *DB) bool {
 	}()
 	defer v.Unref()
 
-	for level := 0; level < manifest.NumLevels; level++ {
+	for level := range manifest.NumLevels {
 		iter := v.Levels[level].Iter()
 		for m := iter.First(); m != nil; m = iter.Next() {
 			if m.Virtual {
@@ -3401,7 +3601,7 @@ func hasExternalFiles(d *DB) bool {
 // is optimized to a move when:
 // - There is a single input file with high tombstone density
 // - There are no overlapping files in the output level
-// - The grandparent overlap is below the threshold
+// - The grandparent overlap is below the threshold.
 func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3411,13 +3611,13 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 	)
 
 	opts := DefaultOptions()
-	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test
+	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test.
 	opts.NumDeletionsThreshold = 1
 	opts.CompactionScheduler = func() CompactionScheduler {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	// Create a file with high tombstone density.
 	meta := &manifest.TableMetadata{
@@ -3429,7 +3629,7 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 		NumEntries:              10,
 		NumDeletions:            8,
 		NumDataBlocks:           100,
-		NumTombstoneDenseBlocks: 90, // Above threshold
+		NumTombstoneDenseBlocks: 90, // Above threshold.
 	})
 	meta.PopulateStats(&manifest.TableStats{})
 	meta.ExtendPointKeyBounds(opts.Comparer.Compare,
@@ -3456,8 +3656,11 @@ func TestTombstoneDensityCompactionMoveOptimization(t *testing.T) {
 	require.NotNil(t, pc, "expected a compaction to be picked")
 
 	// Create the compaction.
-	tableCompaction := pc.(*pickedTableCompaction)
-	c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+	tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
+	c := newCompaction(
+		context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage,
+		neverSeparateValues,
+	)
 
 	// The compaction should be converted to a move.
 	require.Equal(t, compactionKindMove, c.kind, "expected compaction to be optimized to a move")
@@ -3514,13 +3717,13 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 	)
 
 	opts := DefaultOptions()
-	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test
+	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.5 } // Lower for test.
 	opts.NumDeletionsThreshold = 1
 	opts.CompactionScheduler = func() CompactionScheduler {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	// Create a file with high tombstone density in L4.
 	metaL4 := &manifest.TableMetadata{
@@ -3533,7 +3736,7 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 		NumDeletions: 8,
 
 		NumDataBlocks:           100,
-		NumTombstoneDenseBlocks: 90, // Above threshold
+		NumTombstoneDenseBlocks: 90, // Above threshold.
 	})
 	metaL4.PopulateStats(&manifest.TableStats{})
 	metaL4.ExtendPointKeyBounds(opts.Comparer.Compare,
@@ -3573,11 +3776,16 @@ func TestTombstoneDensityCompactionMoveOptimization_NoMoveWithOverlap(t *testing
 	require.NotNil(t, pc, "expected a compaction to be picked")
 
 	// Create the compaction.
-	tableCompaction := pc.(*pickedTableCompaction)
-	c := newCompaction(context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage, neverSeparateValues)
+	tableCompaction := testutils.CheckedCast[*pickedTableCompaction](t, pc)
+	c := newCompaction(
+		context.TODO(), tableCompaction, opts, time.Now(), nil, noopGrantHandle{}, noSharedStorage,
+		neverSeparateValues,
+	)
 
 	// The compaction should NOT be converted to a move.
-	require.NotEqual(t, compactionKindMove, c.kind, "move optimization should NOT apply when there is overlap in output level")
+	require.NotEqual(
+		t, compactionKindMove, c.kind, "move optimization should NOT apply when there is overlap in output level",
+	)
 	require.Equal(t, compactionKindTombstoneDensity, c.kind, "compaction should be categorized as tombstone-density")
 
 	t.Logf("Compaction kind: %v", c.kind)
@@ -3605,7 +3813,7 @@ func TestTombstoneDensityCompactionMoveOptimization_GrandparentOverlapTooLarge(t
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	// File in L4 with high tombstone density.
 	metaL4 := &manifest.TableMetadata{
@@ -3629,7 +3837,7 @@ func TestTombstoneDensityCompactionMoveOptimization_GrandparentOverlapTooLarge(t
 	// Large overlapping file in L6 (grandparent level).
 	metaL6 := &manifest.TableMetadata{
 		TableNum: 3,
-		Size:     1 << 30, // 1GB, exceeds overlap threshold
+		Size:     1 << 30, // 1GB, exceeds overlap threshold.
 	}
 	metaL6.ExtendPointKeyBounds(opts.Comparer.Compare,
 		base.ParseInternalKey("a#1,SET"),
@@ -3658,7 +3866,8 @@ func TestTombstoneDensityCompactionMoveOptimization_GrandparentOverlapTooLarge(t
 }
 
 // TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold
-// verifies that the move optimization does NOT apply if the file's tombstone density is below the threshold.
+// verifies that the move optimization does NOT apply if the file's tombstone
+// density is below the threshold.
 func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3668,13 +3877,13 @@ func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *tes
 	)
 
 	opts := DefaultOptions()
-	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.9 } // Set high threshold
+	opts.TombstoneDenseCompactionThreshold = func() float64 { return 0.9 } // Set high threshold.
 	opts.NumDeletionsThreshold = 1
 	opts.CompactionScheduler = func() CompactionScheduler {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	meta := &manifest.TableMetadata{
 		TableNum: 1,
@@ -3686,7 +3895,7 @@ func TestTombstoneDensityCompactionMoveOptimization_BelowDensityThreshold(t *tes
 		NumDeletions: 5,
 
 		NumDataBlocks:           100,
-		NumTombstoneDenseBlocks: 50, // Below threshold
+		NumTombstoneDenseBlocks: 50, // Below threshold.
 	})
 	meta.PopulateStats(&manifest.TableStats{})
 	meta.ExtendPointKeyBounds(opts.Comparer.Compare,
@@ -3727,19 +3936,19 @@ func TestTombstoneDensityCompactionMoveOptimization_InvalidStats(t *testing.T) {
 		return NewConcurrencyLimitSchedulerWithNoPeriodicGrantingForTest()
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 
 	meta := &manifest.TableMetadata{
 		TableNum: 1,
 		Size:     1024,
-		// No stats set, or stats are invalid
+		// No stats set, or stats are invalid.
 	}
 	meta.ExtendPointKeyBounds(opts.Comparer.Compare,
 		base.ParseInternalKey("a#1,SET"),
 		base.ParseInternalKey("z#2,SET"),
 	)
 	meta.InitPhysicalBacking()
-	// meta.StatsMarkValid() is NOT called
+	// meta.StatsMarkValid() is NOT called.
 
 	var files [numLevels][]*manifest.TableMetadata
 	files[inputLevel] = []*manifest.TableMetadata{meta}

@@ -12,8 +12,9 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // DirLockSet is a set of directory locks that have been acquired.
@@ -21,6 +22,7 @@ type DirLockSet struct {
 	acquired []*DirLock
 }
 
+// String implements [fmt.Stringer].
 func (s *DirLockSet) String() string {
 	var buf strings.Builder
 	buf.WriteString("{")
@@ -85,7 +87,8 @@ func LockDirectory(dirname string, fs vfs.FS) (*DirLock, error) {
 	}
 	l := &DirLock{dirname: dirname, fileLock: fileLock}
 	l.refs.Store(1)
-	invariants.SetFinalizer(l, func(obj interface{}) {
+	invariants.SetFinalizer(l, func(obj any) {
+		//nolint:forcetypeassert // The finalizer is set on a *DirLock.
 		if refs := obj.(*DirLock).refs.Load(); refs > 0 {
 			panic(errors.AssertionFailedf("lock for %q finalized with %d refs", errors.Safe(dirname), errors.Safe(refs)))
 		}
@@ -94,7 +97,7 @@ func LockDirectory(dirname string, fs vfs.FS) (*DirLock, error) {
 }
 
 // DirLock represents a file lock on a directory. It may be passed to Open through
-// Options.Lock to elide lock aquisition during Open.
+// Options.Lock to elide lock acquisition during Open.
 type DirLock struct {
 	dirname  string
 	fileLock io.Closer
@@ -122,6 +125,8 @@ func (l *DirLock) refForOpen() error {
 	return nil
 }
 
+// Refs returns the current reference count of the lock. It is used for testing
+// purposes.
 func (l *DirLock) Refs() int {
 	// Return the current reference count. This is used for testing purposes.
 	return int(l.refs.Load())
@@ -135,10 +140,11 @@ func (l *DirLock) Close() error {
 	if v > 0 {
 		return nil
 	} else if v < 0 {
-		return errors.AssertionFailedf("pebble: unexpected %q DirLock reference count %d", errors.Safe(l.dirname), errors.Safe(v))
+		return errors.AssertionFailedf("pebble: unexpected %q DirLock reference count %d",
+			errors.Safe(l.dirname), errors.Safe(v))
 	}
 	defer func() { l.fileLock = nil }()
-	return l.fileLock.Close()
+	return errors.Wrapf(l.fileLock.Close(), "pebble: releasing lock on %q", l.dirname)
 }
 
 func (l *DirLock) pathMatches(dirname string) error {

@@ -11,9 +11,10 @@ import (
 	"reflect"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/metrics"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/metrics"
 )
 
 // LevelMetadata contains metadata for all of the tables within
@@ -65,7 +66,7 @@ func makeBTree[M fileMetadata](bcmp btreeCmp[M], files []M) btree[M] {
 	t := btree[M]{bcmp: bcmp}
 	for _, f := range files {
 		if err := t.Insert(f); err != nil {
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting file into B-tree"))
 		}
 	}
 	return t
@@ -149,8 +150,8 @@ func (lm *LevelMetadata) Iter() LevelIterator {
 // All returns an iterator over all tables in the level.
 func (lm *LevelMetadata) All() iter.Seq[*TableMetadata] {
 	return func(yield func(*TableMetadata) bool) {
-		iter := lm.Iter()
-		for t := iter.First(); t != nil; t = iter.Next() {
+		levelIter := lm.Iter()
+		for t := levelIter.First(); t != nil; t = levelIter.Next() {
 			if !yield(t) {
 				break
 			}
@@ -166,10 +167,10 @@ func (lm *LevelMetadata) Slice() LevelSlice {
 // Find finds the provided table in the level. If it exists, returns a
 // LevelSlice that contains just that table; otherwise, returns an empty
 // LevelSlice.
-func (lm *LevelMetadata) Find(cmp base.Compare, m *TableMetadata) LevelSlice {
-	iter := lm.Iter()
-	if iter.find(m) {
-		return iter.Take().slice
+func (lm *LevelMetadata) Find(_ base.Compare, m *TableMetadata) LevelSlice {
+	levelIter := lm.Iter()
+	if levelIter.find(m) {
+		return levelIter.Take().slice
 	}
 	return LevelSlice{}
 }
@@ -212,29 +213,29 @@ func NewLevelSliceSpecificOrder(tables []*TableMetadata) LevelSlice {
 	return slice
 }
 
-// newLevelSlice constructs a new LevelSlice backed by iter.
-func newLevelSlice(iter iterator[*TableMetadata]) LevelSlice {
-	s := LevelSlice{iter: iter}
-	if iter.r != nil {
-		s.length = iter.r.subtreeCount()
+// newLevelSlice constructs a new LevelSlice backed by the iterator it.
+func newLevelSlice(it iterator[*TableMetadata]) LevelSlice {
+	s := LevelSlice{iter: it}
+	if it.r != nil {
+		s.length = it.r.subtreeCount()
 	}
 	s.verifyInvariants()
 	return s
 }
 
-// newBoundedLevelSlice constructs a new LevelSlice backed by iter and bounded
+// newBoundedLevelSlice constructs a new LevelSlice backed by the iterator it and bounded
 // by the provided start and end bounds. The provided startBound and endBound
 // iterators must be iterators over the same B-Tree. Both start and end bounds
 // are inclusive.
 func newBoundedLevelSlice(
-	iter iterator[*TableMetadata], startBound, endBound *iterator[*TableMetadata],
+	it iterator[*TableMetadata], startBound, endBound *iterator[*TableMetadata],
 ) LevelSlice {
 	s := LevelSlice{
-		iter:  iter,
+		iter:  it,
 		start: startBound,
 		end:   endBound,
 	}
-	if iter.valid() {
+	if it.valid() {
 		s.length = endBound.countLeft() - startBound.countLeft()
 		// NB: The +1 is a consequence of the end bound being inclusive.
 		if endBound.valid() {
@@ -259,6 +260,8 @@ func newBoundedLevelSlice(
 //
 // LevelSlices should be constructed through one of the existing constructors,
 // not manually initialized.
+//
+//nolint:recvcheck // The type is passed by value; the pointer methods avoid copying the struct.
 type LevelSlice struct {
 	iter   iterator[*TableMetadata]
 	length int
@@ -276,7 +279,8 @@ func (ls LevelSlice) verifyInvariants() {
 			length++
 		}
 		if ls.length != length {
-			panic(errors.AssertionFailedf("LevelSlice %s has length %d value; actual length is %d", ls, errors.Safe(ls.length), errors.Safe(length)))
+			panic(errors.AssertionFailedf("LevelSlice %s has length %d value; actual length is %d",
+				ls, errors.Safe(ls.length), errors.Safe(length)))
 		}
 	}
 }
@@ -284,8 +288,8 @@ func (ls LevelSlice) verifyInvariants() {
 // All returns an iterator over all tables in the slice.
 func (ls LevelSlice) All() iter.Seq[*TableMetadata] {
 	return func(yield func(*TableMetadata) bool) {
-		iter := ls.Iter()
-		for f := iter.First(); f != nil; f = iter.Next() {
+		levelIter := ls.Iter()
+		for f := levelIter.First(); f != nil; f = levelIter.Next() {
 			if !yield(f) {
 				break
 			}
@@ -293,7 +297,7 @@ func (ls LevelSlice) All() iter.Seq[*TableMetadata] {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (ls LevelSlice) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "%d tables: ", ls.length)
@@ -419,8 +423,8 @@ func (ls LevelSlice) Overlaps(cmp Compare, bounds base.UserKeyBounds) LevelSlice
 
 // HasOverlap is equivalent to ls.Overlaps(cmp, bounds).Len() > 0 but is more efficient.
 func (ls LevelSlice) HasOverlap(cmp Compare, bounds base.UserKeyBounds) bool {
-	iter := ls.Iter()
-	t := iter.SeekGE(cmp, bounds.Start)
+	levelIter := ls.Iter()
+	t := levelIter.SeekGE(cmp, bounds.Start)
 	return t != nil && bounds.End.IsUpperBoundFor(cmp, t.Smallest().UserKey)
 }
 
@@ -439,7 +443,7 @@ const (
 	KeyTypeRange
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (kt KeyType) String() string {
 	switch kt {
 	case KeyTypePointAndRange:
@@ -455,6 +459,8 @@ func (kt KeyType) String() string {
 
 // LevelIterator iterates over a set of tables' metadata. Its zero value is an
 // empty iterator.
+//
+//nolint:recvcheck // String prints values; the other methods move the iterator.
 type LevelIterator struct {
 	iter iterator[*TableMetadata]
 	// If set, start is an inclusive lower bound on the iterator.
@@ -464,32 +470,33 @@ type LevelIterator struct {
 	filter KeyType
 }
 
+// String implements [fmt.Stringer].
 func (i LevelIterator) String() string {
 	var buf bytes.Buffer
-	iter := i.iter.clone()
-	iter.first()
-	iter.prev()
+	it := i.iter.clone()
+	it.first()
+	it.prev()
 	if i.iter.pos == -1 {
 		fmt.Fprint(&buf, "(<start>)*")
 	}
-	iter.next()
-	for ; iter.valid(); iter.next() {
+	it.next()
+	for ; it.valid(); it.next() {
 		if buf.Len() > 0 {
 			fmt.Fprint(&buf, "   ")
 		}
 
-		if i.start != nil && cmpIter(iter, *i.start) == 0 {
+		if i.start != nil && cmpIter(it, *i.start) == 0 {
 			fmt.Fprintf(&buf, " [ ")
 		}
-		isCurrentPos := cmpIter(iter, i.iter) == 0
+		isCurrentPos := cmpIter(it, i.iter) == 0
 		if isCurrentPos {
 			fmt.Fprint(&buf, " ( ")
 		}
-		fmt.Fprint(&buf, iter.cur().String())
+		fmt.Fprint(&buf, it.cur().String())
 		if isCurrentPos {
 			fmt.Fprint(&buf, " )*")
 		}
-		if i.end != nil && cmpIter(iter, *i.end) == 0 {
+		if i.end != nil && cmpIter(it, *i.end) == 0 {
 			fmt.Fprintf(&buf, " ]")
 		}
 	}
@@ -651,20 +658,20 @@ func (i *LevelIterator) SeekGE(cmp Compare, userKey []byte) *TableMetadata {
 		// Logic copied from sort.Search.
 		//
 		// INVARIANT A: items[j-1].Largest().IsUpperBoundFor(cmp, userKey) == false
-		// INVARIANT B: items[k].Largest().IsUpperBoundFor(cmp, userKey) == true
+		// INVARIANT B: items[k].Largest().IsUpperBoundFor(cmp, userKey) == true.
 		j, k := 0, int(i.iter.n.count)
 		for j < k {
-			h := int(uint(j+k) >> 1) // avoid overflow when computing h
-			// j ≤ h < k
+			h := int(uint(j+k) >> 1) // avoid overflow when computing h.
+			// j ≤ h < k.
 			ik := &i.iter.n.items[h].PointKeyBounds
 			if i.iter.n.items[h].boundTypeLargest == boundTypeRangeKey {
 				ik = i.iter.n.items[h].RangeKeyBounds
 			}
 			c := cmp(userKey, ik.LargestUserKey())
 			if c > 0 || (c == 0 && ik.LargestTrailer().IsExclusiveSentinel()) {
-				j = h + 1 // preserves INVARIANT A
+				j = h + 1 // preserves INVARIANT A.
 			} else {
-				k = h // preserves INVARIANT B
+				k = h // preserves INVARIANT B.
 			}
 		}
 		i.iter.pos = int16(j)
@@ -719,15 +726,15 @@ func (i *LevelIterator) SeekLT(cmp Compare, userKey []byte) *TableMetadata {
 		// Logic copied from sort.Search.
 		//
 		// INVARIANT A: items[j].Smallest().UserKey < userKey
-		// INVARIANT B: items[k].Smallest().UserKey >= userKey
+		// INVARIANT B: items[k].Smallest().UserKey >= userKey.
 		j, k := 0, int(i.iter.n.count)
 		for j < k {
-			h := int(uint(j+k) >> 1) // avoid overflow when computing h
-			// j ≤ h < k
+			h := int(uint(j+k) >> 1) // avoid overflow when computing h.
+			// j ≤ h < k.
 			if cmp(i.iter.n.items[h].Smallest().UserKey, userKey) < 0 {
-				j = h + 1 // preserves INVARIANT A
+				j = h + 1 // preserves INVARIANT A.
 			} else {
-				k = h // preserves INVARIANT B
+				k = h // preserves INVARIANT B.
 			}
 		}
 		i.iter.pos = int16(j)
@@ -763,6 +770,8 @@ func (i *LevelIterator) SeekLT(cmp Compare, userKey []byte) *TableMetadata {
 	return m
 }
 
+// Current returns the table at the current position, or nil if the iterator is
+// exhausted.
 func (i *LevelIterator) Current() *TableMetadata {
 	if !i.iter.valid() {
 		return nil

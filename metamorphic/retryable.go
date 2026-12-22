@@ -6,8 +6,9 @@ package metamorphic
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // A RetryPolicy determines what error values should trigger a retry of an
@@ -83,11 +84,11 @@ func (i *retryableIter) RangeKeyChanged() bool {
 	return i.iter.RangeKeyChanged()
 }
 
-func (i *retryableIter) HasPointAndRange() (bool, bool) {
+func (i *retryableIter) HasPointAndRange() (hasPoint, hasRange bool) {
 	return i.iter.HasPointAndRange()
 }
 
-func (i *retryableIter) RangeBounds() ([]byte, []byte) {
+func (i *retryableIter) RangeBounds() (start, end []byte) {
 	return i.iter.RangeBounds()
 }
 
@@ -115,7 +116,6 @@ func (i *retryableIter) NextWithLimit(limit []byte) pebble.IterValidityState {
 		validity = i.iter.NextWithLimit(limit)
 	})
 	return validity
-
 }
 
 func (i *retryableIter) NextPrefix() bool {
@@ -148,7 +148,7 @@ func (i *retryableIter) SeekGE(key []byte) bool {
 	return valid
 }
 
-func (i *retryableIter) SeekGEWithLimit(key []byte, limit []byte) pebble.IterValidityState {
+func (i *retryableIter) SeekGEWithLimit(key, limit []byte) pebble.IterValidityState {
 	var validity pebble.IterValidityState
 	i.withRetry(func() { validity = i.iter.SeekGEWithLimit(key, limit) })
 	return validity
@@ -160,7 +160,7 @@ func (i *retryableIter) SeekLT(key []byte) bool {
 	return valid
 }
 
-func (i *retryableIter) SeekLTWithLimit(key []byte, limit []byte) pebble.IterValidityState {
+func (i *retryableIter) SeekLTWithLimit(key, limit []byte) pebble.IterValidityState {
 	var validity pebble.IterValidityState
 	i.withRetry(func() { validity = i.iter.SeekLTWithLimit(key, limit) })
 	return validity

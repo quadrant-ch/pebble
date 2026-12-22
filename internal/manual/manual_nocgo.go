@@ -12,7 +12,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Provides versions of New and Free when cgo is not available (e.g. cross
@@ -24,8 +25,14 @@ func New(purpose Purpose, n uintptr) Buf {
 		return Buf{}
 	}
 	recordAlloc(purpose, n)
+	class := sizeClass(n)
+	data, ok := pools[class].Get().(unsafe.Pointer)
+	if !ok {
+		// The pool is empty.
+		data = unsafe.Pointer(unsafe.SliceData(make([]byte, 1<<class)))
+	}
 	return Buf{
-		data: pools[sizeClass(n)].Get().(unsafe.Pointer),
+		data: data,
 		n:    n,
 	}
 }
@@ -45,17 +52,9 @@ func Free(purpose Purpose, b Buf) {
 	pools[sizeClass(b.n)].Put(b.data)
 }
 
-var pools [bits.UintSize]sync.Pool // pools[n] is for allocs of size 1 << n
-
-func init() {
-	for i := range pools {
-		allocSize := 1 << i
-		pools[i].New = func() any {
-			// Boxing an unsafe.Pointer into an interface does not require an allocation
-			return unsafe.Pointer(unsafe.SliceData(make([]byte, allocSize)))
-		}
-	}
-}
+// pools[n] holds unsafe.Pointers to allocations of size 1 << n. Boxing an
+// unsafe.Pointer into an interface does not require an allocation.
+var pools [bits.UintSize]sync.Pool
 
 // sizeClass determines the smallest n such that 1 << n >= size
 func sizeClass(size uintptr) int {

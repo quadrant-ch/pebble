@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manual"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
 )
 
 type entryType int8
@@ -158,7 +158,7 @@ func (e *entry) acquireValue() *Value {
 }
 
 // The entries are normally allocated using the manual package. We use a
-// sync.Pool with each item in the pool holding multiple entries that can be
+// [sync.Pool] with each item in the pool holding multiple entries that can be
 // reused.
 //
 // We cannot use manual memory when the Value is allocated using the Go
@@ -182,7 +182,8 @@ func entryAllocNew() *entry {
 		// We want to allocate each entry independently to check that it has been
 		// properly cleaned up.
 		e := &entry{}
-		invariants.SetFinalizer(e, func(obj interface{}) {
+		invariants.SetFinalizer(e, func(obj any) {
+			//nolint:forcetypeassert // The finalizer is set on a *entry.
 			e := obj.(*entry)
 			if *e != (entry{}) {
 				fmt.Fprintf(os.Stderr, "%p: entry was not freed", e)
@@ -191,6 +192,7 @@ func entryAllocNew() *entry {
 		})
 		return e
 	}
+	//nolint:forcetypeassert // entryAllocPool only holds *entryAllocCache values.
 	a := entryAllocPool.Get().(*entryAllocCache)
 	e := a.alloc()
 	entryAllocPool.Put(a)
@@ -202,6 +204,7 @@ func entryAllocFree(e *entry) {
 		*e = entry{}
 		return
 	}
+	//nolint:forcetypeassert // entryAllocPool only holds *entryAllocCache values.
 	a := entryAllocPool.Get().(*entryAllocCache)
 	*e = entry{}
 	a.free(e)
@@ -209,7 +212,7 @@ func entryAllocFree(e *entry) {
 }
 
 var entryAllocPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return newEntryAllocCache()
 	},
 }
@@ -236,7 +239,8 @@ func newEntryAllocCache() *entryAllocCache {
 	return c
 }
 
-func freeEntryAllocCache(obj interface{}) {
+func freeEntryAllocCache(obj any) {
+	//nolint:forcetypeassert // The finalizer is set on a *entryAllocCache.
 	c := obj.(*entryAllocCache)
 	for i, e := range c.entries {
 		c.dealloc(e)

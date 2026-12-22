@@ -22,7 +22,7 @@
 // Options pointer is valid and means to use the default values.
 //
 // One such option is to define the 'less than' ordering for keys. The default
-// Comparer uses the natural ordering consistent with bytes.Compare. The same
+// Comparer uses the natural ordering consistent with [bytes.Compare]. The same
 // ordering should be used for reading and writing a table.
 //
 // To return the value for a key:
@@ -65,17 +65,18 @@
 //		return err
 //	}
 //	return w.Close()
-package sstable // import "github.com/cockroachdb/pebble/sstable"
+package sstable
 
 import (
 	"context"
 	"encoding/binary"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/crc"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 /*
@@ -241,7 +242,7 @@ const (
 	// hashSearchIndex               = 1
 	// A two-level index implementation. Both levels are binary search indexes.
 	twoLevelIndex = 2
-	// binarySearchWithFirstKeyIndex = 3
+	// binarySearchWithFirstKeyIndex = 3.
 )
 
 // footer formats. Note that much of the existing footer parsing code assumes
@@ -436,7 +437,7 @@ func (f footer) encode(buf []byte) []byte {
 		}
 		n := 1
 		n += f.metaindexBH.EncodeVarints(buf[n:])
-		n += f.indexBH.EncodeVarints(buf[n:])
+		f.indexBH.EncodeVarints(buf[n:])
 
 		binary.LittleEndian.PutUint32(buf[len(buf)-magicLen-versionLen:], version)
 		copy(buf[len(buf)-magicLen:], magic)

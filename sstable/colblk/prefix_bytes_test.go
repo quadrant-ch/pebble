@@ -17,13 +17,15 @@ import (
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestPrefixBytes runs data-driven tests of building and reading PrefixBytes.
 func TestPrefixBytes(t *testing.T) {
 	var out bytes.Buffer
 	var pb PrefixBytes
@@ -52,7 +54,7 @@ func TestPrefixBytes(t *testing.T) {
 				if builder.nKeys > 0 {
 					keyPrefixLenSharedWithPrev = crbytes.CommonPrefix(builder.UnsafeGet(builder.nKeys-1), k)
 				}
-				p := []byte(k)
+				p := k
 				builder.Put(p, keyPrefixLenSharedWithPrev)
 				keys++
 				sizeAtRowCount = append(sizeAtRowCount, builder.Size(keys, 0))
@@ -105,7 +107,7 @@ func TestPrefixBytes(t *testing.T) {
 			}
 			return out.String()
 		case "bundle-prefixes":
-			for i := 0; i < pb.BundleCount(); i++ {
+			for i := range pb.BundleCount() {
 				fmt.Fprintf(&out, "%d: %q\n", i, pb.BundlePrefix(i))
 			}
 			return out.String()
@@ -116,6 +118,8 @@ func TestPrefixBytes(t *testing.T) {
 	})
 }
 
+// TestPrefixBytesRandomized tests building and reading PrefixBytes with random
+// keys.
 func TestPrefixBytesRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)
@@ -159,7 +163,7 @@ func TestPrefixBytesRandomized(t *testing.T) {
 			pbb.Init(1 << bundleShift)
 		}
 
-		for i := 0; i < len(userKeys); i++ {
+		for i := range userKeys {
 			keyPrefixLenSharedWithPrev := 0
 			if i > 0 {
 				keyPrefixLenSharedWithPrev = crbytes.CommonPrefix(userKeys[i-1], userKeys[i])
@@ -177,7 +181,7 @@ func TestPrefixBytesRandomized(t *testing.T) {
 		size := pbb.Size(n, 0)
 		buf := make([]byte, size+1 /* +1 to avoid checkptr issues */)
 		offset := pbb.Finish(0, n, 0, buf)
-		if uint32(size) != offset {
+		if size != offset {
 			t.Fatalf("bb.Size(...) computed %d, but bb.Finish(...) produced slice of len %d",
 				size, offset)
 		}
@@ -215,7 +219,8 @@ func TestPrefixBytesRandomized(t *testing.T) {
 	for _, maxKeyCount := range []int{10, 25, 50, 100, 1000, 10000} {
 		for _, maxKeyLen := range []int{10, 100} {
 			for _, maxAlphaLen := range []int{2, 5, 26} {
-				t.Run(fmt.Sprintf("maxKeyCount=%d,maxKeyLen=%d,maxAlphaLen=%d", maxKeyCount, maxKeyLen, maxAlphaLen), func(t *testing.T) {
+				name := fmt.Sprintf("maxKeyCount=%d,maxKeyLen=%d,maxAlphaLen=%d", maxKeyCount, maxKeyLen, maxAlphaLen)
+				t.Run(name, func(t *testing.T) {
 					runTest(t, maxKeyCount, maxKeyLen, maxAlphaLen)
 				})
 			}
@@ -223,6 +228,8 @@ func TestPrefixBytesRandomized(t *testing.T) {
 	}
 }
 
+// TestPrefixBytesBuilder_UnsafeGet tests reading back the most recent keys that
+// were added to a builder.
 func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)
@@ -233,15 +240,15 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 
 	var prevKey []byte
 	var prevPrevKey []byte
-	for i := 0; i < int(ks.Count()); i++ {
+	for i := range int(ks.Count()) {
 		versionCount := int(rng.Int64N(10))
 		k := testkeys.Key(ks, uint64(i))
-		for j := 0; j < versionCount; j++ {
+		for range versionCount {
 			rows := pbb.Rows()
-			if rows >= 1 && string(prevKey) != string(pbb.UnsafeGet(rows-1)) {
+			if rows >= 1 && !bytes.Equal(prevKey, pbb.UnsafeGet(rows-1)) {
 				t.Fatalf("pbb.UnsafeGet(%d) = %q; expected previous key %q", rows-1, pbb.UnsafeGet(rows-1), prevKey)
 			}
-			if rows >= 2 && string(prevPrevKey) != string(pbb.UnsafeGet(rows-2)) {
+			if rows >= 2 && !bytes.Equal(prevPrevKey, pbb.UnsafeGet(rows-2)) {
 				t.Fatalf("pbb.UnsafeGet(%d) = %q; expected key before previous %q", rows-2, pbb.UnsafeGet(rows-2), prevPrevKey)
 			}
 			t.Logf("%d: Put(%q)", rows, k)
@@ -252,8 +259,12 @@ func TestPrefixBytesBuilder_UnsafeGet(t *testing.T) {
 	}
 }
 
+// BenchmarkPrefixBytes measures the performance of building and searching
+// PrefixBytes.
 func BenchmarkPrefixBytes(b *testing.B) {
 	runBenchmark := func(b *testing.B, alphaLen int) {
+		b.Helper()
+
 		seed := uint64(205295296)
 		rng := rand.New(rand.NewPCG(0, seed))
 		randInt := func(lo, hi int) int {
@@ -287,7 +298,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 		var buf []byte
 		build := func(n int) []byte {
 			pbb.Reset()
-			for i := 0; i < n; i++ {
+			for i := range n {
 				keyPrefixLenSharedWithPrev := 0
 				if i > 0 {
 					keyPrefixLenSharedWithPrev = crbytes.CommonPrefix(userKeys[i-1], userKeys[i])
@@ -306,9 +317,9 @@ func BenchmarkPrefixBytes(b *testing.B) {
 
 		b.Run("building", func(b *testing.B) {
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				data := build(len(userKeys))
-				fmt.Fprint(io.Discard, data)
+				_, _ = fmt.Fprint(io.Discard, string(data))
 			}
 		})
 
@@ -319,7 +330,7 @@ func BenchmarkPrefixBytes(b *testing.B) {
 			b.ResetTimer()
 			var pbi PrefixBytesIter
 			pbi.Buf = make([]byte, 0, maxLen)
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				j := i % n
 				if j == 0 {
 					pb.SetAt(&pbi, j)
@@ -348,7 +359,7 @@ func (b *PrefixBytesBuilder) debugString(offset uint32) string {
 	fmt.Fprintf(&sb, "\nblockPrefixLen=%d; currentBundleLen=%d; currentBundleKeys=%d",
 		sz.blockPrefixLen, sz.currentBundleDistinctLen, sz.currentBundleDistinctKeys)
 	fmt.Fprint(&sb, "\nOffsets:")
-	for i := 0; i < b.offsets.count; i++ {
+	for i := range b.offsets.count {
 		if i%10 == 0 {
 			fmt.Fprintf(&sb, "\n  %04d", b.offsets.elems[i])
 		} else {
@@ -361,12 +372,12 @@ func (b *PrefixBytesBuilder) debugString(offset uint32) string {
 }
 
 func wrapStr(w io.Writer, s string, width int) {
-	for len(s) > 0 {
+	for s != "" {
 		n := min(width, len(s))
-		fmt.Fprint(w, s[:n])
+		_, _ = fmt.Fprint(w, s[:n])
 		s = s[n:]
-		if len(s) > 0 {
-			fmt.Fprintln(w)
+		if s != "" {
+			_, _ = fmt.Fprintln(w)
 		}
 	}
 }

@@ -16,16 +16,19 @@ import (
 	"testing/quick"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/metamorphic"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // TestIteratorErrors is a randomized test designed to ensure that errors
@@ -38,7 +41,7 @@ import (
 // fails.
 func TestIteratorErrors(t *testing.T) {
 	// TODO(radu): fix goroutine leak.
-	//defer leaktest.AfterTest(t)()
+	// defer leaktest.AfterTest(t)().
 	seed := time.Now().UnixNano()
 	t.Logf("Using seed %d", seed)
 	rng := rand.New(rand.NewPCG(0, uint64(seed)))
@@ -58,7 +61,7 @@ func TestIteratorErrors(t *testing.T) {
 	testOpts.Opts.DebugCheck = nil
 	// The FS should be in-memory, so we don't need to worry about paths down
 	// below.
-	_ = vfs.Root(testOpts.Opts.FS).(*vfs.MemFS)
+	testutils.CheckedCast[*vfs.MemFS](t, vfs.Root(testOpts.Opts.FS))
 
 	{
 		test, err := metamorphic.New(metamorphic.GenerateOps(
@@ -131,6 +134,8 @@ func TestIteratorErrors(t *testing.T) {
 	}
 }
 
+// BenchmarkPointLookupSeparatedValues measures the performance of point lookups
+// of values that are stored in blob files.
 func BenchmarkPointLookupSeparatedValues(b *testing.B) {
 	type config struct {
 		name string
@@ -161,13 +166,13 @@ func BenchmarkPointLookupSeparatedValues(b *testing.B) {
 			b.Logf("%s\n", m.String())
 
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				func() {
 					iter, err := db.NewIter(nil)
 					if err != nil {
 						b.Fatal(err)
 					}
-					defer iter.Close()
+					defer func() { _ = iter.Close() }()
 					iter.SeekGE(keys[i%len(keys)])
 					if !iter.Valid() {
 						b.Fatal("no key found")
@@ -190,6 +195,8 @@ type buildSeparatedValuesDBOpts struct {
 func buildSeparatedValuesDB(
 	tb testing.TB, opts buildSeparatedValuesDBOpts,
 ) (db *pebble.DB, keys [][]byte) {
+	tb.Helper()
+
 	o := &pebble.Options{
 		Comparer:                &cockroachkvs.Comparer,
 		BlockPropertyCollectors: cockroachkvs.BlockPropertyCollectors,
@@ -208,8 +215,8 @@ func buildSeparatedValuesDB(
 			RewriteMinimumAge:     15 * time.Minute,
 		}
 	}
-	o.Levels[0].BlockSize = 32 << 10       // 32 KB
-	o.Levels[0].IndexBlockSize = 256 << 10 // 256 KB
+	o.Levels[0].BlockSize = 32 << 10       // 32 KB.
+	o.Levels[0].IndexBlockSize = 256 << 10 // 256 KB.
 	o.Levels[0].TableFilterPolicy = func() pebble.TableFilterPolicy { return bloom.FilterPolicy(10) }
 	db, err := pebble.Open("", o)
 	require.NoError(tb, err)
@@ -230,7 +237,7 @@ func buildSeparatedValuesDB(
 	for len(keysToWrite) > 0 {
 		b := db.NewBatch()
 		n := min(len(keysToWrite), 100)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			require.NoError(tb, b.Set(keysToWrite[i], vals[i], nil))
 		}
 		require.NoError(tb, b.Commit(nil))
@@ -250,6 +257,7 @@ func buildSeparatedValuesDB(
 		if maxScore <= 1.0 {
 			break
 		}
+		//nolint:forbidigo // Compaction scores change without an event to wait on.
 		time.Sleep(100 * time.Millisecond)
 	}
 
@@ -282,7 +290,7 @@ func TestDoubleRestart(t *testing.T) {
 		AlwaysStrictFS:  true,
 		NoRemoteStorage: true,
 	})
-	metaFS := testOpts.Opts.FS.(*vfs.MemFS)
+	metaFS := testutils.CheckedCast[*vfs.MemFS](t, testOpts.Opts.FS)
 
 	var metaTestOutput bytes.Buffer
 	{
@@ -346,7 +354,7 @@ func TestDoubleRestart(t *testing.T) {
 	// Repeatedly open and quickly close the database, verifying that we did not
 	// lose any data during this restart (e.g. because we prematurely deleted
 	// WALs).
-	for iter := 0; iter < 10; iter++ {
+	for range 10 {
 		func() {
 			dbLog := &base.InMemLogger{}
 			defer func() {
@@ -366,6 +374,7 @@ func TestDoubleRestart(t *testing.T) {
 			if rng.IntN(2) == 0 {
 				d := time.Duration(rng.IntN(1000)) * time.Microsecond
 				dbLog.Infof("Sleeping %s", d)
+				//nolint:forbidigo // The random pause varies how far background work gets before Close.
 				time.Sleep(d)
 			}
 			dbLog.Infof("Closing db")
@@ -383,7 +392,7 @@ func TestDoubleRestart(t *testing.T) {
 }
 
 // getKVs retrieves and returns all keys and values from the database in order.
-func getKVs(t *testing.T, db *pebble.DB) (keys [][]byte, vals [][]byte) {
+func getKVs(t *testing.T, db *pebble.DB) (keys, vals [][]byte) {
 	t.Helper()
 	it, err := db.NewIter(&pebble.IterOptions{})
 	require.NoError(t, err)
@@ -419,6 +428,8 @@ func checkKVs(
 	}
 }
 
+// TestReadOnlyRecovery tests that a randomly generated database can be opened
+// in read-only mode without modifying the filesystem.
 func TestReadOnlyRecovery(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()
@@ -443,7 +454,7 @@ func TestReadOnlyRecovery(t *testing.T) {
 			rng, 3000, kf, metamorphic.WriteOpConfig()),
 			testOpts, "" /* dir */, io.Discard)
 		require.NoError(t, err)
-		memFS := vfs.Root(testOpts.Opts.FS).(*vfs.MemFS)
+		memFS := testutils.CheckedCast[*vfs.MemFS](t, vfs.Root(testOpts.Opts.FS))
 		cloneFS = memFS
 
 		for more := true; more; {
@@ -470,6 +481,8 @@ func TestReadOnlyRecovery(t *testing.T) {
 	require.Equal(t, before, after)
 }
 
+// TestOptionsClone tests that modifying a clone of Options does not modify the
+// original, and vice versa.
 func TestOptionsClone(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := time.Now().UnixNano()
@@ -500,27 +513,29 @@ func mangle(v reflect.Value, rng *rand.Rand) {
 	case reflect.Pointer:
 		// If the pointer is to a type outside the pebble package, leave it alone;
 		// Options.Clone() would never clone those objects.
-		if v.Elem().CanSet() && v.Elem().Type().PkgPath() == reflect.TypeOf(pebble.Options{}).PkgPath() {
+		if v.Elem().CanSet() && v.Elem().Type().PkgPath() == reflect.TypeFor[pebble.Options]().PkgPath() {
 			mangle(v.Elem(), rng)
 		}
 
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			mangle(v.Field(i), rng)
+		for _, field := range v.Fields() {
+			mangle(field, rng)
 		}
 
 	case reflect.Slice, reflect.Array:
-		for i := 0; i < v.Len(); i++ {
+		for i := range v.Len() {
 			mangle(v.Index(i), rng)
 		}
+
+	default:
+		// Values of other kinds only change as a whole, above.
 	}
 }
 
 func genVal(v reflect.Value, rng *rand.Rand) {
 	defer func() {
-		if r := recover(); r != nil {
-			// Ignore errors generating values (caused by unexported fields).
-		}
+		// Ignore errors generating values (caused by unexported fields).
+		_ = recover()
 	}()
 	newVal, ok := quick.Value(v.Type(), randv1.New(randv1.NewSource(rng.Int64())))
 	if ok {

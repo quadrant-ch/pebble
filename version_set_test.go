@@ -20,23 +20,26 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 func writeAndIngest(t *testing.T, mem vfs.FS, d *DB, k InternalKey, v []byte, filename string) {
@@ -49,6 +52,8 @@ func writeAndIngest(t *testing.T, mem vfs.FS, d *DB, k InternalKey, v []byte, fi
 	require.NoError(t, d.Ingest(context.Background(), []string{path}))
 }
 
+// TestVersionSet runs data-driven tests of applying version updates to a
+// version set.
 func TestVersionSet(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{
@@ -201,13 +206,10 @@ func TestVersionSet(t *testing.T) {
 				td.Fatalf(t, "error recovering version: %v", err)
 			}
 			vs = versionSet{}
-			err = vs.initRecoveredDB(
+			vs.initRecoveredDB(
 				"", provider, opts, rv, marker,
 				func() FormatMajorVersion { return FormatVirtualSSTables }, mu,
 			)
-			if err != nil {
-				td.Fatalf(t, "error loading manifest: %v", err)
-			}
 
 			// Repopulate the maps.
 			tableMetas = make(map[base.TableNum]*manifest.TableMetadata)
@@ -236,20 +238,20 @@ func TestVersionSet(t *testing.T) {
 		buf.WriteString(vs.latest.virtualBackings.String())
 		printObjectBreakdown := func(kind string, zombies zombieObjects, obsolete []deletepacer.ObsoleteFile) {
 			if zombies.Count() == 0 {
-				buf.WriteString(fmt.Sprintf("no zombie %s\n", kind))
+				fmt.Fprintf(&buf, "no zombie %s\n", kind)
 			} else {
 				nums := slices.Collect(maps.Keys(zombies.objs))
 				slices.Sort(nums)
-				buf.WriteString(fmt.Sprintf("zombie %s:", kind))
+				fmt.Fprintf(&buf, "zombie %s:", kind)
 				for _, n := range nums {
 					fmt.Fprintf(&buf, " %s", n)
 				}
 				buf.WriteString("\n")
 			}
 			if len(obsolete) == 0 {
-				buf.WriteString(fmt.Sprintf("no obsolete %s\n", kind))
+				fmt.Fprintf(&buf, "no obsolete %s\n", kind)
 			} else {
-				buf.WriteString(fmt.Sprintf("obsolete %s:", kind))
+				fmt.Fprintf(&buf, "obsolete %s:", kind)
 				for _, fi := range obsolete {
 					fmt.Fprintf(&buf, " %s", fi.FileNum)
 				}
@@ -262,10 +264,12 @@ func TestVersionSet(t *testing.T) {
 	})
 }
 
+// TestVersionSetCheckpoint tests that a database can be reopened after the
+// manifest rotates during ingestions.
 func TestVersionSetCheckpoint(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
-	require.NoError(t, mem.MkdirAll("ext", 0755))
+	require.NoError(t, mem.MkdirAll("ext", 0o755))
 
 	opts := &Options{
 		FS:                  mem,
@@ -289,31 +293,33 @@ func TestVersionSetCheckpoint(t *testing.T) {
 		v, closer, err := d.Get([]byte(k))
 		require.NoError(t, err)
 		require.Equal(t, expected, string(v))
-		closer.Close()
+		require.NoError(t, closer.Close())
 	}
 	checkValue("a", "b")
 	checkValue("c", "d")
 	require.NoError(t, d.Close())
 }
 
+// TestVersionSetSeqNums tests that the last sequence number is restored from
+// the manifest.
 func TestVersionSetSeqNums(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf struct {
 		sync.Mutex
 		bytes.Buffer
 	}
-	fs := vfs.WithLogging(vfs.NewMem(), func(format string, args ...interface{}) {
-		buf.Mutex.Lock()
-		defer buf.Mutex.Unlock()
+	fs := vfs.WithLogging(vfs.NewMem(), func(format string, args ...any) {
+		buf.Lock()
+		defer buf.Unlock()
 		fmt.Fprintf(&buf.Buffer, format, args...)
-		fmt.Fprintln(&buf)
+		_, _ = fmt.Fprintln(&buf)
 	})
 	defer func() {
 		if t.Failed() {
 			t.Logf("fs log:\n%s", buf.String())
 		}
 	}()
-	require.NoError(t, fs.MkdirAll("ext", 0755))
+	require.NoError(t, fs.MkdirAll("ext", 0o755))
 
 	opts := &Options{
 		FS:                  fs,
@@ -331,7 +337,7 @@ func TestVersionSetSeqNums(t *testing.T) {
 	require.NoError(t, d.Close())
 	d, err = Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	d.TestOnlyWaitForCleaning()
 
 	// Check that the current manifest has the correct LastSeqNum, equalling the
@@ -342,12 +348,12 @@ func TestVersionSetSeqNums(t *testing.T) {
 	func() {
 		manifestFile, err := fs.Open(desc.ManifestFilename)
 		require.NoError(t, err)
-		defer manifestFile.Close()
+		defer func() { _ = manifestFile.Close() }()
 		rr := record.NewReader(manifestFile, 0 /* logNum */)
 		var lastSeqNum base.SeqNum
 		for {
 			r, err := rr.Next()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			}
 			require.NoError(t, err)
@@ -436,7 +442,7 @@ func TestLargeKeys(t *testing.T) {
 		case "properties":
 			return runSSTablePropertiesCmd(t, td, d)
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -445,17 +451,17 @@ func TestLargeKeys(t *testing.T) {
 // abbreviates sequences of repeated bytes.
 type formatAbbreviatedKey []byte
 
-// Format implements the fmt.Formatter interface.
-func (p formatAbbreviatedKey) Format(s fmt.State, c rune) {
+// Format implements the [fmt.Formatter] interface.
+func (p formatAbbreviatedKey) Format(s fmt.State, _ rune) {
 	formattedStr := fmt.Sprint(testkeys.Comparer.FormatKey(p))
-	s.Write(abbreviateLargeKey(unsafe.Slice(unsafe.StringData(formattedStr), len(formattedStr))))
+	_, _ = s.Write(abbreviateLargeKey(unsafe.Slice(unsafe.StringData(formattedStr), len(formattedStr))))
 }
 
 // parseLargeKey parses a key from a string, allowing for repetition of
 // a byte. Examples:
 //
 // (a,10) -> aaaaaaaaaa
-// f(o,5)bar -> fooooobar
+// f(o,5)bar -> fooooobar.
 func parseLargeKey(s string) []byte {
 	var buf bytes.Buffer
 	p := strparse.MakeParser("(,)", s)
@@ -469,7 +475,7 @@ func parseLargeKey(s string) []byte {
 		p.Expect(",")
 		count := p.Int()
 		p.Expect(")")
-		for i := 0; i < count; i++ {
+		for range count {
 			buf.WriteString(repeat)
 		}
 	}
@@ -480,7 +486,7 @@ func parseLargeKey(s string) []byte {
 // a tuple of the byte and the count. Examples:
 //
 // aaaaaaaaaa -> (a,10)
-// fooooobar -> f(o,5)bar
+// fooooobar -> f(o,5)bar.
 func abbreviateLargeKey(k []byte) []byte {
 	var buf bytes.Buffer
 	var duplicateCount int
@@ -489,7 +495,7 @@ func abbreviateLargeKey(k []byte) []byte {
 			duplicateCount++
 		} else {
 			if duplicateCount > 0 {
-				buf.WriteString(fmt.Sprintf("(%s,%d)", string(b), duplicateCount+1))
+				fmt.Fprintf(&buf, "(%s,%d)", string(b), duplicateCount+1)
 			} else {
 				buf.WriteByte(b)
 			}
@@ -499,7 +505,7 @@ func abbreviateLargeKey(k []byte) []byte {
 	return buf.Bytes()
 }
 
-func splitAt(s string, chars string) (string, string) {
+func splitAt(s, chars string) (before, after string) {
 	i := strings.IndexAny(s, chars)
 	if i == -1 {
 		return s, ""
@@ -555,7 +561,7 @@ func TestCrashDuringManifestWrite_LargeKeys(t *testing.T) {
 
 	const numIterations = 10
 	var keyIndex int
-	for i := 0; i < numIterations; i++ {
+	for i := range numIterations {
 		func() {
 			crashClone.Store(nil)
 

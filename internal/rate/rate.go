@@ -3,7 +3,7 @@
 // the LICENSE file.
 
 // Package rate provides a rate limiter.
-package rate // import "github.com/cockroachdb/pebble/internal/rate"
+package rate
 
 import (
 	"sync"
@@ -32,7 +32,7 @@ type Limiter struct {
 
 // NewLimiter returns a new Limiter that allows events up to rate r and permits
 // bursts of at most b tokens.
-func NewLimiter(r float64, b float64) *Limiter {
+func NewLimiter(r, b float64) *Limiter {
 	l := &Limiter{}
 	l.mu.tb.Init(tokenbucket.TokensPerSecond(r), tokenbucket.Tokens(b))
 	l.mu.rate = r
@@ -67,6 +67,7 @@ func (l *Limiter) Wait(n float64) {
 		if l.sleepFn != nil {
 			l.sleepFn(d)
 		} else {
+			//nolint:forbidigo // NewLimiterWithCustomTime injects the time source.
 			time.Sleep(d)
 		}
 	}

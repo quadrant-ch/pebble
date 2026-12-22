@@ -8,14 +8,16 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestSingleSpanIterRandom tests random operations on the single span iterator
+// against a reference iterator.
 func TestSingleSpanIterRandom(t *testing.T) {
 	// To reproduce a failure:
-	// runSingleSpanRandomTest(t, <seed>)
+	// runSingleSpanRandomTest(t, <seed>).
 	for range 200 {
 		runSingleSpanRandomTest(t, rand.Uint64())
 	}

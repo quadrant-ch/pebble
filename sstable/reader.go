@@ -13,19 +13,20 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/sstable/valblk"
-	"github.com/cockroachdb/pebble/sstable/virtual"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/virtual"
 )
 
 var errReaderClosed = errors.New("pebble/table: reader is closed")
@@ -70,6 +71,8 @@ type Reader struct {
 	UserProperties map[string]string
 }
 
+// ReadEnv holds the state that is specific to one use of a Reader, such as the
+// virtual table parameters and the block read environment.
 type ReadEnv struct {
 	Virtual *virtual.VirtualReaderParams
 	// IsSharedIngested is true if this is a shared table that was ingested. Can
@@ -80,6 +83,7 @@ type ReadEnv struct {
 	InternalBounds *base.InternalKeyBounds
 }
 
+// NoReadEnv is the empty ReadEnv.
 var NoReadEnv = ReadEnv{}
 
 // Close the reader and the underlying objstorage.Readable.
@@ -307,6 +311,7 @@ func (r *Reader) NewRawRangeDelIter(
 	ctx context.Context, transforms FragmentIterTransforms, env ReadEnv,
 ) (iter keyspan.FragmentIterator, err error) {
 	if r.rangeDelBH.Length == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such block.
 		return nil, nil
 	}
 	h, err := r.readRangeDelBlock(ctx, env.Block, noReadHandle, r.rangeDelBH)
@@ -347,6 +352,7 @@ func (r *Reader) NewRawRangeKeyIter(
 	}
 
 	if r.rangeKeyBH.Length == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such block.
 		return nil, nil
 	}
 	h, err := r.readRangeKeyBlock(ctx, env.Block, noReadHandle, r.rangeKeyBH)
@@ -391,7 +397,7 @@ func (r *Reader) NewRawRangeKeyIter(
 
 // noReadHandle is used when we don't want to pass a ReadHandle to one of the
 // read block methods.
-var noReadHandle objstorage.ReadHandle = nil
+var noReadHandle objstorage.ReadHandle
 
 var noInitBlockMetadataFn = func(*block.Metadata, []byte) error { return nil }
 
@@ -488,6 +494,8 @@ func (r *Reader) readValueBlock(
 	return r.blockReader.Read(ctx, env, readHandle, bh, blockkind.SSTableValue, noInitBlockMetadataFn)
 }
 
+// ReadBlobRefIndexBlock reads the blob reference index block. The caller must
+// release the returned handle.
 func (r *Reader) ReadBlobRefIndexBlock(
 	ctx context.Context, env block.ReadEnv,
 ) (block.BufferHandle, error) {
@@ -576,7 +584,7 @@ func (r *Reader) initMetaindexBlocks(
 	} else if _, ok := meta[metaRangeDelV1Name]; ok {
 		// This version of Pebble requires a format major version at least as
 		// high as FormatFlushableIngest (see pebble.FormatMinSupported). In
-		// this format major verison, we have a guarantee that we've compacted
+		// this format major version, we have a guarantee that we've compacted
 		// away all RocksDB sstables. It should not be possible to encounter an
 		// sstable with a v1 range deletion block but not a v2 range deletion
 		// block.
@@ -645,6 +653,7 @@ func (r *Reader) readPropertiesBlockInternal(
 	if env.BufferPool == nil {
 		// We always use a buffer pool when reading the properties block as
 		// we don't want it in the block cache.
+		//nolint:forcetypeassert // propertiesBlockBufPools only holds *block.BufferPool values.
 		env.BufferPool = propertiesBlockBufPools.Get().(*block.BufferPool)
 		defer propertiesBlockBufPools.Put(env.BufferPool)
 		defer env.BufferPool.Release()
@@ -676,6 +685,7 @@ func (r *Reader) Layout() (*Layout, error) {
 		TieringHistogram:   r.tieringHistogramBH,
 	}
 
+	//nolint:forcetypeassert // metaBufferPools only holds *block.BufferPool values.
 	bufferPool := metaBufferPools.Get().(*block.BufferPool)
 	defer metaBufferPools.Put(bufferPool)
 	defer bufferPool.Release()
@@ -813,23 +823,22 @@ func (r *Reader) ValidateBlockChecksums() error {
 	blocks = append(blocks, blk{
 		bh:     l.RangeDel,
 		readFn: r.readRangeDelBlock,
-	})
-	blocks = append(blocks, blk{
+	}, blk{
 		bh:     l.RangeKey,
 		readFn: r.readRangeKeyBlock,
 	})
-	readNoInit := func(ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle, bh block.Handle) (block.BufferHandle, error) {
+	readNoInit := func(
+		ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle, bh block.Handle,
+	) (block.BufferHandle, error) {
 		return r.blockReader.Read(ctx, env, rh, bh, blockkind.Metadata, noInitBlockMetadataFn)
 	}
 	blocks = append(blocks, blk{
 		bh:     l.Properties,
 		readFn: readNoInit,
-	})
-	blocks = append(blocks, blk{
+	}, blk{
 		bh:     l.MetaIndex,
 		readFn: readNoInit,
-	})
-	blocks = append(blocks, blk{
+	}, blk{
 		bh:     l.BlobReferenceIndex,
 		readFn: r.readBlobRefIndexBlock,
 	})
@@ -1188,6 +1197,7 @@ func NewReader(ctx context.Context, f objstorage.Readable, o ReaderOptions) (*Re
 	// Additionally, these blocks are exceedingly unlikely to be read again
 	// while they're still in the block cache except in misconfigurations with
 	// excessive sstables counts or a file cache that's far too small.
+	//nolint:forcetypeassert // metaBufferPools only holds *block.BufferPool values.
 	bufferPool := metaBufferPools.Get().(*block.BufferPool)
 	defer metaBufferPools.Put(bufferPool)
 	// When we're finished, release the buffers we've allocated back to memory
@@ -1230,11 +1240,11 @@ func NewReader(ctx context.Context, f objstorage.Readable, o ReaderOptions) (*Re
 	}
 
 	if mergerName := props.MergerName; mergerName != "" && mergerName != "nullptr" {
-		if o.Merger != nil && o.Merger.Name == mergerName {
-			// opts.Merger matches.
-		} else if _, ok := o.Mergers[mergerName]; ok {
-			// Known merger.
-		} else {
+		known := o.Merger != nil && o.Merger.Name == mergerName
+		if !known {
+			_, known = o.Mergers[mergerName]
+		}
+		if !known {
 			r.err = errors.Errorf("pebble/table: %d: unknown merger %s",
 				errors.Safe(r.blockReader.FileNum()), errors.Safe(props.MergerName))
 		}
@@ -1287,7 +1297,7 @@ var _ valblk.ReaderProvider = (*trivialReaderProvider)(nil)
 
 // GetReader implements ReaderProvider.
 func (trp *trivialReaderProvider) GetReader(
-	ctx context.Context, _ block.InitFileReadStats,
+	_ context.Context, _ block.InitFileReadStats,
 ) (valblk.ExternalBlockReader, error) {
 	return (*Reader)(trp), nil
 }

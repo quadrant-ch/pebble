@@ -13,10 +13,12 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestValueLivenessBlock runs data-driven tests of encoding and decoding value
+// liveness blocks.
 func TestValueLivenessBlock(t *testing.T) {
 	var decoder ReferenceLivenessBlockDecoder
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/value_liveness_block", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/value_liveness_block", func(_ *testing.T, d *datadriven.TestData) string {
 		buf.Reset()
 		switch d.Cmd {
 		case "build":
@@ -33,7 +35,7 @@ func TestValueLivenessBlock(t *testing.T) {
 			fmt.Fprint(&buf, decoder.DebugString())
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

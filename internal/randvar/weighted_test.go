@@ -6,6 +6,8 @@ package randvar
 
 import "testing"
 
+// TestWeighted draws values from Weighted and prints their distribution in
+// verbose mode.
 func TestWeighted(t *testing.T) {
 	w := NewWeighted(nil, 1, 2, 2, 0, 3)
 
@@ -15,6 +17,6 @@ func TestWeighted(t *testing.T) {
 	}
 
 	if testing.Verbose() {
-		dumpSamples(x)
+		dumpSamples(t, x)
 	}
 }

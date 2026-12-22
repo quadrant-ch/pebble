@@ -12,6 +12,8 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestFormatBlockDataAsHex runs data-driven tests of formatting corrupt block
+// data as hex.
 func TestFormatBlockDataAsHex(t *testing.T) {
 	datadriven.RunTest(t, "testdata/format_block_data_as_hex", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {

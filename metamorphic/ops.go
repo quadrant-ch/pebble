@@ -15,20 +15,22 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/private"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/private"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // Ops holds a sequence of operations to be executed by the metamorphic tests.
@@ -37,7 +39,7 @@ type Ops []op
 // op defines the interface for a single operation, such as creating a batch,
 // or advancing an iterator.
 type op interface {
-	formattedString(KeyFormat) string
+	formattedString(keyFormat KeyFormat) string
 
 	run(t *Test, h historyRecorder)
 
@@ -79,7 +81,7 @@ type UserKey []byte
 // format is determined by the KeyFormat used by the test.
 type UserKeySuffix []byte
 
-// initOp performs test initialization
+// initOp performs test initialization.
 type initOp struct {
 	dbSlots          uint32
 	batchSlots       uint32
@@ -96,7 +98,7 @@ func (o *initOp) run(t *Test, h historyRecorder) {
 	h.Recordf("%s", o.formattedString(t.testOpts.KeyFormat))
 }
 
-func (o *initOp) formattedString(kf KeyFormat) string {
+func (o *initOp) formattedString(_ KeyFormat) string {
 	return fmt.Sprintf("Init(%d /* dbs */, %d /* batches */, %d /* iters */, %d /* snapshots */, %d /* externalObjs */)",
 		o.dbSlots, o.batchSlots, o.iterSlots, o.snapshotSlots, o.externalObjSlots)
 }
@@ -125,6 +127,7 @@ func (o *applyOp) run(t *Test, h historyRecorder) {
 	w := t.getWriter(o.writerID)
 	var err error
 	if o.writerID.tag() == dbTag && t.testOpts.asyncApplyToDB && t.writeOpts.Sync {
+		//nolint:forcetypeassert // The writer tagged dbTag is always a *pebble.DB.
 		err = w.(*pebble.DB).ApplyNoSyncWait(b, t.writeOpts)
 		if err == nil {
 			err = b.SyncWait()
@@ -133,7 +136,7 @@ func (o *applyOp) run(t *Test, h historyRecorder) {
 		err = w.Apply(b, t.writeOpts)
 	}
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), err)
-	// batch will be closed by a closeOp which is guaranteed to be generated
+	// batch will be closed by a closeOp which is guaranteed to be generated.
 }
 
 func (o *applyOp) formattedString(KeyFormat) string {
@@ -203,7 +206,7 @@ func (o *checkpointOp) rewriteKeys(fn func(UserKey) UserKey) {
 }
 
 func (o *checkpointOp) diagramKeyRanges() []pebble.KeyRange {
-	var res []pebble.KeyRange
+	res := make([]pebble.KeyRange, 0, len(o.spans))
 	for i := range o.spans {
 		res = append(res, pebble.KeyRange{
 			Start: o.spans[i].Start,
@@ -245,8 +248,8 @@ func (o *downloadOp) formattedString(kf KeyFormat) string {
 	return fmt.Sprintf("%s.Download(%s)", o.dbID, spanStr.String())
 }
 
-func (o *downloadOp) receiver() objID     { return o.dbID }
-func (o downloadOp) syncObjs() objIDSlice { return nil }
+func (o *downloadOp) receiver() objID      { return o.dbID }
+func (o *downloadOp) syncObjs() objIDSlice { return nil }
 
 func (o *downloadOp) rewriteKeys(fn func(UserKey) UserKey) {
 	for i := range o.spans {
@@ -256,7 +259,7 @@ func (o *downloadOp) rewriteKeys(fn func(UserKey) UserKey) {
 }
 
 func (o *downloadOp) diagramKeyRanges() []pebble.KeyRange {
-	var res []pebble.KeyRange
+	res := make([]pebble.KeyRange, 0, len(o.spans))
 	for i := range o.spans {
 		res = append(res, pebble.KeyRange{
 			Start: o.spans[i].StartKey,
@@ -352,8 +355,7 @@ func (o *deleteOp) run(t *Test, h historyRecorder) {
 }
 
 func hashSize(index int) uint32 {
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
-	return uint32((11400714819323198485 * uint64(index)) % maxValueSize)
+	return mustConvert[uint32](fibonacciHash(mustConvert[uint64](index)) % maxValueSize)
 }
 
 func (o *deleteOp) formattedString(kf KeyFormat) string {
@@ -648,8 +650,8 @@ func (o *newBatchOp) syncObjs() objIDSlice {
 	return []objID{o.batchID}
 }
 
-func (o *newBatchOp) rewriteKeys(fn func(UserKey) UserKey) {}
-func (o *newBatchOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
+func (o *newBatchOp) rewriteKeys(_ func(UserKey) UserKey) {}
+func (o *newBatchOp) diagramKeyRanges() []pebble.KeyRange { return nil }
 
 // newIndexedBatchOp models a Write.NewIndexedBatch operation.
 type newIndexedBatchOp struct {
@@ -733,14 +735,14 @@ func (o *ingestOp) run(t *Test, h historyRecorder) {
 	for i, id := range o.batchIDs {
 		b := t.getBatch(id)
 		t.clearObj(id)
-		path, blobPaths, _, err2 := buildForIngest(t, o.dbID, b, i)
+		sstPath, blobPaths, _, err2 := buildForIngest(t, o.dbID, b, i)
 		if err2 != nil {
 			h.Recordf("Build(%s) // %v", id, err2)
 		}
 		err = firstError(err, err2)
 		if err2 == nil {
 			localSSTs = append(localSSTs, pebble.LocalSST{
-				Path:      path,
+				Path:      sstPath,
 				BlobPaths: blobPaths,
 			})
 		}
@@ -748,7 +750,8 @@ func (o *ingestOp) run(t *Test, h historyRecorder) {
 	}
 
 	err = firstError(err, t.withRetries(func() error {
-		_, ingestErr := t.getDB(o.dbID).IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, pebble.KeyRange{})
+		_, ingestErr := t.getDB(o.dbID).IngestAndExciseWithBlobs(context.Background(), localSSTs,
+			nil /* shared */, nil /* external */, pebble.KeyRange{})
 		return ingestErr
 	}))
 
@@ -818,7 +821,6 @@ func (o *ingestOp) collapseBatch(
 			return nil, err
 		}
 		rangeDelIter.Close()
-		rangeDelIter = nil
 	}
 
 	if pointIter != nil {
@@ -852,7 +854,7 @@ func (o *ingestOp) collapseBatch(
 				// the key length from the encoded value before calling
 				// collapsed.DeleteSized, which will again add the key length
 				// before encoding.
-				err = collapsed.DeleteSized(kv.K.UserKey, uint32(v-uint64(len(kv.K.UserKey))), nil)
+				err = collapsed.DeleteSized(kv.K.UserKey, mustConvert[uint32](v-uint64(len(kv.K.UserKey))), nil)
 			case pebble.InternalKeyKindSingleDelete:
 				err = collapsed.SingleDelete(kv.K.UserKey, nil)
 			case pebble.InternalKeyKindSet:
@@ -871,7 +873,6 @@ func (o *ingestOp) collapseBatch(
 		if err := pointIter.Close(); err != nil {
 			return nil, err
 		}
-		pointIter = nil
 	}
 
 	// There's no equivalent of a MERGE operator for range keys, so there's no
@@ -902,7 +903,6 @@ func (o *ingestOp) collapseBatch(
 			}
 		}
 		rangeKeyIter.Close()
-		rangeKeyIter = nil
 	}
 
 	return collapsed, nil
@@ -946,7 +946,7 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 		return
 	}
 
-	path, blobPaths, writerMeta, err2 := buildForIngest(t, o.dbID, b, 0 /* i */)
+	sstPath, blobPaths, writerMeta, err2 := buildForIngest(t, o.dbID, b, 0 /* i */)
 	if err2 != nil {
 		h.Recordf("Build(%s) // %v", o.batchID, err2)
 		return
@@ -966,19 +966,21 @@ func (o *ingestAndExciseOp) run(t *Test, h historyRecorder) {
 	}
 	if t.testOpts.useExcise {
 		localSSTs := pebble.LocalSSTables{
-			pebble.LocalSST{Path: path, BlobPaths: blobPaths},
+			pebble.LocalSST{Path: sstPath, BlobPaths: blobPaths},
 		}
 		err = firstError(err, t.withRetries(func() error {
-			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, exciseSpan)
+			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs,
+				nil /* shared */, nil /* external */, exciseSpan)
 			return ingestErr
 		}))
 	} else {
 		err = firstError(err, o.simulateExcise(db, t))
 		localSSTs := pebble.LocalSSTables{
-			pebble.LocalSST{Path: path, BlobPaths: blobPaths},
+			pebble.LocalSST{Path: sstPath, BlobPaths: blobPaths},
 		}
 		err = firstError(err, t.withRetries(func() error {
-			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs, nil /* shared */, nil /* external */, pebble.KeyRange{})
+			_, ingestErr := db.IngestAndExciseWithBlobs(context.Background(), localSSTs,
+				nil /* shared */, nil /* external */, pebble.KeyRange{})
 			return ingestErr
 		}))
 	}
@@ -1055,11 +1057,11 @@ func (o *ingestExternalFilesOp) run(t *Test, h historyRecorder) {
 		var paths []string
 		for i, obj := range o.objs {
 			// Make sure the object exists and is not empty.
-			path, sstMeta := buildForIngestExternalEmulation(
+			sstPath, sstMeta := buildForIngestExternalEmulation(
 				t, o.dbID, obj.externalObjID, obj.bounds, obj.syntheticSuffix, obj.syntheticPrefix, i,
 			)
 			if sstMeta.HasPointKeys || sstMeta.HasRangeKeys || sstMeta.HasRangeDelKeys {
-				paths = append(paths, path)
+				paths = append(paths, sstPath)
 			}
 		}
 		if len(paths) > 0 {
@@ -1161,7 +1163,7 @@ func (o *getOp) run(t *Test, h historyRecorder) {
 	})
 	h.Recordf("%s // [%q] %v", o.formattedString(t.testOpts.KeyFormat), val, err)
 	if closer != nil {
-		closer.Close()
+		_ = closer.Close()
 	}
 }
 
@@ -1209,7 +1211,7 @@ func (o *newIterOp) run(t *Test, h historyRecorder) {
 		if err := i.Error(); !errors.Is(err, errorfs.ErrInjected) {
 			break
 		}
-		// close this iter and retry NewIter
+		// close this iter and retry NewIter.
 		_ = i.Close()
 	}
 	t.setIter(o.iterID, i)
@@ -1217,14 +1219,17 @@ func (o *newIterOp) run(t *Test, h historyRecorder) {
 	// Trash the bounds to ensure that Pebble doesn't rely on the stability of
 	// the user-provided bounds.
 	if opts != nil {
-		cryptorand.Read(opts.LowerBound[:])
-		cryptorand.Read(opts.UpperBound[:])
+		_, _ = cryptorand.Read(opts.LowerBound)
+		_, _ = cryptorand.Read(opts.UpperBound)
 	}
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }
 
+// iterOptsFormat formats the fields of iterOpts as operation arguments.
+const iterOptsFormat = "%q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s"
+
 func (o *newIterOp) formattedString(kf KeyFormat) string {
-	return fmt.Sprintf("%s = %s.NewIter(%q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s)",
+	return fmt.Sprintf("%s = %s.NewIter("+iterOptsFormat+")",
 		o.iterID, o.readerID, kf.FormatKey(o.lower), kf.FormatKey(o.upper),
 		o.keyTypes, kf.FormatKeySuffix(o.filterMax), kf.FormatKeySuffix(o.filterMin),
 		o.useL6Filters, kf.FormatKeySuffix(o.maskSuffix), o.flags.String())
@@ -1284,7 +1289,7 @@ func (o *newIterUsingCloneOp) run(t *Test, h historyRecorder) {
 	// We treat the zero options as an indication that we want to keep the options
 	// of the original iterator. This way, we don't depend on iterOptions() and
 	// whether it returns nil or not.
-	if !o.iterOpts.IsZero() {
+	if !o.IsZero() {
 		cloneOpts.IterOptions = iterOptions(t.testOpts.KeyFormat, o.iterOpts)
 	}
 	i, err := iter.iter.Clone(cloneOpts)
@@ -1296,7 +1301,7 @@ func (o *newIterUsingCloneOp) run(t *Test, h historyRecorder) {
 }
 
 func (o *newIterUsingCloneOp) formattedString(kf KeyFormat) string {
-	return fmt.Sprintf("%s = %s.Clone(%t, %q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s)",
+	return fmt.Sprintf("%s = %s.Clone(%t, "+iterOptsFormat+")",
 		o.iterID, o.existingIterID, o.refreshBatch, kf.FormatKey(o.lower),
 		kf.FormatKey(o.upper), o.keyTypes, kf.FormatKeySuffix(o.filterMax),
 		kf.FormatKeySuffix(o.filterMin), o.useL6Filters, kf.FormatKeySuffix(o.maskSuffix),
@@ -1319,8 +1324,8 @@ func (o *newIterUsingCloneOp) syncObjs() objIDSlice {
 	return objIDs
 }
 
-func (o *newIterUsingCloneOp) rewriteKeys(fn func(UserKey) UserKey) {}
-func (o *newIterUsingCloneOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
+func (o *newIterUsingCloneOp) rewriteKeys(_ func(UserKey) UserKey) {}
+func (o *newIterUsingCloneOp) diagramKeyRanges() []pebble.KeyRange { return nil }
 
 // iterSetBoundsOp models an Iterator.SetBounds operation.
 type iterSetBoundsOp struct {
@@ -1342,8 +1347,8 @@ func (o *iterSetBoundsOp) run(t *Test, h historyRecorder) {
 
 	// Trash the bounds to ensure that Pebble doesn't rely on the stability of
 	// the user-provided bounds.
-	cryptorand.Read(lower[:])
-	cryptorand.Read(upper[:])
+	_, _ = cryptorand.Read(lower)
+	_, _ = cryptorand.Read(upper)
 
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }
@@ -1387,14 +1392,14 @@ func (o *iterSetOptionsOp) run(t *Test, h historyRecorder) {
 
 	// Trash the bounds to ensure that Pebble doesn't rely on the stability of
 	// the user-provided bounds.
-	cryptorand.Read(opts.LowerBound[:])
-	cryptorand.Read(opts.UpperBound[:])
+	_, _ = cryptorand.Read(opts.LowerBound)
+	_, _ = cryptorand.Read(opts.UpperBound)
 
 	h.Recordf("%s // %v", o.formattedString(t.testOpts.KeyFormat), i.Error())
 }
 
 func (o *iterSetOptionsOp) formattedString(kf KeyFormat) string {
-	return fmt.Sprintf("%s.SetOptions(%q, %q, %d /* key types */, %q, %q, %t /* use L6 filters */, %q /* masking suffix */%s)",
+	return fmt.Sprintf("%s.SetOptions("+iterOptsFormat+")",
 		o.iterID, kf.FormatKey(o.lower), kf.FormatKey(o.upper),
 		o.keyTypes, kf.FormatKeySuffix(o.filterMax), kf.FormatKeySuffix(o.filterMin),
 		o.useL6Filters, kf.FormatKeySuffix(o.maskSuffix), o.flags.String())
@@ -1417,7 +1422,7 @@ func iterOptions(kf KeyFormat, o iterOpts) *pebble.IterOptions {
 	opts := &pebble.IterOptions{
 		LowerBound: lower,
 		UpperBound: upper,
-		KeyTypes:   pebble.IterKeyType(o.keyTypes),
+		KeyTypes:   mustConvert[pebble.IterKeyType](o.keyTypes),
 		RangeKeyMasking: pebble.RangeKeyMasking{
 			Suffix: o.maskSuffix,
 		},
@@ -1475,8 +1480,8 @@ func (o *iterSetOptionsOp) syncObjs() objIDSlice {
 	return nil
 }
 
-func (o *iterSetOptionsOp) rewriteKeys(fn func(UserKey) UserKey) {}
-func (o *iterSetOptionsOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
+func (o *iterSetOptionsOp) rewriteKeys(_ func(UserKey) UserKey) {}
+func (o *iterSetOptionsOp) diagramKeyRanges() []pebble.KeyRange { return nil }
 
 // iterSeekGEOp models an Iterator.SeekGE[WithLimit] operation.
 type iterSeekGEOp struct {
@@ -1516,10 +1521,10 @@ func iteratorPos(kf KeyFormat, i *retryableIter) string {
 }
 
 func validBoolToStr(valid bool) string {
-	return fmt.Sprintf("%t", valid)
+	return strconv.FormatBool(valid)
 }
 
-func validityStateToStr(validity pebble.IterValidityState) (bool, string) {
+func validityStateToStr(validity pebble.IterValidityState) (valid bool, state string) {
 	// We can't distinguish between IterExhausted and IterAtLimit in a
 	// deterministic manner.
 	switch validity {
@@ -1864,8 +1869,7 @@ func (o *newSnapshotOp) run(t *Test, h historyRecorder) {
 	if len(bounds) == 0 {
 		panic(errors.AssertionFailedf("bounds unexpectedly unset for newSnapshotOp"))
 	}
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
-	createEfos := ((11400714819323198485 * uint64(t.idx) * t.testOpts.seedEFOS) >> 63) == 1
+	createEfos := ((fibonacciHash(mustConvert[uint64](t.idx)) * t.testOpts.seedEFOS) >> 63) == 1
 	// If either of these options is true, an EFOS _must_ be created, regardless
 	// of what the fibonacci hash returned.
 	excisePossible := t.testOpts.useSharedReplicate || t.testOpts.useExternalReplicate || t.testOpts.useExcise
@@ -2053,7 +2057,7 @@ func (r *replicateOp) runSharedReplicate(
 			}
 			return w.Raw().Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false, base.KVMeta{})
 		},
-		VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+		VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 			return w.DeleteRange(start, end)
 		},
 		VisitRangeKey: func(start, end []byte, keys []keyspan.Key) error {
@@ -2094,7 +2098,8 @@ func (r *replicateOp) runSharedReplicate(
 		return
 	}
 
-	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs, nil /* external */, pebble.KeyRange{Start: r.start, End: r.end})
+	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs,
+		nil /* external */, pebble.KeyRange{Start: r.start, End: r.end})
 	h.Recordf("%s // %v", r.formattedString(t.testOpts.KeyFormat), err)
 }
 
@@ -2118,7 +2123,7 @@ func (r *replicateOp) runExternalReplicate(
 			t.opts.Comparer.ValidateKey.MustValidate(key.UserKey)
 			return w.Raw().Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false, base.KVMeta{})
 		},
-		VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
+		VisitRangeDel: func(start, end []byte, _ base.SeqNum) error {
 			t.opts.Comparer.ValidateKey.MustValidate(start)
 			t.opts.Comparer.ValidateKey.MustValidate(end)
 			return w.DeleteRange(start, end)
@@ -2166,7 +2171,8 @@ func (r *replicateOp) runExternalReplicate(
 	t.opts.Comparer.ValidateKey.MustValidate(r.start)
 	t.opts.Comparer.ValidateKey.MustValidate(r.end)
 
-	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, nil, externalSSTs /* external */, pebble.KeyRange{Start: r.start, End: r.end})
+	_, err = dest.IngestAndExcise(context.Background(), []string{sstPath}, nil,
+		externalSSTs /* external */, pebble.KeyRange{Start: r.start, End: r.end})
 	h.Recordf("%s // %v", r.formattedString(t.testOpts.KeyFormat), err)
 }
 
@@ -2298,7 +2304,6 @@ func (o *estimateDiskUsageOp) run(t *Test, h historyRecorder) {
 	} else {
 		h.Recordf("%s // <OK>", o.formattedString(t.testOpts.KeyFormat))
 	}
-
 }
 
 func (o *estimateDiskUsageOp) formattedString(kf KeyFormat) string {

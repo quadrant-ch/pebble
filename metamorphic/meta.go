@@ -26,13 +26,14 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/dsl"
-	"github.com/cockroachdb/pebble/internal/randvar"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 type runAndCompareOptions struct {
@@ -51,7 +52,7 @@ type runAndCompareOptions struct {
 
 // A RunOption configures the behavior of RunAndCompare.
 type RunOption interface {
-	apply(*runAndCompareOptions)
+	apply(opts *runAndCompareOptions)
 }
 
 // Seed configures generation to use the provided seed. Seed may be used to
@@ -113,8 +114,8 @@ func RuntimeTrace(name string) RunOption {
 
 // InnerBinary configures the binary that is called for each run. If not
 // specified, this binary (os.Args[0]) is called.
-func InnerBinary(path string) RunOption {
-	return closureOpt(func(ro *runAndCompareOptions) { ro.innerBinary = path })
+func InnerBinary(binaryPath string) RunOption {
+	return closureOpt(func(ro *runAndCompareOptions) { ro.innerBinary = binaryPath })
 }
 
 // ParseCustomTestOption adds support for parsing the provided CustomOption from
@@ -127,8 +128,8 @@ func ParseCustomTestOption(name string, parseFn func(value string) (CustomOption
 
 // AddCustomRun adds an additional run of the metamorphic tests, using the
 // provided OPTIONS file contents. The default options will be used, except
-// those options that are overriden by the provided OPTIONS string.
-func AddCustomRun(name string, serializedOptions string) RunOption {
+// those options that are overridden by the provided OPTIONS string.
+func AddCustomRun(name, serializedOptions string) RunOption {
 	return closureOpt(func(ro *runAndCompareOptions) { ro.customRuns[name] = serializedOptions })
 }
 
@@ -157,10 +158,11 @@ func buildRunAndCompareOpts(rOpts []RunOption) runAndCompareOptions {
 // to hold test data.
 func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	runOpts := buildRunAndCompareOpts(rOpts)
-	require.NoError(t, os.MkdirAll(rootDir, 0755))
+	require.NoError(t, os.MkdirAll(rootDir, 0o750))
+	//nolint:usetesting // The directory of a failed run must outlive the test.
 	metaDir, err := os.MkdirTemp(rootDir, time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
-	require.NoError(t, os.MkdirAll(metaDir, 0755))
+	require.NoError(t, os.MkdirAll(metaDir, 0o750))
 	defer func() {
 		if !t.Failed() && !runOpts.keep {
 			_ = os.RemoveAll(metaDir)
@@ -204,7 +206,7 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 	ops := g.generate(opCount)
 	opsPath := filepath.Join(metaDir, "ops")
 	formattedOps := formatOps(km.kf, ops)
-	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0644))
+	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o600))
 
 	// runOptions performs a particular test run with the specified options. The
 	// options are written to <run-dir>/OPTIONS and a child process is created to
@@ -217,14 +219,14 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 			fn(opts)
 		}
 		runDir := filepath.Join(metaDir, path.Base(t.Name()))
-		require.NoError(t, os.MkdirAll(runDir, 0755))
+		require.NoError(t, os.MkdirAll(runDir, 0o750))
 
 		optionsPath := filepath.Join(runDir, "OPTIONS")
 		optionsStr := optionsToString(opts)
-		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0644))
+		require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o600))
 
 		args := []string{
-			"-keep=" + fmt.Sprint(runOpts.keep),
+			"-keep=" + strconv.FormatBool(runOpts.keep),
 			"-run-dir=" + runDir,
 			"-test.run=" + topLevelTestName + "$",
 			"--op-timeout=" + runOpts.opTimeout.String(),
@@ -244,7 +246,8 @@ func RunAndCompare(t *testing.T, rootDir string, rOpts ...RunOption) {
 		if runOpts.innerBinary != "" {
 			binary = runOpts.innerBinary
 		}
-		cmd := exec.Command(binary, args...)
+		//nolint:gosec // G204,G702: the harness re-runs its own test binary, or the one the developer names.
+		cmd := exec.CommandContext(t.Context(), binary, args...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			historyPath := filepath.Join(runDir, "history")
@@ -292,7 +295,6 @@ To reduce:  go test ./internal/metamorphic -tags invariants -run '%s$' --run-dir
 	// Run the options.
 	t.Run("execution", func(t *testing.T) {
 		for _, name := range names {
-			name := name
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				runOptions(t, options[name])
@@ -314,13 +316,13 @@ To reduce:  go test ./internal/metamorphic -tags invariants -run '%s$' --run-dir
 			return filepath.Join(metaDir, name, "history")
 		}
 
-		base := readHistory(t, getHistoryPath(names[0]))
-		base = reorderHistory(base)
+		baseHistory := readHistory(t, getHistoryPath(names[0]))
+		baseHistory = reorderHistory(baseHistory)
 		for i := 1; i < len(names); i++ {
 			t.Run(names[i], func(t *testing.T) {
 				lines := readHistory(t, getHistoryPath(names[i]))
 				lines = reorderHistory(lines)
-				diff := lineByLineDiff(base, lines)
+				diff := lineByLineDiff(baseHistory, lines)
 				if diff != "" {
 					// NB: We force an exit rather than using t.Fatal because the latter
 					// will run another instance of the test if -count is specified, while
@@ -328,7 +330,7 @@ To reduce:  go test ./internal/metamorphic -tags invariants -run '%s$' --run-dir
 					optionsStrA := optionsToString(options[names[0]])
 					optionsStrB := optionsToString(options[names[i]])
 
-					fmt.Printf(`
+					fmt.Fprintf(os.Stderr, `
 ===== SEED =====
 %d
 ===== DIFF =====
@@ -381,7 +383,7 @@ func buildOptions(
 	// Create random options. We make an arbitrary choice to run with as many
 	// random options as we have standard options.
 	nOpts := len(options)
-	for i := 0; i < nOpts; i++ {
+	for i := range nOpts {
 		name := fmt.Sprintf("random-%03d", i)
 		names = append(names, name)
 		opts := RandomOptions(rng, runOpts.keyFormat, RandomOptionsCfg{
@@ -396,7 +398,7 @@ func buildOptions(
 		for _, o := range options {
 			o.initialStatePath, err = filepath.Abs(runOpts.initialStatePath)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, errors.Wrap(err, "resolving initial state path")
 			}
 			o.initialStateDesc = runOpts.initialStateDesc
 		}
@@ -424,7 +426,7 @@ type runOnceOptions struct {
 // A RunOnceOption configures the behavior of a single run of the metamorphic
 // tests.
 type RunOnceOption interface {
-	applyOnce(*runOnceOptions)
+	applyOnce(opts *runOnceOptions)
 }
 
 // KeepData keeps the database directory, even on successful runs. If the test
@@ -546,8 +548,10 @@ func RunOnce(t TestingT, runDir string, seed uint64, historyPath string, rOpts .
 
 	// Wrap the filesystem with one that will inject errors into read
 	// operations with *errorRate probability.
+	//nolint:gosec // G115: only the bits of the seed matter, so a seed above the int64 range may wrap around.
+	errorSeed := int64(seed)
 	opts.FS = errorfs.Wrap(opts.FS, errorfs.ErrInjected.If(
-		dsl.And(errorfs.Reads, errorfs.Randomly(runOpts.errorRate, int64(seed))),
+		dsl.And(errorfs.Reads, errorfs.Randomly(runOpts.errorRate, errorSeed)),
 	))
 
 	if runOpts.treeSteps {
@@ -588,7 +592,7 @@ func RunOnce(t TestingT, runDir string, seed uint64, historyPath string, rOpts .
 
 	historyFile, err := os.Create(historyPath)
 	require.NoError(t, err)
-	defer historyFile.Close()
+	defer func() { require.NoError(t, historyFile.Close()) }()
 	writers := []io.Writer{historyFile}
 
 	if testing.Verbose() {
@@ -618,6 +622,7 @@ func RunOnce(t TestingT, runDir string, seed uint64, historyPath string, rOpts .
 
 	if err != nil {
 		m.saveInMemoryData()
+		//nolint:gocritic // exitAfterDefer: the process ends, so the history file needs no close.
 		os.Exit(1)
 	}
 
@@ -643,10 +648,9 @@ func Execute(m *Test) error {
 
 	// Run in parallel using an errgroup.
 	eg, ctx := errgroup.WithContext(context.Background())
-	for t := 0; t < m.testOpts.Threads; t++ {
-		t := t // bind loop var to scope
+	for t := range m.testOpts.Threads {
 		eg.Go(func() error {
-			for idx := 0; idx < len(m.ops); idx++ {
+			for idx := range len(m.ops) {
 				// Skip any operations whose receiver object hashes to a
 				// different thread. All operations with the same receiver
 				// are performed from the same thread. This goroutine is
@@ -668,7 +672,7 @@ func Execute(m *Test) error {
 					}
 				}
 
-				m.runOp(idx, m.h.recorder(t, idx, nil /* optionalRecordf */))
+				m.runOp(idx, m.h.recorder(idx, nil /* optionalRecordf */))
 
 				// If this operation has a done channel, close it so that
 				// other operations that synchronize on this operation know
@@ -684,27 +688,26 @@ func Execute(m *Test) error {
 			return nil
 		})
 	}
-	return eg.Wait()
+	return errors.Wrap(eg.Wait(), "executing operations")
 }
 
 func hashThread(objID objID, numThreads int) int {
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
-	return int((11400714819323198485 * uint64(objID)) % uint64(numThreads))
+	return mustConvert[int](fibonacciHash(uint64(objID)) % mustConvert[uint64](numThreads))
 }
 
 // Compare runs the metamorphic tests in the provided runDirs and compares their
 // histories.
 func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ...RunOnceOption) {
 	historyPaths := make([]string, len(runDirs))
-	for i := 0; i < len(runDirs); i++ {
+	for i := range runDirs {
 		historyPath := filepath.Join(rootDir, runDirs[i]+"-"+time.Now().Format("060102-150405.000"))
 		runDirs[i] = filepath.Join(rootDir, runDirs[i])
-		_ = os.Remove(historyPath)
+		_ = os.Remove(historyPath) // The file does not normally exist.
 		historyPaths[i] = historyPath
 	}
 	defer func() {
 		for _, path := range historyPaths {
-			_ = os.Remove(path)
+			_ = os.Remove(path) // A leftover history does not affect the result.
 		}
 	}()
 
@@ -718,23 +721,24 @@ func Compare(t TestingT, rootDir string, seed uint64, runDirs []string, rOpts ..
 
 	i, diff := CompareHistories(t, historyPaths)
 	if i != 0 {
-		fmt.Printf(`
+		fmt.Fprintf(os.Stderr, `
 ===== DIFF =====
 %s/{%s,%s}
 %s
 `, rootDir, runDirs[0], runDirs[i], diff)
+		//nolint:gocritic // exitAfterDefer: the histories are kept for debugging.
 		os.Exit(1)
 	}
 }
 
-// TestingT is an interface wrapper around *testing.T
+// TestingT is an interface wrapper around [*testing.T].
 type TestingT interface {
 	require.TestingT
 	Failed() bool
 }
 
-func readFile(path string) string {
-	history, err := os.ReadFile(path)
+func readFile(name string) string {
+	history, err := os.ReadFile(name)
 	if err != nil {
 		return fmt.Sprintf("err: %v", err)
 	}
@@ -761,7 +765,8 @@ func lineByLineDiff(a, b []string) string {
 		return ""
 	}
 	firstDiff := 0
-	for ; a[firstDiff] == b[firstDiff]; firstDiff++ {
+	for a[firstDiff] == b[firstDiff] {
+		firstDiff++
 	}
 	start := max(0, firstDiff-8)
 	end := min(firstDiff+8, len(a))

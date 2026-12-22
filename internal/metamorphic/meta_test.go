@@ -10,8 +10,9 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/internal/metamorphic/metaflags"
-	"github.com/cockroachdb/pebble/metamorphic"
+
+	"github.com/quadrant-ch/pebble/v2/internal/metamorphic/metaflags"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 // TODO(peter):
@@ -20,7 +21,7 @@ import (
 // - Add support for different comparers. In particular, allow reverse
 //   comparers and a comparer which supports Comparer.Split (by splitting off
 //   a variable length suffix).
-// - Add support for Writer.LogData
+// - Add support for Writer.LogData.
 
 var runOnceFlags, runFlags = metaflags.InitAllFlags()
 
@@ -49,7 +50,7 @@ var runOnceFlags, runFlags = metaflags.InitAllFlags()
 // operations and options to differ.
 //
 // Each instance of the test is run in a different process, by executing the
-// same binary (i.e. os.Args[0]) and passing `--run_dir`; the "inner" binary can
+// same binary (i.e. [os.Args][0]) and passing `--run_dir`; the "inner" binary can
 // be customized via the --inner-binary flag (used for code coverage
 // instrumentation).
 func TestMeta(t *testing.T) {
@@ -59,6 +60,7 @@ func TestMeta(t *testing.T) {
 	runTestMeta(t)
 }
 
+// TestMetaTwoInstance runs the metamorphic test with two database instances.
 func TestMetaTwoInstance(t *testing.T) {
 	if !runOnceFlags.NoLeakTest {
 		defer leaktest.AfterTest(t)()
@@ -66,6 +68,8 @@ func TestMetaTwoInstance(t *testing.T) {
 	runTestMeta(t, metamorphic.MultiInstance(2))
 }
 
+// TestMetaCockroachKVs runs the metamorphic test with keys in the cockroachkvs
+// format.
 func TestMetaCockroachKVs(t *testing.T) {
 	if !runOnceFlags.NoLeakTest {
 		defer leaktest.AfterTest(t)()
@@ -94,7 +98,8 @@ func runTestMeta(t *testing.T, addtlOptions ...option) {
 		}
 		testRootDir, runSubdirs := runOnceFlags.ParseCompare()
 		if runOnceFlags.TryToReduce {
-			tryToReduceCompare(t, runOnceFlags.Dir, testRootDir, runSubdirs, runOnceFlags.InitialStatePath, runOnceFlags.ReduceAttempts)
+			tryToReduceCompare(t, runOnceFlags.Dir, testRootDir, runSubdirs,
+				runOnceFlags.InitialStatePath, runOnceFlags.ReduceAttempts)
 			return
 		}
 		metamorphic.Compare(t, testRootDir, runOnceFlags.Seed, runSubdirs, onceOpts...)

@@ -29,7 +29,7 @@ func (tm *ThroughputMetric) Merge(x ThroughputMetric) {
 	tm.IdleDuration += x.IdleDuration
 }
 
-// Subtract subtracts the information from another ThroughputMetric
+// Subtract subtracts the information from another ThroughputMetric.
 func (tm *ThroughputMetric) Subtract(x ThroughputMetric) {
 	tm.Bytes -= x.Bytes
 	tm.WorkDuration -= x.WorkDuration

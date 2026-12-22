@@ -3,10 +3,13 @@ package rangekey
 import (
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestSetSuffixValues_RoundTrip tests that decoding encoded suffix-value pairs
+// returns the originals.
 func TestSetSuffixValues_RoundTrip(t *testing.T) {
 	testCases := [][]SuffixValue{
 		{
@@ -48,6 +51,8 @@ func TestSetSuffixValues_RoundTrip(t *testing.T) {
 	}
 }
 
+// TestSetValue_Roundtrip tests that decoding an encoded RANGEKEYSET value
+// returns the original.
 func TestSetValue_Roundtrip(t *testing.T) {
 	testCases := []struct {
 		endKey       []byte
@@ -106,6 +111,8 @@ func TestSetValue_Roundtrip(t *testing.T) {
 	}
 }
 
+// TestUnsetSuffixes_RoundTrip tests that decoding encoded suffixes returns the
+// originals.
 func TestUnsetSuffixes_RoundTrip(t *testing.T) {
 	type suffixes [][]byte
 	testCases := []suffixes{
@@ -144,6 +151,8 @@ func TestUnsetSuffixes_RoundTrip(t *testing.T) {
 	}
 }
 
+// TestUnsetValue_Roundtrip tests that decoding an encoded RANGEKEYUNSET value
+// returns the original.
 func TestUnsetValue_Roundtrip(t *testing.T) {
 	testCases := []struct {
 		endKey   []byte
@@ -197,6 +206,7 @@ func TestUnsetValue_Roundtrip(t *testing.T) {
 	}
 }
 
+// TestIsRangeKey tests which key kinds are range keys.
 func TestIsRangeKey(t *testing.T) {
 	testCases := []struct {
 		kind base.InternalKeyKind

@@ -20,14 +20,15 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 type closeKind uint8
@@ -39,6 +40,7 @@ const (
 	noneOfTheAbove
 )
 
+// TestFailoverWriter runs data-driven tests of the failover writer.
 func TestFailoverWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -50,7 +52,7 @@ func TestFailoverWriter(t *testing.T) {
 		}
 		var testDirs [numDirIndices]dirAndFileHandle
 		for i, dir := range dirs {
-			require.NoError(t, memFS.MkdirAll(dir.Dirname, 0755))
+			require.NoError(t, memFS.MkdirAll(dir.Dirname, 0o755))
 			f, err := memFS.OpenDir("")
 			require.NoError(t, err)
 			require.NoError(t, f.Sync())
@@ -59,14 +61,14 @@ func TestFailoverWriter(t *testing.T) {
 		}
 		setDirsFunc := func(t *testing.T, fs vfs.FS, dirs *[numDirIndices]dirAndFileHandle) {
 			for i := range *dirs {
-				f := (*dirs)[i].File
+				f := dirs[i].File
 				if f != nil {
 					_ = f.Close()
 				}
-				(*dirs)[i].FS = fs
-				f, err := fs.OpenDir((*dirs)[i].Dirname)
+				dirs[i].FS = fs
+				f, err := fs.OpenDir(dirs[i].Dirname)
 				require.NoError(t, err)
-				(*dirs)[i].File = f
+				dirs[i].File = f
 			}
 		}
 		setDirsFunc(t, memFS, &dirs)
@@ -106,7 +108,7 @@ func TestFailoverWriter(t *testing.T) {
 				func() {
 					f, err := fn.fs.Open(fn.name)
 					require.NoError(t, err)
-					defer f.Close()
+					defer func() { _ = f.Close() }()
 					rr := record.NewReader(f, base.DiskFileNum(num))
 					for {
 						offset := rr.Offset()
@@ -128,15 +130,12 @@ func TestFailoverWriter(t *testing.T) {
 		}
 		var w *failoverWriter
 		waitForQueueLen := func(t *testing.T, qlen int) {
-			for {
-				n := w.q.length()
-				require.LessOrEqual(t, qlen, n)
-				if qlen != n {
-					time.Sleep(10 * time.Millisecond)
-				} else {
-					return
-				}
-			}
+			var n int
+			require.Eventually(t, func() bool {
+				n = w.q.length()
+				return n <= qlen
+			}, time.Minute, time.Millisecond)
+			require.Equal(t, qlen, n)
 		}
 		checkLogWriters := func(t *testing.T, b *strings.Builder) {
 			if w == nil {
@@ -205,18 +204,19 @@ func TestFailoverWriter(t *testing.T) {
 					if td.HasArg("sem-count") {
 						td.ScanArgs(t, "sem-count", &closeSemCount)
 					}
-					if closeKind == waitForCloseToFinish {
+					switch closeKind {
+					case waitForCloseToFinish:
 						closeWG.Wait()
-					} else if closeKind == closeAsync {
+					case closeAsync:
 						closeWG = &sync.WaitGroup{}
-						closeWG.Add(1)
-						go func() {
+						closeWG.Go(func() {
 							closeOffset, closeErr = w.Close()
-							closeWG.Done()
-						}()
+						})
 						return ""
-					} else if closeKind == closeSync {
+					case closeSync:
 						closeOffset, closeErr = w.Close()
+					case noneOfTheAbove:
+						// The writer stays open.
 					}
 					var b strings.Builder
 					if closeKind != noneOfTheAbove {
@@ -237,7 +237,7 @@ func TestFailoverWriter(t *testing.T) {
 								syncs[i].Done.Wait()
 								err := *syncs[i].Err
 								if err != nil {
-									infoStr = fmt.Sprintf("sync error %s", err.Error())
+									infoStr = "sync error " + err.Error()
 								}
 							}
 							fmt.Fprintf(&b, "  record %d: %s\n", i, infoStr)
@@ -264,7 +264,6 @@ func TestFailoverWriter(t *testing.T) {
 				createWriter := func(noWaitForLogWriterCreation bool, firstCallInitialFileSize int) {
 					wn := nextWALNum
 					nextWALNum++
-					var err error
 					stopper = newStopper()
 					numCreateCalls := 0
 					testLogCreator := simpleLogCreator
@@ -281,7 +280,7 @@ func TestFailoverWriter(t *testing.T) {
 						}
 					}
 					logWriterCreated = make(chan struct{}, 100)
-					w, err = newFailoverWriter(failoverWriterOpts{
+					w = newFailoverWriter(failoverWriterOpts{
 						wn:                          wn,
 						primaryDir:                  testDirs[primaryDirIndex].Dir,
 						secondaryDir:                testDirs[secondaryDirIndex].Dir,
@@ -296,7 +295,6 @@ func TestFailoverWriter(t *testing.T) {
 						writerCreatedForTest:        logWriterCreated,
 						writeWALSyncOffsets:         func() bool { return false },
 					}, testDirs[dirIndex])
-					require.NoError(t, err)
 					if !noWaitForLogWriterCreation {
 						<-logWriterCreated
 					}
@@ -313,7 +311,7 @@ func TestFailoverWriter(t *testing.T) {
 								return "duplicate inject-errors"
 							}
 							injs = make([]errorfs.Injector, len(cmdArg.Vals))
-							for i := 0; i < len(cmdArg.Vals); i++ {
+							for i := range len(cmdArg.Vals) {
 								inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 								if err != nil {
 									return fmt.Sprintf("%s: %s", cmdArg.Vals[i], err.Error())
@@ -325,7 +323,7 @@ func TestFailoverWriter(t *testing.T) {
 						case "initial-file-size":
 							td.ScanArgs(t, "initial-file-size", &initialFileSize)
 						default:
-							return fmt.Sprintf("unknown arg %s", cmdArg.Key)
+							return "unknown arg " + cmdArg.Key
 						}
 					}
 					fs := vfs.FS(memFS)
@@ -415,6 +413,7 @@ func TestFailoverWriter(t *testing.T) {
 					if td.HasArg("none") {
 						expectedOngoing = false
 					}
+					//nolint:forbidigo // The test needs real time to pass so that an ongoing operation shows a latency.
 					time.Sleep(5 * time.Millisecond)
 					var d time.Duration
 					returnStr := func() string {
@@ -429,6 +428,7 @@ func TestFailoverWriter(t *testing.T) {
 						if (d > 0) == expectedOngoing {
 							return returnStr()
 						}
+						//nolint:forbidigo // The test needs real time to pass so that an ongoing operation shows a latency.
 						time.Sleep(5 * time.Millisecond)
 					}
 					return returnStr()
@@ -462,21 +462,22 @@ func TestFailoverWriter(t *testing.T) {
 					if td.HasArg("open-dir") {
 						conf |= blockingOpenDir
 					}
-					testDirs[0].FS.(*blockingFS).setConf(filename, conf)
+					testutils.CheckedCast[*blockingFS](t, testDirs[0].FS).setConf(filename, conf)
 					return fmt.Sprintf("%s: 0b%b", filename, uint8(conf))
 
 				case "wait-for-and-unblock":
 					var filename string
 					td.ScanArgs(t, "filename", &filename)
-					sendWithDeadline(t, td, "", testDirs[0].FS.(*blockingFS).waitForBlockAndUnblock(filename))
+					sendWithDeadline(t, td, "", testutils.CheckedCast[*blockingFS](t, testDirs[0].FS).waitForBlockAndUnblock(filename))
 					return ""
 
 				case "sleep":
+					//nolint:forbidigo // No event marks how far a background close got; give it time to block.
 					time.Sleep(time.Millisecond)
 					return ""
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			})
 	})
@@ -553,7 +554,7 @@ func (fs *blockingFS) maybeBlock(baseFilename string, op blockingConf) {
 }
 
 func (fs *blockingFS) Create(name string, category vfs.DiskWriteCategory) (vfs.File, error) {
-	baseFilename := fs.FS.PathBase(name)
+	baseFilename := fs.PathBase(name)
 	fs.maybeBlock(baseFilename, blockingCreate)
 	f, err := fs.FS.Create(name, category)
 	if err != nil {
@@ -563,7 +564,7 @@ func (fs *blockingFS) Create(name string, category vfs.DiskWriteCategory) (vfs.F
 }
 
 func (fs *blockingFS) OpenDir(name string) (vfs.File, error) {
-	baseFilename := fs.FS.PathBase(name)
+	baseFilename := fs.PathBase(name)
 	fs.maybeBlock(baseFilename, blockingOpenDir)
 	f, err := fs.FS.OpenDir(name)
 	if err != nil {
@@ -600,11 +601,13 @@ func (f blockingFile) Close() error {
 	return f.File.Close()
 }
 
+// TestFailoverWriterFlush tests Flush with blocked and failing I/O, before and
+// after the writer switches directories.
 func TestFailoverWriterFlush(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fs := newBlockingFS(errorfs.Wrap(vfs.NewMem(), errorfs.ErrInjected.If(errorfs.PathMatch("sec/*"))))
 		openDir := func(name string) dirAndFileHandle {
-			require.NoError(t, fs.MkdirAll(name, 0755))
+			require.NoError(t, fs.MkdirAll(name, 0o755))
 			handle, err := fs.OpenDir(name)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, handle.Close()) })
@@ -612,7 +615,7 @@ func TestFailoverWriterFlush(t *testing.T) {
 		}
 		primary, secondary := openDir("pri"), openDir("sec")
 		stopper := newStopper()
-		writer, err := newFailoverWriter(failoverWriterOpts{
+		writer := newFailoverWriter(failoverWriterOpts{
 			primaryDir:                  primary.Dir,
 			secondaryDir:                secondary.Dir,
 			timeSource:                  defaultTime{},
@@ -623,7 +626,6 @@ func TestFailoverWriterFlush(t *testing.T) {
 			writerClosed:                func(logicalLogWithSizesEtc) {},
 			writeWALSyncOffsets:         func() bool { return false },
 		}, primary)
-		require.NoError(t, err)
 		synctest.Wait()
 		startFlush := func() <-chan error {
 			t.Helper()
@@ -636,7 +638,7 @@ func TestFailoverWriterFlush(t *testing.T) {
 
 		primaryLog, secondaryLog := makeLogFilename(0, 0), makeLogFilename(0, 1)
 		fs.setConf(primaryLog, blockingWrite)
-		_, err = writer.WriteRecord([]byte("first"), SyncOptions{}, nil)
+		_, err := writer.WriteRecord([]byte("first"), SyncOptions{}, nil)
 		require.NoError(t, err)
 		beforeSwitch := startFlush()
 		fs.setConf(secondaryLog, blockingCreate)
@@ -685,17 +687,16 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 			randStr(records[i], rng)
 			if _, ok := recordsMap[string(records[i])]; ok {
 				continue
-			} else {
-				recordsMap[string(records[i])] = i
-				break
 			}
+			recordsMap[string(records[i])] = i
+			break
 		}
 	}
 	const numLogWriters = 4
 	memFS := vfs.NewCrashableMem()
 	dirs := [numDirIndices]dirAndFileHandle{{Dir: Dir{Dirname: "pri"}}, {Dir: Dir{Dirname: "sec"}}}
 	for _, dir := range dirs {
-		require.NoError(t, memFS.MkdirAll(dir.Dirname, 0755))
+		require.NoError(t, memFS.MkdirAll(dir.Dirname, 0o755))
 		f, err := memFS.OpenDir("")
 		require.NoError(t, err)
 		require.NoError(t, f.Sync())
@@ -708,14 +709,14 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 		require.NoError(t, err)
 		dirs[i].File = f
 	}
-	for i := 0; i < numLogWriters; i++ {
+	for i := range numLogWriters {
 		bFS.setConf(makeLogFilename(0, LogNameIndex(i)), blockingWrite)
 	}
 	stopper := newStopper()
 	logWriterCreated := make(chan struct{}, 100)
 	queueSemChan := make(chan struct{}, len(records))
 	dirIndex := 0
-	ww, err := newFailoverWriter(failoverWriterOpts{
+	ww := newFailoverWriter(failoverWriterOpts{
 		wn:                          0,
 		primaryDir:                  dirs[primaryDirIndex].Dir,
 		secondaryDir:                dirs[secondaryDirIndex].Dir,
@@ -730,11 +731,10 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 		writerCreatedForTest:        logWriterCreated,
 		writeWALSyncOffsets:         func() bool { return false },
 	}, dirs[dirIndex])
-	require.NoError(t, err)
 	<-logWriterCreated // Wait for initial writer to be created.
 	wg := &sync.WaitGroup{}
 	switchInterval := len(records) / 4
-	for i := 0; i < len(records); i++ {
+	for i := range records {
 		queueSemChan <- struct{}{}
 		wg.Add(1)
 		synco := SyncOptions{Done: wg, Err: new(error)}
@@ -742,28 +742,23 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 		require.NoError(t, err)
 		if i > 0 && i%switchInterval == 0 {
 			dirIndex = (dirIndex + 1) % 2
-			ww.switchToNewDir(dirs[dirIndex])
+			require.NoError(t, ww.switchToNewDir(dirs[dirIndex]))
 			// switchToNewDir does not synchronously create the new writer, so wait
 			// until the writer is created.
 			<-logWriterCreated
 		}
 	}
+	//nolint:forbidigo // No event marks that all writers are blocked; give them time to get there.
 	time.Sleep(5 * time.Millisecond)
 	for i := range numLogWriters {
 		bFS.setConf(makeLogFilename(0, LogNameIndex(i)), 0)
 	}
-	_, err = ww.Close()
+	_, err := ww.Close()
 	require.NoError(t, err)
 	wg.Wait()
-	func() {
-		for range 100 {
-			if len(queueSemChan) == 0 {
-				return
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-		require.Equal(t, 0, len(queueSemChan))
-	}()
+	require.Eventually(t, func() bool {
+		return len(queueSemChan) == 0
+	}, 10*time.Second, time.Millisecond)
 	stopper.stop()
 	type indexInterval struct {
 		first, last int
@@ -775,7 +770,7 @@ func TestConcurrentWritersWithManyRecords(t *testing.T) {
 				t.Logf("file %d: %s", i, err.Error())
 				return
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			rr := record.NewReader(f, base.DiskFileNum(0))
 			interval := indexInterval{}
 			for {
@@ -811,11 +806,13 @@ var seed = flag.Int64("seed", 0, "a pseudorandom number generator seed")
 func randStr(fill []byte, rng *rand.Rand) {
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = len(letters)
-	for i := 0; i < len(fill); i++ {
+	for i := range fill {
 		fill[i] = letters[rng.IntN(lettersLen)]
 	}
 }
 
+// TestFailoverWriterManyRecords tests writing enough records to grow the record
+// queue.
 func TestFailoverWriterManyRecords(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -827,7 +824,7 @@ func TestFailoverWriterManyRecords(t *testing.T) {
 		Dir:  Dir{FS: memFS, Dirname: ""},
 		File: f,
 	}
-	w, err := newFailoverWriter(failoverWriterOpts{
+	w := newFailoverWriter(failoverWriterOpts{
 		wn:                          1,
 		primaryDir:                  dir.Dir,
 		timeSource:                  defaultTime{},
@@ -839,7 +836,6 @@ func TestFailoverWriterManyRecords(t *testing.T) {
 		segmentClosed:               func(_ logicalLogWithSizesEtc) {},
 		writeWALSyncOffsets:         func() bool { return false },
 	}, dir)
-	require.NoError(t, err)
 	var buf [1]byte
 	const count = 4 * initialBufferLen
 	wg := &sync.WaitGroup{}

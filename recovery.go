@@ -13,18 +13,19 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/arenaskl"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
-	"github.com/cockroachdb/pebble/wal"
+
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 // recoverState reads the named database directory and recovers the set of files
@@ -39,6 +40,26 @@ func recoverState(opts *Options, dirname string) (s *recoveredState, err error) 
 		return nil, errors.CombineErrors(err, rs.Close())
 	}
 	return rs, nil
+}
+
+// recoveredState encapsulates state recovered from reading the database
+// directory.
+type recoveredState struct {
+	dirname                 string
+	dirs                    *resolvedDirs
+	fmv                     FormatMajorVersion
+	fmvMarker               *atomicfs.Marker
+	fs                      vfs.FS
+	ls                      []string
+	manifestMarker          *atomicfs.Marker
+	manifestFileNum         base.DiskFileNum
+	maxFilenumUsed          base.DiskFileNum
+	obsoleteTempFilenames   []string
+	objProvider             objstorage.Provider
+	previousOptionsFilename string
+	recoveredVersion        *recoveredVersion
+	walsObsolete            wal.Logs
+	walsReplay              wal.Logs
 }
 
 func (rs *recoveredState) init(opts *Options, dirname string) error {
@@ -127,6 +148,8 @@ func (rs *recoveredState) init(opts *Options, dirname string) error {
 			}
 		case base.FileTypeTemp, base.FileTypeOldTemp:
 			rs.obsoleteTempFilenames = append(rs.obsoleteTempFilenames, filename)
+		default:
+			// The other file types only count towards maxFilenumUsed.
 		}
 	}
 
@@ -145,11 +168,12 @@ func (rs *recoveredState) init(opts *Options, dirname string) error {
 		if opts.WALFailover != nil {
 			var secondaryIdentifier string
 			var oldSecondaryPath string
-			visitKeyValue := func(i, j int, section, key, value string) error {
-				if section == "WAL Failover" {
-					if key == "secondary_identifier" {
+			visitKeyValue := func(_, _ int, section, key, value string) error {
+				if section == walFailoverSection {
+					switch key {
+					case "secondary_identifier":
 						secondaryIdentifier = value
-					} else if key == "secondary_dir" {
+					case "secondary_dir":
 						oldSecondaryPath = value
 					}
 				}
@@ -191,26 +215,6 @@ func (rs *recoveredState) init(opts *Options, dirname string) error {
 		}
 	}
 	return nil
-}
-
-// recoveredState encapsulates state recovered from reading the database
-// directory.
-type recoveredState struct {
-	dirname                 string
-	dirs                    *resolvedDirs
-	fmv                     FormatMajorVersion
-	fmvMarker               *atomicfs.Marker
-	fs                      vfs.FS
-	ls                      []string
-	manifestMarker          *atomicfs.Marker
-	manifestFileNum         base.DiskFileNum
-	maxFilenumUsed          base.DiskFileNum
-	obsoleteTempFilenames   []string
-	objProvider             objstorage.Provider
-	previousOptionsFilename string
-	recoveredVersion        *recoveredVersion
-	walsObsolete            wal.Logs
-	walsReplay              wal.Logs
 }
 
 // RemoveObsolete removes obsolete files uncovered during recovery.
@@ -260,12 +264,10 @@ func (rs *recoveredState) RemoveObsolete(opts *Options) error {
 // it crashed mid-creation (the marker is written after the initial
 // manifest). That case is handled by `ErrorIfNotPristine` in `Open`.
 func checkForLegacyFormatVersion1(ls []string, dirname string) error {
-	for _, filename := range ls {
-		if filename == "CURRENT" {
-			return errors.Newf(
-				"pebble: database %q was written in format major version 1, which is no longer supported",
-				dirname)
-		}
+	if slices.Contains(ls, "CURRENT") {
+		return errors.Newf(
+			"pebble: database %q was written in format major version 1, which is no longer supported",
+			dirname)
 	}
 	return nil
 }
@@ -326,11 +328,12 @@ func recoverVersion(
 		return nil, errors.Wrapf(err, "pebble: could not open manifest file %q for DB %q",
 			errors.Safe(manifestFilename), dirname)
 	}
-	defer manifestFile.Close()
+	defer func() { _ = manifestFile.Close() }()
 	rr := record.NewReader(manifestFile, 0 /* logNum */)
-	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader
+	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
 	for {
 		r, err := rr.Next()
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF || record.IsInvalidRecord(err) {
 			break
 		}
@@ -344,6 +347,7 @@ func recoverVersion(
 		if err != nil {
 			// Break instead of returning an error if the record is corrupted
 			// or invalid.
+			//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 			if err == io.EOF || record.IsInvalidRecord(err) {
 				break
 			}
@@ -384,17 +388,15 @@ func recoverVersion(
 	// We have already set vs.nextFileNum=1 at the beginning of the function and
 	// could have only updated it to some other non-zero value, so it cannot be
 	// 0 here.
-	if rv.minUnflushedLogNum == 0 {
-		if rv.nextFileNum >= 2 {
-			// We either have a freshly created DB, or a DB created by RocksDB
-			// that has not had a single flushed SSTable yet. This is because
-			// RocksDB bumps up nextFileNum in this case without bumping up
-			// minUnflushedLogNum, even if WALs with non-zero file numbers are
-			// present in the directory.
-		} else {
-			return nil, base.CorruptionErrorf("pebble: malformed manifest file %q for DB %q",
-				errors.Safe(manifestFilename), dirname)
-		}
+	//
+	// If minUnflushedLogNum is 0 and nextFileNum is at least 2, we either have a
+	// freshly created DB, or a DB created by RocksDB that has not had a single
+	// flushed SSTable yet. This is because RocksDB bumps up nextFileNum in this
+	// case without bumping up minUnflushedLogNum, even if WALs with non-zero
+	// file numbers are present in the directory.
+	if rv.minUnflushedLogNum == 0 && rv.nextFileNum < 2 {
+		return nil, base.CorruptionErrorf("pebble: malformed manifest file %q for DB %q",
+			errors.Safe(manifestFilename), dirname)
 	}
 	rv.nextFileNum = max(rv.nextFileNum, rv.minUnflushedLogNum+1)
 
@@ -471,8 +473,8 @@ func (d *DB) replayWAL(
 		entry           *flushableEntry
 		offset          wal.Offset
 		lastFlushOffset int64
-		keysReplayed    int64 // number of keys replayed
-		batchesReplayed int64 // number of batches replayed
+		keysReplayed    int64 // number of keys replayed.
+		batchesReplayed int64 // number of batches replayed.
 	)
 
 	// TODO(jackson): This function is interspersed with panics, in addition to
@@ -551,11 +553,10 @@ func (d *DB) replayWAL(
 			// (strictWALTail=true), indicating that the WAL should have been
 			// closed cleanly, and we should interpret the
 			// `record.ErrUnexpectedEOF` as corruption and stop recovery.
-			if errors.Is(err, io.EOF) {
+			if errors.Is(err, io.EOF) || (errors.Is(err, record.ErrUnexpectedEOF) && !strictWALTail) {
 				break
-			} else if errors.Is(err, record.ErrUnexpectedEOF) && !strictWALTail {
-				break
-			} else if (errors.Is(err, record.ErrUnexpectedEOF) && strictWALTail) ||
+			}
+			if (errors.Is(err, record.ErrUnexpectedEOF) && strictWALTail) ||
 				errors.Is(err, record.ErrInvalidChunk) || errors.Is(err, record.ErrZeroedChunk) {
 				// If a read-ahead returns record.ErrInvalidChunk or
 				// record.ErrZeroedChunk, then there's definitively corruption.
@@ -596,7 +597,8 @@ func (d *DB) replayWAL(
 			br := b.Reader()
 			if kind, _, _, ok, err := br.Next(); err != nil {
 				return nil, 0, err
-			} else if ok && (kind == InternalKeyKindIngestSST || kind == InternalKeyKindIngestSSTWithBlobs || kind == InternalKeyKindExcise) {
+			} else if ok && (kind == InternalKeyKindIngestSST || kind == InternalKeyKindIngestSSTWithBlobs ||
+				kind == InternalKeyKindExcise) {
 				// We're in the flushable ingests (+ possibly excises) case.
 				//
 				// Ingests require an up-to-date view of the LSM to determine the target
@@ -609,6 +611,7 @@ func (d *DB) replayWAL(
 				if err != nil {
 					return nil, 0, err
 				}
+				//nolint:forcetypeassert // replayIngestedFlushable always returns an ingestedFlushable.
 				fi := entry.flushable.(*ingestedFlushable)
 				flushableIngests = append(flushableIngests, fi)
 				d.mu.mem.queue = append(d.mu.mem.queue, entry)
@@ -617,7 +620,7 @@ func (d *DB) replayWAL(
 			}
 		}
 
-		if b.memTableSize >= uint64(d.largeBatchThreshold) {
+		if b.memTableSize >= d.largeBatchThreshold {
 			flushMem()
 			// Make a copy of the data slice since it is currently owned by buf and will
 			// be reused in the next iteration.
@@ -633,21 +636,24 @@ func (d *DB) replayWAL(
 			d.mu.mem.queue = append(d.mu.mem.queue, entry)
 		} else {
 			ensureMem(seqNum)
+			//nolint:err113,errorlint // This runs for every replayed batch, and prepare returns the sentinel unwrapped.
 			if err = mem.prepare(&b); err != nil && err != arenaskl.ErrArenaFull {
 				return nil, 0, err
 			}
 			// We loop since DB.newMemTable() slowly grows the size of allocated memtables, so the
 			// batch may not initially fit, but will eventually fit (since it is smaller than
 			// largeBatchThreshold).
+			//nolint:err113,errorlint // This runs for every replayed batch, and prepare returns the sentinel unwrapped.
 			for err == arenaskl.ErrArenaFull {
 				flushMem()
 				ensureMem(seqNum)
 				err = mem.prepare(&b)
+				//nolint:err113,errorlint // This runs for every replayed batch, and prepare returns the sentinel unwrapped.
 				if err != nil && err != arenaskl.ErrArenaFull {
 					return nil, 0, err
 				}
 			}
-			if err = mem.apply(&b, seqNum); err != nil {
+			if err := mem.apply(&b, seqNum); err != nil {
 				return nil, 0, err
 			}
 			mem.writerUnref()
@@ -685,7 +691,7 @@ func (d *DB) replayIngestedFlushable(
 		return diskFileNum
 	}
 
-	for i := 0; i < int(b.Count()); i++ {
+	for range int(b.Count()) {
 		kind, key, val, ok, err := br.Next()
 		if err != nil {
 			return nil, err
@@ -743,7 +749,10 @@ func (d *DB) replayIngestedFlushable(
 			blobFileNums = append(blobFileNums, base.DiskFileNum(blobFileID))
 		}
 		// NB: ingestLoad1 will close readable.
-		res, err := ingestLoad1(context.TODO(), d.opts, d.FormatMajorVersion(), readable, d.cacheHandle, &d.compressionCounters, base.PhysicalTableFileNum(fileNums[i]), disableRangeKeyChecks(), blobReadables, blobFileNums)
+		res, err := ingestLoad1(
+			context.TODO(), d.opts, d.FormatMajorVersion(), readable, d.cacheHandle, &d.compressionCounters,
+			base.PhysicalTableFileNum(fileNums[i]), disableRangeKeyChecks(), blobReadables, blobFileNums,
+		)
 		if err != nil {
 			return nil, errors.Wrap(err, "pebble: error when loading flushable ingest files")
 		}

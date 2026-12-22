@@ -12,9 +12,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
 // Snapshot provides a read-only point-in-time view of the DB state.
@@ -181,9 +182,9 @@ func (l *snapshotList) remove(s *Snapshot) {
 	}
 	s.prev.next = s.next
 	s.next.prev = s.prev
-	s.next = nil // avoid memory leaks
-	s.prev = nil // avoid memory leaks
-	s.list = nil // avoid memory leaks
+	s.next = nil // avoid memory leaks.
+	s.prev = nil // avoid memory leaks.
+	s.list = nil // avoid memory leaks.
 }
 
 // EventuallyFileOnlySnapshot (aka EFOS) provides a read-only point-in-time view
@@ -248,11 +249,13 @@ func (d *DB) makeEventuallyFileOnlySnapshot(keyRanges []KeyRange) *EventuallyFil
 		// overlap with the excise. After releasing DB.mu, in apply, the
 		// ingest-and-excise waits for all the previous EFOSs to transition to FOS
 		// (as a side effect of waiting for a memtable flush to complete). Note,
-		// the visible seqnum is still <= N-1, and will not be bumped to N until
-		// the ingest-and-excise completes. Any EFOS that gets created after
-		// prepare looked at the existing EFOSs, but before the ingest-and-excise
-		// completes, will be created with EventuallyFileOnlySnapshot.seqNum=N-1,
-		// and may not transition to FOS until after the excise, which is
+		// the visible seqnum is still N (so N is not visible), and will not be
+		// bumped past N until the ingest-and-excise publishes its seqnums, which
+		// ingestApply does in the same DB.mu critical section that applies the
+		// excise to the version. Any EFOS that gets created after prepare looked
+		// at the existing EFOSs, but before that publish, will be created with
+		// EventuallyFileOnlySnapshot.seqNum=N, and may not transition to FOS
+		// until after the excise, which is
 		// incorrect (the version at the transition to FOS has already experienced
 		// the excise). To avoid this incorrectness, tryGetSnapshotSeqNum is
 		// called in a loop, until there are no such ongoing excises. The loop can
@@ -402,12 +405,14 @@ func (es *EventuallyFileOnlySnapshot) waitForFlush(ctx context.Context, dur time
 		case <-es.closed:
 			return ErrClosed
 		case <-ctx.Done():
+			//nolint:wrapcheck // Callers may compare a context error with ==.
 			return ctx.Err()
 		default:
 		}
 		// Check if the current mutable memtable contains keys less than seqNum.
 		// If so, rotate it.
 		if es.db.mu.mem.mutable.logSeqNum < es.seqNum && dur.Nanoseconds() > 0 {
+			//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 			es.db.maybeScheduleDelayedFlush(es.db.mu.mem.mutable, dur)
 		} else {
 			// Find the last memtable that contains seqNums less than es.seqNum,
@@ -419,6 +424,7 @@ func (es *EventuallyFileOnlySnapshot) waitForFlush(ctx context.Context, dur time
 				}
 			}
 			mem.flushForced = true
+			//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 			es.db.maybeScheduleFlush()
 		}
 		es.db.mu.compact.cond.Wait()
@@ -483,7 +489,7 @@ func (es *EventuallyFileOnlySnapshot) Get(key []byte) (value []byte, closer io.C
 		return nil, nil, err
 	}
 	if !iter.SeekPrefixGE(key) {
-		if err = firstError(iter.Error(), iter.Close()); err != nil {
+		if err := firstError(iter.Error(), iter.Close()); err != nil {
 			return nil, nil, err
 		}
 		return nil, nil, ErrNotFound
@@ -491,7 +497,8 @@ func (es *EventuallyFileOnlySnapshot) Get(key []byte) (value []byte, closer io.C
 	if !es.db.equal(iter.Key(), key) {
 		return nil, nil, firstError(iter.Close(), ErrNotFound)
 	}
-	return iter.Value(), iter, nil
+	value = iter.Value()
+	return value, iter, nil
 }
 
 // NewIter returns an iterator that is unpositioned (Iterator.Valid() will
@@ -506,22 +513,63 @@ func (es *EventuallyFileOnlySnapshot) NewIter(o *IterOptions) (*Iterator, error)
 func (es *EventuallyFileOnlySnapshot) NewIterWithContext(
 	ctx context.Context, o *IterOptions,
 ) (*Iterator, error) {
-	select {
-	case <-es.closed:
-		panic(ErrClosed)
-	default:
-	}
+	sOpts := es.acquireIterState()
+	defer releaseIterState(sOpts)
+	return es.db.newIter(ctx, nil /* batch */, newIterOpts{snapshot: sOpts}, o), nil
+}
 
+// acquireIterState returns the snapshotIterOpts that a new iterator over es
+// reads with: es's file-only version if es has transitioned to a file-only
+// snapshot, or otherwise the DB's current readState. The returned opts hold a
+// reference on that state, which the caller must release with
+// releaseIterState once it has constructed its iterator (which takes its own
+// reference).
+//
+// The state must be captured while es.mu is held. Until es transitions, it is
+// only es's internal Snapshot, registered with the DB, that prevents
+// compactions from rewriting the keys visible at es.seqNum. The transition,
+// which requires es.mu, unregisters that Snapshot, after which a compaction
+// may drop or zero the sequence numbers of such keys, and an excise may remove
+// protected state. A readState loaded after observing that es has not
+// transitioned, but after releasing es.mu, can reflect those changes.
+//
+// Panics with ErrClosed if es or its DB has been closed.
+func (es *EventuallyFileOnlySnapshot) acquireIterState() snapshotIterOpts {
+	// Check this before loading the readState, which the DB released when it
+	// was closed.
+	if err := es.db.closed.Load(); err != nil {
+		panic(err)
+	}
 	es.mu.Lock()
-	defer es.mu.Unlock()
-	if es.mu.vers != nil {
-		sOpts := snapshotIterOpts{seqNum: es.seqNum, vers: es.mu.vers}
-		return es.db.newIter(ctx, nil /* batch */, newIterOpts{snapshot: sOpts}, o), nil
+	// Close closes es.closed before acquiring es.mu to release es.mu.vers, so
+	// finding es open while holding es.mu guarantees that es.mu.vers has not
+	// been released yet.
+	if es.isClosed() {
+		es.mu.Unlock()
+		panic(ErrClosed)
 	}
-
 	sOpts := snapshotIterOpts{seqNum: es.seqNum}
-	iter := es.db.newIter(ctx, nil /* batch */, newIterOpts{snapshot: sOpts}, o)
-	return iter, nil
+	if es.mu.vers != nil {
+		es.mu.vers.Ref()
+		sOpts.vers = es.mu.vers
+	} else {
+		sOpts.readState = es.db.loadReadState()
+	}
+	es.mu.Unlock()
+	if fn := es.db.opts.private.testingAfterEFOSAcquireIterStateFunc; fn != nil {
+		fn()
+	}
+	return sOpts
+}
+
+// releaseIterState releases the reference that acquireIterState took on the
+// state sOpts reads.
+func releaseIterState(sOpts snapshotIterOpts) {
+	if sOpts.vers != nil {
+		sOpts.vers.Unref()
+	} else {
+		sOpts.readState.unref()
+	}
 }
 
 // ScanInternal scans all internal keys within the specified bounds, truncating
@@ -533,23 +581,8 @@ func (es *EventuallyFileOnlySnapshot) NewIterWithContext(
 func (es *EventuallyFileOnlySnapshot) ScanInternal(
 	ctx context.Context, opts ScanInternalOptions,
 ) (err error) {
-	if es.db == nil {
-		panic(ErrClosed)
-	}
-	var sOpts snapshotIterOpts
-
-	es.mu.Lock()
-	if es.mu.vers != nil {
-		sOpts = snapshotIterOpts{
-			seqNum: es.seqNum,
-			vers:   es.mu.vers,
-		}
-	} else {
-		sOpts = snapshotIterOpts{
-			seqNum: es.seqNum,
-		}
-	}
-	es.mu.Unlock()
+	sOpts := es.acquireIterState()
+	defer releaseIterState(sOpts)
 	var iter *scanInternalIterator
 	iter, err = es.db.newInternalIter(ctx, sOpts, &opts)
 	if err != nil {

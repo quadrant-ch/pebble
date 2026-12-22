@@ -11,11 +11,12 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // levelIter provides a merged view of the sstables in a level.
@@ -34,6 +35,7 @@ type levelIter struct {
 	// short-lived (since they pin sstables), (b) plumbing a context into every
 	// method is very painful, (c) they do not (yet) respect context
 	// cancellation and are only used for tracing.
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx      context.Context
 	logger   Logger
 	comparer *Comparer
@@ -305,7 +307,7 @@ func (l *levelIter) findFileGE(key []byte, flags base.SeekGEFlags) *manifest.Tab
 	var nextInsteadOfSeek bool
 	if flags.TrySeekUsingNext() {
 		nextInsteadOfSeek = true
-		nextsUntilSeek = 4 // arbitrary
+		nextsUntilSeek = 4 // arbitrary.
 	}
 	if flags.RelativeSeek() && l.combinedIterState != nil && !l.combinedIterState.initialized {
 		nextInsteadOfSeek = true
@@ -375,7 +377,8 @@ func (l *levelIter) findFileGE(key []byte, flags base.SeekGEFlags) *manifest.Tab
 		// a table which can't possibly contain the target key and is required
 		// for correctness by mergingIter.SeekGE (see the comment in that
 		// function).
-		if m.PointKeyBounds.Largest().IsExclusiveSentinel() && l.comparer.Compare(m.PointKeyBounds.LargestUserKey(), key) == 0 {
+		if m.PointKeyBounds.Largest().IsExclusiveSentinel() &&
+			l.comparer.Compare(m.PointKeyBounds.LargestUserKey(), key) == 0 {
 			m = l.files.Next()
 			continue
 		}
@@ -565,7 +568,8 @@ func (l *levelIter) loadFile(file *manifest.TableMetadata, dir int) loadFileRetu
 		// any keys within the iteration prefix. Loading the next file is
 		// unnecessary. This has been observed in practice on slow shared
 		// storage. See #3575.
-		if l.prefix != nil && l.comparer.Compare(l.comparer.Split.Prefix(file.PointKeyBounds.SmallestUserKey()), l.prefix) > 0 {
+		if l.prefix != nil &&
+			l.comparer.Compare(l.comparer.Split.Prefix(file.PointKeyBounds.SmallestUserKey()), l.prefix) > 0 {
 			// Note that because l.iter is nil, a subsequent call to
 			// SeekPrefixGE with TrySeekUsingNext()=true will load the file
 			// (returning newFileLoaded) and disable TrySeekUsingNext before
@@ -663,7 +667,10 @@ func (l *levelIter) internalSeekGE(
 	key []byte, flags base.SeekGEFlags, shouldReturnMeta bool,
 ) (kv *base.InternalKV, kvMeta base.KVMeta) {
 	if treesteps.Enabled && treesteps.IsRecording(l) {
-		op := treesteps.StartOpf(l, "SeekGE%s(%q%s)", crstrings.If(shouldReturnMeta, "WithMeta"), key, crstrings.If(flags != 0, ", "+flags.String()))
+		op := treesteps.StartOpf(
+			l, "SeekGE%s(%q%s)", crstrings.If(shouldReturnMeta, "WithMeta"), key,
+			crstrings.If(flags != 0, ", "+flags.String()),
+		)
 		defer func() {
 			op.Finishf("= %s", kv.String())
 		}()
@@ -672,7 +679,7 @@ func (l *levelIter) internalSeekGE(
 		panic(errors.AssertionFailedf("levelIter SeekGE to key %q violates lower bound %q", key, l.lower))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 	// NB: the top-level Iterator has already adjusted key based on
@@ -778,7 +785,7 @@ func (l *levelIter) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) (kv
 	if invariants.Enabled && l.lower != nil && l.comparer.Compare(key, l.lower) < 0 {
 		panic(errors.AssertionFailedf("levelIter SeekGE to key %q violates lower bound %q", key, l.lower))
 	}
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = prefix
 
@@ -815,7 +822,7 @@ func (l *levelIter) SeekLT(key []byte, flags base.SeekLTFlags) (kv *base.Interna
 		panic(errors.AssertionFailedf("levelIter SeekLT to key %q violates upper bound %q", key, l.upper))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 
@@ -845,7 +852,7 @@ func (l *levelIter) internalFirst(shouldReturnMeta bool) (kv *base.InternalKV, k
 		panic(errors.AssertionFailedf("levelIter First called while lower bound %q is set", l.lower))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 
@@ -882,7 +889,7 @@ func (l *levelIter) Last() (kv *base.InternalKV) {
 		panic(errors.AssertionFailedf("levelIter Last called while upper bound %q is set", l.upper))
 	}
 
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.exhaustedDir = 0
 	l.prefix = nil
 
@@ -914,15 +921,13 @@ func (l *levelIter) internalNext(shouldReturnMeta bool) (kv *base.InternalKV, kv
 		if l.lower != nil {
 			if shouldReturnMeta {
 				return l.SeekGEWithMeta(l.lower, base.SeekGEFlagsNone)
-			} else {
-				return l.SeekGE(l.lower, base.SeekGEFlagsNone), base.KVMeta{}
 			}
+			return l.SeekGE(l.lower, base.SeekGEFlagsNone), base.KVMeta{}
 		}
 		if shouldReturnMeta {
 			return l.FirstWithMeta()
-		} else {
-			return l.First(), base.KVMeta{}
 		}
+		return l.First(), base.KVMeta{}
 	}
 	if l.err != nil || l.iter == nil {
 		return nil, base.KVMeta{}

@@ -11,10 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/sstable/blob"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 )
 
 // TestBlobRefValueLivenessWriter tests functions around the
@@ -85,6 +86,8 @@ func TestBlobRefValueLivenessWriter(t *testing.T) {
 	})
 }
 
+// TestBlobRefLivenessEncoding_Randomized tests encoding and decoding the
+// liveness of random values.
 func TestBlobRefLivenessEncoding_Randomized(t *testing.T) {
 	const valueSize = uint64(10)
 	prng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0))

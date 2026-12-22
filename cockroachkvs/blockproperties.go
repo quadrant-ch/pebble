@@ -9,7 +9,8 @@ import (
 	"math"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/sstable"
+
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 const mvccWallTimeIntervalCollector = "MVCCTimeInterval"
@@ -31,8 +32,8 @@ var BlockPropertyCollectors = []func() sstable.BlockPropertyCollector{
 // interval [minWallTime,maxWallTime].
 func NewMVCCTimeIntervalFilter(minWallTime, maxWallTime uint64) sstable.BlockPropertyFilter {
 	return sstable.NewBlockIntervalFilter(mvccWallTimeIntervalCollector,
-		uint64(minWallTime),
-		uint64(maxWallTime)+1,
+		minWallTime,
+		maxWallTime+1,
 		MVCCBlockIntervalSuffixReplacer{},
 	)
 }
@@ -63,7 +64,7 @@ func (m *MVCCWallTimeIntervalRangeKeyMask) SetSuffix(suffix []byte) error {
 	if err != nil {
 		return err
 	}
-	m.BlockIntervalFilter.SetInterval(wall, math.MaxUint64)
+	m.SetInterval(wall, math.MaxUint64)
 	return nil
 }
 
@@ -73,8 +74,10 @@ var _ sstable.BlockIntervalSuffixReplacer = MVCCBlockIntervalSuffixReplacer{}
 // sstable.BlockIntervalSuffixReplacer interface for MVCC timestamp intervals.
 type MVCCBlockIntervalSuffixReplacer struct{}
 
+// ApplySuffixReplacement implements the sstable.BlockIntervalSuffixReplacer
+// interface.
 func (MVCCBlockIntervalSuffixReplacer) ApplySuffixReplacement(
-	interval sstable.BlockInterval, newSuffix []byte,
+	_ sstable.BlockInterval, newSuffix []byte,
 ) (sstable.BlockInterval, error) {
 	synthDecodedWalltime, _, err := DecodeMVCCTimestampSuffix(newSuffix)
 	if err != nil {
@@ -91,7 +94,7 @@ var _ sstable.IntervalMapper = pebbleIntervalMapper{}
 
 // MapPointKey is part of the sstable.IntervalMapper interface.
 func (pebbleIntervalMapper) MapPointKey(
-	key sstable.InternalKey, value []byte,
+	key sstable.InternalKey, _ []byte,
 ) (sstable.BlockInterval, error) {
 	return mapSuffixToInterval(key.UserKey)
 }
@@ -144,6 +147,8 @@ func mapSuffixToInterval(b []byte) (sstable.BlockInterval, error) {
 	return sstable.BlockInterval{}, nil
 }
 
+// MaxMVCCTimestampProperty finds the maximum MVCC timestamp in a table from its
+// MVCC wall time block property.
 type MaxMVCCTimestampProperty struct{}
 
 // Name implements pebble.MaximumSuffixProperty interface.

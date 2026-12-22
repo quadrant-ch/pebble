@@ -19,7 +19,7 @@ type testTimeSource struct {
 	tt *testTicker
 }
 
-func (tts *testTimeSource) newTicker(duration time.Duration) schedulerTicker {
+func (tts *testTimeSource) newTicker(_ time.Duration) schedulerTicker {
 	tts.tt = &testTicker{
 		channel: make(chan time.Time),
 	}
@@ -89,6 +89,8 @@ func (d *testDBForCompaction) compactionDone(index int) {
 	d.t.Fatalf("compactionDone: index %d not found", index)
 }
 
+// TestConcurrencyLimitScheduler runs data-driven tests of the
+// ConcurrencyLimitScheduler.
 func TestConcurrencyLimitScheduler(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var tts testTimeSource
@@ -164,7 +166,7 @@ func TestConcurrencyLimitScheduler(t *testing.T) {
 				return printAndReset()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }

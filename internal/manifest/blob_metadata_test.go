@@ -11,10 +11,13 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestPhysicalBlobFile_ParseRoundTrip tests that the string form of a parsed
+// PhysicalBlobFile matches the input.
 func TestPhysicalBlobFile_ParseRoundTrip(t *testing.T) {
 	testCases := []struct {
 		name         string
@@ -59,6 +62,8 @@ func TestPhysicalBlobFile_ParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestBlobFileMetadata_ParseRoundTrip tests that the string form of a parsed
+// BlobFileMetadata matches the input.
 func TestBlobFileMetadata_ParseRoundTrip(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -70,8 +75,9 @@ func TestBlobFileMetadata_ParseRoundTrip(t *testing.T) {
 			input: "B000002 physical:{000001 size:[903530 (882KB)] vals:[39531 (39KB)]}",
 		},
 		{
-			name:   "whitespace is insignificant",
-			input:  "B000002          physical : {000001   size  : [ 903530 (882KB )] vals: [ 39531 ( 39KB ) ] creationTime:   1718851200  }",
+			name: "whitespace is insignificant",
+			input: "B000002          physical : {000001   size  : [ 903530 (882KB )] vals: [ 39531 ( 39KB ) ] " +
+				"creationTime:   1718851200  }",
 			output: "B000002 physical:{000001 size:[903530 (882KB)] vals:[39531 (39KB)]}",
 		},
 		{
@@ -99,6 +105,7 @@ func TestBlobFileMetadata_ParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestCurrentBlobFileSet runs data-driven tests of CurrentBlobFileSet.
 func TestCurrentBlobFileSet(t *testing.T) {
 	var (
 		buf         bytes.Buffer
@@ -176,10 +183,11 @@ func TestCurrentBlobFileSet(t *testing.T) {
 	})
 }
 
+// TestBlobFileSet_Lookup tests looking up blob files by ID.
 func TestBlobFileSet_Lookup(t *testing.T) {
 	const numBlobFiles = 10000
 	set, files := makeTestBlobFiles(numBlobFiles)
-	for i := 0; i < numBlobFiles; i++ {
+	for i := range numBlobFiles {
 		obj, ok := set.Lookup(base.BlobFileID(i))
 		require.True(t, ok)
 		ftyp, fileNum := obj.FileInfo()
@@ -190,7 +198,7 @@ func TestBlobFileSet_Lookup(t *testing.T) {
 
 func makeTestBlobFiles(numBlobFiles int) (BlobFileSet, []PhysicalBlobFile) {
 	files := make([]PhysicalBlobFile, numBlobFiles)
-	for i := 0; i < numBlobFiles; i++ {
+	for i := range numBlobFiles {
 		fileNum := base.DiskFileNum(i)
 		if i%2 == 0 {
 			fileNum = base.DiskFileNum(2*numBlobFiles + i)
@@ -203,20 +211,24 @@ func makeTestBlobFiles(numBlobFiles int) (BlobFileSet, []PhysicalBlobFile) {
 		}
 	}
 	set := MakeBlobFileSet(nil)
-	for i := 0; i < numBlobFiles; i++ {
-		set.insert(BlobFileMetadata{
+	for i := range numBlobFiles {
+		if err := set.insert(BlobFileMetadata{
 			FileID:   base.BlobFileID(i % numBlobFiles),
 			Physical: &files[i],
-		})
+		}); err != nil {
+			panic(err)
+		}
 	}
 	return set, files
 }
 
+// BenchmarkBlobFileSet_Lookup measures the performance of looking up blob files
+// by ID.
 func BenchmarkBlobFileSet_Lookup(b *testing.B) {
 	const numBlobFiles = 10000
 	set, _ := makeTestBlobFiles(numBlobFiles)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		_, _ = set.Lookup(base.BlobFileID(i % numBlobFiles))
 	}
 }

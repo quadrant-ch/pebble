@@ -5,18 +5,19 @@
 package keyspan
 
 import (
-	"fmt"
 	"regexp"
 	"testing"
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestLoggingIter runs data-driven tests of the logging iterator.
 func TestLoggingIter(t *testing.T) {
 	var spans []Span
-	datadriven.RunTest(t, "testdata/logging_iter", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/logging_iter", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			spans = nil
@@ -40,7 +41,7 @@ func TestLoggingIter(t *testing.T) {
 			return r.ReplaceAllString(out, "")
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

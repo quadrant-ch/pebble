@@ -8,7 +8,8 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // TODO(sumeer): hide LogRecycler once rest of Pebble is using wal.Manager.
@@ -94,7 +95,7 @@ func (r *LogRecycler) Stats() (count int, size uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	count = len(r.mu.logs)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		size += r.mu.logs[i].FileSize
 	}
 	return count, size

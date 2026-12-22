@@ -5,15 +5,18 @@
 package batchrepr
 
 import (
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
 )
 
+// TestWriter runs data-driven tests of modifying batch representations.
 func TestWriter(t *testing.T) {
 	var repr []byte
 	datadriven.RunTest(t, "testdata/writer", func(t *testing.T, td *datadriven.TestData) string {
@@ -50,7 +53,7 @@ func TestWriter(t *testing.T) {
 
 func prettyBinaryRepr(repr []byte) string {
 	if len(repr) < HeaderLen {
-		return fmt.Sprintf("%x", repr)
+		return hex.EncodeToString(repr)
 	}
 
 	f := binfmt.New(repr).LineWidth(40)

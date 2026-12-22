@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func main() {

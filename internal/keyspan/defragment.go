@@ -9,16 +9,17 @@ import (
 	"context"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // BufferReuseMaxCapacity is the maximum capacity of a DefragmentingIter buffer
 // that DefragmentingIter will reuse. Buffers larger than this will be
 // discarded and reallocated as necessary.
-const BufferReuseMaxCapacity = 10 << 10 // 10 KB
+const BufferReuseMaxCapacity = 10 << 10 // 10 KB.
 
 // keysReuseMaxCapacity is the maximum capacity of a []keyspan.Key buffer that
 // DefragmentingIter will reuse. Buffers larger than this will be discarded and
@@ -52,7 +53,9 @@ func (f DefragmentMethodFunc) ShouldDefragment(
 // This defragmenting method is intended for use in compactions that may see
 // internal range keys fragments that may now be joined, because the state that
 // required their fragmentation has been dropped.
-var DefragmentInternal DefragmentMethod = DefragmentMethodFunc(func(suffixCmp base.CompareRangeSuffixes, a, b *Span) bool {
+var DefragmentInternal DefragmentMethod = DefragmentMethodFunc(func(
+	suffixCmp base.CompareRangeSuffixes, a, b *Span,
+) bool {
 	if a.KeysOrder != ByTrailerDesc || b.KeysOrder != ByTrailerDesc {
 		panic(errors.AssertionFailedf("pebble: span keys unexpectedly not in trailer descending order"))
 	}
@@ -221,6 +224,7 @@ func (i *DefragmentingIter) SeekGE(key []byte) (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	case i.iterSpan.Empty():
 		i.iterPos = iterPosCurr
@@ -262,6 +266,7 @@ func (i *DefragmentingIter) SeekLT(key []byte) (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	case i.iterSpan.Empty():
 		i.iterPos = iterPosCurr
@@ -302,6 +307,7 @@ func (i *DefragmentingIter) First() (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	default:
 		return i.defragmentForward()
@@ -317,6 +323,7 @@ func (i *DefragmentingIter) Last() (*Span, error) {
 		return nil, err
 	case i.iterSpan == nil:
 		i.iterPos = iterPosCurr
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	default:
 		return i.defragmentBackward()
@@ -355,6 +362,7 @@ func (i *DefragmentingIter) Next() (*Span, error) {
 		}
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 
@@ -379,6 +387,7 @@ func (i *DefragmentingIter) Next() (*Span, error) {
 		// Already at the next span.
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		return i.defragmentForward()
@@ -394,6 +403,7 @@ func (i *DefragmentingIter) Prev() (*Span, error) {
 		// Already at the previous span.
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		return i.defragmentBackward()
@@ -443,6 +453,7 @@ func (i *DefragmentingIter) Prev() (*Span, error) {
 		// fragments, defragment backward.
 		if i.iterSpan == nil {
 			i.iterPos = iterPosCurr
+			//nolint:nilnil // A nil span reports that the iterator is exhausted.
 			return nil, nil
 		}
 		return i.defragmentBackward()
@@ -461,6 +472,8 @@ func (i *DefragmentingIter) checkEqual(left, right *Span) bool {
 // defragmentForward defragments spans in the forward direction, starting from
 // i.iter's current position. The span at the current position must be non-nil,
 // but may be Empty().
+//
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (i *DefragmentingIter) defragmentForward() (*Span, error) {
 	if i.iterSpan.Empty() {
 		// An empty span will never be equal to another span; see checkEqual for
@@ -488,7 +501,7 @@ func (i *DefragmentingIter) defragmentForward() (*Span, error) {
 		i.keysBuf = i.reduce(i.keysBuf, i.iterSpan.Keys)
 		i.iterSpan, err = i.iter.Next()
 	}
-	// i.iterSpan == nil
+	// i.iterSpan == nil.
 	if err != nil {
 		return nil, err
 	}
@@ -499,6 +512,8 @@ func (i *DefragmentingIter) defragmentForward() (*Span, error) {
 // defragmentBackward defragments spans in the backward direction, starting from
 // i.iter's current position. The span at the current position must be non-nil,
 // but may be Empty().
+//
+//nolint:dupl // The methods mirror each other; sharing them would add a direction branch per step.
 func (i *DefragmentingIter) defragmentBackward() (*Span, error) {
 	if i.iterSpan.Empty() {
 		// An empty span will never be equal to another span; see checkEqual for
@@ -526,7 +541,7 @@ func (i *DefragmentingIter) defragmentBackward() (*Span, error) {
 		i.keysBuf = i.reduce(i.keysBuf, i.iterSpan.Keys)
 		i.iterSpan, err = i.iter.Prev()
 	}
-	// i.iterSpan == nil
+	// i.iterSpan == nil.
 	if err != nil {
 		return nil, err
 	}

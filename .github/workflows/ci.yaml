@@ -1,125 +1,92 @@
-name: PR tests
+name: CI
 
 on:
   push:
-    branches:
-      - main
-      - crl-release-*
-      - pebble-release-*
-
+    branches: [dev, main]
   pull_request:
-    branches:
-      - main
-      - crl-release-*
-      - pebble-release-*
+    branches: [dev, main]
 
 permissions:
   contents: read
 
-jobs:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
-  # This check is required to merge PRs.
-  go-linux:
-    name: go-linux
-    runs-on: ubuntu-latest
+env:
+  GOTRACEBACK: all
+
+jobs:
+  checks:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: go-linux
+            command: just test testobjiotracing generate
+          - name: go-lint-checks
+            command: just mod-tidy-check format-check
+          - name: go-linux-no-invariants
+            command: just TAGS= test
+          - name: go-linux-no-cgo
+            command: just testnocgo
+          - name: linux-race
+            command: just TAGS= testrace
+          - name: go-macos
+            os: macos-latest
+            command: just test
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
-
-      - run: GOTRACEBACK=all make test testobjiotracing generate
-
-      - name: Assert workspace clean
+          go-version: '1.27.5'
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+      - run: ${{ matrix.command }}
+      - name: Check generated files
+        if: matrix.name == 'go-linux'
         run: scripts/check-workspace-clean.sh
 
-  # This check is required to merge PRs.
-  go-lint-checks:
-    name: go-lint-checks
+  # Fail when a change adds lint findings, even while existing findings remain.
+  lint-new-findings:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.26'
-
-      - name: mod-tidy-check
-        run: make mod-tidy-check
-
-      - name: format-check
-        run: make format-check
-
-  linux-no-invariants:
-    name: go-linux-no-invariants
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.26'
-
-      - run: GOTRACEBACK=all make test TAGS=
-
-  linux-no-cgo:
-    name: go-linux-no-cgo
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.26'
-
-      - run: GOTRACEBACK=all make testnocgo
-
-  linux-race:
-    name: linux-race
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: "1.26"
-
-      - run: GOTRACEBACK=all make testrace TAGS=
-
-  darwin:
-    name: go-macos
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.26'
-
-      - run: GOTRACEBACK=all make test
-
-  stress-new-tests:
-    if: github.event_name == 'pull_request'  # Skip job unless it's a PR
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
+          go-version: '1.27.5'
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          install-only: true
+      - name: Compare findings with the base revision
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            base=$(git merge-base "$PR_BASE" HEAD)
+          elif git cat-file -e "$PUSH_BASE^{commit}" 2>/dev/null; then
+            base=$PUSH_BASE
+          else
+            base=$(git rev-parse HEAD^)
+          fi
+          scripts/lint-new-findings.sh "$base"
 
+  stress-new-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
       - name: Stress new tests
         env:
           BASE_BRANCH: origin/${{ github.base_ref }}

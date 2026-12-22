@@ -18,9 +18,10 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/randvar"
-	"github.com/cockroachdb/pebble/metamorphic"
+
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 // CommonFlags contains flags that apply to both metamorphic.Run and
@@ -220,7 +221,7 @@ func (r *RunFlags) registerRunFlags(flagSet *flag.FlagSet) {
 		ops = "uniform:1000-2000"
 	}
 	if err := r.Ops.Set(ops); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid default for --ops"))
 	}
 	flagSet.Var(&r.Ops, "ops", "uniform:min-max")
 
@@ -355,7 +356,8 @@ func (r *RunFlags) MakeRunOptions() ([]metamorphic.RunOption, error) {
 		if r.InitialStatePath == "" {
 			return nil, errors.Newf("--previous-ops requires --initial-state")
 		}
-		opts = append(opts, metamorphic.ExtendPreviousRun(strings.Split(r.PreviousOps, ","), r.InitialStatePath, r.InitialStateDesc))
+		opts = append(opts, metamorphic.ExtendPreviousRun(
+			strings.Split(r.PreviousOps, ","), r.InitialStatePath, r.InitialStateDesc))
 	} else if r.InitialStatePath != "" {
 		return nil, errors.Newf("--initial-state requires --previous-ops")
 	}

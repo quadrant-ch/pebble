@@ -10,8 +10,9 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // PhysicalBlock is a block (possibly compressed) as it will be stored
@@ -19,6 +20,8 @@ import (
 //
 // A PhysicalBlock is always backed by a TempBuffer and should be released after
 // it is written out.
+//
+//nolint:recvcheck // The accessors work on copies; Release and Take clear the receiver.
 type PhysicalBlock struct {
 	tb *TempBuffer
 }
@@ -42,10 +45,12 @@ type PhysicalBlockLength struct {
 	lenWithTrailer int
 }
 
+// WithTrailer returns the length of the block, including the trailer.
 func (l PhysicalBlockLength) WithTrailer() int {
 	return l.lenWithTrailer
 }
 
+// WithoutTrailer returns the length of the block, excluding the trailer.
 func (l PhysicalBlockLength) WithoutTrailer() int {
 	return invariants.SafeSub(l.lenWithTrailer, TrailerLen)
 }
@@ -124,7 +129,9 @@ type PhysicalBlockMaker struct {
 type PhysicalBlockFlags int
 
 const (
-	NoFlags      PhysicalBlockFlags = 0
+	// NoFlags indicates the default behavior.
+	NoFlags PhysicalBlockFlags = 0
+	// DontCompress indicates that the block must not be compressed.
 	DontCompress PhysicalBlockFlags = 1 << (iota - 1)
 )
 
@@ -183,6 +190,7 @@ type TempBuffer struct {
 // NewTempBuffer returns a TempBuffer from the pool. The buffer will have zero
 // size and length and arbitrary capacity.
 func NewTempBuffer() *TempBuffer {
+	//nolint:forcetypeassert // tempBufferPool only holds *TempBuffer values.
 	tb := tempBufferPool.Get().(*TempBuffer)
 	if invariants.Enabled && len(tb.b) > 0 {
 		panic(errors.AssertionFailedf("NewTempBuffer length not 0"))

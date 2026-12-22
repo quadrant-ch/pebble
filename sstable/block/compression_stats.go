@@ -8,13 +8,15 @@ import (
 	"cmp"
 	"fmt"
 	"iter"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/cockroachdb/crlib/crmath"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // CompressionStats collects compression statistics (either for a single file or
@@ -22,6 +24,8 @@ import (
 //
 // Compression statistics consist of the total compressed and uncompressed sizes for
 // each distinct compression.Setting used.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type CompressionStats struct {
 	// We inline common values to avoid allocating the map in most cases.
 
@@ -33,6 +37,10 @@ type CompressionStats struct {
 	others map[compression.Setting]CompressionStatsForSetting
 }
 
+// CompressionStatsForSetting holds the byte counts for one compression
+// setting.
+//
+//nolint:recvcheck // The accessor works on copies; Add changes the receiver.
 type CompressionStatsForSetting struct {
 	CompressedBytes   uint64
 	UncompressedBytes uint64
@@ -47,15 +55,18 @@ func (cs CompressionStatsForSetting) CompressionRatio() float64 {
 	return float64(cs.UncompressedBytes) / float64(cs.CompressedBytes)
 }
 
+// Add adds the bytes in other to cs.
 func (cs *CompressionStatsForSetting) Add(other CompressionStatsForSetting) {
 	cs.CompressedBytes += other.CompressedBytes
 	cs.UncompressedBytes += other.UncompressedBytes
 }
 
+// IsEmpty returns true if no blocks have been recorded.
 func (c *CompressionStats) IsEmpty() bool {
 	return c.noCompressionBytes == 0 && c.fastest.CompressedBytes == 0 && len(c.others) == 0
 }
 
+// Reset clears the stats.
 func (c *CompressionStats) Reset() {
 	c.noCompressionBytes = 0
 	c.fastest = CompressionStatsForSetting{}
@@ -161,9 +172,7 @@ func (c *CompressionStats) Clone() CompressionStats {
 	out.fastest = c.fastest
 	if len(c.others) > 0 {
 		out.others = make(map[compression.Setting]CompressionStatsForSetting, len(c.others))
-		for s, cs := range c.others {
-			out.others[s] = cs
-		}
+		maps.Copy(out.others, c.others)
 	}
 	return out
 }
@@ -173,7 +182,7 @@ func (c *CompressionStats) Clone() CompressionStats {
 //
 // TODO(radu): the utility of this is questionable; we should only be reporting
 // the statistics for the backing.
-func (c *CompressionStats) Scale(size uint64, backingSize uint64) CompressionStats {
+func (c *CompressionStats) Scale(size, backingSize uint64) CompressionStats {
 	// Make sure the sizes are sane, just in case.
 	size = max(size, 1)
 	backingSize = max(backingSize, size)

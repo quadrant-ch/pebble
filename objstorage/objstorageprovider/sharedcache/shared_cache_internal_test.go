@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestSharedCacheLruList tests the LRU list of a cache shard.
 func TestSharedCacheLruList(t *testing.T) {
 	var s shard
 	s.mu.blocks = make([]cacheBlockState, 100)
@@ -60,6 +61,7 @@ func TestSharedCacheLruList(t *testing.T) {
 	expect()
 }
 
+// TestSharedCacheFreeList tests the free list of a cache shard.
 func TestSharedCacheFreeList(t *testing.T) {
 	var s shard
 	s.mu.blocks = make([]cacheBlockState, 100)

@@ -16,13 +16,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/crc"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 func short(s string) string {
@@ -38,7 +41,7 @@ func big(partial string, n int) string {
 }
 
 type recordWriter interface {
-	WriteRecord([]byte) (int64, error)
+	WriteRecord(data []byte) (int64, error)
 	Close() error
 }
 
@@ -80,7 +83,7 @@ func testGeneratorWriter(
 			t.Fatalf("got %q, want %q", short(string(x)), short(s))
 		}
 	}
-	if _, err := r.Next(); err != io.EOF {
+	if _, err := r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("got %v, want %v", err, io.EOF)
 	}
 }
@@ -116,6 +119,7 @@ func testLiterals(t *testing.T, s []string) {
 	testGenerator(t, reset, gen)
 }
 
+// TestMany tests writing and reading many small records.
 func TestMany(t *testing.T) {
 	const n = 1e5
 	var i int
@@ -132,6 +136,7 @@ func TestMany(t *testing.T) {
 	testGenerator(t, reset, gen)
 }
 
+// TestRandom tests writing and reading records of random sizes.
 func TestRandom(t *testing.T) {
 	const n = 1e2
 	var (
@@ -151,6 +156,7 @@ func TestRandom(t *testing.T) {
 	testGenerator(t, reset, gen)
 }
 
+// TestBasic tests writing and reading a few records.
 func TestBasic(t *testing.T) {
 	testLiterals(t, []string{
 		strings.Repeat("a", 1000),
@@ -159,6 +165,8 @@ func TestBasic(t *testing.T) {
 	})
 }
 
+// TestBoundary tests writing and reading records with sizes near the block
+// size.
 func TestBoundary(t *testing.T) {
 	for i := blockSize - 4; i < blockSize+4; i++ {
 		s0 := big("abcd", i)
@@ -171,15 +179,21 @@ func TestBoundary(t *testing.T) {
 	}
 }
 
+// TestFlush tests that records are buffered until they are flushed or fill a
+// block.
 func TestFlush(t *testing.T) {
 	buf := new(bytes.Buffer)
 	w := NewWriter(buf)
 	// Write a couple of records. Everything should still be held
 	// in the record.Writer buffer, so that buf.Len should be 0.
-	w0, _ := w.Next()
-	w0.Write([]byte("0"))
-	w1, _ := w.Next()
-	w1.Write([]byte("11"))
+	w0, err := w.Next()
+	require.NoError(t, err)
+	_, err = w0.Write([]byte("0"))
+	require.NoError(t, err)
+	w1, err := w.Next()
+	require.NoError(t, err)
+	_, err = w1.Write([]byte("11"))
+	require.NoError(t, err)
 	if got, want := buf.Len(), 0; got != want {
 		t.Fatalf("buffer length #0: got %d want %d", got, want)
 	}
@@ -191,8 +205,10 @@ func TestFlush(t *testing.T) {
 	}
 	// Do another write, one that isn't large enough to complete the block.
 	// The write should not have flowed through to buf.
-	w2, _ := w.Next()
-	w2.Write(bytes.Repeat([]byte("2"), 10000))
+	w2, err := w.Next()
+	require.NoError(t, err)
+	_, err = w2.Write(bytes.Repeat([]byte("2"), 10000))
+	require.NoError(t, err)
 	if got, want := buf.Len(), 17; got != want {
 		t.Fatalf("buffer length #2: got %d want %d", got, want)
 	}
@@ -205,8 +221,10 @@ func TestFlush(t *testing.T) {
 	// Do a bigger write, one that completes the current block.
 	// We should now have 32768 bytes (a complete block), without
 	// an explicit flush.
-	w3, _ := w.Next()
-	w3.Write(bytes.Repeat([]byte("3"), 40000))
+	w3, err := w.Next()
+	require.NoError(t, err)
+	_, err = w3.Write(bytes.Repeat([]byte("3"), 40000))
+	require.NoError(t, err)
 	if got, want := buf.Len(), 32768; got != want {
 		t.Fatalf("buffer length #4: got %d want %d", got, want)
 	}
@@ -232,6 +250,8 @@ func TestFlush(t *testing.T) {
 	}
 }
 
+// TestNonExhaustiveRead tests moving to the next record without fully reading
+// the current one.
 func TestNonExhaustiveRead(t *testing.T) {
 	const n = 100
 	buf := new(bytes.Buffer)
@@ -239,7 +259,7 @@ func TestNonExhaustiveRead(t *testing.T) {
 	rnd := rand.New(rand.NewPCG(0, 1))
 
 	w := NewWriter(buf)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		length := len(p) + rnd.IntN(3*blockSize)
 		s := string(uint8(i)) + "123456789abcdefgh"
 		_, _ = w.WriteRecord([]byte(big(s, length)))
@@ -249,7 +269,7 @@ func TestNonExhaustiveRead(t *testing.T) {
 	}
 
 	r := NewReader(buf, 0 /* logNum */)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		rr, _ := r.Next()
 		_, err := io.ReadFull(rr, p)
 		if err != nil {
@@ -262,6 +282,8 @@ func TestNonExhaustiveRead(t *testing.T) {
 	}
 }
 
+// TestStaleReader tests that reading a record after moving to the next one
+// returns an error.
 func TestStaleReader(t *testing.T) {
 	buf := new(bytes.Buffer)
 
@@ -361,6 +383,7 @@ func corruptBlock(buf []byte, blockNum int) {
 	buf[blockSize*blockNum+3] = 0x00
 }
 
+// TestBasicReads tests reading records that fill whole blocks.
 func TestBasicReads(t *testing.T) {
 	recs, err := makeTestRecords(
 		blockSize-legacyHeaderSize,
@@ -409,6 +432,7 @@ func TestBasicReads(t *testing.T) {
 	}
 }
 
+// TestCorruptBlock tests that reading a corrupt block returns an error.
 func TestCorruptBlock(t *testing.T) {
 	// The first record will be blockSize * 3 bytes long. Since each block has
 	// a 7 byte header, the first record will roll over into 4 blocks.
@@ -442,6 +466,7 @@ func TestCorruptBlock(t *testing.T) {
 	}
 }
 
+// TestReaderOffset tests the offset reported by the reader after each record.
 func TestReaderOffset(t *testing.T) {
 	recs, err := makeTestRecords(
 		blockSize*2,
@@ -473,6 +498,8 @@ func TestReaderOffset(t *testing.T) {
 	}
 }
 
+// TestSeekRecordInvalidChunk tests that seeking to an offset that is not a
+// chunk boundary results in an error.
 func TestSeekRecordInvalidChunk(t *testing.T) {
 	recs, err := makeTestRecords(
 		// The first record will consume 3 entire blocks but a fraction of the 4th.
@@ -517,6 +544,7 @@ func TestSeekRecordInvalidChunk(t *testing.T) {
 	}
 }
 
+// TestSeekRecordEndOfFile tests seeking near and past the end of the file.
 func TestSeekRecordEndOfFile(t *testing.T) {
 	recs, err := makeTestRecords(
 		// The first record will consume 3 entire blocks but a fraction of the 4th.
@@ -582,11 +610,12 @@ func TestSeekRecordEndOfFile(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Seek past the end of a file didn't cause an error")
 	}
-	if err != ErrUnexpectedEOF {
+	if !errors.Is(err, ErrUnexpectedEOF) {
 		t.Fatalf("Seeking past EOF raised unexpected error: %v", err)
 	}
 }
 
+// TestLastRecordOffset tests the offset of the last written record.
 func TestLastRecordOffset(t *testing.T) {
 	recs, err := makeTestRecords(
 		// The first record will consume 3 entire blocks but a fraction of the 4th.
@@ -612,18 +641,20 @@ func TestLastRecordOffset(t *testing.T) {
 	}
 }
 
+// TestNoLastRecordOffset tests that LastRecordOffset returns ErrNoLastRecord
+// before any record is written.
 func TestNoLastRecordOffset(t *testing.T) {
 	buf := new(bytes.Buffer)
 	w := NewWriter(buf)
-	defer w.Close()
+	defer func() { _ = w.Close() }()
 
-	if _, err := w.LastRecordOffset(); err != ErrNoLastRecord {
+	if _, err := w.LastRecordOffset(); !errors.Is(err, ErrNoLastRecord) {
 		t.Fatalf("Expected ErrNoLastRecord, got: %v", err)
 	}
 
 	require.NoError(t, w.Flush())
 
-	if _, err := w.LastRecordOffset(); err != ErrNoLastRecord {
+	if _, err := w.LastRecordOffset(); !errors.Is(err, ErrNoLastRecord) {
 		t.Fatalf("LastRecordOffset: got: %v, want ErrNoLastRecord", err)
 	}
 
@@ -637,12 +668,14 @@ func TestNoLastRecordOffset(t *testing.T) {
 	}
 }
 
+// TestInvalidLogNum tests that a log cannot be read with a different log
+// number.
 func TestInvalidLogNum(t *testing.T) {
 	var buf bytes.Buffer
 	w := NewLogWriter(&buf, 1, LogWriterConfig{
 		WriteWALSyncOffsets: func() bool { return false },
 	})
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		s := fmt.Sprintf("%04d\n", i)
 		_, err := w.WriteRecord([]byte(s))
 		require.NoError(t, err)
@@ -651,7 +684,7 @@ func TestInvalidLogNum(t *testing.T) {
 
 	{
 		r := NewReader(bytes.NewReader(buf.Bytes()), 1)
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			rr, err := r.Next()
 			require.NoError(t, err)
 
@@ -663,7 +696,7 @@ func TestInvalidLogNum(t *testing.T) {
 				t.Fatalf("expected %s, but found %s", s, x)
 			}
 		}
-		if _, err := r.Next(); err != io.EOF {
+		if _, err := r.Next(); !errors.Is(err, io.EOF) {
 			t.Fatalf("expected EOF, but found %s", err)
 		}
 	}
@@ -676,11 +709,13 @@ func TestInvalidLogNum(t *testing.T) {
 	}
 }
 
+// TestSize tests that the size reported by the writer matches the number of
+// bytes written.
 func TestSize(t *testing.T) {
 	var buf bytes.Buffer
 	zeroes := make([]byte, 8<<10)
 	w := NewWriter(&buf)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		n := rand.IntN(len(zeroes))
 		_, err := w.WriteRecord(zeroes[:n])
 		require.NoError(t, err)
@@ -705,13 +740,15 @@ func (w *limitedWriter) Write(p []byte) (n int, err error) {
 	return w.Writer.Write(p)
 }
 
+// TestRecycleLog tests that records from the previous use of a recycled log are
+// not returned.
 func TestRecycleLog(t *testing.T) {
-	const min = 16
-	const max = 4096
+	const minSize = 16
+	const maxSize = 4096
 
 	rnd := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	randBlock := func() []byte {
-		data := make([]byte, rand.IntN(max-min)+min)
+		data := make([]byte, rand.IntN(maxSize-minSize)+minSize)
 		tmp := data
 		for len(tmp) >= 8 {
 			binary.LittleEndian.PutUint64(tmp, rand.Uint64())
@@ -755,7 +792,7 @@ func TestRecycleLog(t *testing.T) {
 			rr, err := r.Next()
 			if err != nil {
 				// If we limited output then an EOF, zeroed, or invalid chunk is expected.
-				if limitedBuf.limit < 0 && (err == io.EOF || IsInvalidRecord(err)) {
+				if limitedBuf.limit < 0 && (errors.Is(err, io.EOF) || IsInvalidRecord(err)) {
 					break
 				}
 				t.Fatalf("%d/%d: %v", i, j, err)
@@ -763,7 +800,7 @@ func TestRecycleLog(t *testing.T) {
 			x, err := io.ReadAll(rr)
 			if err != nil {
 				// If we limited output then an EOF, zeroed, or invalid chunk is expected.
-				if limitedBuf.limit < 0 && (err == io.EOF || IsInvalidRecord(err)) {
+				if limitedBuf.limit < 0 && (errors.Is(err, io.EOF) || IsInvalidRecord(err)) {
 					break
 				}
 				t.Fatalf("%d/%d: %v", i, j, err)
@@ -772,12 +809,14 @@ func TestRecycleLog(t *testing.T) {
 				t.Fatalf("%d/%d: expected record %d, but found %d", i, j, sizes[j], len(x))
 			}
 		}
-		if _, err := r.Next(); err != io.EOF && err != ErrUnexpectedEOF && err != ErrZeroedChunk && err != ErrInvalidChunk {
+		if _, err := r.Next(); !errors.IsAny(err, io.EOF, ErrUnexpectedEOF, ErrZeroedChunk, ErrInvalidChunk) {
 			t.Fatalf("%d: expected EOF, but found %v", i, err)
 		}
 	}
 }
 
+// TestTruncatedLog tests that reading a record that is cut off at a block
+// boundary returns ErrUnexpectedEOF.
 func TestTruncatedLog(t *testing.T) {
 	backing := make([]byte, 2*blockSize)
 	w := NewLogWriter(bytes.NewBuffer(backing[:0]), base.DiskFileNum(1), LogWriterConfig{
@@ -792,9 +831,11 @@ func TestTruncatedLog(t *testing.T) {
 	rr, err := r.Next()
 	require.NoError(t, err)
 	_, err = io.ReadAll(rr)
-	require.EqualValues(t, err, ErrUnexpectedEOF)
+	require.Equal(t, err, ErrUnexpectedEOF)
 }
 
+// TestRecycleLogWithPartialBlock tests reading a recycled log that ends with a
+// partial block.
 func TestRecycleLogWithPartialBlock(t *testing.T) {
 	backing := make([]byte, 27)
 	w := NewLogWriter(bytes.NewBuffer(backing[:0]), base.DiskFileNum(1), LogWriterConfig{
@@ -819,11 +860,13 @@ func TestRecycleLogWithPartialBlock(t *testing.T) {
 	_, err = r.Next()
 	require.NoError(t, err)
 	// 4 bytes left, which are not enough for even the legacy header.
-	if _, err = r.Next(); err != io.EOF {
+	if _, err = r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
+// TestRecycleLogNumberOverflow tests recycling a log when the truncated log
+// number wraps around.
 func TestRecycleLogNumberOverflow(t *testing.T) {
 	// We truncate log numbers to 32-bits when writing to the WAL. Test log
 	// recycling at the wraparound point, ensuring that EOF chunks are
@@ -852,11 +895,13 @@ func TestRecycleLogNumberOverflow(t *testing.T) {
 	_, err = r.Next()
 	require.NoError(t, err)
 	// 4 bytes left, which are not enough for even the legacy header.
-	if _, err = r.Next(); err != io.EOF {
+	if _, err = r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
+// TestRecycleLogWithPartialRecord tests reading a recycled log that ends with
+// part of an old record.
 func TestRecycleLogWithPartialRecord(t *testing.T) {
 	const recordSize = (blockSize * 3) / 2
 
@@ -903,10 +948,12 @@ func (l *readerLogger) getLog() string {
 	return l.builder.String()
 }
 
-func (l *readerLogger) logf(format string, args ...interface{}) {
+func (l *readerLogger) logf(format string, args ...any) {
 	fmt.Fprintf(&l.builder, format, args...)
 }
 
+// TestWALSync runs data-driven tests of distinguishing corruption from an
+// unsynced tail using sync offsets.
 func TestWALSync(t *testing.T) {
 	defer func(prev bool) { disableBitFlipCheckForTesting = prev }(disableBitFlipCheckForTesting)
 	disableBitFlipCheckForTesting = true
@@ -915,7 +962,7 @@ func TestWALSync(t *testing.T) {
 	result := make([]byte, 0)
 	corruptChunkNumbers := make([]int, 0)
 
-	datadriven.RunTest(t, "testdata/walSync", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/walSync", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "init":
 			buffer.Reset()
@@ -944,11 +991,11 @@ func TestWALSync(t *testing.T) {
 					binary.LittleEndian.PutUint32(chunk[7:11], logNum)
 					binary.LittleEndian.PutUint64(chunk[11:19], offset)
 
-					checksum := uint32(crc.New(chunk[6:]).Value())
+					checksum := crc.New(chunk[6:]).Value()
 					binary.LittleEndian.PutUint32(chunk[0:4], checksum)
 
 					if corrupt {
-						for i := 0; i < 4; i++ {
+						for i := range 4 {
 							chunk[i] ^= 1
 						}
 						corruptChunkNumbers = append(corruptChunkNumbers, chunkNumber)
@@ -987,13 +1034,15 @@ func TestWALSync(t *testing.T) {
 			for {
 				reader, err := r.Next()
 				if err != nil {
-					r.loggerForTesting.logf("error reading next: %v\nfinal blockNum: %d\nbytes read: %d\n", err, r.blockNum, len(result))
-					return r.loggerForTesting.(*readerLogger).getLog()
+					r.loggerForTesting.logf("error reading next: %v\nfinal blockNum: %d\nbytes read: %d\n",
+						err, r.blockNum, len(result))
+					return testutils.CheckedCast[*readerLogger](t, r.loggerForTesting).getLog()
 				}
 				data, err := io.ReadAll(reader)
 				if err != nil {
-					r.loggerForTesting.logf("error reading all: %v\nfinal blockNum: %d\nbytes read: %d\n", err, r.blockNum, len(result))
-					return r.loggerForTesting.(*readerLogger).getLog()
+					r.loggerForTesting.logf("error reading all: %v\nfinal blockNum: %d\nbytes read: %d\n",
+						err, r.blockNum, len(result))
+					return testutils.CheckedCast[*readerLogger](t, r.loggerForTesting).getLog()
 				}
 				result = append(result, data...)
 			}
@@ -1082,7 +1131,6 @@ func describeWALSyncBlocks(
 				if i%blockSize == 0 {
 					break
 				}
-
 			}
 		}
 	}
@@ -1091,18 +1139,20 @@ func describeWALSyncBlocks(
 	f.ToTreePrinter(n)
 }
 
+// BenchmarkRecordWrite measures the performance of writing records of various
+// sizes.
 func BenchmarkRecordWrite(b *testing.B) {
 	for _, size := range []int{8, 16, 32, 64, 256, 1028, 4096, 65_536} {
 		b.Run(fmt.Sprintf("size=%d", size), func(b *testing.B) {
 			w := NewLogWriter(io.Discard, 0 /* logNum */, LogWriterConfig{
 				WriteWALSyncOffsets: func() bool { return false },
 			})
-			defer w.Close()
+			defer func() { _ = w.Close() }()
 			buf := make([]byte, size)
 
 			b.SetBytes(int64(len(buf)))
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				if _, err := w.WriteRecord(buf); err != nil {
 					b.Fatal(err)
 				}

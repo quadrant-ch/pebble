@@ -15,7 +15,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 const writeBatchSize = 1 << 10
@@ -33,6 +34,9 @@ type FsBenchConfig struct {
 	// Verbose enables noisy logging in helpers.
 	Verbose bool
 }
+
+// tempFilePrefix starts the name of every file that the benchmarks create.
+const tempFilePrefix = "temp_"
 
 // DefaultFsBenchConfig returns an FsBenchConfig with the same defaults as the
 // cmd/pebble CLI.
@@ -106,23 +110,23 @@ func FsBenchmarks(fs vfs.FS) map[string]FsBenchmark {
 		),
 		"delete_large_dir_256MiB": env.deleteBench(
 			"delete_large_dir_256MiB", "Prepopulate directory with 100k 1MiB files, measure delete peformance of 256MiB files",
-			1e5, 1<<20, 256<<20,
+			1e5, 256<<20,
 		),
 		"delete_large_dir_2MiB": env.deleteBench(
 			"delete_large_dir_2MiB", "Prepopulate directory with 100k 1MiB files, measure delete peformance of 2MiB files",
-			1e5, 1<<20, 2<<20,
+			1e5, 2<<20,
 		),
 		"delete_small_dir_2GiB": env.deleteBench(
 			"delete_small_dir_2GiB", "Prepopulate directory with 1k 1MiB files, measure delete peformance of 2GiB files",
-			1e3, 1<<20, 2<<30,
+			1e3, 2<<30,
 		),
 		"delete_small_dir_256MiB": env.deleteBench(
 			"delete_small_dir_256MiB", "Prepopulate directory with 1k 1MiB files, measure delete peformance of 256MiB files",
-			1e3, 1<<20, 256<<20,
+			1e3, 256<<20,
 		),
 		"delete_small_dir_2MiB": env.deleteBench(
 			"delete_small_dir_2MiB", "Prepopulate directory with 1k 1MiB files, measure delete peformance of 2MiB files",
-			1e3, 1<<20, 2<<20,
+			1e3, 2<<20,
 		),
 	}
 }
@@ -146,7 +150,7 @@ type fsBench struct {
 	clean func()
 }
 
-// Helpers ------------------------------------------------------------------
+// Helpers ------------------------------------------------------------------.
 
 func (e *fsEnv) createFile(filepath string) vfs.File {
 	fh, err := e.fs.Create(filepath, vfs.WriteCategoryUnspecified)
@@ -208,7 +212,7 @@ func (e *fsEnv) openDir(filepath string) vfs.File {
 }
 
 func (e *fsEnv) mkDir(filepath string) {
-	if err := e.fs.MkdirAll(filepath, 0755); err != nil {
+	if err := e.fs.MkdirAll(filepath, 0o755); err != nil {
 		log.Fatalln(err)
 	}
 }
@@ -219,7 +223,7 @@ func (e *fsEnv) removeAllFiles(filepath string) {
 	}
 }
 
-func (e *fsEnv) verbosef(fmtstr string, args ...interface{}) {
+func (e *fsEnv) verbosef(fmtstr string, args ...any) {
 	if e.verbose {
 		fmt.Printf(fmtstr, args...)
 	}
@@ -232,9 +236,9 @@ func (e *fsEnv) removeAll(dir string) {
 	}
 }
 
-// Benchmarks ---------------------------------------------------------------
+// Benchmarks ---------------------------------------------------------------.
 
-func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchmark {
+func (e *fsEnv) createBench(benchName, benchDescription string) FsBenchmark {
 	createBench := func(dirpath string) *fsBench {
 		bench := &fsBench{env: e}
 		e.mkDir(dirpath)
@@ -247,7 +251,7 @@ func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchma
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		var numFiles int
 		var done atomic.Bool
 
@@ -280,8 +284,9 @@ func (e *fsEnv) createBench(benchName string, benchDescription string) FsBenchma
 }
 
 func (e *fsEnv) deleteBench(
-	benchName string, benchDescription string, preNumFiles int, preFileSize int64, fileSize int64,
+	benchName string, benchDescription string, preNumFiles int, fileSize int64,
 ) FsBenchmark {
+	const preFileSize = 1 << 20
 	createBench := func(dirpath string) *fsBench {
 		bench := &fsBench{env: e}
 		e.mkDir(dirpath)
@@ -295,7 +300,7 @@ func (e *fsEnv) deleteBench(
 		bench.description = benchDescription
 
 		prePref := "pre_temp_"
-		for i := 0; i < preNumFiles; i++ {
+		for i := range preNumFiles {
 			fh := e.createFile(path.Join(dirpath, fmt.Sprintf("%s%d", prePref, i)))
 			if preFileSize > 0 {
 				e.writeToFile(fh, preFileSize)
@@ -351,8 +356,8 @@ func (e *fsEnv) deleteUniformBench(
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
-		for i := 0; i < numFiles; i++ {
+		pref := tempFilePrefix
+		for i := range numFiles {
 			fh := e.createFile(path.Join(dirpath, fmt.Sprintf("%s%d", pref, i)))
 			if fileSize > 0 {
 				e.writeToFile(fh, fileSize)
@@ -412,7 +417,7 @@ func (e *fsEnv) writeSyncBench(
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		var benchData struct {
 			done         atomic.Bool
 			fh           vfs.File
@@ -476,7 +481,7 @@ func (e *fsEnv) diskUsageBench(
 		bench.name = benchName
 		bench.description = benchDescription
 
-		pref := "temp_"
+		pref := tempFilePrefix
 		var benchData struct {
 			done         atomic.Bool
 			fh           vfs.File
@@ -540,7 +545,7 @@ func RunFsBench(dir string, common *CommonConfig, cfg *FsBenchConfig) error {
 	}
 
 	fmt.Printf("The benchmark will be run %d time(s).\n", numTimes)
-	for i := 0; i < numTimes; i++ {
+	for i := range numTimes {
 		fmt.Println("Starting benchmark:", i)
 		benchStruct := benchmark.createBench(dir)
 		RunTestWithoutDB(common, TestWithoutDB{

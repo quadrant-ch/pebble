@@ -8,4 +8,4 @@ package compression
 
 // msanWrite is used to inform MemorySanitizer that the memory in p was written
 // to; this is necessary for some compression algorithms which use assembly code.
-func msanWrite(p []byte) {}
+func msanWrite(_ []byte) {}

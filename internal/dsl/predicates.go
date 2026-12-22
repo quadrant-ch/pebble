@@ -17,7 +17,7 @@ import (
 
 // Predicate encodes conditional logic that yields a boolean.
 type Predicate[E any] interface {
-	Evaluate(E) bool
+	Evaluate(event E) bool
 	String() string
 }
 
@@ -35,7 +35,7 @@ func Or[E any](preds ...Predicate[E]) Predicate[E] { return or[E](preds) }
 // OnIndex returns a Predicate that evaluates to true on its N-th call.
 func OnIndex[E any](n int32) *Index[E] {
 	p := new(Index[E])
-	p.Int32.Store(n)
+	p.Store(n)
 	return p
 }
 
@@ -44,13 +44,13 @@ type Index[E any] struct {
 	atomic.Int32
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p *Index[E]) String() string {
-	return fmt.Sprintf("(OnIndex %d)", p.Int32.Load())
+	return fmt.Sprintf("(OnIndex %d)", p.Load())
 }
 
 // Evaluate implements Predicate.
-func (p *Index[E]) Evaluate(E) bool { return p.Int32.Add(-1) == -1 }
+func (p *Index[E]) Evaluate(E) bool { return p.Add(-1) == -1 }
 
 type not[E any] struct {
 	Predicate[E]
@@ -64,7 +64,7 @@ type and[E any] []Predicate[E]
 func (p and[E]) String() string {
 	var sb strings.Builder
 	sb.WriteString("(And")
-	for i := 0; i < len(p); i++ {
+	for i := range p {
 		sb.WriteRune(' ')
 		sb.WriteString(p[i].String())
 	}
@@ -85,7 +85,7 @@ type or[E any] []Predicate[E]
 func (p or[E]) String() string {
 	var sb strings.Builder
 	sb.WriteString("(Or")
-	for i := 0; i < len(p); i++ {
+	for i := range p {
 		sb.WriteRune(' ')
 		sb.WriteString(p[i].String())
 	}
@@ -119,7 +119,7 @@ func (c *callStackIncludes[E]) String() string {
 	return fmt.Sprintf("(CallStackIncludes %q)", c.funcName)
 }
 
-func (c *callStackIncludes[E]) Evaluate(e E) bool {
+func (c *callStackIncludes[E]) Evaluate(_ E) bool {
 	var pcs [32]uintptr
 	n := runtime.Callers(2, pcs[:])
 	frames := runtime.CallersFrames(pcs[:n])
@@ -150,7 +150,7 @@ func parseOr[E any](p *Parser[Predicate[E]], s *Scanner) Predicate[E] {
 	return Or[E](parseVariadicPredicate[E](p, s)...)
 }
 
-func parseOnIndex[E any](p *Parser[Predicate[E]], s *Scanner) Predicate[E] {
+func parseOnIndex[E any](_ *Parser[Predicate[E]], s *Scanner) Predicate[E] {
 	i, err := strconv.ParseInt(s.Consume(token.INT).Lit, 10, 32)
 	if err != nil {
 		panic(err)
@@ -169,7 +169,7 @@ func parseVariadicPredicate[E any](p *Parser[Predicate[E]], s *Scanner) (ret []P
 	return ret
 }
 
-func parseCallStackIncludes[E any](p *Parser[Predicate[E]], s *Scanner) Predicate[E] {
+func parseCallStackIncludes[E any](_ *Parser[Predicate[E]], s *Scanner) Predicate[E] {
 	funcName := s.ConsumeString()
 	s.Consume(token.RPAREN)
 	return &callStackIncludes[E]{funcName: funcName}

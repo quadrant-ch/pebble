@@ -18,18 +18,19 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/datatest"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/rangekey"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/datatest"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/rangekey"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func runReplayTest(t *testing.T, path string) {
@@ -47,38 +48,41 @@ func runReplayTest(t *testing.T, path string) {
 					fmt.Fprintf(&buf, "%s: %s\n", arg, err)
 					continue
 				}
-				io.Copy(&buf, f)
+				_, err = io.Copy(&buf, f)
+				require.NoError(t, err)
 				require.NoError(t, f.Close())
 			}
 			return buf.String()
 		case "corpus":
 			for _, arg := range td.CmdArgs {
-				t.Run(fmt.Sprintf("corpus/%s", arg.String()), func(t *testing.T) {
+				//nolint:contextcheck // The function under test takes no context.
+				t.Run("corpus/"+arg.String(), func(t *testing.T) {
 					collectCorpus(t, fs, arg.String())
 				})
 			}
 			return ""
 		case "list-files":
-			return runListFiles(t, fs, td)
+			return runListFiles(fs, td)
 		case "replay":
 			name := td.CmdArgs[0].String()
 			pacerVariant := td.CmdArgs[1].String()
 			var pacer Pacer
-			if pacerVariant == "reference" {
+			switch pacerVariant {
+			case "reference":
 				pacer = PaceByReferenceReadAmp{}
-			} else if pacerVariant == "fixed" {
+			case "fixed":
 				i, err := strconv.Atoi(td.CmdArgs[2].String())
 				require.NoError(t, err)
 				pacer = PaceByFixedReadAmp(i)
-			} else {
+			default:
 				pacer = Unpaced{}
 			}
 
 			// Convert the testdata/replay:235 datadriven command position into
-			// a run directory suffixed with the line number: eg, 'run-235'
+			// a run directory suffixed with the line number: eg, 'run-235'.
 			lineOffset := strings.LastIndexByte(td.Pos, ':')
 			require.Positive(t, lineOffset)
-			runDir := fmt.Sprintf("run-%s", td.Pos[lineOffset+1:])
+			runDir := "run-" + td.Pos[lineOffset+1:]
 			if err := fs.MkdirAll(runDir, os.ModePerm); err != nil {
 				return err.Error()
 			}
@@ -114,9 +118,12 @@ func runReplayTest(t *testing.T, path string) {
 			return ""
 		case "scan-keys":
 			var buf bytes.Buffer
+			//nolint:contextcheck // The function under test takes no context.
 			it, _ := r.d.NewIter(nil)
-			defer it.Close()
+			defer func() { _ = it.Close() }()
+			//nolint:contextcheck // The function under test takes no context.
 			for valid := it.First(); valid; valid = it.Next() {
+				//nolint:contextcheck // The function under test takes no context.
 				fmt.Fprintf(&buf, "%s: %s\n", it.Key(), it.Value())
 			}
 			if err := it.Error(); err != nil {
@@ -158,22 +165,30 @@ func setDefaultTestOpts(opts *pebble.Options) {
 	opts.IteratorStack = pebble.IteratorStackV2
 }
 
+// TestReplay runs data-driven tests of replaying a workload.
 func TestReplay(t *testing.T) {
 	runReplayTest(t, "testdata/replay")
 }
 
+// TestReplayPaced runs data-driven tests of replaying a workload with pacing.
 func TestReplayPaced(t *testing.T) {
 	runReplayTest(t, "testdata/replay_paced")
 }
 
+// TestReplayValSep runs data-driven tests of replaying a workload with value
+// separation.
 func TestReplayValSep(t *testing.T) {
 	runReplayTest(t, "testdata/replay_val_sep")
 }
 
+// TestReplayIngest runs data-driven tests of replaying a workload with
+// ingestions.
 func TestReplayIngest(t *testing.T) {
 	runReplayTest(t, "testdata/replay_ingest")
 }
 
+// TestLoadFlushedSSTableKeys runs data-driven tests of loading the keys of
+// flushed sstables into a batch.
 func TestLoadFlushedSSTableKeys(t *testing.T) {
 	var buf bytes.Buffer
 	var diskFileNums []base.DiskFileNum
@@ -193,7 +208,7 @@ func TestLoadFlushedSSTableKeys(t *testing.T) {
 	setDefaultTestOpts(opts)
 	d, err := pebble.Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	var flushBufs flushBuffers
 	datadriven.RunTest(t, "testdata/flushed_sstable_keys", func(t *testing.T, td *datadriven.TestData) string {
@@ -222,7 +237,7 @@ func TestLoadFlushedSSTableKeys(t *testing.T) {
 			err = loadFlushedSSTableKeys(b, opts.FS, "", diskFileNums, nil /* blobRefMap */, nil /* blobFileMap */, provider,
 				readerOpts, &flushBufs)
 			if err != nil {
-				b.Close()
+				_ = b.Close()
 				return err.Error()
 			}
 
@@ -326,7 +341,7 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 			if d != nil {
 				d.TestOnlyWaitForCleaning()
 			}
-			return runListFiles(t, fs, td)
+			return runListFiles(fs, td)
 		case "open":
 			wc = NewWorkloadCollector("build")
 			opts := &pebble.Options{
@@ -453,7 +468,7 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 				fmt.Fprintf(&buf, "  %s\n", elem)
 			}
 			mapToSortedStrings := func(m map[base.FileNum]struct{}) []string {
-				var res []string
+				res := make([]string, 0, len(m))
 				for key := range m {
 					res = append(res, key.String())
 				}
@@ -499,6 +514,8 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 	})
 }
 
+// TestCollectCorpus runs data-driven tests that collect the workloads used by
+// the replay tests.
 func TestCollectCorpus(t *testing.T) {
 	fs := vfs.NewMem()
 	datadriven.Walk(t, "testdata/corpus", func(t *testing.T, path string) {
@@ -507,14 +524,15 @@ func TestCollectCorpus(t *testing.T) {
 	})
 }
 
-func runListFiles(t *testing.T, fs vfs.FS, td *datadriven.TestData) string {
+func runListFiles(fs vfs.FS, td *datadriven.TestData) string {
 	var buf bytes.Buffer
 	for _, arg := range td.CmdArgs {
-		listFiles(t, fs, &buf, arg.String())
+		listFiles(fs, &buf, arg.String())
 	}
 	return buf.String()
 }
 
+// TestBenchmarkString tests the benchmark output of the replay metrics.
 func TestBenchmarkString(t *testing.T) {
 	m := Metrics{
 		Final:               &pebble.Metrics{},
@@ -536,7 +554,8 @@ func TestBenchmarkString(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, m.WriteBenchmarkString("tpcc", &buf))
 	require.Equal(t, strings.TrimSpace(`
-BenchmarkBenchmarkReplay/tpcc/CompactionCounts 1 0 compactions 0 default 0 delete 0 elision 0 move 0 read 0 rewrite 0 copy 0 multilevel
+BenchmarkBenchmarkReplay/tpcc/CompactionCounts 1 0 compactions 0 default 0 delete 0 elision`+
+		` 0 move 0 read 0 rewrite 0 copy 0 multilevel
 BenchmarkBenchmarkReplay/tpcc/DatabaseSize/mean 1 5.36870912e+09 bytes
 BenchmarkBenchmarkReplay/tpcc/DatabaseSize/max 1 5.36870912e+09 bytes
 BenchmarkBenchmarkReplay/tpcc/DurationWorkload 1 1 sec/op
@@ -559,16 +578,16 @@ BenchmarkBenchmarkReplay/tpcc/WriteStall/memtable 1 1 stalls 60 stallsec/op`),
 		strings.TrimSpace(buf.String()))
 }
 
-func listFiles(t *testing.T, fs vfs.FS, w io.Writer, name string) {
+func listFiles(fs vfs.FS, w io.Writer, name string) {
 	ls, err := fs.List(name)
 	if err != nil {
-		fmt.Fprintf(w, "%s: %s\n", name, err)
+		_, _ = fmt.Fprintf(w, "%s: %s\n", name, err)
 		return
 	}
 	sort.Strings(ls)
-	fmt.Fprintf(w, "%s:\n", name)
+	_, _ = fmt.Fprintf(w, "%s:\n", name)
 	for _, dirent := range ls {
-		fmt.Fprintf(w, "  %s\n", dirent)
+		_, _ = fmt.Fprintf(w, "  %s\n", dirent)
 	}
 }
 
@@ -580,7 +599,7 @@ func TestCompactionsQuiesce(t *testing.T) {
 	workloadFS := getHeavyWorkload(t)
 	fs := vfs.NewMem()
 	var done [replayCount]atomic.Bool
-	for i := 0; i < replayCount; i++ {
+	for i := range replayCount {
 		func(i int) {
 			runDir := fmt.Sprintf("run%d", i)
 			require.NoError(t, fs.MkdirAll(runDir, os.ModePerm))
@@ -598,7 +617,7 @@ func TestCompactionsQuiesce(t *testing.T) {
 			}
 			r.Opts.LevelMultiplier = 2
 			require.NoError(t, r.Run(context.Background()))
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 
 			var m Metrics
 			var err error
@@ -623,7 +642,7 @@ func TestCompactionsQuiesce(t *testing.T) {
 			// Require at least 5 compactions.
 			require.Greater(t, m.Final.Compact.Count, int64(5))
 			require.Equal(t, int64(0), m.Final.Compact.NumInProgress)
-			for l := 0; l < len(m.Final.Levels)-1; l++ {
+			for l := range len(m.Final.Levels) - 1 {
 				require.Zero(t, m.Final.Levels[l].Score)
 			}
 		}(i)
@@ -654,7 +673,7 @@ func TestFlushEndNotifiesRefreshMetrics(t *testing.T) {
 		},
 	}
 	require.NoError(t, r.Run(context.Background()))
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var m Metrics
 	var err error
@@ -673,7 +692,7 @@ func TestFlushEndNotifiesRefreshMetrics(t *testing.T) {
 	// Without the FlushEnd handler incrementing compactionOrFlushMu.completed,
 	// Wait would hang forever because DisableAutomaticCompactions prevents any
 	// CompactionEnd event from ever firing.
-	require.Eventually(t, func() bool { return done.Load() },
+	require.Eventually(t, done.Load,
 		wait, time.Millisecond, "(*replay.Runner).Wait didn't terminate")
 	require.NoError(t, err)
 	// No compactions should have run.
@@ -690,7 +709,7 @@ func buildFlushOnlyWorkload(t *testing.T) vfs.FS {
 	wc.Attach(o)
 	d, err := pebble.Open("", o)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	destFS := vfs.NewMem()
 	require.NoError(t, destFS.MkdirAll("workload", os.ModePerm))
@@ -701,8 +720,8 @@ func buildFlushOnlyWorkload(t *testing.T) vfs.FS {
 	ks := testkeys.Alpha(5)
 	bufKey := make([]byte, ks.MaxLen())
 	b := d.NewBatch()
-	for j := 0; j < 100; j++ {
-		n := testkeys.WriteKey(bufKey[:], ks, uint64(j))
+	for j := range 100 {
+		n := testkeys.WriteKey(bufKey, ks, uint64(j))
 		require.NoError(t, b.Set(bufKey[:n], []byte("value"), pebble.NoSync))
 	}
 	require.NoError(t, b.Commit(pebble.NoSync))
@@ -716,7 +735,7 @@ func buildFlushOnlyWorkload(t *testing.T) vfs.FS {
 // directory that flushes enough randomly generated keys that replaying it
 // should generate a non-trivial number of compactions.
 func getHeavyWorkload(t *testing.T) vfs.FS {
-	heavyWorkload.Once.Do(func() {
+	heavyWorkload.Do(func() {
 		t.Run("buildHeavyWorkload", func(t *testing.T) {
 			heavyWorkload.fs = buildHeavyWorkload(t)
 		})
@@ -748,13 +767,13 @@ func buildHeavyWorkload(t *testing.T) vfs.FS {
 	var bufKey = make([]byte, ks.MaxLen())
 	var bufVal [512]byte
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		b := d.NewBatch()
-		for j := 0; j < 1000; j++ {
+		for range 1000 {
 			for k := range bufVal {
 				bufVal[k] = byte(rng.Uint32())
 			}
-			n := testkeys.WriteKey(bufKey[:], ks, rng.Uint64N(ks.Count()))
+			n := testkeys.WriteKey(bufKey, ks, rng.Uint64N(ks.Count()))
 			require.NoError(t, b.Set(bufKey[:n], bufVal[:], pebble.NoSync))
 		}
 		require.NoError(t, b.Commit(pebble.NoSync))
@@ -762,6 +781,6 @@ func buildHeavyWorkload(t *testing.T) vfs.FS {
 	}
 	wc.WaitAndStop()
 
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	return destFS
 }

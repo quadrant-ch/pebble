@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Command pebble provides benchmarking and introspection tools for Pebble.
 package main
 
 import (
@@ -10,14 +11,15 @@ import (
 	"os"
 	"time"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/bench"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/tool"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/bench"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/tool"
 )
 
 // commonCfg holds the shared configuration that the cobra flag bindings
@@ -88,7 +90,8 @@ func main() {
 		cmd.Flags().BoolVarP(
 			&commonCfg.Verbose, "verbose", "v", false, "enable verbose event logging")
 		cmd.Flags().StringVar(
-			&commonCfg.PathToLocalSharedStorage, "shared-storage", "", "path to local shared storage (empty for no shared storage)")
+			&commonCfg.PathToLocalSharedStorage, "shared-storage", "",
+			"path to local shared storage (empty for no shared storage)")
 		cmd.Flags().Int64Var(
 			&commonCfg.SecondaryCacheSize, "secondary-cache", 0, "secondary cache size in bytes")
 	}

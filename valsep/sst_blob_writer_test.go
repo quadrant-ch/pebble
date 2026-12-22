@@ -14,21 +14,23 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSSTBlobWriter runs data-driven tests of SSTBlobWriter.
 func TestSSTBlobWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	runDataDriven(t, "testdata/sst_blob_writer")
 }
 
-// The span policy string is in the form "(<option1>=<val>,<option2>=<val>...)"
+// The span policy string is in the form "(<option1>=<val>,<option2>=<val>...)".
 func parseSpanPolicy(t *testing.T, spanPolicyStr string) base.SpanPolicy {
 	spanPolicyStr = strings.TrimPrefix(spanPolicyStr, "(")
 	spanPolicyStr = strings.TrimSuffix(spanPolicyStr, ")")
@@ -132,7 +134,7 @@ func runDataDriven(t *testing.T, file string) {
 			// Print some sst properties.
 			fmt.Fprintf(&outputBuf, "size:%d\n", tableMeta.Size)
 			outputBuf.WriteString("blobfiles:")
-			require.Equal(t, blobFileCount, len(blobMetas))
+			require.Len(t, blobMetas, blobFileCount)
 			if len(blobMetas) > 0 {
 				outputBuf.WriteString("\n")
 				for i, bm := range blobMetas {
@@ -143,7 +145,7 @@ func runDataDriven(t *testing.T, file string) {
 			}
 			return outputBuf.String()
 		default:
-			return fmt.Sprintf("unrecognized command %s", td.Cmd)
+			return "unrecognized command " + td.Cmd
 		}
 	})
 }

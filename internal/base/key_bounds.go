@@ -9,13 +9,16 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // KeyRange encodes a key range in user key space. A KeyRange's Start is
 // inclusive while its End is exclusive.
 //
 // KeyRange is equivalent to UserKeyBounds with exclusive end.
+//
+//nolint:recvcheck // UserKeyBounds works on copies and is part of the public method set.
 type KeyRange struct {
 	Start, End []byte
 }
@@ -31,7 +34,8 @@ func (k *KeyRange) Contains(cmp Compare, key InternalKey) bool {
 	return (v < 0 || (v == 0 && key.IsExclusiveSentinel())) && cmp(k.Start, key.UserKey) <= 0
 }
 
-// UserKeyBounds returns the KeyRange as UserKeyBounds. Also implements the internal `bounded` interface.
+// UserKeyBounds returns the KeyRange as UserKeyBounds. Also implements the
+// internal `bounded` interface.
 func (k KeyRange) UserKeyBounds() UserKeyBounds {
 	return UserKeyBoundsEndExclusive(k.Start, k.End)
 }
@@ -136,13 +140,15 @@ func (eb UserKeyBoundary) CompareUpperBounds(cmp Compare, other UserKeyBoundary)
 // with an end boundary that can be either inclusive or exclusive.
 //
 // Unset bounds are not valid (but can be used as the identity for Union).
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type UserKeyBounds struct {
 	Start []byte
 	End   UserKeyBoundary
 }
 
 // UserKeyBoundsInclusive creates the bounds [start, end].
-func UserKeyBoundsInclusive(start []byte, end []byte) UserKeyBounds {
+func UserKeyBoundsInclusive(start, end []byte) UserKeyBounds {
 	return UserKeyBounds{
 		Start: start,
 		End:   UserKeyInclusive(end),
@@ -150,7 +156,7 @@ func UserKeyBoundsInclusive(start []byte, end []byte) UserKeyBounds {
 }
 
 // UserKeyBoundsEndExclusive creates the bounds [start, end).
-func UserKeyBoundsEndExclusive(start []byte, end []byte) UserKeyBounds {
+func UserKeyBoundsEndExclusive(start, end []byte) UserKeyBounds {
 	return UserKeyBounds{
 		Start: start,
 		End:   UserKeyExclusive(end),
@@ -158,7 +164,7 @@ func UserKeyBoundsEndExclusive(start []byte, end []byte) UserKeyBounds {
 }
 
 // UserKeyBoundsEndExclusiveIf creates either [start, end] or [start, end) bounds.
-func UserKeyBoundsEndExclusiveIf(start []byte, end []byte, exclusive bool) UserKeyBounds {
+func UserKeyBoundsEndExclusiveIf(start, end []byte, exclusive bool) UserKeyBounds {
 	return UserKeyBounds{
 		Start: start,
 		End:   UserKeyExclusiveIf(end, exclusive),
@@ -222,6 +228,7 @@ func (b UserKeyBounds) Clone() UserKeyBounds {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (b UserKeyBounds) String() string {
 	return b.Format(DefaultFormatter)
 }

@@ -6,11 +6,12 @@ package sstable
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
 const (
@@ -119,6 +120,7 @@ func (o ReaderOptions) ensureDefaults() ReaderOptions {
 var defaultKeySchema = colblk.DefaultKeySchema(base.DefaultComparer, 16)
 var defaultKeySchemas = MakeKeySchemas(&defaultKeySchema)
 
+// CompressionProfile contains the compression settings for each kind of block.
 type CompressionProfile = block.CompressionProfile
 
 // Exported CompressionProfile constants.
@@ -137,6 +139,8 @@ var (
 )
 
 // WriterOptions holds the parameters used to control building an sstable.
+//
+//nolint:recvcheck // ensureDefaults returns a changed copy; SetInternal changes the receiver.
 type WriterOptions struct {
 	// BlockRestartInterval is the number of keys between restart points
 	// for delta encoding of keys.
@@ -321,8 +325,8 @@ func (ukb *UserKeyPrefixBound) IsEmpty() bool {
 // [1] https://jemalloc.net/jemalloc.3.html#size_classes
 var JemallocSizeClasses = []int{
 	16 * 1024,
-	20 * 1024, 24 * 1024, 28 * 1024, 32 * 1024, // 4KiB spacing
-	40 * 1024, 48 * 1024, 56 * 1024, 64 * 1024, // 8KiB spacing
+	20 * 1024, 24 * 1024, 28 * 1024, 32 * 1024, // 4KiB spacing.
+	40 * 1024, 48 * 1024, 56 * 1024, 64 * 1024, // 8KiB spacing.
 	80 * 1024, 96 * 1024, 112 * 1024, 128 * 1024, // 16KiB spacing.
 	160 * 1024, 192 * 1024, 224 * 1024, 256 * 1024, // 32KiB spacing.
 	320 * 1024,

@@ -5,13 +5,14 @@
 package base
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
 	"time"
 )
 
+// TestDefaultComparer_Separator tests the Separator function of
+// DefaultComparer.
 func TestDefaultComparer_Separator(t *testing.T) {
 	testCases := []struct {
 		a, b, want string
@@ -40,6 +41,8 @@ func TestDefaultComparer_Separator(t *testing.T) {
 	}
 }
 
+// TestDefaultComparer_Successor tests the Successor function of
+// DefaultComparer.
 func TestDefaultComparer_Successor(t *testing.T) {
 	testCases := []struct {
 		a, want string
@@ -65,12 +68,17 @@ func TestDefaultComparer_Successor(t *testing.T) {
 	}
 }
 
+// TestDefaultComparer tests that DefaultComparer satisfies the comparer
+// contract.
 func TestDefaultComparer(t *testing.T) {
-	if err := CheckComparer(DefaultComparer, [][]byte{{}, []byte("abc"), []byte("d"), []byte("ef")}, [][]byte{{}}); err != nil {
+	prefixes := [][]byte{{}, []byte("abc"), []byte("d"), []byte("ef")}
+	if err := CheckComparer(DefaultComparer, prefixes, [][]byte{{}}); err != nil {
 		t.Error(err)
 	}
 }
 
+// TestEnsureDefaults tests that EnsureDefaults fills in the unset functions of
+// a comparer.
 func TestEnsureDefaults(t *testing.T) {
 	cases := []struct {
 		comparer *Comparer
@@ -101,6 +109,8 @@ func TestEnsureDefaults(t *testing.T) {
 	}
 }
 
+// TestAbbreviatedKey tests that the order of abbreviated keys is consistent
+// with the order of the keys.
 func TestAbbreviatedKey(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	randBytes := func(size int) []byte {
@@ -135,6 +145,8 @@ func TestAbbreviatedKey(t *testing.T) {
 	}
 }
 
+// BenchmarkAbbreviatedKey measures the performance of computing abbreviated
+// keys.
 func BenchmarkAbbreviatedKey(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, 1449168817))
 	randBytes := func(size int) []byte {
@@ -151,13 +163,13 @@ func BenchmarkAbbreviatedKey(b *testing.B) {
 
 	b.ResetTimer()
 	var sum uint64
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		j := i % len(keys)
 		sum += DefaultComparer.AbbreviatedKey(keys[j])
 	}
 
 	if testing.Verbose() {
 		// Ensure the compiler doesn't optimize away our benchmark.
-		fmt.Println(sum)
+		b.Log(sum)
 	}
 }

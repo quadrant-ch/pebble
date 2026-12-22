@@ -16,9 +16,10 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/metricsutil"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
 )
 
 // Cache implements Pebble's sharded block cache. The Clock-PRO algorithm is
@@ -111,7 +112,7 @@ func New(size int64) *Cache {
 	// In tests we can use large CPU machines with small cache sizes and have
 	// many caches in existence at a time. If sharding into m shards would
 	// produce too small shards, constrain the number of shards to 4.
-	const minimumShardSize = 4 << 20 // 4 MiB
+	const minimumShardSize = 4 << 20 // 4 MiB.
 	if m > 4 && int(size)/m < minimumShardSize {
 		m = 4
 	}
@@ -183,6 +184,8 @@ func (c *Cache) destroy() {
 	c.shards = nil
 }
 
+// NewHandle returns a new handle to the cache with a unique ID. The handle
+// holds a reference to the cache until it is closed.
 func (c *Cache) NewHandle() *Handle {
 	c.Ref()
 	id := handleID(c.idAlloc.Add(1))
@@ -298,6 +301,8 @@ func (c *Handle) Get(
 //
 // While waiting, someone else may successfully read the value, which results
 // in a valid *Value being returned. This is a case where cacheHit=false.
+//
+//nolint:gocritic // tooManyResultsChecker: a result struct would change every caller on the read path.
 func (c *Handle) GetWithReadHandle(
 	ctx context.Context, fileNum base.DiskFileNum, offset uint64, level base.Level, category Category,
 ) (
@@ -328,13 +333,13 @@ func (c *Handle) GetWithReadHandle(
 //
 // The cache takes a reference on the Value and holds it until it gets evicted.
 //
-// REQUIRES: value.refs() == 1
+// REQUIRES: value.refs() == 1.
 func (c *Handle) Set(fileNum base.DiskFileNum, offset uint64, value *Value) {
 	if n := value.refs(); n != 1 {
 		panic(errors.AssertionFailedf("pebble: Value has already been added to the cache: refs=%d", errors.Safe(n)))
 	}
 	k := makeKey(c.id, fileNum, offset)
-	c.cache.getShard(k).set(k, value, false /*markAccessed*/)
+	c.cache.getShard(k).set(k, value, false /*markAccessed.*/)
 }
 
 // Delete deletes the cached value for the specified file and offset.
@@ -350,6 +355,8 @@ func (c *Handle) EvictFile(fileNum base.DiskFileNum) {
 	}
 }
 
+// Close releases the handle's reference to the cache. The handle must not be
+// used after it is closed.
 func (c *Handle) Close() {
 	c.cache.Unref()
 	*c = Handle{}

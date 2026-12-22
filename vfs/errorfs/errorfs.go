@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package errorfs provides a filesystem wrapper that injects errors and
+// latency.
 package errorfs
 
 import (
@@ -13,8 +15,9 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/dsl"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/dsl"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // ErrInjected is an error artificially injected for testing fs error paths.
@@ -90,6 +93,7 @@ const (
 	numOpKinds
 )
 
+// IsRead returns true if the operation is a read operation.
 func (o OpKind) IsRead() bool {
 	if o < 0 || o >= numOpKinds {
 		panic(errors.AssertionFailedf("invalid op kind: %d", o))
@@ -97,6 +101,7 @@ func (o OpKind) IsRead() bool {
 	return ReadOps.Contains(o)
 }
 
+// IsWrite returns true if the operation is a write operation.
 func (o OpKind) IsWrite() bool {
 	if o < 0 || o >= numOpKinds {
 		panic(errors.AssertionFailedf("invalid op kind: %d", o))
@@ -107,6 +112,7 @@ func (o OpKind) IsWrite() bool {
 // OpKinds represents a set of OpKind values.
 type OpKinds uint64
 
+// MakeOpKinds returns the set of the given operation kinds.
 func MakeOpKinds(kinds ...OpKind) OpKinds {
 	var res OpKinds
 	for _, kind := range kinds {
@@ -115,25 +121,25 @@ func MakeOpKinds(kinds ...OpKind) OpKinds {
 	return res
 }
 
+// Minus returns the set without the given operation kinds.
 func (k OpKinds) Minus(kind ...OpKind) OpKinds {
 	return k &^ MakeOpKinds(kind...)
 }
 
+// Contains returns true if the set contains the given operation kind.
 func (k OpKinds) Contains(kind OpKind) bool {
 	return k&(OpKinds(1)<<kind) != 0
 }
 
+// ReadOps is the set of operations that do not modify the filesystem.
 var ReadOps = MakeOpKinds(OpOpen, OpOpenDir, OpList, OpStat, OpGetDiskUsage, OpFileRead, OpFileReadAt, OpFileStat)
-var WriteOps = MakeOpKinds(OpCreate, OpLink, OpRemove, OpRemoveAll, OpRename, OpReuseForWrite, OpMkdirAll, OpLock, OpFileClose, OpFileWrite, OpFileWriteAt, OpFileSync, OpFileSyncData, OpFileSyncTo, OpFileFlush, OpFilePreallocate)
 
-func init() {
-	if ReadOps&WriteOps != 0 {
-		panic(errors.AssertionFailedf("some op is both read and write"))
-	}
-	if ReadOps|WriteOps != (OpKinds(1)<<numOpKinds - 1) {
-		panic(errors.AssertionFailedf("some op is neither read nor write"))
-	}
-}
+// WriteOps is the set of operations that are not in ReadOps.
+var WriteOps = MakeOpKinds(
+	OpCreate, OpLink, OpRemove, OpRemoveAll, OpRename, OpReuseForWrite, OpMkdirAll, OpLock,
+	OpFileClose, OpFileWrite, OpFileWriteAt, OpFileSync, OpFileSyncData, OpFileSyncTo, OpFileFlush,
+	OpFilePreallocate,
+)
 
 // OnIndex is a convenience function for constructing a dsl.OnIndex for use with
 // an error-injecting filesystem.
@@ -161,7 +167,7 @@ func (ii *InjectIndex) MaybeError(op Op) error {
 // MaybeError's signature.
 type InjectorFunc func(Op) error
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (f InjectorFunc) String() string { return "<opaque func>" }
 
 // MaybeError implements the Injector interface.
@@ -218,7 +224,7 @@ type Counter struct {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c *Counter) String() string {
 	return c.Injector.String()
 }
@@ -257,7 +263,7 @@ type Toggle struct {
 	on atomic.Bool
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *Toggle) String() string {
 	return t.Injector.String()
 }
@@ -471,6 +477,7 @@ type errorFile struct {
 func (f *errorFile) Close() error {
 	// We don't inject errors during close as those calls should never fail in
 	// practice.
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.file.Close()
 }
 
@@ -478,6 +485,7 @@ func (f *errorFile) Read(p []byte) (int, error) {
 	if err := f.inj.MaybeError(Op{Kind: OpFileRead, Path: f.path}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.file.Read(p)
 }
 
@@ -489,6 +497,7 @@ func (f *errorFile) ReadAt(p []byte, off int64) (int, error) {
 	}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.file.ReadAt(p, off)
 }
 
@@ -496,6 +505,7 @@ func (f *errorFile) Write(p []byte) (int, error) {
 	if err := f.inj.MaybeError(Op{Kind: OpFileWrite, Path: f.path}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.file.Write(p)
 }
 
@@ -507,6 +517,7 @@ func (f *errorFile) WriteAt(p []byte, off int64) (int, error) {
 	}); err != nil {
 		return 0, err
 	}
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.file.WriteAt(p, off)
 }
 

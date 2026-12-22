@@ -2,14 +2,15 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package rangedel encodes and decodes range deletion keys.
 package rangedel
 
 import (
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 )
 
 // Encode takes a Span containing only range deletions. It invokes the provided
@@ -82,6 +83,7 @@ func Interleave(
 		return iter, nil
 	}
 
+	//nolint:forcetypeassert // interleavingIterPool only holds *interleavingIter values.
 	ii := interleavingIterPool.Get().(*interleavingIter)
 	ii.Init(comparer, iter, rangeDelIter, keyspan.InterleavingIterOpts{
 		InterleaveEndKeys: true,
@@ -90,7 +92,7 @@ func Interleave(
 }
 
 var interleavingIterPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &interleavingIter{}
 	},
 }

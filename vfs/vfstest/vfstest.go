@@ -6,7 +6,7 @@
 // filesystems during tests and benchmarks.
 package vfstest
 
-import "github.com/cockroachdb/pebble/vfs"
+import "github.com/quadrant-ch/pebble/v2/vfs"
 
 // DiscardFile implements vfs.File but discards all written data and reads
 // without mutating input buffers.
@@ -14,15 +14,17 @@ var DiscardFile vfs.File = (*discardFile)(nil)
 
 type discardFile struct{}
 
-func (*discardFile) Close() error                                   { return nil }
-func (*discardFile) Read(p []byte) (int, error)                     { return len(p), nil }
-func (*discardFile) ReadAt(p []byte, off int64) (int, error)        { return len(p), nil }
-func (*discardFile) Write(p []byte) (int, error)                    { return len(p), nil }
-func (*discardFile) WriteAt(p []byte, ofs int64) (int, error)       { return len(p), nil }
-func (*discardFile) Preallocate(offset, length int64) error         { return nil }
-func (*discardFile) Stat() (vfs.FileInfo, error)                    { return nil, nil }
-func (*discardFile) Sync() error                                    { return nil }
-func (*discardFile) SyncTo(length int64) (fullSync bool, err error) { return false, nil }
-func (*discardFile) SyncData() error                                { return nil }
-func (*discardFile) Prefetch(offset int64, length int64) error      { return nil }
-func (*discardFile) Fd() uintptr                                    { return 0 }
+func (*discardFile) Close() error                           { return nil }
+func (*discardFile) Read(p []byte) (int, error)             { return len(p), nil }
+func (*discardFile) ReadAt(p []byte, _ int64) (int, error)  { return len(p), nil }
+func (*discardFile) Write(p []byte) (int, error)            { return len(p), nil }
+func (*discardFile) WriteAt(p []byte, _ int64) (int, error) { return len(p), nil }
+func (*discardFile) Preallocate(_, _ int64) error           { return nil }
+
+//nolint:nilnil // The discarded file has no info.
+func (*discardFile) Stat() (vfs.FileInfo, error)               { return nil, nil }
+func (*discardFile) Sync() error                               { return nil }
+func (*discardFile) SyncTo(_ int64) (fullSync bool, err error) { return false, nil }
+func (*discardFile) SyncData() error                           { return nil }
+func (*discardFile) Prefetch(_, _ int64) error                 { return nil }
+func (*discardFile) Fd() uintptr                               { return 0 }

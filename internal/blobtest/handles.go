@@ -14,10 +14,11 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/blob"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 )
 
 // Values is a helper for using blob handles in tests. It supports parsing a
@@ -36,7 +37,7 @@ type Values struct {
 
 // FetchHandle returns the value corresponding to the given handle.
 func (bv *Values) FetchHandle(
-	ctx context.Context, handleSuffix []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
+	_ context.Context, handleSuffix []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
 ) (val []byte, callerOwned bool, err error) {
 	if bv.trackedHandles == nil {
 		return nil, false, errors.New("no tracked handles")
@@ -57,7 +58,7 @@ func (bv *Values) FetchHandle(
 
 	// If there was not an explicitly specified value, generate a random one
 	// deterministically from the file number, block number and offset in block.
-	if len(value) == 0 {
+	if value == "" {
 		return deriveValueFromHandle(decodedHandle), false, nil
 	}
 	return []byte(value), false, nil
@@ -175,7 +176,7 @@ func (bv *Values) Parse(input string) (h blob.Handle, remaining string, err erro
 		}
 	}
 	if !valueLenSet {
-		if len(value) > 0 {
+		if value != "" {
 			h.ValueLen = uint32(len(value))
 		} else {
 			h.ValueLen = 12

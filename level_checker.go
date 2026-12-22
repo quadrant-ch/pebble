@@ -16,14 +16,15 @@ import (
 
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 // This file implements DB.CheckLevels() which checks that every entry in the
@@ -49,7 +50,7 @@ import (
 // and we can't use the exclusive end key, c, for a containment check since it
 // is the sentinel key. We observe that if these tombstones were fragmented
 // wrt each other we would have [a, b)#8 and [b, c)#8 at the higher level and
-// [b, c)#10 at the lower level and then it is is trivial to compare the two
+// [b, c)#10 at the lower level and then it is trivial to compare the two
 // [b, c) tombstones. Note that this fragmentation needs to take into account
 // that tombstones in a file may be untruncated and need to act within the
 // bounds of the file. This checking is performed by checkRangeTombstones()
@@ -149,8 +150,9 @@ func (m *simpleMergingIter) step() bool {
 			return false
 		}
 		userKeyBuf := item.kv.K.UserKey[:0]
+		userKeyBuf = append(userKeyBuf, l.iterKV.K.UserKey...)
 		item.kv = *l.iterKV
-		item.kv.K.UserKey = append(userKeyBuf, l.iterKV.K.UserKey...)
+		item.kv.K.UserKey = userKeyBuf
 		if m.heap.len() > 1 {
 			m.heap.fix(0)
 		}
@@ -319,7 +321,7 @@ func iterateAndCheckTombstones(
 		if cmp(lastTombstone.Start, t.Start) == 0 && lastTombstone.level > t.level {
 			return errors.Errorf("encountered tombstone %s in %s"+
 				" that has a lower seqnum than the same tombstone in %s",
-				t.Span.Pretty(formatKey), levelOrMemtable(t.lsmLevel, t.tableNum),
+				t.Pretty(formatKey), levelOrMemtable(t.lsmLevel, t.tableNum),
 				levelOrMemtable(lastTombstone.lsmLevel, lastTombstone.tableNum))
 		}
 		lastTombstone = t
@@ -355,15 +357,15 @@ func checkRangeTombstones(c *checkConfig) error {
 	var err error
 
 	memtables := c.readState.memtables
-	for i := len(memtables) - 1; i >= 0; i-- {
-		iter := memtables[i].newRangeDelIter(nil)
-		if iter == nil {
+	for _, mem := range slices.Backward(memtables) {
+		rangeDelIter := mem.newRangeDelIter(nil)
+		if rangeDelIter == nil {
 			continue
 		}
 		tombstones, err = addTombstonesFromIter(
-			iter, level, -1, 0, tombstones, c.seqNum, c.cmp, c.formatKey,
+			rangeDelIter, level, -1, 0, tombstones, c.seqNum, c.cmp, c.formatKey,
 		)
-		iter.Close()
+		rangeDelIter.Close()
 		if err != nil {
 			return err
 		}
@@ -424,7 +426,7 @@ func levelOrMemtable(lsmLevel int, tableNum base.TableNum) string {
 }
 
 func addTombstonesFromIter(
-	iter keyspan.FragmentIterator,
+	fragmentIter keyspan.FragmentIterator,
 	level int,
 	lsmLevel int,
 	tableNum base.TableNum,
@@ -434,8 +436,8 @@ func addTombstonesFromIter(
 	formatKey base.FormatKey,
 ) (_ []tombstoneWithLevel, err error) {
 	var prevTombstone keyspan.Span
-	tomb, err := iter.First()
-	for ; tomb != nil; tomb, err = iter.Next() {
+	tomb, err := fragmentIter.First()
+	for ; tomb != nil; tomb, err = fragmentIter.Next() {
 		t := tomb.Visible(seqNum)
 		if t.Empty() {
 			continue
@@ -481,7 +483,7 @@ func fragmentUsingUserKeys(
 ) []tombstoneWithLevel {
 	var buf []tombstoneWithLevel
 	for _, t := range tombstones {
-		// Find the first position with tombstone start < user key
+		// Find the first position with tombstone start < user key.
 		i := sort.Search(len(userKeys), func(i int) bool {
 			return cmp(t.Start, userKeys[i]) < 0
 		})
@@ -513,13 +515,9 @@ type CheckLevelsStats struct {
 //   - Successful processing of all MERGE records.
 //   - Each sstable's blob reference liveness block is valid.
 func (d *DB) CheckLevels(stats *CheckLevelsStats) error {
-	// Grab and reference the current readState.
-	readState := d.loadReadState()
+	// Grab and reference the current readState, and the seqnum to read it at.
+	readState, seqNum := d.loadReadStateAndSeqNum()
 	defer readState.unref()
-
-	// Determine the seqnum to read at after grabbing the read state (current and
-	// memtables) above.
-	seqNum := d.mu.versions.visibleSeqNum.Load()
 
 	bufferPool := new(block.BufferPool)
 	bufferPool.Init(10, block.ForLevelChecking)
@@ -580,8 +578,7 @@ func checkLevelsInternal(c *checkConfig) (err error) {
 	}()
 
 	memtables := c.readState.memtables
-	for i := len(memtables) - 1; i >= 0; i-- {
-		mem := memtables[i]
+	for _, mem := range slices.Backward(memtables) {
 		var mil simpleMergingIterLevel
 		// For ingestedFlushable, we need to pass the blob value fetcher to allow
 		// reading values from blob files.
@@ -650,7 +647,9 @@ func checkLevelsInternal(c *checkConfig) (err error) {
 
 	mergingIter := &simpleMergingIter{}
 	mergingIter.init(c.merge, c.cmp, c.seqNum, c.formatKey, mlevels...)
-	for cont := mergingIter.step(); cont; cont = mergingIter.step() {
+	cont := mergingIter.step()
+	for cont {
+		cont = mergingIter.step()
 	}
 	if err := mergingIter.err; err != nil {
 		return err
@@ -757,7 +756,7 @@ func gatherBlobHandles(
 	blobRefs manifest.BlobReferences,
 	valueFetcher base.ValueFetcher,
 ) ([]map[blob.BlockID]valuesInfo, error) {
-	iter, err := r.NewPointIter(ctx, sstable.IterOptions{
+	pointIter, err := r.NewPointIter(ctx, sstable.IterOptions{
 		Env: sstable.ReadEnv{
 			Block: readEnv,
 		},
@@ -769,27 +768,28 @@ func gatherBlobHandles(
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = iter.Close() }()
+	defer func() { _ = pointIter.Close() }()
 
 	referenced := make([]map[blob.BlockID]valuesInfo, len(blobRefs))
 	for i := range referenced {
 		referenced[i] = make(map[blob.BlockID]valuesInfo)
 	}
-	for kv := iter.First(); kv != nil; kv = iter.Next() {
-		if kv.V.IsBlobValueHandle() {
-			lv := kv.V.LazyValue()
-			handleSuffix := blob.DecodeHandleSuffix(lv.ValueOrHandle)
-			refID, ok := blobRefs.IDByBlobFileID(lv.Fetcher.BlobFileID)
-			if !ok {
-				return nil, errors.Errorf("blob file ID %d not found in blob references", lv.Fetcher.BlobFileID)
-			}
-			blockID := handleSuffix.BlockID
-			valueID := int(handleSuffix.ValueID)
-			vi := referenced[refID][blockID]
-			vi.valueIDs = append(vi.valueIDs, valueID)
-			vi.totalSize += lv.Len()
-			referenced[refID][blockID] = vi
+	for kv := pointIter.First(); kv != nil; kv = pointIter.Next() {
+		if !kv.V.IsBlobValueHandle() {
+			continue
 		}
+		lv := kv.V.LazyValue()
+		handleSuffix := blob.DecodeHandleSuffix(lv.ValueOrHandle)
+		refID, ok := blobRefs.IDByBlobFileID(lv.Fetcher.BlobFileID)
+		if !ok {
+			return nil, errors.Errorf("blob file ID %d not found in blob references", lv.Fetcher.BlobFileID)
+		}
+		blockID := handleSuffix.BlockID
+		valueID := int(handleSuffix.ValueID)
+		vi := referenced[refID][blockID]
+		vi.valueIDs = append(vi.valueIDs, valueID)
+		vi.totalSize += lv.Len()
+		referenced[refID][blockID] = vi
 	}
 	return referenced, nil
 }
@@ -916,7 +916,7 @@ func (h *simpleMergingIterHeap) swap(i, j int) {
 
 // init, fix, up and down are copied from the go stdlib.
 func (h *simpleMergingIterHeap) init() {
-	// heapify
+	// heapify.
 	n := h.len()
 	for i := n/2 - 1; i >= 0; i-- {
 		h.down(i, n)
@@ -940,7 +940,7 @@ func (h *simpleMergingIterHeap) pop() *simpleMergingIterItem {
 
 func (h *simpleMergingIterHeap) up(j int) {
 	for {
-		i := (j - 1) / 2 // parent
+		i := (j - 1) / 2 // parent.
 		if i == j || !h.less(j, i) {
 			break
 		}
@@ -953,12 +953,12 @@ func (h *simpleMergingIterHeap) down(i0, n int) bool {
 	i := i0
 	for {
 		j1 := 2*i + 1
-		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow
+		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow.
 			break
 		}
-		j := j1 // left child
+		j := j1 // left child.
 		if j2 := j1 + 1; j2 < n && h.less(j2, j1) {
-			j = j2 // = 2*i + 2  // right child
+			j = j2 // = 2*i + 2  // right child.
 		}
 		if !h.less(j, i) {
 			break

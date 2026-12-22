@@ -60,7 +60,7 @@ func (o *Options) EnsureDefaults() {
 	}
 
 	if o.FreeSpaceThresholdBytes == 0 {
-		o.FreeSpaceThresholdBytes = 16 << 30 // 16 GB
+		o.FreeSpaceThresholdBytes = 16 << 30 // 16 GB.
 	}
 
 	if o.FreeSpaceTimeframe == 0 {

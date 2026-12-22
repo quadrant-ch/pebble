@@ -15,11 +15,12 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/problemspans"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/problemspans"
 )
 
 // The minimum count for an intra-L0 compaction. This matches the RocksDB
@@ -57,7 +58,7 @@ type compactionPickerMetrics struct {
 }
 
 type compactionPicker interface {
-	getMetrics([]compactionInfo) compactionPickerMetrics
+	getMetrics(inProgress []compactionInfo) compactionPickerMetrics
 	getBaseLevel() int
 	estimatedCompactionDebt() uint64
 	pickHighPrioritySpaceCompaction(env compactionEnv) pickedCompaction
@@ -74,13 +75,13 @@ type pickedCompaction interface {
 	// compaction is not a result of a manual compaction.
 	ManualID() uint64
 	// ConstructCompaction creates a compaction from the picked compaction.
-	ConstructCompaction(*DB, CompactionGrantHandle) compaction
+	ConstructCompaction(d *DB, grantHandle CompactionGrantHandle) compaction
 	// WaitingCompaction returns a WaitingCompaction description of this
 	// compaction for consumption by the compaction scheduler.
 	WaitingCompaction() WaitingCompaction
 }
 
-// readCompactionEnv is used to hold data required to perform read compactions
+// readCompactionEnv is used to hold data required to perform read compactions.
 type readCompactionEnv struct {
 	rescheduleReadCompaction *bool
 	readCompactions          *readCompactionQueue
@@ -144,7 +145,7 @@ func (cl sublevelInfo) String() string {
 // generateSublevelInfo will generate the level slices for each of the sublevels
 // from the level slice for all of L0.
 func generateSublevelInfo(
-	cmp base.Compare, levelFiles manifest.LevelSlice, l0Organizer *manifest.L0Organizer,
+	compare base.Compare, levelFiles manifest.LevelSlice, l0Organizer *manifest.L0Organizer,
 ) []sublevelInfo {
 	sublevelMap := make(map[uint64][]*manifest.TableMetadata)
 	for f := range levelFiles.All() {
@@ -152,19 +153,19 @@ func generateSublevelInfo(
 		sublevelMap[sl] = append(sublevelMap[sl], f)
 	}
 
-	var sublevels []int
+	sublevels := make([]int, 0, len(sublevelMap))
 	for level := range sublevelMap {
 		sublevels = append(sublevels, int(level))
 	}
 	sort.Ints(sublevels)
 
-	var levelSlices []sublevelInfo
+	levelSlices := make([]sublevelInfo, 0, len(sublevels))
 	for _, sublevel := range sublevels {
 		metas := sublevelMap[uint64(sublevel)]
 		levelSlices = append(
 			levelSlices,
 			sublevelInfo{
-				manifest.NewLevelSliceKeySorted(cmp, metas),
+				manifest.NewLevelSliceKeySorted(compare, metas),
 				manifest.L0Sublevel(sublevel),
 			},
 		)
@@ -172,7 +173,7 @@ func generateSublevelInfo(
 	return levelSlices
 }
 
-// pickedCompactionMetrics holds metrics related to the compaction picking process
+// pickedCompactionMetrics holds metrics related to the compaction picking process.
 type pickedCompactionMetrics struct {
 	// scores contains candidateLevelInfo.scores.
 	scores                      []float64
@@ -201,7 +202,7 @@ type pickedTableCompaction struct {
 	//    - in multilevel compaction, the output level is the lowest level involved in
 	//      the compaction
 	outputLevel *compactionLevel
-	// inputs contain levels involved in the compaction in ascending order
+	// inputs contain levels involved in the compaction in ascending order.
 	inputs []compactionLevel
 	// LBase at the time of compaction picking. Might be uninitialized for
 	// intra-L0 compactions.
@@ -275,7 +276,6 @@ func defaultOutputLevel(startLevel, baseLevel int) int {
 }
 
 func newPickedTableCompaction(
-	opts *Options,
 	cur *manifest.Version,
 	l0Organizer *manifest.L0Organizer,
 	startLevel, outputLevel, baseLevel int,
@@ -302,7 +302,7 @@ func newPickedTableCompaction(
 // adjustedOutputLevel is the output level used for the purpose of
 // determining the target output file size, overlap bytes, and expanded
 // bytes, taking into account the base level.
-func adjustedOutputLevel(outputLevel int, baseLevel int) int {
+func adjustedOutputLevel(outputLevel, baseLevel int) int {
 	if outputLevel == 0 {
 		return 0
 	}
@@ -317,7 +317,6 @@ func adjustedOutputLevel(outputLevel int, baseLevel int) int {
 
 func newPickedCompactionFromL0(
 	lcf *manifest.L0CompactionFiles,
-	opts *Options,
 	vers *manifest.Version,
 	l0Organizer *manifest.L0Organizer,
 	baseLevel int,
@@ -325,10 +324,10 @@ func newPickedCompactionFromL0(
 ) *pickedTableCompaction {
 	outputLevel := baseLevel
 	if !isBase {
-		outputLevel = 0 // Intra L0
+		outputLevel = 0 // Intra L0.
 	}
 
-	pc := newPickedTableCompaction(opts, vers, l0Organizer, 0, outputLevel, baseLevel)
+	pc := newPickedTableCompaction(vers, l0Organizer, 0, outputLevel, baseLevel)
 	pc.lcf = lcf
 
 	// Manually build the compaction as opposed to calling
@@ -342,22 +341,21 @@ func newPickedCompactionFromL0(
 
 func (pc *pickedTableCompaction) String() string {
 	var builder strings.Builder
-	builder.WriteString(fmt.Sprintf(`Score=%f, `, pc.score))
-	builder.WriteString(fmt.Sprintf(`Kind=%s, `, pc.kind))
-	builder.WriteString(fmt.Sprintf(`AdjustedOutputLevel=%d, `, adjustedOutputLevel(pc.outputLevel.level, pc.baseLevel)))
-	builder.WriteString(fmt.Sprintf(`bounds=%s, `, pc.bounds))
-	builder.WriteString(fmt.Sprintf(`version=%s, `, pc.version))
-	builder.WriteString(fmt.Sprintf(`inputs=%s, `, pc.inputs))
-	builder.WriteString(fmt.Sprintf(`startlevel=%s, `, pc.startLevel))
-	builder.WriteString(fmt.Sprintf(`outputLevel=%s, `, pc.outputLevel))
-	builder.WriteString(fmt.Sprintf(`l0SublevelInfo=%s, `, pc.startLevel.l0SublevelInfo))
-	builder.WriteString(fmt.Sprintf(`lcf=%s`, pc.lcf))
+	fmt.Fprintf(&builder, `Score=%f, `, pc.score)
+	fmt.Fprintf(&builder, `Kind=%s, `, pc.kind)
+	fmt.Fprintf(&builder, `AdjustedOutputLevel=%d, `, adjustedOutputLevel(pc.outputLevel.level, pc.baseLevel))
+	fmt.Fprintf(&builder, `bounds=%s, `, pc.bounds)
+	fmt.Fprintf(&builder, `version=%s, `, pc.version)
+	fmt.Fprintf(&builder, `inputs=%s, `, pc.inputs)
+	fmt.Fprintf(&builder, `startlevel=%s, `, pc.startLevel)
+	fmt.Fprintf(&builder, `outputLevel=%s, `, pc.outputLevel)
+	fmt.Fprintf(&builder, `l0SublevelInfo=%s, `, pc.startLevel.l0SublevelInfo)
+	fmt.Fprintf(&builder, `lcf=%s`, pc.lcf)
 	return builder.String()
 }
 
-// Clone creates a deep copy of the pickedCompaction
+// Clone creates a deep copy of the pickedCompaction.
 func (pc *pickedTableCompaction) clone() *pickedTableCompaction {
-
 	// Quickly copy over fields that do not require special deep copy care, and
 	// set all fields that will require a deep copy to nil.
 	newPC := &pickedTableCompaction{
@@ -366,7 +364,7 @@ func (pc *pickedTableCompaction) clone() *pickedTableCompaction {
 		baseLevel: pc.baseLevel,
 		bounds:    pc.bounds.Clone(),
 
-		// TODO(msbutler): properly clone picker metrics
+		// TODO(msbutler): properly clone picker metrics.
 		pickerMetrics: pc.pickerMetrics,
 
 		// Both copies see the same manifest, therefore, it's ok for them to share
@@ -410,11 +408,11 @@ func (pc *pickedTableCompaction) setupInputs(
 	inputLevel *compactionLevel,
 	problemSpans *problemspans.ByLevel,
 ) bool {
-	cmp := opts.Comparer.Compare
+	compare := opts.Comparer.Compare
 	if !canCompactTables(inputLevel.files, inputLevel.level, problemSpans) {
 		return false
 	}
-	pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds, inputLevel.files.All())
+	pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds, inputLevel.files.All())
 
 	// Setup output files and attempt to grow the inputLevel files with
 	// the expanded key range. No need to do this for intra-L0 compactions;
@@ -426,7 +424,7 @@ func (pc *pickedTableCompaction) setupInputs(
 		if !canCompactTables(pc.outputLevel.files, pc.outputLevel.level, problemSpans) {
 			return false
 		}
-		pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds, pc.outputLevel.files.All())
+		pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds, pc.outputLevel.files.All())
 
 		// maxExpandedBytes is the maximum size of an expanded compaction. If
 		// growing a compaction results in a larger size, the original compaction
@@ -437,18 +435,18 @@ func (pc *pickedTableCompaction) setupInputs(
 		// Grow the sstables in inputLevel.level as long as it doesn't affect the number
 		// of sstables included from pc.outputLevel.level.
 		if pc.lcf != nil && inputLevel.level == 0 {
-			pc.maybeGrowL0ForBase(cmp, maxExpandedBytes)
+			pc.maybeGrowL0ForBase(compare, maxExpandedBytes)
 		} else {
-			pc.maybeGrow(cmp, pc.bounds, maxExpandedBytes, inputLevel, problemSpans)
+			pc.maybeGrow(compare, pc.bounds, maxExpandedBytes, inputLevel, problemSpans)
 		}
 	}
 
 	if inputLevel.level == 0 {
 		// If L0 is involved, it should always be the startLevel of the compaction.
-		pc.startLevel.l0SublevelInfo = generateSublevelInfo(cmp, pc.startLevel.files, pc.l0Organizer)
+		pc.startLevel.l0SublevelInfo = generateSublevelInfo(compare, pc.startLevel.files, pc.l0Organizer)
 	}
 
-	if outputKeyRangeAlreadyCompacting(cmp, inProgressCompactions, pc) {
+	if outputKeyRangeAlreadyCompacting(compare, inProgressCompactions, pc) {
 		return false
 	}
 
@@ -460,7 +458,7 @@ func (pc *pickedTableCompaction) setupInputs(
 // inputs grew. sm and la are the smallest and largest InternalKeys in all
 // inputs.
 func (pc *pickedTableCompaction) maybeGrow(
-	cmp base.Compare,
+	compare base.Compare,
 	bounds base.UserKeyBounds,
 	maxExpandedBytes uint64,
 	inputLevel *compactionLevel,
@@ -484,7 +482,7 @@ func (pc *pickedTableCompaction) maybeGrow(
 	// expandedInputLevel's key range not fully cover all files currently in pc.outputLevel,
 	// since pc.outputLevel was created using the entire key range which includes higher levels.
 	expandedOutputLevel := pc.version.Overlaps(pc.outputLevel.level,
-		manifest.KeyRange(cmp, expandedInputLevel.All(), pc.outputLevel.files.All()))
+		manifest.KeyRange(compare, expandedInputLevel.All(), pc.outputLevel.files.All()))
 	if expandedOutputLevel.Len() != pc.outputLevel.files.Len() {
 		return false
 	}
@@ -493,7 +491,7 @@ func (pc *pickedTableCompaction) maybeGrow(
 	}
 	inputLevel.files = expandedInputLevel
 	// inputLevel was expanded, adjust key range if necessary.
-	pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds, inputLevel.files.All())
+	pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds, inputLevel.files.All())
 	return true
 }
 
@@ -514,7 +512,7 @@ func (pc *pickedTableCompaction) maybeGrow(
 // will expand the compaction to include c-d and g-h from L0. The
 // bounds passed in are exclusive; the compaction cannot be expanded
 // to include files that "touch" it.
-func (pc *pickedTableCompaction) maybeGrowL0ForBase(cmp base.Compare, maxExpandedBytes uint64) {
+func (pc *pickedTableCompaction) maybeGrowL0ForBase(compare base.Compare, maxExpandedBytes uint64) {
 	if invariants.Enabled {
 		if pc.startLevel.level != 0 {
 			panic(errors.AssertionFailedf("pc.startLevel.level is %d, expected 0", errors.Safe(pc.startLevel.level)))
@@ -546,9 +544,9 @@ func (pc *pickedTableCompaction) maybeGrowL0ForBase(cmp base.Compare, maxExpande
 	}
 
 	var newStartLevelFiles []*manifest.TableMetadata
-	iter := pc.version.Levels[0].Iter()
+	files := pc.version.Levels[0].Iter()
 	var sizeSum uint64
-	for j, f := 0, iter.First(); f != nil; j, f = j+1, iter.Next() {
+	for j, f := 0, files.First(); f != nil; j, f = j+1, files.Next() {
 		if _, ok := pc.lcf.FilesIncluded[f.TableNum]; ok {
 			newStartLevelFiles = append(newStartLevelFiles, f)
 			sizeSum += f.Size
@@ -561,7 +559,7 @@ func (pc *pickedTableCompaction) maybeGrowL0ForBase(cmp base.Compare, maxExpande
 	}
 
 	pc.startLevel.files = manifest.NewLevelSliceSeqSorted(newStartLevelFiles)
-	pc.bounds = manifest.ExtendKeyRange(cmp, pc.bounds,
+	pc.bounds = manifest.ExtendKeyRange(compare, pc.bounds,
 		pc.startLevel.files.All(), pc.outputLevel.files.All())
 }
 
@@ -596,7 +594,7 @@ func (pc *pickedTableCompaction) estimatedInputSize() uint64 {
 // outputLevel:       L3 [a-e]
 // L1:  |a-b  |   d--e
 // L2:  |a---c  d----f|
-// L3:  |a---------e  |
+// L3:  |a---------e  |.
 func (pc *pickedTableCompaction) setupMultiLevelCandidate(opts *Options, env compactionEnv) bool {
 	pc.inputs = append(pc.inputs, compactionLevel{level: pc.outputLevel.level + 1})
 
@@ -711,9 +709,9 @@ func tableCompensatedSize(t *manifest.TableMetadata) uint64 {
 // iterator. Note that this function is linear in the files available to the
 // iterator. Use the compensatedSizeAnnotator if querying the total
 // compensated size of a level.
-func totalCompensatedSize(iter iter.Seq[*manifest.TableMetadata]) uint64 {
+func totalCompensatedSize(tables iter.Seq[*manifest.TableMetadata]) uint64 {
 	var sz uint64
-	for f := range iter {
+	for f := range tables {
 		sz += tableCompensatedSize(f)
 	}
 	return sz
@@ -1012,7 +1010,9 @@ func (p *compactionPickerByScore) calculateLevelScores(
 		// Adjustments for in-progress compactions.
 		compensatedLevelSize += sizeAdjust[level].compensated()
 		scores[level].compensatedFillFactor = float64(compensatedLevelSize) / float64(p.levelMaxBytes[level])
-		scores[level].fillFactor = float64(p.vers.Levels[level].AggregateSize()+sizeAdjust[level].actual()) / float64(p.levelMaxBytes[level])
+		scores[level].fillFactor = float64(
+			p.vers.Levels[level].AggregateSize()+sizeAdjust[level].actual(),
+		) / float64(p.levelMaxBytes[level])
 	}
 
 	// Adjust each level's fill factor by the fill factor of the next level to get
@@ -1048,7 +1048,7 @@ func (p *compactionPickerByScore) calculateLevelScores(
 	// TODO(radu): the way compensation works needs some rethinking. For example,
 	// if compacting L5 can free up a lot of space in L6, the score of L5 should
 	// go *up* with the fill factor of L6, not the other way around.
-	for level := 0; level < numLevels; level++ {
+	for level := range numLevels {
 		if level > 0 && level < p.baseLevel {
 			continue
 		}
@@ -1180,7 +1180,7 @@ func pickCompactionSeedFile(
 	// pick a seed file whose resulting compaction bounds do not overlap with
 	// an in-progress compaction.
 
-	cmp := opts.Comparer.Compare
+	compare := opts.Comparer.Compare
 	startIter := vers.Levels[level].Iter()
 	outputIter := vers.Levels[outputLevel].Iter()
 
@@ -1203,12 +1203,12 @@ func pickCompactionSeedFile(
 		}
 
 		// Trim any output-level files smaller than f.
-		for outputFile != nil && sstableKeyCompare(cmp, outputFile.Largest(), f.Smallest()) < 0 {
+		for outputFile != nil && sstableKeyCompare(compare, outputFile.Largest(), f.Smallest()) < 0 {
 			outputFile = outputIter.Next()
 		}
 
 		skip := false
-		for outputFile != nil && sstableKeyCompare(cmp, outputFile.Smallest(), f.Largest()) <= 0 {
+		for outputFile != nil && sstableKeyCompare(compare, outputFile.Smallest(), f.Largest()) <= 0 {
 			overlappingBytes += outputFile.Size
 			if outputFile.IsCompacting() {
 				// If one of the overlapping files is compacting, we're not going to be
@@ -1264,7 +1264,7 @@ func pickCompactionSeedFile(
 			// nothing in the second level and is cheap to compact, when in
 			// reality we'd need to expand the compaction to include all 5
 			// files.
-			if sstableKeyCompare(cmp, outputFile.Largest(), f.Largest()) > 0 {
+			if sstableKeyCompare(compare, outputFile.Largest(), f.Largest()) > 0 {
 				break
 			}
 			outputFile = outputIter.Next()
@@ -1375,7 +1375,7 @@ func (p *compactionPickerByScore) logCompactionForTesting(
 	env compactionEnv, scores [numLevels]candidateLevelInfo, pc *pickedTableCompaction,
 ) {
 	var buf bytes.Buffer
-	for i := 0; i < numLevels; i++ {
+	for i := range numLevels {
 		if i != 0 && i < p.baseLevel {
 			continue
 		}
@@ -1424,7 +1424,7 @@ func (p *compactionPickerByScore) logCompactionForTesting(
 }
 
 // pickHighPrioritySpaceCompaction checks for a high-priority space reclamation
-// compaction. Under some circumstances, we want to persue a compaction for the
+// compaction. Under some circumstances, we want to pursue a compaction for the
 // purpose of reclaiming disk space even when there are eligible default
 // compactions.
 func (p *compactionPickerByScore) pickHighPrioritySpaceCompaction(
@@ -1476,9 +1476,12 @@ func (p *compactionPickerByScore) pickAutoScore(env compactionEnv) pickedCompact
 			continue
 		}
 
-		// info.level > 0
+		// info.level > 0.
 		var ok bool
-		info.file, ok = pickCompactionSeedFile(p.vers, &p.latestVersionState.virtualBackings, p.opts, info.level, info.outputLevel, env.earliestSnapshotSeqNum, env.problemSpans)
+		info.file, ok = pickCompactionSeedFile(
+			p.vers, &p.latestVersionState.virtualBackings, p.opts, info.level, info.outputLevel,
+			env.earliestSnapshotSeqNum, env.problemSpans,
+		)
 		if !ok {
 			continue
 		}
@@ -1572,7 +1575,6 @@ func (p *compactionPickerByScore) pickAutoNonScore(env compactionEnv) (pc picked
 func (p *compactionPickerByScore) addScoresToPickedCompactionMetrics(
 	pc *pickedTableCompaction, candInfo [numLevels]candidateLevelInfo,
 ) {
-
 	// candInfo is sorted by score, not by compaction level.
 	infoByLevel := [numLevels]candidateLevelInfo{}
 	for i := range candInfo {
@@ -1667,11 +1669,13 @@ func (p *compactionPickerByScore) pickedCompactionFromCandidateFile(
 			}
 		}
 		if !found {
-			panic(errors.AssertionFailedf("file %s not found in level %d as expected", candidate.TableNum, errors.Safe(startLevel)))
+			panic(errors.AssertionFailedf(
+				"file %s not found in level %d as expected", candidate.TableNum, errors.Safe(startLevel),
+			))
 		}
 	}
 
-	pc := newPickedTableCompaction(p.opts, p.vers, p.latestVersionState.l0Organizer,
+	pc := newPickedTableCompaction(p.vers, p.latestVersionState.l0Organizer,
 		startLevel, outputLevel, p.baseLevel)
 	pc.kind = kind
 	pc.startLevel.files = inputs
@@ -1721,7 +1725,6 @@ func (p *compactionPickerByScore) pickRewriteCompaction(
 func (p *compactionPickerByScore) pickVirtualRewriteCompaction(
 	env compactionEnv,
 ) *pickedTableCompaction {
-
 	for _, c := range env.inProgressCompactions {
 		// Allow only one virtual rewrite compaction at a time.
 		if c.kind == compactionKindVirtualRewrite {
@@ -1863,8 +1866,8 @@ func (p *compactionPickerByScore) pickTombstoneDensityCompaction(
 	// handle that case.
 	lastNonEmptyLevel := numLevels - 1
 	for l := numLevels - 2; l >= 0; l-- {
-		iter := p.vers.Levels[l].Iter()
-		for f := iter.First(); f != nil; f = iter.Next() {
+		files := p.vers.Levels[l].Iter()
+		for f := files.First(); f != nil; f = files.Next() {
 			if f.IsCompacting() || f.Size == 0 {
 				continue
 			}
@@ -1894,7 +1897,9 @@ func (p *compactionPickerByScore) pickTombstoneDensityCompaction(
 		}
 	}
 
-	return p.pickedCompactionFromCandidateFile(candidate, env, level, defaultOutputLevel(level, p.baseLevel), compactionKindTombstoneDensity)
+	return p.pickedCompactionFromCandidateFile(
+		candidate, env, level, defaultOutputLevel(level, p.baseLevel), compactionKindTombstoneDensity,
+	)
 }
 
 // pickAutoLPositive picks an automatic compaction for the candidate
@@ -1912,7 +1917,7 @@ func pickAutoLPositive(
 		panic(errors.AssertionFailedf("pebble: pickAutoLPositive called for L0"))
 	}
 
-	pc = newPickedTableCompaction(opts, vers, l0Organizer, cInfo.level, defaultOutputLevel(cInfo.level, baseLevel), baseLevel)
+	pc = newPickedTableCompaction(vers, l0Organizer, cInfo.level, defaultOutputLevel(cInfo.level, baseLevel), baseLevel)
 	if pc.outputLevel.level != cInfo.outputLevel {
 		panic(errors.AssertionFailedf("pebble: compaction picked unexpected output level"))
 	}
@@ -1952,7 +1957,7 @@ func (pc *pickedTableCompaction) maybeAddLevel(
 	}
 	targetFileSize := opts.TargetFileSize(pc.outputLevel.level, pc.baseLevel)
 	if pc.estimatedInputSize() > expandedCompactionByteSizeLimit(opts, targetFileSize, env.diskAvailBytes) {
-		// Don't add a level if the current compaction exceeds the compaction size limit
+		// Don't add a level if the current compaction exceeds the compaction size limit.
 		return pc
 	}
 	return opts.MultiLevelCompactionHeuristic().pick(pc, opts, env)
@@ -1963,7 +1968,7 @@ type MultiLevelHeuristic interface {
 	// Evaluate returns the preferred compaction.
 	pick(pc *pickedTableCompaction, opts *Options, env compactionEnv) *pickedTableCompaction
 
-	// Returns if the heuristic allows L0 to be involved in ML compaction
+	// Returns if the heuristic allows L0 to be involved in ML compaction.
 	allowL0() bool
 
 	// String implements fmt.Stringer.
@@ -1975,17 +1980,23 @@ type NoMultiLevel struct{}
 
 var _ MultiLevelHeuristic = (*NoMultiLevel)(nil)
 
+// OptionNoMultiLevel returns a heuristic that never picks multilevel
+// compactions.
 func OptionNoMultiLevel() MultiLevelHeuristic {
 	return NoMultiLevel{}
 }
 
 func (nml NoMultiLevel) pick(
-	pc *pickedTableCompaction, opts *Options, env compactionEnv,
+	pc *pickedTableCompaction, _ *Options, _ compactionEnv,
 ) *pickedTableCompaction {
 	return pc
 }
 
-func (nml NoMultiLevel) allowL0() bool  { return false }
+func (nml NoMultiLevel) allowL0() bool { return false }
+
+// String implements [fmt.Stringer].
+//
+//nolint:goconst // The other uses of this string are unrelated.
 func (nml NoMultiLevel) String() string { return "none" }
 
 func (pc *pickedTableCompaction) predictedWriteAmp() float64 {
@@ -2034,6 +2045,8 @@ var _ MultiLevelHeuristic = (*WriteAmpHeuristic)(nil)
 // and no multilevel compactions involving L0.
 var defaultWriteAmpHeuristic = &WriteAmpHeuristic{}
 
+// OptionWriteAmpHeuristic returns a WriteAmpHeuristic with no propensity
+// towards multilevel compactions and no multilevel compactions involving L0.
 func OptionWriteAmpHeuristic() MultiLevelHeuristic {
 	return defaultWriteAmpHeuristic
 }
@@ -2070,7 +2083,7 @@ func (wa WriteAmpHeuristic) allowL0() bool {
 	return wa.AllowL0
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (wa WriteAmpHeuristic) String() string {
 	return fmt.Sprintf("wamp(%.2f, %t)", wa.AddPropensity, wa.AllowL0)
 }
@@ -2093,7 +2106,7 @@ func pickL0(
 	// has been shown to not cause a performance regression.
 	lcf := l0Organizer.PickBaseCompaction(opts.Logger, 1, vers.Levels[baseLevel].Slice(), baseLevel, env.problemSpans)
 	if lcf != nil {
-		pc := newPickedCompactionFromL0(lcf, opts, vers, l0Organizer, baseLevel, true)
+		pc := newPickedCompactionFromL0(lcf, vers, l0Organizer, baseLevel, true)
 		if pc.setupInputs(opts, env.diskAvailBytes, env.inProgressCompactions, pc.startLevel, env.problemSpans) {
 			if pc.startLevel.files.Empty() {
 				opts.Logger.Errorf("%v", base.AssertionFailedf("empty compaction chosen"))
@@ -2101,7 +2114,7 @@ func pickL0(
 			return pc.maybeAddLevel(opts, env)
 		}
 		// TODO(radu): investigate why this happens.
-		// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed"))
+		// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed")).
 	}
 
 	// Couldn't choose a base compaction. Try choosing an intra-L0
@@ -2110,20 +2123,19 @@ func pickL0(
 	// counterproductive.
 	lcf = l0Organizer.PickIntraL0Compaction(env.earliestUnflushedSeqNum, minIntraL0Count, env.problemSpans)
 	if lcf != nil {
-		pc := newPickedCompactionFromL0(lcf, opts, vers, l0Organizer, baseLevel, false)
+		pc := newPickedCompactionFromL0(lcf, vers, l0Organizer, baseLevel, false)
 		if pc.setupInputs(opts, env.diskAvailBytes, env.inProgressCompactions, pc.startLevel, env.problemSpans) {
 			if pc.startLevel.files.Empty() {
 				opts.Logger.Fatalf("empty compaction chosen")
 			}
 			// A single-file intra-L0 compaction is unproductive.
-			if iter := pc.startLevel.files.Iter(); iter.First() != nil && iter.Next() != nil {
+			if files := pc.startLevel.files.Iter(); files.First() != nil && files.Next() != nil {
 				pc.bounds = manifest.KeyRange(opts.Comparer.Compare, pc.startLevel.files.All())
 				return pc
 			}
-		} else {
-			// TODO(radu): investigate why this happens.
-			// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed"))
 		}
+		// TODO(radu): investigate why setupInputs can fail here.
+		// opts.Logger.Errorf("%v", base.AssertionFailedf("setupInputs failed")).
 	}
 	return nil
 }
@@ -2156,12 +2168,12 @@ func newPickedManualCompaction(
 	if conflictsWithInProgress(manual, outputLevel, env.inProgressCompactions, opts.Comparer.Compare) {
 		return nil, true
 	}
-	pc = newPickedTableCompaction(opts, vers, l0Organizer, manual.level, defaultOutputLevel(manual.level, baseLevel), baseLevel)
+	pc = newPickedTableCompaction(vers, l0Organizer, manual.level, defaultOutputLevel(manual.level, baseLevel), baseLevel)
 	pc.manualID = manual.id
 	manual.outputLevel = pc.outputLevel.level
 	pc.startLevel.files = vers.Overlaps(manual.level, base.UserKeyBoundsInclusive(manual.start, manual.end))
 	if pc.startLevel.files.Empty() {
-		// Nothing to do
+		// Nothing to do.
 		return nil, false
 	}
 	// We use nil problemSpans because we don't want problem spans to prevent
@@ -2174,12 +2186,9 @@ func newPickedManualCompaction(
 	if pc = pc.maybeAddLevel(opts, env); pc == nil {
 		return nil, false
 	}
-	if pc.outputLevel.level != outputLevel {
-		if len(pc.inputs) > 2 {
-			// Multilevel compactions relax this invariant.
-		} else {
-			panic(errors.AssertionFailedf("pebble: compaction picked unexpected output level"))
-		}
+	// Multilevel compactions relax this invariant.
+	if pc.outputLevel.level != outputLevel && len(pc.inputs) <= 2 {
+		panic(errors.AssertionFailedf("pebble: compaction picked unexpected output level"))
 	}
 	return pc, false
 }
@@ -2204,7 +2213,7 @@ func pickDownloadCompaction(
 	if kind != compactionKindCopy && kind != compactionKindRewrite {
 		panic(errors.AssertionFailedf("invalid download/rewrite compaction kind"))
 	}
-	pc = newPickedTableCompaction(opts, vers, l0Organizer, level, level, baseLevel)
+	pc = newPickedTableCompaction(vers, l0Organizer, level, level, baseLevel)
 	pc.kind = kind
 	pc.startLevel.files = manifest.NewLevelSliceKeySorted(opts.Comparer.Compare, []*manifest.TableMetadata{file})
 	if !pc.setupInputs(opts, env.diskAvailBytes, env.inProgressCompactions, pc.startLevel, nil /* problemSpans */) {
@@ -2251,7 +2260,7 @@ func pickReadTriggeredCompactionHelper(
 		return nil
 	}
 
-	pc = newPickedTableCompaction(p.opts, p.vers, p.latestVersionState.l0Organizer,
+	pc = newPickedTableCompaction(p.vers, p.latestVersionState.l0Organizer,
 		rc.level, defaultOutputLevel(rc.level, p.baseLevel), p.baseLevel)
 
 	pc.startLevel.files = overlapSlice
@@ -2286,7 +2295,7 @@ func (p *compactionPickerByScore) forceBaseLevel1() {
 // outputKeyRangeAlreadyCompacting checks if the input range of the picked
 // compaction is already being written to by an in-progress compaction.
 func outputKeyRangeAlreadyCompacting(
-	cmp base.Compare, inProgressCompactions []compactionInfo, pc *pickedTableCompaction,
+	compare base.Compare, inProgressCompactions []compactionInfo, pc *pickedTableCompaction,
 ) bool {
 	// Look for active compactions outputting to the same region of the key
 	// space in the same output level. Two potential compactions may conflict
@@ -2315,13 +2324,13 @@ func outputKeyRangeAlreadyCompacting(
 	//     ↦ 000004* ↤
 	//     a b c d e f g h i j k l m n o p q r s t u v w x y z
 	//
-	// * - currently compacting
+	// * - currently compacting.
 	if pc.outputLevel != nil && pc.outputLevel.level != 0 {
 		for _, c := range inProgressCompactions {
 			if pc.outputLevel.level != c.outputLevel {
 				continue
 			}
-			if !c.bounds.Overlaps(cmp, pc.bounds) {
+			if !c.bounds.Overlaps(compare, pc.bounds) {
 				continue
 			}
 			// The picked compaction and the in-progress compaction c are
@@ -2335,22 +2344,22 @@ func outputKeyRangeAlreadyCompacting(
 
 // conflictsWithInProgress checks if there are any in-progress compactions with overlapping keyspace.
 func conflictsWithInProgress(
-	manual *manualCompaction, outputLevel int, inProgressCompactions []compactionInfo, cmp Compare,
+	manual *manualCompaction, outputLevel int, inProgressCompactions []compactionInfo, compare Compare,
 ) bool {
 	for _, c := range inProgressCompactions {
 		if (c.outputLevel == manual.level || c.outputLevel == outputLevel) &&
-			areUserKeysOverlapping(manual.start, manual.end, c.bounds.Start, c.bounds.End.Key, cmp) {
+			areUserKeysOverlapping(manual.start, manual.end, c.bounds.Start, c.bounds.End.Key, compare) {
 			return true
 		}
 		for _, in := range c.inputs {
 			if in.files.Empty() {
 				continue
 			}
-			iter := in.files.Iter()
-			smallest := iter.First().Smallest().UserKey
-			largest := iter.Last().Largest().UserKey
+			files := in.files.Iter()
+			smallest := files.First().Smallest().UserKey
+			largest := files.Last().Largest().UserKey
 			if (in.level == manual.level || in.level == outputLevel) &&
-				areUserKeysOverlapping(manual.start, manual.end, smallest, largest, cmp) {
+				areUserKeysOverlapping(manual.start, manual.end, smallest, largest, compare) {
 				return true
 			}
 		}
@@ -2358,6 +2367,6 @@ func conflictsWithInProgress(
 	return false
 }
 
-func areUserKeysOverlapping(x1, x2, y1, y2 []byte, cmp Compare) bool {
-	return cmp(x1, y2) <= 0 && cmp(y1, x2) <= 0
+func areUserKeysOverlapping(x1, x2, y1, y2 []byte, compare Compare) bool {
+	return compare(x1, y2) <= 0 && compare(y1, x2) <= 0
 }

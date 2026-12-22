@@ -96,7 +96,7 @@ func (p *Parser[T]) ParseFromPos(s *Scanner, tok Token) T {
 		}
 		return p()
 	case token.LPAREN:
-		// Otherwise it's an expression, eg: (OnIndex 1)
+		// Otherwise it's an expression, eg: (OnIndex 1).
 		tok = s.Consume(token.IDENT)
 		fp, ok := p.funcs[tok.Lit]
 		if !ok {
@@ -146,7 +146,7 @@ type Token struct {
 	Lit  string
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *Token) String() string {
 	if t.Lit != "" {
 		return fmt.Sprintf("(%s, %q) at pos %v", t.Kind, t.Lit, t.pos)

@@ -6,6 +6,7 @@ package cockroachkvs
 
 import (
 	"bytes"
+	"encoding/hex"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -21,22 +22,25 @@ import (
 	"github.com/cockroachdb/crlib/testutils/require"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
 	"github.com/olekukonko/tablewriter"
+	"github.com/olekukonko/tablewriter/tw"
 	testify "github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 func testPrefixes() [][]byte {
-	prefixes := [][]byte{
+	prefixes := make([][]byte, 0, 13)
+	prefixes = append(prefixes,
 		EncodeMVCCKey(nil, []byte("abc"), 0, 0),
 		EncodeMVCCKey(nil, []byte("d"), 0, 0),
 		EncodeMVCCKey(nil, []byte("ef"), 0, 0),
-	}
+	)
 	for range 10 {
 		roachKey := make([]byte, 1+rand.IntN(100))
 		for i := range roachKey {
@@ -50,8 +54,8 @@ func testPrefixes() [][]byte {
 func testSuffixes(t *testing.T) [][]byte {
 	suffixes := [][]byte{{}}
 
-	wallTimes := []uint64{1, 2, 3}
-	logicalTimes := []uint32{0, 1, 2}
+	wallTimes := append(make([]uint64, 0, 8), 1, 2, 3)
+	logicalTimes := append(make([]uint32, 0, 8), 0, 1, 2)
 	for range 5 {
 		wallTimes = append(wallTimes, rand.Uint64())
 		logicalTimes = append(logicalTimes, rand.Uint32())
@@ -91,13 +95,15 @@ func testSuffixes(t *testing.T) [][]byte {
 		}
 	}
 	// Add some lock table suffixes.
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{0}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{1}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{2}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
-	suffixes = append(suffixes, append(bytes.Repeat([]byte{0xFF}, engineKeyVersionLockTableLen), suffixLenWithLockTable))
+	suffixes = append(suffixes,
+		append(make([]byte, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+		append(bytes.Repeat([]byte{1}, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+		append(bytes.Repeat([]byte{2}, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+		append(bytes.Repeat([]byte{0xFF}, engineKeyVersionLockTableLen), suffixLenWithLockTable),
+	)
 	for range 5 {
 		v := make([]byte, engineKeyVersionLockTableLen+1)
-		for i := 0; i < engineKeyVersionLockTableLen; i++ {
+		for i := range engineKeyVersionLockTableLen {
 			v[i] = byte(rand.Uint32())
 		}
 		v[engineKeyVersionLockTableLen] = suffixLenWithLockTable
@@ -106,6 +112,7 @@ func testSuffixes(t *testing.T) [][]byte {
 	return suffixes
 }
 
+// TestComparer tests that Comparer satisfies the comparer contract.
 func TestComparer(t *testing.T) {
 	prefixes := testPrefixes()
 	suffixes := testSuffixes(t)
@@ -114,6 +121,7 @@ func TestComparer(t *testing.T) {
 	}
 }
 
+// TestComparerFuncs runs data-driven tests of the functions of Comparer.
 func TestComparerFuncs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -155,6 +163,8 @@ func TestComparerFuncs(t *testing.T) {
 		})
 }
 
+// TestKeySchema_KeyWriter runs data-driven tests of the key writer of
+// KeySchema.
 func TestKeySchema_KeyWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -208,24 +218,32 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 		case "finish":
 			b := crbytes.AllocAligned(int(kw.Size(row, 0) + 1))
 			offs := make([]uint32, kw.NumColumns()+1)
-			for i := 0; i < kw.NumColumns(); i++ {
+			for i := range kw.NumColumns() {
 				offs[i+1] = kw.Finish(i, row, offs[i], b)
 			}
 			roachKeys, _ := colblk.DecodePrefixBytes(b, uint64(offs[cockroachColRoachKey]), uint32(row))
 			mvccWallTimes, _ := colblk.DecodeUnsafeUints(b, uint64(offs[cockroachColMVCCWallTime]), uint32(row))
 			mvccLogicalTimes, _ := colblk.DecodeUnsafeUints(b, uint64(offs[cockroachColMVCCLogical]), uint32(row))
 			untypedVersions, _ := colblk.DecodeRawBytes(b, uint64(offs[cockroachColUntypedVersion]), uint32(row))
-			tbl := tablewriter.NewWriter(&buf)
-			tbl.SetHeader([]string{"Key", "Wall", "Logical", "Untyped"})
-			for i := 0; i < row; i++ {
-				tbl.Append([]string{
+			// Render ASCII borders, a centered header and right-aligned
+			// numbers.
+			tbl := tablewriter.NewTable(&buf,
+				tablewriter.WithSymbols(tw.NewSymbols(tw.StyleASCII)),
+				tablewriter.WithHeaderAlignment(tw.AlignCenter),
+				tablewriter.WithRowAlignmentConfig(tw.CellAlignment{
+					PerColumn: []tw.Align{tw.AlignLeft, tw.AlignRight, tw.AlignRight, tw.AlignLeft},
+				}),
+			)
+			tbl.Header("Key", "Wall", "Logical", "Untyped")
+			for i := range row {
+				require.NoError(t, tbl.Append([]string{
 					asciiOrHex(roachKeys.At(i)),
-					fmt.Sprintf("%d", mvccWallTimes.At(i)),
-					fmt.Sprintf("%d", mvccLogicalTimes.At(i)),
-					fmt.Sprintf("%x", untypedVersions.At(i)),
-				})
+					strconv.FormatUint(mvccWallTimes.At(i), 10),
+					strconv.FormatUint(mvccLogicalTimes.At(i), 10),
+					hex.EncodeToString(untypedVersions.At(i)),
+				}))
 			}
-			tbl.Render()
+			require.NoError(t, tbl.Render())
 			return buf.String()
 		default:
 			t.Fatalf("unrecognized command %q", td.Cmd)
@@ -234,6 +252,8 @@ func TestKeySchema_KeyWriter(t *testing.T) {
 	})
 }
 
+// TestKeySchema_KeySeeker runs data-driven tests of the key seeker of
+// KeySchema.
 func TestKeySchema_KeySeeker(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -316,7 +336,8 @@ func TestKeySchema_KeySeeker(t *testing.T) {
 				}
 				if syntheticSuffixOk {
 					key := ks.MaterializeUserKeyWithSyntheticSuffix(&kiter, syntheticSuffix, prevRow, row)
-					fmt.Fprintf(&buf, "MaterializeUserKeyWithSyntheticSuffix(%d, %d, %s) = hex:%x\n", prevRow, row, syntheticSuffixStr, key)
+					fmt.Fprintf(&buf, "MaterializeUserKeyWithSyntheticSuffix(%d, %d, %s) = hex:%x\n",
+						prevRow, row, syntheticSuffixStr, key)
 				} else {
 					key := ks.MaterializeUserKey(&kiter, prevRow, row)
 					fmt.Fprintf(&buf, "MaterializeUserKey(%d, %d) = hex:%x\n", prevRow, row, key)
@@ -331,7 +352,10 @@ func TestKeySchema_KeySeeker(t *testing.T) {
 	})
 }
 
+// TestKeySeekerIsLowerBound tests the key seeker's IsLowerBound against the
+// comparer.
 func TestKeySeekerIsLowerBound(t *testing.T) {
+	//nolint:prealloc // The final size is only known after the loop.
 	var keys [][]byte
 	for _, prefix := range testPrefixes() {
 		for _, suffix := range testSuffixes(t) {
@@ -366,7 +390,7 @@ func TestKeySeekerIsLowerBound(t *testing.T) {
 	}
 }
 
-func getSyntheticSuffix(t *testing.T, td *datadriven.TestData) ([]byte, string, bool) {
+func getSyntheticSuffix(t *testing.T, td *datadriven.TestData) (suffix []byte, suffixStr string, found bool) {
 	var syntheticSuffix []byte
 	var syntheticSuffixStr string
 	cmdArg, ok := td.Arg("synthetic-suffix")
@@ -384,6 +408,7 @@ func asciiOrHex(b []byte) string {
 	return string(b)
 }
 
+// TestRandKeys runs data-driven tests of random key generation.
 func TestRandKeys(t *testing.T) {
 	var keys [][]byte
 	datadriven.RunTest(t, "testdata/rand_keys", func(t *testing.T, d *datadriven.TestData) string {
@@ -436,13 +461,15 @@ func TestRandKeys(t *testing.T) {
 	})
 }
 
+// TestCockroachDataColBlock tests that random keys and values can be written to
+// and read from columnar data blocks.
 func TestCockroachDataColBlock(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("seed: %d", seed)
 
 	rng := rand.New(rand.NewPCG(0, seed))
 
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		keyCfg := KeyGenConfig{
 			PrefixAlphabetLen: 2 + rng.IntN(25),
 			RoachKeyLen:       10 + int(rng.ExpFloat64()*10),
@@ -528,7 +555,7 @@ func testCockroachDataColBlock(t *testing.T, seed uint64, keyCfg KeyGenConfig) {
 // written.
 func generateDataBlock(
 	rng *rand.Rand, targetBlockSize int, cfg KeyGenConfig, valueLen int,
-) (data []byte, keys [][]byte, values [][]byte) {
+) (data []byte, keys, values [][]byte) {
 	keys, values = RandomKVs(rng, targetBlockSize/valueLen, cfg, valueLen)
 
 	var w colblk.DataBlockEncoder
@@ -656,13 +683,13 @@ func parseVersion(versionStr string) []byte {
 		return nil
 	}
 
-	if ci := strings.IndexByte(versionStr, ','); ci >= 0 {
+	if before, after, ok := strings.Cut(versionStr, ","); ok {
 		// Parse as a MVCC timestamp version.
-		wallTime, err := strconv.ParseUint(versionStr[:ci], 10, 64)
+		wallTime, err := strconv.ParseUint(before, 10, 64)
 		if err != nil {
 			panic(err)
 		}
-		logicalTime, err := strconv.ParseUint(versionStr[ci+1:], 10, 32)
+		logicalTime, err := strconv.ParseUint(after, 10, 32)
 		if err != nil {
 			panic(err)
 		}
@@ -677,6 +704,7 @@ func parseVersion(versionStr string) []byte {
 	}
 
 	// Parse as a hex-encoded version.
+	//nolint:prealloc // Sscanf allocates the slice.
 	var version []byte
 	if _, err := fmt.Sscanf(versionStr, "%X", &version); err != nil {
 		panic(errors.AssertionFailedf("invalid version string %q", versionStr))
@@ -695,7 +723,7 @@ func parseInternalKey(keyStr string) base.InternalKey {
 	userKeyStr, trailerStr := splitStringAt(keyStr, " #")
 	return base.InternalKey{
 		UserKey: parseUserKey(userKeyStr),
-		Trailer: base.ParseInternalKey(fmt.Sprintf("foo#%s", trailerStr)).Trailer,
+		Trailer: base.ParseInternalKey("foo#" + trailerStr).Trailer,
 	}
 }
 
@@ -711,22 +739,23 @@ func parseInternalKV(input string) (key base.InternalKey, value []byte) {
 	return parseInternalKey(keyStr), []byte(valStr)
 }
 
-func splitStringAt(str string, sep string) (before, after string) {
+func splitStringAt(str, sep string) (before, after string) {
 	if s := strings.SplitN(str, sep, 2); len(s) == 2 {
 		return s[0], s[1]
 	}
 	return str, ""
 }
 
+// TestFormatKey tests that formatted keys can be parsed and formatted again.
 func TestFormatKey(t *testing.T) {
 	formattedKeys := []string{
-		"foo",                     // Bare key
-		"bar",                     // Bare key
-		"foo@1000000,0",           // MVCC key, only wall time in seconds
-		"foo@1000000.000051212,0", // MVCC key, wall time with subsecond nanos
-		"foo@1000000,8",           // MVCC key, with logical time
-		"foo@1000000.000051212,7", // MVCC key, wall time with subsecond nanos and logical time
-		"foo@01,cf379e85-6371-42e6-acc8-ed5259fa177a", // Lock table key
+		"foo",                     // Bare key.
+		"bar",                     // Bare key.
+		"foo@1000000,0",           // MVCC key, only wall time in seconds.
+		"foo@1000000.000051212,0", // MVCC key, wall time with subsecond nanos.
+		"foo@1000000,8",           // MVCC key, with logical time.
+		"foo@1000000.000051212,7", // MVCC key, wall time with subsecond nanos and logical time.
+		"foo@01,cf379e85-6371-42e6-acc8-ed5259fa177a", // Lock table key.
 	}
 	for _, formattedKey := range formattedKeys {
 		k := ParseFormattedKey(formattedKey)
@@ -736,9 +765,9 @@ func TestFormatKey(t *testing.T) {
 	}
 
 	invalidFormattedKeys := []string{
-		"foo@01000000",                              // Missing logical
-		"foo@1000000.000051212",                     // Missing logical
-		"foo@01,cf379e85-6371-42e6-acc8-ed5259fa17", // Invalid UUID
+		"foo@01000000",                              // Missing logical.
+		"foo@1000000.000051212",                     // Missing logical.
+		"foo@01,cf379e85-6371-42e6-acc8-ed5259fa17", // Invalid UUID.
 	}
 	for _, formattedKey := range invalidFormattedKeys {
 		testify.Panics(t, func() { ParseFormattedKey(formattedKey) })

@@ -8,9 +8,10 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/bench"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var listFsBench = &cobra.Command{

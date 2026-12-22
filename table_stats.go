@@ -11,15 +11,16 @@ import (
 	"github.com/cockroachdb/crlib/crmath"
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/tombspan"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/tombspan"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // In-memory statistics about tables help inform compaction picking, but may
@@ -140,7 +141,7 @@ func (d *DB) collectTableStats() bool {
 	maybeCompact := false
 	for _, c := range collected {
 		sanityCheckStats(c.TableMetadata, &c.TableStats, d.opts.Logger, "collected stats")
-		c.TableMetadata.PopulateStats(&c.TableStats)
+		c.PopulateStats(&c.TableStats)
 		maybeCompact = maybeCompact || tableTombstoneCompensation(c.TableMetadata) > 0
 	}
 
@@ -481,6 +482,7 @@ func (d *DB) loadTableRangeDelStats(
 				}
 			}
 			if meta.SeqNums.Low < maxRangeDeleteSeqNum {
+				//nolint:contextcheck // The size estimate takes no context.
 				size, err := estimateDiskUsageInTableAndBlobReferences(r, s.Start, s.End, env, meta)
 				if err != nil {
 					return nil, 0, err
@@ -584,7 +586,9 @@ func (d *DB) estimateSizesBeneath(
 			backingProps, ok := tableBeneath.TableBacking.Properties()
 			if !ok {
 				// If properties aren't available, we need to read the properties block.
-				err := d.fileCache.withReader(ctx, block.NoReadEnv, tableBeneath, func(v *sstable.Reader, _ sstable.ReadEnv) (err error) {
+				err := d.fileCache.withReader(ctx, block.NoReadEnv, tableBeneath, func(
+					v *sstable.Reader, _ sstable.ReadEnv,
+				) (err error) {
 					loadedProps, err := v.ReadPropertiesBlock(ctx, nil /* buffer pool */)
 					if err != nil {
 						return err
@@ -640,7 +644,7 @@ func (d *DB) estimateSizesBeneath(
 	return avgValueLogicalSize, compressionRatio, nil
 }
 
-// examineTablesBeneathTombstones descends the LSM, visting sstables within the
+// examineTablesBeneathTombstones descends the LSM, visiting sstables within the
 // bounds of a set of tombstones. It does two things: determine the number of
 // tables that are eligible for delete-only compactions, and estimates the
 // amount of data that can be reclaimed.
@@ -740,6 +744,7 @@ func (d *DB) examineTablesBeneathTombstones(
 			}
 			var size uint64
 			err := d.fileCache.withReader(ctx, block.NoReadEnv, tbl,
+				//nolint:contextcheck // The size estimate takes no context.
 				func(r *sstable.Reader, env sstable.ReadEnv) (err error) {
 					size, err = estimateDiskUsageInTableAndBlobReferences(
 						r, tombBounds.Start, tombBounds.End.Key, env, tbl)
@@ -781,7 +786,7 @@ func sanityCheckStats(
 ) {
 	// Values for PointDeletionsBytesEstimate and RangeDeletionsBytesEstimate that
 	// exceed this value are likely indicative of a bug (eg, underflow).
-	const maxDeletionBytesEstimate = 1 << 50 // 1 PiB
+	const maxDeletionBytesEstimate = 1 << 50 // 1 PiB.
 
 	if stats.PointDeletionsBytesEstimate > maxDeletionBytesEstimate ||
 		stats.RangeDeletionsBytesEstimate > maxDeletionBytesEstimate {
@@ -823,7 +828,7 @@ func estimateDiskUsageInTableAndBlobReferences(
 // maybeSetStatsFromProperties sets the table backing properties and attempts to
 // set the table stats from the properties, for a table that was created by an
 // ingestion or compaction.
-func maybeSetStatsFromProperties(meta *manifest.TableMetadata, props *sstable.Properties) bool {
+func maybeSetStatsFromProperties(meta *manifest.TableMetadata, props *sstable.Properties) {
 	meta.TableBacking.PopulateProperties(props)
 	if invariants.Enabled && meta.Virtual {
 		panic(errors.AssertionFailedf("table expected to be physical"))
@@ -845,10 +850,9 @@ func maybeSetStatsFromProperties(meta *manifest.TableMetadata, props *sstable.Pr
 	// physical disk space they reclaim. To do that, we need to scan the LSM
 	// beneath the file.
 	if props.NumDeletions != 0 || props.NumRangeKeyDels != 0 {
-		return false
+		return
 	}
 	meta.PopulateStats(new(manifest.TableStats))
-	return true
 }
 
 // pointDeletionBytesEstimate returns an estimation of the total disk space that
@@ -917,19 +921,17 @@ func pointDeletionsBytesEstimate(
 	// 2b. Calculate the contribution of the KV entries shadowed by ordinary DEL
 	// keys.
 	numUnsizedDels := invariants.SafeSub(numPointDels, props.NumSizedDeletions)
-	{
-		// The shadowed keys have the same exact user keys as the tombstones
-		// themselves, so we can use the `tombstonesLogicalSize` we computed
-		// earlier as an estimate. There's a complication that
-		// `tombstonesLogicalSize` may include DELSIZED keys we already
-		// accounted for.
-		shadowedLogicalSize += tombstonesLogicalSize / float64(numPointDels) * float64(numUnsizedDels)
+	// The shadowed keys have the same exact user keys as the tombstones
+	// themselves, so we can use the `tombstonesLogicalSize` we computed
+	// earlier as an estimate. There's a complication that
+	// `tombstonesLogicalSize` may include DELSIZED keys we already
+	// accounted for.
+	shadowedLogicalSize += tombstonesLogicalSize / float64(numPointDels) * float64(numUnsizedDels)
 
-		// Calculate the contribution of the deleted values. The caller has
-		// already computed an average logical size (possibly computed across
-		// many sstables).
-		shadowedLogicalSize += float64(numUnsizedDels) * avgValLogicalSize
-	}
+	// Calculate the contribution of the deleted values. The caller has
+	// already computed an average logical size (possibly computed across
+	// many sstables).
+	shadowedLogicalSize += float64(numUnsizedDels) * avgValLogicalSize
 
 	// Scale both tombstone and shadowed totals by logical:physical ratios to
 	// account for compression, metadata overhead, etc.
@@ -1002,7 +1004,7 @@ func newCombinedDeletionKeyspanIter(
 ) (keyspan.FragmentIterator, error) {
 	// The range del iter and range key iter are each wrapped in their own
 	// defragmenting iter. For each iter, abutting spans can always be merged.
-	var equal = keyspan.DefragmentMethodFunc(func(_ base.CompareRangeSuffixes, a, b *keyspan.Span) bool { return true })
+	var equal = keyspan.DefragmentMethodFunc(func(_ base.CompareRangeSuffixes, _, _ *keyspan.Span) bool { return true })
 	// Reduce keys by maintaining a slice of at most length two, corresponding to
 	// the largest and smallest keys in the defragmented span. This maintains the
 	// contract that the emitted slice is sorted by (SeqNum, Kind) descending.

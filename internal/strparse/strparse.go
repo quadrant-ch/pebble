@@ -14,7 +14,8 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // Parser is a helper used to implement parsing of strings, like
@@ -41,12 +42,12 @@ type token struct {
 // MakeParser constructs a new Parser that converts any instance of the runes
 // contained in [separators] into separate tokens, and consumes the provided
 // input string.
-func MakeParser(separators string, input string) Parser {
+func MakeParser(separators, input string) Parser {
 	p := Parser{original: input}
 
 	s := input
 	off := 0
-	for len(s) > 0 {
+	for s != "" {
 		nonWhiteSpacePos := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsSpace(r) })
 		switch nonWhiteSpacePos {
 		case -1:
@@ -55,7 +56,7 @@ func MakeParser(separators string, input string) Parser {
 			s = s[len(s):]
 		case 0:
 			// s is the beginning of a non-whitespace token.
-			// It might be a separator, or it might be an arbitrary token
+			// It might be a separator, or it might be an arbitrary token.
 			wsPos := strings.IndexFunc(s, unicode.IsSpace)
 			switch pos := strings.IndexAny(s, separators); pos {
 			case -1:
@@ -67,7 +68,7 @@ func MakeParser(separators string, input string) Parser {
 				s = s[wsPos:]
 			case 0:
 				p.tokens = append(p.tokens, token{tok: s[:1], offset: off})
-				off += 1
+				off++
 				s = s[1:]
 			default:
 				if wsPos != -1 && wsPos < pos {
@@ -158,7 +159,7 @@ func (p *Parser) Expect(tokens ...string) {
 // the token is consumed.
 func (p *Parser) TryLevel() (level int, ok bool) {
 	t := p.Peek()
-	if regexp.MustCompile(`^L[0-9](|\.[0-9]+)$`).MatchString(t) {
+	if regexp.MustCompile(`^L\d(\.\d+)?$`).MatchString(t) {
 		p.Next()
 		return int(t[1] - '0'), true
 	}
@@ -172,7 +173,7 @@ func (p *Parser) BracketedRange() string {
 		p.Errf("expected bracketed range, but no tokens found")
 	}
 	open := p.Peek()
-	if !(open == "[") {
+	if open != "[" {
 		p.Errf("expected opening bracket, got %q", open)
 	}
 

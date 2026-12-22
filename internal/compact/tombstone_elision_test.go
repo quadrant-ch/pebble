@@ -13,11 +13,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestTombstoneElider runs data-driven tests of the elision of tombstones,
+// given the in-use key ranges.
 func TestTombstoneElider(t *testing.T) {
 	var elision TombstoneElision
 	toStr := map[bool]string{true: "elide", false: "don't elide"}
@@ -84,6 +87,8 @@ func TestTombstoneElider(t *testing.T) {
 	})
 }
 
+// TestSetupTombstoneElision runs data-driven tests of setting up tombstone
+// elision for a compaction.
 func TestSetupTombstoneElision(t *testing.T) {
 	var v *manifest.Version
 	var l0Organizer *manifest.L0Organizer
@@ -121,11 +126,13 @@ func TestSetupTombstoneElision(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestTombstoneElision runs data-driven tests of which tombstones can be elided
+// by a compaction.
 func TestTombstoneElision(t *testing.T) {
 	var v *manifest.Version
 	var l0Organizer *manifest.L0Organizer
@@ -148,7 +155,8 @@ func TestTombstoneElision(t *testing.T) {
 		case "elide":
 			var startLevel int
 			td.ScanArgs(t, "start-level", &startLevel)
-			del, _ := SetupTombstoneElision(testkeys.Comparer.Compare, v, l0Organizer, startLevel+1, base.UserKeyBoundsInclusive([]byte("a"), []byte("z")))
+			del, _ := SetupTombstoneElision(testkeys.Comparer.Compare, v, l0Organizer, startLevel+1,
+				base.UserKeyBoundsInclusive([]byte("a"), []byte("z")))
 			var p pointTombstoneElider
 			p.Init(testkeys.Comparer.Compare, del)
 			var r rangeTombstoneElider
@@ -166,7 +174,7 @@ func TestTombstoneElision(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

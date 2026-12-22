@@ -6,25 +6,28 @@ package pebble
 
 import (
 	"context"
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestLevelIterV2Rand tests random operations on the v2 level iterator against
+// a reference iterator.
 func TestLevelIterV2Rand(t *testing.T) {
 	// To reproduce a test failure, use:
-	// runLevelIterV2RandomTest(t, <seed>)
+	// runLevelIterV2RandomTest(t, <seed>).
 	for range 200 {
 		runLevelIterV2RandomTest(t, rand.Uint64())
 	}
@@ -45,7 +48,7 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 		})
 	}
 
-	numFiles := 2 + rng.IntN(5) // 2 to 6
+	numFiles := 2 + rng.IntN(5) // 2 to 6.
 	boundaries := pickFileBoundaries(rng, cmp, cfg, points, spans, numFiles)
 
 	// Create sstables for each file range [boundaries[i], boundaries[i+1]).
@@ -56,7 +59,7 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 	var fileSpans [][]keyspan.Span
 	defer func() {
 		for _, r := range readers {
-			r.Close()
+			require.NoError(t, r.Close())
 		}
 	}()
 
@@ -134,11 +137,11 @@ func runLevelIterV2RandomTest(t *testing.T, seed uint64) {
 		slice.Iter(), manifest.Level(1), internalIterOpts{},
 	)
 	li.loadRangeDels = true
-	defer li.Close()
+	defer func() { _ = li.Close() }()
 
 	// Build reference TestIter.
 	var fileBoundarySpans []keyspan.Span
-	for i := 0; i < len(metas); i++ {
+	for i := range metas {
 		bKey := metas[i].PointKeyBounds.SmallestUserKey()
 		fileBoundarySpans = append(fileBoundarySpans, keyspan.Span{
 			Start: bKey,
@@ -190,7 +193,7 @@ func pickFileBoundaries(
 	numFiles int,
 ) [][]byte {
 	// Collect candidate user keys from points and spans.
-	var candidates [][]byte
+	candidates := make([][]byte, 0, len(points)+2*len(spans))
 	for _, p := range points {
 		candidates = append(candidates, p.K.UserKey)
 	}
@@ -289,7 +292,7 @@ func createSSTable(
 ) (*sstable.Reader, *manifest.TableMetadata) {
 	t.Helper()
 
-	name := fmt.Sprint(tableNum)
+	name := tableNum.String()
 	f, err := mem.Create(name, vfs.WriteCategoryUnspecified)
 	if err != nil {
 		t.Fatal(err)

@@ -2,15 +2,17 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package invalidating provides an iterator that trashes returned key-value
+// pairs, to detect unsafe reuse of key and value slices.
 package invalidating
 
 import (
 	"context"
 	"slices"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // MaybeWrapIfInvariants wraps some iterators with an invalidating iterator.
@@ -33,7 +35,7 @@ type iter struct {
 
 // Option configures the behavior of an invalidating iterator.
 type Option interface {
-	apply(*iter)
+	apply(it *iter)
 }
 
 type funcOpt func(*iter)

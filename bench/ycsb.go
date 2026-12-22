@@ -15,10 +15,11 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/ackseq"
-	"github.com/cockroachdb/pebble/internal/randvar"
-	"github.com/cockroachdb/pebble/internal/rate"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/ackseq"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 const (
@@ -42,12 +43,15 @@ type YCSBConfig struct {
 	Workload         string
 }
 
+// keyDistZipf names the zipfian key distribution.
+const keyDistZipf = "zipf"
+
 // DefaultYCSBConfig returns a YCSBConfig populated with the same defaults as
 // the cmd/pebble CLI.
 func DefaultYCSBConfig() YCSBConfig {
 	return YCSBConfig{
 		Batch:       randvar.NewFlag("1"),
-		Keys:        "zipf",
+		Keys:        keyDistZipf,
 		InitialKeys: 10000,
 		Scans:       randvar.NewFlag("zipf:1-1000"),
 		Workload:    "B",
@@ -103,7 +107,7 @@ func ycsbParseWorkload(w string) (ycsbWeights, error) {
 		}
 		weight, err := strconv.Atoi(parts[1])
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrapf(err, "parsing weight of %q", errors.Safe(p))
 		}
 		switch parts[0] {
 		case "insert":
@@ -135,13 +139,13 @@ func ycsbParseWorkload(w string) (ycsbWeights, error) {
 }
 
 func ycsbParseKeyDist(d string, cfg *YCSBConfig) (randvar.Dynamic, error) {
-	totalKeys := uint64(cfg.InitialKeys + cfg.PrepopulatedKeys)
+	totalKeys := mustConvert[uint64](cfg.InitialKeys + cfg.PrepopulatedKeys)
 	switch strings.ToLower(d) {
 	case "latest":
 		return randvar.NewDefaultSkewedLatest()
 	case "uniform":
 		return randvar.NewUniform(1, totalKeys), nil
-	case "zipf":
+	case keyDistZipf:
 		return randvar.NewZipf(1, totalKeys, 0.99)
 	default:
 		return nil, errors.Errorf("unknown distribution: %s", errors.Safe(d))
@@ -236,7 +240,7 @@ func newYcsb(
 		if w == 0 {
 			continue
 		}
-		wstr := fmt.Sprint(int(100 * w))
+		wstr := strconv.Itoa(int(100 * w))
 		fill := strings.Repeat("_", 3-len(wstr))
 		if fill == "" {
 			fill = "_"
@@ -273,7 +277,7 @@ func (y *ycsb) init(db DB) {
 			b = db.NewBatch()
 			size = 0
 		}
-		key := y.makeKey(uint64(i+y.cfg.PrepopulatedKeys), buf)
+		key := y.makeKey(mustConvert[uint64](i+y.cfg.PrepopulatedKeys), buf)
 		value := y.randBytes(buf)
 		if err := b.Set(key, value, nil); err != nil {
 			log.Fatal(err)
@@ -314,7 +318,7 @@ func (y *ycsb) init(db DB) {
 // applicable) and the worker goroutines on wg, then returns immediately.
 func (y *ycsb) run(db DB, wg *sync.WaitGroup) {
 	y.db = db
-	y.keyNum = ackseq.New(uint64(y.cfg.InitialKeys + y.cfg.PrepopulatedKeys))
+	y.keyNum = ackseq.New(mustConvert[uint64](y.cfg.InitialKeys + y.cfg.PrepopulatedKeys))
 	y.limiter = y.common.RateLimiter
 
 	// If this workload doesn't produce reads, sample the worst case read-amp
@@ -371,7 +375,7 @@ func (y *ycsb) sampleReadAmp(db DB) {
 	for range ticker.C {
 		m := db.Metrics()
 		y.readAmpCount.Add(1)
-		y.readAmpSum.Add(uint64(m.ReadAmp()))
+		y.readAmpSum.Add(mustConvert[uint64](m.ReadAmp()))
 		if y.cfg.NumOps > 0 && y.numOps.Load() >= y.cfg.NumOps {
 			break
 		}
@@ -384,9 +388,9 @@ func (y *ycsb) hashKey(key uint64) uint64 {
 	const prime64 = 1099511628211
 
 	h := uint64(offset64)
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		h *= prime64
-		h ^= uint64(key & 0xff)
+		h ^= key & 0xff
 		key >>= 8
 	}
 	return h
@@ -419,8 +423,8 @@ func (y *ycsb) randBytes(buf *ycsbBuf) []byte {
 }
 
 func (y *ycsb) insert(db DB, buf *ycsbBuf) {
-	count := y.batchDist.Uint64(buf.rng)
-	if cap(buf.keyNums) < int(count) {
+	count := mustConvert[int](y.batchDist.Uint64(buf.rng))
+	if cap(buf.keyNums) < count {
 		buf.keyNums = make([]uint64, count)
 	}
 	keyNums := buf.keyNums[:count]
@@ -459,7 +463,7 @@ func (y *ycsb) read(db DB, buf *ycsbBuf) {
 	}
 	if m, ok := iter.(metrics); ok {
 		y.readAmpCount.Add(1)
-		y.readAmpSum.Add(uint64(m.Metrics().ReadAmp))
+		y.readAmpSum.Add(mustConvert[uint64](m.Metrics().ReadAmp))
 	}
 
 	if err := iter.Close(); err != nil {
@@ -471,7 +475,7 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 	count := y.scanDist.Uint64(buf.rng)
 	key := y.nextReadKey(buf)
 	iter := db.NewIter(nil)
-	if err := db.Scan(iter, key, int64(count), reverse); err != nil {
+	if err := db.Scan(iter, key, mustConvert[int64](count), reverse); err != nil {
 		log.Fatal(err)
 	}
 
@@ -480,7 +484,7 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 	}
 	if m, ok := iter.(metrics); ok {
 		y.readAmpCount.Add(1)
-		y.readAmpSum.Add(uint64(m.Metrics().ReadAmp))
+		y.readAmpSum.Add(mustConvert[uint64](m.Metrics().ReadAmp))
 	}
 
 	if err := iter.Close(); err != nil {
@@ -489,9 +493,9 @@ func (y *ycsb) scan(db DB, buf *ycsbBuf, reverse bool) {
 }
 
 func (y *ycsb) update(db DB, buf *ycsbBuf) {
-	count := int(y.batchDist.Uint64(buf.rng))
+	count := mustConvert[int](y.batchDist.Uint64(buf.rng))
 	b := db.NewBatch()
-	for i := 0; i < count; i++ {
+	for range count {
 		_ = b.Set(y.nextReadKey(buf), y.randBytes(buf), nil)
 	}
 	if err := b.Commit(y.writeOpts); err != nil {

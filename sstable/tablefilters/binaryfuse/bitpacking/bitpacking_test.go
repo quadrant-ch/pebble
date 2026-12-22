@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestEncode8_BPV4 tests Encode8 with 4 bits per value.
 func TestEncode8_BPV4(t *testing.T) {
 	input := []uint8{0x0A, 0x0B, 0x0C, 0x0D}
 	output := make([]byte, 2)
@@ -27,6 +28,7 @@ func TestEncode8_BPV4(t *testing.T) {
 	require.Equal(t, []byte{0x0A}, output[:1])
 }
 
+// TestEncode8_BPV8 tests Encode8 with 8 bits per value.
 func TestEncode8_BPV8(t *testing.T) {
 	input := []uint8{0x12, 0x34, 0x56}
 	output := make([]byte, 3)
@@ -34,22 +36,24 @@ func TestEncode8_BPV8(t *testing.T) {
 	require.Equal(t, input, output)
 }
 
+// TestEncode16_BPV10 tests Encode16 with 10 bits per value.
 func TestEncode16_BPV10(t *testing.T) {
 	// Test encoding of 10-bit values.
-	// 4 values at 10 bits = 40 bits = 5 bytes of data + 1 padding = 6 bytes
+	// 4 values at 10 bits = 40 bits = 5 bytes of data + 1 padding = 6 bytes.
 	input := []uint16{0x123, 0x2AB, 0x1FF, 0x3FF}
 	output := make([]byte, EncodedSize(len(input), 10))
 	Encode16(input, 10, output)
 
-	// Verify by decoding
+	// Verify by decoding.
 	for i, expected := range input {
 		got := Decode(output, uint(i), 10)
 		require.Equalf(t, expected&0x3FF, got, "index %d", i)
 	}
 }
 
+// TestEncode16_BPV12 tests Encode16 with 12 bits per value.
 func TestEncode16_BPV12(t *testing.T) {
-	// Two 12-bit values: 0x123 and 0x456
+	// Two 12-bit values: 0x123 and 0x456.
 	input := []uint16{0x123, 0x456}
 	output := make([]byte, 4)
 	Encode16(input, 12, output)
@@ -61,12 +65,13 @@ func TestEncode16_BPV12(t *testing.T) {
 	require.Equal(t, []byte{0x23, 0x61, 0x45, 0x89, 0x07, 0x00, 0x00}, output)
 }
 
+// TestEncode16_BPV16 tests Encode16 with 16 bits per value.
 func TestEncode16_BPV16(t *testing.T) {
 	input := []uint16{0x1234, 0x5678}
 	output := make([]byte, 4)
 	Encode16(input, 16, output)
 
-	// Little-endian: 0x1234 -> [0x34, 0x12], 0x5678 -> [0x78, 0x56]
+	// Little-endian: 0x1234 -> [0x34, 0x12], 0x5678 -> [0x78, 0x56].
 	expected := []byte{0x34, 0x12, 0x78, 0x56}
 	for i, v := range expected {
 		if output[i] != v {
@@ -75,6 +80,7 @@ func TestEncode16_BPV16(t *testing.T) {
 	}
 }
 
+// TestDecode_BPV4 tests Decode with 4 bits per value.
 func TestDecode_BPV4(t *testing.T) {
 	data := []byte{0xBA, 0xDC}
 
@@ -96,6 +102,7 @@ func TestDecode_BPV4(t *testing.T) {
 	}
 }
 
+// TestDecode_BPV8 tests Decode with 8 bits per value.
 func TestDecode_BPV8(t *testing.T) {
 	data := []byte{0x12, 0x34, 0x56}
 
@@ -107,6 +114,7 @@ func TestDecode_BPV8(t *testing.T) {
 	}
 }
 
+// TestDecode_BPV10 tests Decode with 10 bits per value.
 func TestDecode_BPV10(t *testing.T) {
 	// Encode known values and decode them.
 	input := []uint16{0x3FF, 0x155, 0x2AA, 0x000, 0x1FF, 0x100, 0x0FF, 0x200}
@@ -119,8 +127,9 @@ func TestDecode_BPV10(t *testing.T) {
 	}
 }
 
+// TestDecode_BPV12 tests Decode with 12 bits per value.
 func TestDecode_BPV12(t *testing.T) {
-	// Encoded as: [low8_a=0x23, high4_a|low4_b<<4=0x61, high8_b=0x45]
+	// Encoded as: [low8_a=0x23, high4_a|low4_b<<4=0x61, high8_b=0x45].
 	data := []byte{0x23, 0x61, 0x45, 0x00}
 
 	got0 := Decode(data, 0, 12)
@@ -134,6 +143,7 @@ func TestDecode_BPV12(t *testing.T) {
 	}
 }
 
+// TestDecode_BPV16 tests Decode with 16 bits per value.
 func TestDecode_BPV16(t *testing.T) {
 	data := []byte{0x34, 0x12, 0x78, 0x56}
 
@@ -148,6 +158,8 @@ func TestDecode_BPV16(t *testing.T) {
 	}
 }
 
+// TestRoundTrip tests that decoding encoded random values returns the
+// originals, for each number of bits per value.
 func TestRoundTrip(t *testing.T) {
 	for range 100 {
 		n := 1 + rand.IntN(100)
@@ -191,7 +203,7 @@ func TestRoundTrip(t *testing.T) {
 // Encode/8b-10      76.4 ± 0%
 // Encode/10b-10     5.10 ± 2%
 // Encode/12b-10     5.12 ± 0%
-// Encode/16b-10     38.2 ± 3%
+// Encode/16b-10     38.2 ± 3%.
 func BenchmarkEncode(b *testing.B) {
 	const size = 10000
 	vals := make([]uint16, size)
@@ -222,7 +234,7 @@ func BenchmarkEncode(b *testing.B) {
 // Decode3/8b-10   2.38ns ± 0%
 // Decode3/10b-10  3.34ns ± 0%
 // Decode3/12b-10  3.54ns ± 0%
-// Decode3/16b-10  2.50ns ± 0%
+// Decode3/16b-10  2.50ns ± 0%.
 func BenchmarkDecode3(b *testing.B) {
 	const size = 10000
 	vals := make([]uint16, size)

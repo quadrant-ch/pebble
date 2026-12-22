@@ -16,19 +16,23 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestRangeDel runs data-driven tests of range deletions.
 func TestRangeDel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -98,11 +102,13 @@ func TestRangeDel(t *testing.T) {
 			return runIterCmd(td, iter, true)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestFlushDelay tests that range deletions and range keys trigger a flush
+// after the configured delay.
 func TestFlushDelay(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	synctest.Test(t, func(t *testing.T) {
@@ -133,7 +139,7 @@ func TestFlushDelay(t *testing.T) {
 				op := b.DeleteRangeDeferred(1, 1)
 				op.Key[0] = 'a'
 				op.Value[0] = 'z'
-				op.Finish()
+				require.NoError(t, op.Finish())
 				require.NoError(t, b.Commit(nil))
 			},
 			func() {
@@ -205,6 +211,7 @@ func TestFlushDelay(t *testing.T) {
 	})
 }
 
+// TestFlushDelayStress tests delayed flushes under random operations.
 func TestFlushDelayStress(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	synctest.Test(t, func(t *testing.T) {
@@ -223,7 +230,7 @@ func TestFlushDelayStress(t *testing.T) {
 		if buildtags.SlowBuild {
 			runs = 5
 		}
-		for run := 0; run < runs; run++ {
+		for range runs {
 			d, err := Open("", opts)
 			require.NoError(t, err)
 
@@ -256,6 +263,7 @@ func TestFlushDelayStress(t *testing.T) {
 					}
 				})
 			}
+			//nolint:forbidigo // The fake clock of the bubble advances in this sleep, which triggers delayed flushes.
 			time.Sleep(time.Duration(rng.IntN(10)+1) * time.Millisecond)
 			wg.Wait()
 			require.NoError(t, d.Close())
@@ -283,7 +291,7 @@ func TestRangeDelCompactionTruncation(t *testing.T) {
 			Logger:             testutils.Logger{T: t},
 		})
 		require.NoError(t, err)
-		defer d.Close()
+		defer func() { _ = d.Close() }()
 
 		d.mu.Lock()
 		d.mu.versions.dynamicBaseLevel = false
@@ -306,7 +314,7 @@ func TestRangeDelCompactionTruncation(t *testing.T) {
 
 		require.NoError(t, d.Set([]byte("a"), bytes.Repeat([]byte("b"), 100), nil))
 		snap1 := d.NewSnapshot()
-		defer snap1.Close()
+		defer func() { _ = snap1.Close() }()
 		// Flush so that each version of "a" ends up in its own L0 table. If we
 		// allowed both versions in the same L0 table, compaction could trivially
 		// move the single L0 table to L1.
@@ -314,7 +322,7 @@ func TestRangeDelCompactionTruncation(t *testing.T) {
 		require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("c"), 100), nil))
 
 		snap2 := d.NewSnapshot()
-		defer snap2.Close()
+		defer func() { _ = snap2.Close() }()
 		require.NoError(t, d.DeleteRange([]byte("a"), []byte("d"), nil))
 
 		// Compact to produce the L1 tables.
@@ -351,12 +359,12 @@ L2:
 		if _, closer, err := d.Get([]byte("b")); err != nil {
 			t.Fatalf("expected success, but found %v", err)
 		} else {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 
 		keys := func() string {
 			iter, _ := d.NewIter(nil)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf bytes.Buffer
 			var sep string
 			for iter.First(); iter.Valid(); iter.Next() {
@@ -390,7 +398,7 @@ L3:
 		if _, closer, err := d.Get([]byte("b")); err != nil {
 			t.Errorf("expected success, but found %v", err)
 		} else {
-			closer.Close()
+			require.NoError(t, closer.Close())
 		}
 
 		if expected, actual := `b c`, keys(); expected != actual {
@@ -407,7 +415,7 @@ L3:
 		FormatFlushableIngestExcises,
 	}
 	for _, version := range versions {
-		t.Run(fmt.Sprintf("version-%s", version), func(t *testing.T) {
+		t.Run(fmt.Sprintf("version-%s", version), func(_ *testing.T) {
 			runTest(version)
 		})
 	}
@@ -431,7 +439,7 @@ func TestRangeDelCompactionTruncation2(t *testing.T) {
 		Logger:     testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	lsm := func() string {
 		d.mu.Lock()
@@ -450,14 +458,14 @@ func TestRangeDelCompactionTruncation2(t *testing.T) {
 
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("b"), 100), nil))
 	snap1 := d.NewSnapshot()
-	defer snap1.Close()
+	defer func() { _ = snap1.Close() }()
 	// Flush so that each version of "b" ends up in its own L0 table. If we
 	// allowed both versions in the same L0 table, compaction could trivially
 	// move the single L0 table to L1.
 	require.NoError(t, d.Flush())
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("c"), 100), nil))
 	snap2 := d.NewSnapshot()
-	defer snap2.Close()
+	defer func() { _ = snap2.Close() }()
 	require.NoError(t, d.DeleteRange([]byte("a"), []byte("d"), nil))
 
 	require.NoError(t, d.Compact(context.Background(), []byte("b"), []byte("b\x00"), false))
@@ -494,7 +502,7 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 		Logger:     testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	d.mu.Lock()
 	d.mu.versions.dynamicBaseLevel = false
@@ -517,7 +525,7 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("b"), 100), nil))
 	snap1 := d.NewSnapshot()
-	defer snap1.Close()
+	defer func() { _ = snap1.Close() }()
 
 	// Flush so that each version of "b" ends up in its own L0 table. If we
 	// allowed both versions in the same L0 table, compaction could trivially
@@ -525,18 +533,18 @@ func TestRangeDelCompactionTruncation3(t *testing.T) {
 	require.NoError(t, d.Flush())
 	require.NoError(t, d.Set([]byte("b"), bytes.Repeat([]byte("c"), 100), nil))
 	snap2 := d.NewSnapshot()
-	defer snap2.Close()
+	defer func() { _ = snap2.Close() }()
 
 	require.NoError(t, d.DeleteRange([]byte("a"), []byte("d"), nil))
 	snap3 := d.NewSnapshot()
-	defer snap3.Close()
+	defer func() { _ = snap3.Close() }()
 
-	if _, _, err := d.Get([]byte("b")); err != ErrNotFound {
+	if _, _, err := d.Get([]byte("b")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, but found %v", err)
 	}
 
 	// Compact a few times to move the tables down to L3.
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		require.NoError(t, d.Compact(context.Background(), []byte("b"), []byte("b\x00"), false))
 	}
 	expectLSM(`
@@ -567,7 +575,7 @@ L5:
   000014:[c#13,SET-d#inf,RANGEDEL]
 `)
 
-	if _, _, err := d.Get([]byte("b")); err != ErrNotFound {
+	if _, _, err := d.Get([]byte("b")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, but found %v", err)
 	}
 
@@ -581,11 +589,13 @@ L5:
   000014:[c#13,SET-d#inf,RANGEDEL]
 `)
 
-	if v, _, err := d.Get([]byte("b")); err != ErrNotFound {
+	if v, _, err := d.Get([]byte("b")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, but found %v [%s]", err, v)
 	}
 }
 
+// BenchmarkRangeDelIterate measures the performance of iterating over a
+// database whose keys are mostly covered by a range deletion.
 func BenchmarkRangeDelIterate(b *testing.B) {
 	for _, entries := range []int{10, 1000, 100000} {
 		b.Run(fmt.Sprintf("entries=%d", entries), func(b *testing.B) {
@@ -603,8 +613,10 @@ func BenchmarkRangeDelIterate(b *testing.B) {
 }
 
 func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompact bool) {
+	b.Helper()
+
 	mem := vfs.NewMem()
-	cache := NewCache(128 << 20) // 128 MB
+	cache := NewCache(128 << 20) // 128 MB.
 	defer cache.Unref()
 
 	d, err := Open("", &Options{
@@ -616,7 +628,7 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 	if err != nil {
 		b.Fatal(err)
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	makeKey := func(i int) []byte {
 		return []byte(fmt.Sprintf("%09d", i))
@@ -629,9 +641,9 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 		b.Fatal(err)
 	}
 	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{
-		BlockSize: 32 << 10, // 32 KB
+		BlockSize: 32 << 10, // 32 KB.
 	})
-	for i := 0; i < entries; i++ {
+	for i := range entries {
 		key := base.MakeInternalKey(makeKey(i), 0, InternalKeyKindSet)
 		if err := w.Add(key, nil, false /* forceObsolete */, base.KVMeta{}); err != nil {
 			b.Fatal(err)
@@ -664,7 +676,7 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 	}
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter, _ := d.NewIter(nil)
 		iter.SeekGE(from)
 		if deleted < entries {

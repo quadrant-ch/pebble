@@ -5,8 +5,8 @@
 package pebble
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // SeqNum exports the base.SeqNum type.
@@ -72,7 +72,8 @@ func IsCorruptionError(err error) bool {
 
 // ErrCorruption is a marker to indicate that data in a file (WAL, MANIFEST,
 // sstable) isn't in the expected format.
-// DEPRECATED: should use IsCorruptionError() instead.
+//
+// Deprecated: use IsCorruptionError instead.
 var ErrCorruption = base.ErrCorruption
 
 // AttributeAndLen exports the base.AttributeAndLen type.
@@ -86,4 +87,6 @@ type ShortAttribute = base.ShortAttribute
 // allocations. No code outside Pebble needs to peer into a LazyFetcher.
 type LazyFetcher = base.LazyFetcher
 
+// CompressionCounters holds counters of the logical bytes compressed and
+// decompressed, by level and block kind.
 type CompressionCounters = block.CompressionCounters

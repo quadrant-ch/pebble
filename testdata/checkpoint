@@ -25,8 +25,6 @@ sync: db/temporary.000002.dbtmp
 close: db/temporary.000002.dbtmp
 rename: db/temporary.000002.dbtmp -> db/OPTIONS-000002
 sync: db
-create: db/000003.log
-sync: db
 create: db/marker.format-version.000001.014
 sync: db/marker.format-version.000001.014
 close: db/marker.format-version.000001.014
@@ -111,6 +109,8 @@ sync: db/marker.format-version.000017.030
 close: db/marker.format-version.000017.030
 remove: db/marker.format-version.000016.029
 sync: db
+create: db/000003.log
+sync: db
 get-disk-usage: db
 
 batch db
@@ -182,6 +182,11 @@ sync: checkpoints/checkpoint1
 close: checkpoints/checkpoint1
 link: db/000005.sst -> checkpoints/checkpoint1/000005.sst
 link: db/000007.sst -> checkpoints/checkpoint1/000007.sst
+create: checkpoints/checkpoint1/000006.log
+open: db/000006.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint1/000006.log
+close: checkpoints/checkpoint1/000006.log
+close: db/000006.log
 open: db/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint1/MANIFEST-000001
 sync-data: checkpoints/checkpoint1/MANIFEST-000001
@@ -194,11 +199,6 @@ sync-data: checkpoints/checkpoint1/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint1/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint1
 close: checkpoints/checkpoint1
-create: checkpoints/checkpoint1/000006.log
-open: db/000006.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint1/000006.log
-close: checkpoints/checkpoint1/000006.log
-close: db/000006.log
 sync: checkpoints/checkpoint1
 close: checkpoints/checkpoint1
 
@@ -226,6 +226,11 @@ close: checkpoints/checkpoint2/marker.format-version.000001.030
 sync: checkpoints/checkpoint2
 close: checkpoints/checkpoint2
 link: db/000007.sst -> checkpoints/checkpoint2/000007.sst
+create: checkpoints/checkpoint2/000006.log
+open: db/000006.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint2/000006.log
+close: checkpoints/checkpoint2/000006.log
+close: db/000006.log
 open: db/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint2/MANIFEST-000001
 sync-data: checkpoints/checkpoint2/MANIFEST-000001
@@ -238,11 +243,6 @@ sync-data: checkpoints/checkpoint2/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint2/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint2
 close: checkpoints/checkpoint2
-create: checkpoints/checkpoint2/000006.log
-open: db/000006.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint2/000006.log
-close: checkpoints/checkpoint2/000006.log
-close: db/000006.log
 sync: checkpoints/checkpoint2
 close: checkpoints/checkpoint2
 
@@ -267,6 +267,11 @@ sync: checkpoints/checkpoint3
 close: checkpoints/checkpoint3
 link: db/000005.sst -> checkpoints/checkpoint3/000005.sst
 link: db/000007.sst -> checkpoints/checkpoint3/000007.sst
+create: checkpoints/checkpoint3/000006.log
+open: db/000006.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint3/000006.log
+close: checkpoints/checkpoint3/000006.log
+close: db/000006.log
 open: db/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint3/MANIFEST-000001
 sync-data: checkpoints/checkpoint3/MANIFEST-000001
@@ -279,11 +284,6 @@ sync-data: checkpoints/checkpoint3/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint3/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint3
 close: checkpoints/checkpoint3
-create: checkpoints/checkpoint3/000006.log
-open: db/000006.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint3/000006.log
-close: checkpoints/checkpoint3/000006.log
-close: db/000006.log
 sync: checkpoints/checkpoint3
 close: checkpoints/checkpoint3
 
@@ -598,6 +598,11 @@ close: checkpoints/checkpoint4
 link: db/000010.sst -> checkpoints/checkpoint4/000010.sst
 link: db/000011.sst -> checkpoints/checkpoint4/000011.sst
 link: db/000014.sst -> checkpoints/checkpoint4/000014.sst
+create: checkpoints/checkpoint4/000008.log
+open: db/000008.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint4/000008.log
+close: checkpoints/checkpoint4/000008.log
+close: db/000008.log
 open: db/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint4/MANIFEST-000001
 sync-data: checkpoints/checkpoint4/MANIFEST-000001
@@ -610,11 +615,6 @@ sync-data: checkpoints/checkpoint4/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint4/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint4
 close: checkpoints/checkpoint4
-create: checkpoints/checkpoint4/000008.log
-open: db/000008.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint4/000008.log
-close: checkpoints/checkpoint4/000008.log
-close: db/000008.log
 sync: checkpoints/checkpoint4
 close: checkpoints/checkpoint4
 
@@ -709,6 +709,11 @@ close: checkpoints/checkpoint5
 link: db/000010.sst -> checkpoints/checkpoint5/000010.sst
 link: db/000011.sst -> checkpoints/checkpoint5/000011.sst
 link: db/000014.sst -> checkpoints/checkpoint5/000014.sst
+create: checkpoints/checkpoint5/000008.log
+open: db/000008.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint5/000008.log
+close: checkpoints/checkpoint5/000008.log
+close: db/000008.log
 open: db/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint5/MANIFEST-000001
 sync-data: checkpoints/checkpoint5/MANIFEST-000001
@@ -721,11 +726,6 @@ sync-data: checkpoints/checkpoint5/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint5/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint5
 close: checkpoints/checkpoint5
-create: checkpoints/checkpoint5/000008.log
-open: db/000008.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint5/000008.log
-close: checkpoints/checkpoint5/000008.log
-close: db/000008.log
 sync: checkpoints/checkpoint5
 close: checkpoints/checkpoint5
 
@@ -815,6 +815,11 @@ sync: checkpoints/checkpoint6
 close: checkpoints/checkpoint6
 link: db/000011.sst -> checkpoints/checkpoint6/000011.sst
 link: db/000014.sst -> checkpoints/checkpoint6/000014.sst
+create: checkpoints/checkpoint6/000008.log
+open: db/000008.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint6/000008.log
+close: checkpoints/checkpoint6/000008.log
+close: db/000008.log
 open: db/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint6/MANIFEST-000001
 sync-data: checkpoints/checkpoint6/MANIFEST-000001
@@ -827,11 +832,6 @@ sync-data: checkpoints/checkpoint6/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint6/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint6
 close: checkpoints/checkpoint6
-create: checkpoints/checkpoint6/000008.log
-open: db/000008.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint6/000008.log
-close: checkpoints/checkpoint6/000008.log
-close: db/000008.log
 sync: checkpoints/checkpoint6
 close: checkpoints/checkpoint6
 
@@ -954,8 +954,6 @@ sync: valsepdb/temporary.000002.dbtmp
 close: valsepdb/temporary.000002.dbtmp
 rename: valsepdb/temporary.000002.dbtmp -> valsepdb/OPTIONS-000002
 sync: valsepdb
-create: valsepdb/000003.log
-sync: valsepdb
 create: valsepdb/marker.format-version.000001.014
 sync: valsepdb/marker.format-version.000001.014
 close: valsepdb/marker.format-version.000001.014
@@ -1040,6 +1038,8 @@ sync: valsepdb/marker.format-version.000017.030
 close: valsepdb/marker.format-version.000017.030
 remove: valsepdb/marker.format-version.000016.029
 sync: valsepdb
+create: valsepdb/000003.log
+sync: valsepdb
 get-disk-usage: valsepdb
 
 batch valsepdb
@@ -1092,6 +1092,11 @@ sync: checkpoints/checkpoint8
 close: checkpoints/checkpoint8
 link: valsepdb/000006.blob -> checkpoints/checkpoint8/000006.blob
 link: valsepdb/000005.sst -> checkpoints/checkpoint8/000005.sst
+create: checkpoints/checkpoint8/000004.log
+open: valsepdb/000004.log (options: *vfs.sequentialReadsOption)
+close: valsepdb/000004.log
+sync-data: checkpoints/checkpoint8/000004.log
+close: checkpoints/checkpoint8/000004.log
 open: valsepdb/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint8/MANIFEST-000001
 sync-data: checkpoints/checkpoint8/MANIFEST-000001
@@ -1104,11 +1109,6 @@ sync-data: checkpoints/checkpoint8/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint8/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint8
 close: checkpoints/checkpoint8
-create: checkpoints/checkpoint8/000004.log
-open: valsepdb/000004.log (options: *vfs.sequentialReadsOption)
-close: valsepdb/000004.log
-sync-data: checkpoints/checkpoint8/000004.log
-close: checkpoints/checkpoint8/000004.log
 sync: checkpoints/checkpoint8
 close: checkpoints/checkpoint8
 
@@ -1209,6 +1209,11 @@ sync: checkpoints/checkpoint9
 close: checkpoints/checkpoint9
 link: valsepdb/000006.blob -> checkpoints/checkpoint9/000006.blob
 link: valsepdb/000005.sst -> checkpoints/checkpoint9/000005.sst
+create: checkpoints/checkpoint9/000007.log
+open: valsepdb/000007.log (options: *vfs.sequentialReadsOption)
+sync-data: checkpoints/checkpoint9/000007.log
+close: checkpoints/checkpoint9/000007.log
+close: valsepdb/000007.log
 open: valsepdb/MANIFEST-000001 (options: *vfs.sequentialReadsOption)
 create: checkpoints/checkpoint9/MANIFEST-000001
 sync-data: checkpoints/checkpoint9/MANIFEST-000001
@@ -1221,11 +1226,6 @@ sync-data: checkpoints/checkpoint9/marker.manifest.000001.MANIFEST-000001
 close: checkpoints/checkpoint9/marker.manifest.000001.MANIFEST-000001
 sync: checkpoints/checkpoint9
 close: checkpoints/checkpoint9
-create: checkpoints/checkpoint9/000007.log
-open: valsepdb/000007.log (options: *vfs.sequentialReadsOption)
-sync-data: checkpoints/checkpoint9/000007.log
-close: checkpoints/checkpoint9/000007.log
-close: valsepdb/000007.log
 sync: checkpoints/checkpoint9
 close: checkpoints/checkpoint9
 

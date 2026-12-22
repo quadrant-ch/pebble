@@ -10,12 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+	"github.com/cockroachdb/crlib/testutils/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
+// BenchmarkCockroachDataRowBlockWriter measures the performance of writing
+// row-based data blocks.
 func BenchmarkCockroachDataRowBlockWriter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -25,6 +29,8 @@ func BenchmarkCockroachDataRowBlockWriter(b *testing.B) {
 }
 
 func benchmarkCockroachDataRowBlockWriter(b *testing.B, keyConfig KeyGenConfig, valueLen int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -33,7 +39,7 @@ func benchmarkCockroachDataRowBlockWriter(b *testing.B, keyConfig KeyGenConfig, 
 	var w rowblk.Writer
 	w.RestartInterval = 16
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		w.Reset()
 		var j int
 		var prevKeyLen int
@@ -55,6 +61,8 @@ func benchmarkCockroachDataRowBlockWriter(b *testing.B, keyConfig KeyGenConfig, 
 	}
 }
 
+// BenchmarkCockroachDataRowBlockIter measures the performance of iterating over
+// row-based data blocks.
 func BenchmarkCockroachDataRowBlockIter(b *testing.B) {
 	for _, cfg := range benchConfigs {
 		b.Run(cfg.String(), func(b *testing.B) {
@@ -64,6 +72,8 @@ func BenchmarkCockroachDataRowBlockIter(b *testing.B) {
 }
 
 func benchmarkCockroachDataRowBlockIter(b *testing.B, keyConfig KeyGenConfig, valueLen int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -89,13 +99,13 @@ func benchmarkCockroachDataRowBlockIter(b *testing.B, keyConfig KeyGenConfig, va
 	}
 	serializedBlock := w.Finish()
 	var it rowblk.Iter
-	it.Init(Compare, ComparePointSuffixes, Split, serializedBlock, blockiter.NoTransforms)
+	require.NoError(b, it.Init(Compare, ComparePointSuffixes, Split, serializedBlock, blockiter.NoTransforms))
 	avgRowSize := float64(len(serializedBlock)) / float64(count)
 
 	b.Run("Next", func(b *testing.B) {
 		kv := it.First()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			if kv == nil {
 				kv = it.First()
 			} else {
@@ -108,7 +118,7 @@ func benchmarkCockroachDataRowBlockIter(b *testing.B, keyConfig KeyGenConfig, va
 	b.Run("SeekGE", func(b *testing.B) {
 		rng := rand.New(rand.NewPCG(0, seed))
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			k := keys[rng.IntN(count)]
 			if kv := it.SeekGE(k, base.SeekGEFlagsNone); kv == nil {
 				b.Fatalf("%q not found", k)

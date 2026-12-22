@@ -9,35 +9,37 @@ import (
 	"iter"
 	"math"
 	"slices"
+	"strconv"
 	"time"
 	"unsafe"
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/ascii"
-	"github.com/cockroachdb/pebble/internal/ascii/table"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/manual"
-	"github.com/cockroachdb/pebble/metrics"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/sharedcache"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/cockroachdb/redact"
 	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/exp/constraints"
+
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
+	"github.com/quadrant-ch/pebble/v2/internal/ascii/table"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
+	"github.com/quadrant-ch/pebble/v2/metrics"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/sharedcache"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 // CacheMetrics holds metrics for the block and file cache.
 type CacheMetrics = cache.Metrics
 
-// FilterMetrics holds metrics for the filter policy
+// FilterMetrics holds metrics for the filter policy.
 type FilterMetrics = sstable.FilterMetrics
 
 // ThroughputMetric is a cumulative throughput metric. See the detailed
@@ -446,9 +448,9 @@ type CompactMetrics struct {
 
 // IngestMetrics contains metrics related to ingestions.
 type IngestMetrics struct {
-	// The total number of ingestions
+	// The total number of ingestions.
 	Count uint64
-	// The number of excise operations during ingestion
+	// The number of excise operations during ingestion.
 	ExciseIngestCount int64
 }
 
@@ -479,6 +481,7 @@ type FlushMetrics struct {
 	FlushableMemBytesIn uint64
 }
 
+// KeysMetrics holds metrics about the number of internal keys in the database.
 type KeysMetrics struct {
 	// The approximate count of internal range key set keys in the database.
 	RangeKeySetsCount uint64
@@ -506,8 +509,11 @@ type CompressionMetrics struct {
 	Zstd                        CompressionStatsForSetting
 }
 
+// CompressionStatsForSetting holds the compressed and uncompressed bytes for a
+// compression setting.
 type CompressionStatsForSetting = block.CompressionStatsForSetting
 
+// Add updates the metrics with the given compression stats.
 func (cm *CompressionMetrics) Add(stats *block.CompressionStats) {
 	for s, cs := range stats.All() {
 		switch s.Algorithm {
@@ -519,10 +525,13 @@ func (cm *CompressionMetrics) Add(stats *block.CompressionStats) {
 			cm.MinLZ.Add(cs)
 		case compression.Zstd:
 			cm.Zstd.Add(cs)
+		default:
+			// Other values are not real algorithms and have no counter.
 		}
 	}
 }
 
+// MergeWith adds the metrics in o to cm.
 func (cm *CompressionMetrics) MergeWith(o *CompressionMetrics) {
 	cm.NoCompressionBytes += o.NoCompressionBytes
 	cm.CompressedBytesWithoutStats += o.CompressedBytesWithoutStats
@@ -531,25 +540,25 @@ func (cm *CompressionMetrics) MergeWith(o *CompressionMetrics) {
 	cm.Zstd.Add(o.Zstd)
 }
 
-// DirectoryContext identifies which WAL directory an operation targets
+// DirectoryContext identifies which WAL directory an operation targets.
 type DirectoryContext int
 
 const (
-	// DirectoryPrimary indicates operation targets the primary WAL directory
+	// DirectoryPrimary indicates operation targets the primary WAL directory.
 	DirectoryPrimary DirectoryContext = iota
-	// DirectorySecondary indicates operation targets the secondary WAL directory
+	// DirectorySecondary indicates operation targets the secondary WAL directory.
 	DirectorySecondary
-	// DirectoryUnknown indicates directory context is unknown or not applicable
+	// DirectoryUnknown indicates directory context is unknown or not applicable.
 	DirectoryUnknown
 )
 
-// WALMetrics contains directory-specific latency histograms for all WAL operations
+// WALMetrics contains directory-specific latency histograms for all WAL operations.
 type WALMetrics struct {
-	// PrimaryFileOpLatency tracks all file operations for the primary directory
+	// PrimaryFileOpLatency tracks all file operations for the primary directory.
 	PrimaryFileOpLatency prometheus.Histogram
-	// SecondaryFileOpLatency tracks all file operations for the secondary directory
+	// SecondaryFileOpLatency tracks all file operations for the secondary directory.
 	SecondaryFileOpLatency prometheus.Histogram
-	// Updated whenever a wal.Writer is closed
+	// Updated whenever a wal.Writer is closed.
 	record.LogWriterMetrics
 }
 
@@ -646,16 +655,21 @@ func (m *Metrics) SafeFormat(w redact.SafePrinter, _ rune) {
 }
 
 var (
+	//nolint:lll // A header is one printed row; splitting it hides the column alignment.
 	levelMetricsTableTopHeader = `LSM                             |    vtables   |   value sep   |        |   ingested   |    amp`
 	levelMetricsTable          = func() table.Layout[*LevelMetrics] {
 		def := table.Define[*LevelMetrics](
-			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, m *LevelMetrics) string {
+			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, _ *LevelMetrics) string {
 				if tupleIndex == manifest.NumLevels {
+					//nolint:goconst // The other uses of this string are unrelated.
 					return "total"
 				}
 				return fmt.Sprintf("L%d", tupleIndex)
 			}),
-			table.Bytes("size", 10, table.AlignRight, func(m *LevelMetrics) uint64 { return uint64(m.Tables.Bytes) + m.EstimatedReferencesSize }),
+			table.Bytes(
+				"size", 10, table.AlignRight,
+				func(m *LevelMetrics) uint64 { return m.Tables.Bytes + m.EstimatedReferencesSize },
+			),
 			table.Div(),
 			table.Count("tables", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.Tables.Count }),
 			table.Bytes("size", 5, table.AlignRight, func(m *LevelMetrics) uint64 { return m.Tables.Bytes }),
@@ -674,15 +688,16 @@ var (
 			table.Int("r", 3, table.AlignRight, func(m *LevelMetrics) int { return int(m.Sublevels) }),
 			table.Float("w", 5, table.AlignRight, func(m *LevelMetrics) float64 { return m.WriteAmp() }),
 		)
-		def.FilterFn = func(tupleIndex int, m *LevelMetrics) (passed bool) {
+		def.FilterFn = func(_ int, m *LevelMetrics) (passed bool) {
 			return m.Tables.Count != 0 || m.VirtualTables.Count != 0 || m.TableBytesIn != 0 || m.TablesIngested.Count != 0
 		}
 		return def
 	}()
+	//nolint:lll // A header is one printed row; splitting it hides the column alignment.
 	levelCompactionMetricsTableTopHeader = `COMPACTIONS               |     moved    |     multilevel    |     read     |       written`
 	compactionLevelMetricsTable          = func() table.Layout[*LevelMetrics] {
 		def := table.Define[*LevelMetrics](
-			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, m *LevelMetrics) string {
+			table.StringWithTupleIndex("level", 5, table.AlignRight, func(tupleIndex int, _ *LevelMetrics) string {
 				if tupleIndex == manifest.NumLevels {
 					return "total"
 				}
@@ -703,11 +718,20 @@ var (
 			table.Bytes("tables", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.TableBytesRead }),
 			table.Bytes("blob", 5, table.AlignRight, func(m *LevelMetrics) uint64 { return m.BlobBytesRead }),
 			table.Div(),
-			table.Count("tables", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.TablesFlushed.Count + m.TablesCompacted.Count }),
-			table.Bytes("sstsz", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.TablesFlushed.Bytes + m.TablesCompacted.Bytes }),
-			table.Bytes("blobsz", 6, table.AlignRight, func(m *LevelMetrics) uint64 { return m.BlobBytesFlushed + m.BlobBytesCompacted }),
+			table.Count(
+				"tables", 6, table.AlignRight,
+				func(m *LevelMetrics) uint64 { return m.TablesFlushed.Count + m.TablesCompacted.Count },
+			),
+			table.Bytes(
+				"sstsz", 6, table.AlignRight,
+				func(m *LevelMetrics) uint64 { return m.TablesFlushed.Bytes + m.TablesCompacted.Bytes },
+			),
+			table.Bytes(
+				"blobsz", 6, table.AlignRight,
+				func(m *LevelMetrics) uint64 { return m.BlobBytesFlushed + m.BlobBytesCompacted },
+			),
 		)
-		def.FilterFn = func(tupleIndex int, m *LevelMetrics) (passed bool) {
+		def.FilterFn = func(_ int, m *LevelMetrics) (passed bool) {
 			return !math.IsNaN(m.Score) || m.FillFactor != 0 || m.TablesMoved.Count != 0 || m.MultiLevel.TableBytesInTop != 0 ||
 				m.MultiLevel.TableBytesIn != 0 || m.MultiLevel.TableBytesRead != 0 || m.BlobBytesRead != 0 ||
 				m.TablesFlushed.Count != 0 || m.TablesCompacted.Count != 0 || m.BlobBytesFlushed != 0 || m.BlobBytesCompacted != 0
@@ -715,7 +739,7 @@ var (
 		return def
 	}()
 	compactionKindTable = table.Define[*Metrics](
-		table.String("kind", 5, table.AlignRight, func(m *Metrics) string { return "count" }),
+		table.String("kind", 5, table.AlignRight, func(_ *Metrics) string { return "count" }),
 		table.Div(),
 		table.Int64("default", 7, table.AlignRight, func(m *Metrics) int64 { return m.Compact.DefaultCount }),
 		table.Int64("delete", 7, table.AlignRight, func(m *Metrics) int64 { return m.Compact.DeleteOnlyCount }),
@@ -730,6 +754,7 @@ var (
 		table.Int64("virtual", 7, table.AlignRight, func(m *Metrics) int64 { return m.Compact.VirtualRewriteCount }),
 	)
 	commitPipelineInfoTableTopHeader = `COMMIT PIPELINE`
+	//nolint:lll // A header is one printed row; splitting it hides the column alignment.
 	commitPipelineInfoTableSubHeader = `               wals                |              memtables              |       ingestions`
 	commitPipelineInfoTable          = table.Define[commitPipelineInfo](
 		table.String("files", 9, table.AlignRight, func(i commitPipelineInfo) string { return i.files }),
@@ -808,6 +833,7 @@ var (
 		table.String("tot", 13, table.AlignRight, func(i cgoMemInfo) string { return i.memtablesTot }),
 	)
 	compactionInfoTableTopHeader = `COMPACTIONS`
+	//nolint:lll // A header is one printed row; splitting it hides the column alignment.
 	compactionInfoTableSubHeader = `                                                                         |      blob rewrites`
 	compactionInfoTable          = table.Define[compactionMetricsInfo](
 		table.String("est. debt", 13, table.AlignRight, func(i compactionMetricsInfo) string { return i.estimatedDebt }),
@@ -816,13 +842,20 @@ var (
 		table.Div(),
 		table.String("cancelled", 10, table.AlignRight, func(i compactionMetricsInfo) string { return i.cancelled }),
 		table.Div(),
-		table.String("failed", 8, table.AlignRight, func(i compactionMetricsInfo) string { return fmt.Sprint(i.failed) }),
+		table.String("failed", 8, table.AlignRight, func(i compactionMetricsInfo) string {
+			return strconv.FormatInt(i.failed, 10)
+		}),
 		table.Div(),
 		table.String("problem spans", 16, table.AlignRight, func(i compactionMetricsInfo) string { return i.problemSpans }),
 		table.Div(),
-		table.String("read", 10, table.AlignRight, func(i compactionMetricsInfo) string { return i.blobFileRewriteBytesRead }),
+		table.String(
+			"read", 10, table.AlignRight, func(i compactionMetricsInfo) string { return i.blobFileRewriteBytesRead },
+		),
 		table.Div(),
-		table.String("written", 10, table.AlignRight, func(i compactionMetricsInfo) string { return i.blobFileRewriteBytesWritten }),
+		table.String(
+			"written", 10, table.AlignRight,
+			func(i compactionMetricsInfo) string { return i.blobFileRewriteBytesWritten },
+		),
 	)
 	keysInfoTableTopHeader = `KEYS`
 	keysInfoTable          = table.Define[keysInfo](
@@ -977,13 +1010,19 @@ type deletePacerInfo struct {
 	deleted string
 }
 
-func makeCompressionInfo(algorithm string, table, blob CompressionStatsForSetting) compressionInfo {
+func makeCompressionInfo(algorithm string, tableStats, blobStats CompressionStatsForSetting) compressionInfo {
 	i := compressionInfo{algorithm: algorithm}
-	if table.CompressedBytes > 0 {
-		i.tables = fmt.Sprintf("%s (CR=%s)", humanizeBytes(table.CompressedBytes), crhumanize.Float(table.CompressionRatio(), 2 /* precision */))
+	if tableStats.CompressedBytes > 0 {
+		i.tables = fmt.Sprintf(
+			"%s (CR=%s)", humanizeBytes(tableStats.CompressedBytes),
+			crhumanize.Float(tableStats.CompressionRatio(), 2 /* precision */),
+		)
 	}
-	if blob.CompressedBytes > 0 {
-		i.blobFiles = fmt.Sprintf("%s (CR=%s)", humanizeBytes(blob.CompressedBytes), crhumanize.Float(blob.CompressionRatio(), 2 /* precision */))
+	if blobStats.CompressedBytes > 0 {
+		i.blobFiles = fmt.Sprintf(
+			"%s (CR=%s)", humanizeBytes(blobStats.CompressedBytes),
+			crhumanize.Float(blobStats.CompressionRatio(), 2 /* precision */),
+		)
 	}
 	return i
 }
@@ -1010,7 +1049,10 @@ func makeCompressionCountersInfo(m *Metrics) []compressionCountersInfo {
 				OtherBlocks: humanizeBytes(compressed.OtherBlocks) + " / " + humanizeBytes(decompressed.OtherBlocks)},
 		})
 	}
-	addLevel("L0-L4", &m.CompressionCounters.LogicalBytesCompressed.OtherLevels, &m.CompressionCounters.LogicalBytesDecompressed.OtherLevels)
+	addLevel(
+		"L0-L4", &m.CompressionCounters.LogicalBytesCompressed.OtherLevels,
+		&m.CompressionCounters.LogicalBytesDecompressed.OtherLevels,
+	)
 	addLevel("L5", &m.CompressionCounters.LogicalBytesCompressed.L5, &m.CompressionCounters.LogicalBytesDecompressed.L5)
 	addLevel("L6", &m.CompressionCounters.LogicalBytesCompressed.L6, &m.CompressionCounters.LogicalBytesDecompressed.L6)
 	return result
@@ -1072,7 +1114,8 @@ func (m *Metrics) String() string {
 	cur = cur.NewlineReturn()
 
 	if m.BlockCache.Recent[0].Since != 0 {
-		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~10m\n") // TODO(radu): print exact timeframe
+		// TODO(radu): print exact timeframe.
+		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~10m\n")
 		bci = makeBlockCacheInfo(&m.BlockCache.Recent[0].HitsAndMisses)
 		cur = blockCacheInfoTable.Render(cur, table.RenderOptions{
 			HorizontalDividers: table.MakeHorizontalDividers(0, len(bci)-1),
@@ -1081,7 +1124,8 @@ func (m *Metrics) String() string {
 	}
 
 	if m.BlockCache.Recent[1].Since != 0 {
-		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~1h\n") // TODO(radu): print exact timeframe
+		// TODO(radu): print exact timeframe.
+		cur = cur.WriteString("                 miss rate [percentage of total misses] over last ~1h\n")
 		bci = makeBlockCacheInfo(&m.BlockCache.Recent[1].HitsAndMisses)
 		cur = blockCacheInfoTable.Render(cur, table.RenderOptions{
 			HorizontalDividers: table.MakeHorizontalDividers(0, len(bci)-1),
@@ -1115,7 +1159,7 @@ func (m *Metrics) String() string {
 		case !m.Table.InitialStatsCollectionComplete:
 			return "loading"
 		case m.Table.PendingStatsCollectionCount > 0:
-			return fmt.Sprintf("%s pending", humanizeCount(m.Table.PendingStatsCollectionCount))
+			return humanizeCount(m.Table.PendingStatsCollectionCount) + " pending"
 		default:
 			return "all loaded"
 		}
@@ -1167,8 +1211,10 @@ func (m *Metrics) String() string {
 			humanizeBytes(m.Compact.InProgressBytes)),
 		cancelled: fmt.Sprintf("%s (%s)", humanizeCount(m.Compact.CancelledCount),
 			humanizeBytes(m.Compact.CancelledBytes)),
-		failed:                      m.Compact.FailedCount,
-		problemSpans:                fmt.Sprintf("%d%s", m.Compact.NumProblemSpans, ifNonZero(m.Compact.NumProblemSpans, "!!")),
+		failed: m.Compact.FailedCount,
+		problemSpans: fmt.Sprintf(
+			"%d%s", m.Compact.NumProblemSpans, ifNonZero(m.Compact.NumProblemSpans, "!!"),
+		),
 		blobFileRewriteBytesRead:    humanizeBytes(m.Compact.BlobFileRewrite.BytesRead),
 		blobFileRewriteBytesWritten: humanizeBytes(m.Compact.BlobFileRewrite.BytesWritten),
 	}
@@ -1178,11 +1224,13 @@ func (m *Metrics) String() string {
 	cur = cur.NewlineReturn()
 
 	keysInfoContents := keysInfo{
-		rangeKeys:          humanizeCount(m.Keys.RangeKeySetsCount),
-		tombstones:         humanizeCount(m.Keys.TombstoneCount),
-		missizedTombstones: fmt.Sprintf("%d%s", m.Keys.MissizedTombstonesCount, ifNonZero(m.Keys.MissizedTombstonesCount, "!!")),
-		pointDels:          humanizeBytes(m.Table.Garbage.PointDeletionsBytesEstimate),
-		rangeDels:          humanizeBytes(m.Table.Garbage.RangeDeletionsBytesEstimate),
+		rangeKeys:  humanizeCount(m.Keys.RangeKeySetsCount),
+		tombstones: humanizeCount(m.Keys.TombstoneCount),
+		missizedTombstones: fmt.Sprintf(
+			"%d%s", m.Keys.MissizedTombstonesCount, ifNonZero(m.Keys.MissizedTombstonesCount, "!!"),
+		),
+		pointDels: humanizeBytes(m.Table.Garbage.PointDeletionsBytesEstimate),
+		rangeDels: humanizeBytes(m.Table.Garbage.RangeDeletionsBytesEstimate),
 	}
 	cur = cur.WriteString(keysInfoTableTopHeader).NewlineReturn()
 	cur = keysInfoTable.Render(cur, table.RenderOptions{}, keysInfoContents)
@@ -1192,6 +1240,7 @@ func (m *Metrics) String() string {
 
 	compressionContents := []compressionInfo{
 		{
+			//nolint:goconst // The other uses of this string are unrelated.
 			algorithm: "none",
 			tables:    humanizeBytesOrEmpty(m.Table.Compression.NoCompressionBytes),
 			blobFiles: humanizeBytesOrEmpty(m.BlobFiles.Compression.NoCompressionBytes),
@@ -1200,6 +1249,7 @@ func (m *Metrics) String() string {
 		makeCompressionInfo("minlz", m.Table.Compression.MinLZ, m.BlobFiles.Compression.MinLZ),
 		makeCompressionInfo("zstd", m.Table.Compression.Zstd, m.BlobFiles.Compression.Zstd),
 		{
+			//nolint:goconst // The other uses of this string are unrelated.
 			algorithm: "unknown",
 			tables:    humanizeBytesOrEmpty(m.Table.Compression.CompressedBytesWithoutStats),
 			blobFiles: humanizeBytesOrEmpty(m.BlobFiles.Compression.CompressedBytesWithoutStats),
@@ -1266,14 +1316,19 @@ func (m *Metrics) StringForTests() string {
 	// the genericcache metadata size which is harder to adjust.
 	const sstableReaderSize64bit = 304
 	const blobFileReaderSize64bit = 120
-	mCopy.FileCache.Size = mCopy.FileCache.TableCount*sstableReaderSize64bit + mCopy.FileCache.BlobFileCount*blobFileReaderSize64bit
+	mCopy.FileCache.Size = mCopy.FileCache.TableCount*sstableReaderSize64bit +
+		mCopy.FileCache.BlobFileCount*blobFileReaderSize64bit
 	if math.MaxInt == math.MaxInt64 {
 		// Verify the 64-bit sizes, so they are kept updated.
 		if sstableReaderSize64bit != unsafe.Sizeof(sstable.Reader{}) {
-			panic(errors.AssertionFailedf("sstableReaderSize64bit should be updated to %d", errors.Safe(unsafe.Sizeof(sstable.Reader{}))))
+			panic(errors.AssertionFailedf(
+				"sstableReaderSize64bit should be updated to %d", errors.Safe(unsafe.Sizeof(sstable.Reader{})),
+			))
 		}
 		if blobFileReaderSize64bit != unsafe.Sizeof(blob.FileReader{}) {
-			panic(errors.AssertionFailedf("blobFileReaderSize64bit should be updated to %d", errors.Safe(unsafe.Sizeof(blob.FileReader{}))))
+			panic(errors.AssertionFailedf(
+				"blobFileReaderSize64bit should be updated to %d", errors.Safe(unsafe.Sizeof(blob.FileReader{})),
+			))
 		}
 	}
 	// Don't show cgo memory statistics as they can vary based on architecture,
@@ -1327,6 +1382,7 @@ func (lm *AllLevelMetrics) Iter(walBytesWritten uint64) iter.Seq[*LevelMetrics] 
 	}
 }
 
+// String implements [fmt.Stringer].
 func (lm *AllLevelMetrics) String() string {
 	wb := ascii.Make(128 /* width */, 80 /* height */)
 

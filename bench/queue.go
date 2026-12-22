@@ -7,14 +7,15 @@ package bench
 import (
 	"fmt"
 	"log"
+	"math"
 	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
 // QueueConfig configures the queue workload (used by the tombstone benchmark).
@@ -44,11 +45,18 @@ func newQueueTest(common *CommonConfig, cfg *QueueConfig) (Test, *atomic.Int64) 
 		rng   = rand.New(rand.NewPCG(0, 1449168817))
 		queue = make([][]byte, cfg.Size)
 	)
+	// queueKey appends the key of the i'th queue entry to buf. The user key only
+	// holds the low 32 bits of i; the timestamp keeps entries distinct.
+	queueKey := func(buf []byte, i uint64) []byte {
+		userKey := encodeUint32Ascending([]byte("queue-"), uint32(i&math.MaxUint32))
+		return cockroachkvs.EncodeMVCCKey(buf, userKey, i+1, 0)
+	}
+	size := mustConvert[uint64](cfg.Size)
 	return Test{
 		Init: func(d DB) {
-			for i := 0; i < cfg.Size; i++ {
+			for i := range size {
 				b := d.NewBatch()
-				queue[i] = cockroachkvs.EncodeMVCCKey(nil, encodeUint32Ascending([]byte("queue-"), uint32(i)), uint64(i+1), 0)
+				queue[i] = queueKey(nil, i)
 				value = cfg.Values.Bytes(rng, value)
 				if err := b.Set(queue[i], value, pebble.NoSync); err != nil {
 					log.Fatal(err)
@@ -65,8 +73,8 @@ func newQueueTest(common *CommonConfig, cfg *QueueConfig) (Test, *atomic.Int64) 
 		Run: func(d DB, wg *sync.WaitGroup) {
 			limiter := common.RateLimiter
 			wg.Go(func() {
-				for i := cfg.Size; ; i++ {
-					idx := i % cfg.Size
+				for i := size; ; i++ {
+					idx := i % size
 
 					// Delete the head.
 					b := d.NewBatch()
@@ -81,7 +89,7 @@ func newQueueTest(common *CommonConfig, cfg *QueueConfig) (Test, *atomic.Int64) 
 
 					// Append to the tail.
 					b = d.NewBatch()
-					queue[idx] = cockroachkvs.EncodeMVCCKey(queue[idx][:0], encodeUint32Ascending([]byte("queue-"), uint32(i)), uint64(i+1), 0)
+					queue[idx] = queueKey(queue[idx][:0], i)
 					value = cfg.Values.Bytes(rng, value)
 					if err := b.Set(queue[idx], value, nil); err != nil {
 						log.Fatal(err)

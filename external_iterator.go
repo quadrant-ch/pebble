@@ -8,12 +8,13 @@ import (
 	"context"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // NewExternalIter takes an input 2d array of sstable files which may overlap
@@ -66,6 +67,7 @@ func NewExternalIterWithContext(
 		}
 	}
 
+	//nolint:forcetypeassert // iterAllocPool only holds *iterAlloc values.
 	buf := iterAllocPool.Get().(*iterAlloc)
 	dbi := &buf.dbi
 	*dbi = Iterator{
@@ -158,7 +160,7 @@ func createExternalPointIter(
 	if len(it.externalIter.readers) > cap(mlevels) {
 		mlevels = make([]mergingIterLevel, 0, len(it.externalIter.readers))
 	}
-	// We set a synthetic sequence number, with lower levels having higer numbers.
+	// We set a synthetic sequence number, with lower levels having higher numbers.
 	seqNum := 0
 	for _, readers := range it.externalIter.readers {
 		seqNum += len(readers)
@@ -249,7 +251,7 @@ func finishInitializingExternal(ctx context.Context, it *Iterator) error {
 			// TODO(bilal): Explore adding a simpleRangeKeyLevelIter that does not
 			// operate on TableMetadatas (similar to simpleLevelIter), and implements
 			// this optimization.
-			// We set a synthetic sequence number, with lower levels having higer numbers.
+			// We set a synthetic sequence number, with lower levels having higher numbers.
 			seqNum := 0
 			for _, readers := range it.externalIter.readers {
 				seqNum += len(readers)
@@ -271,6 +273,7 @@ func finishInitializingExternal(ctx context.Context, it *Iterator) error {
 				}
 			}
 			if len(rangeKeyIters) > 0 {
+				//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 				it.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 				it.rangeKey.rangeKeyIter = it.rangeKey.iterConfig.Init(
 					it.comparer,

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 // WithLogging wraps an FS and logs filesystem modification operations to the
@@ -20,7 +21,7 @@ func WithLogging(fs FS, logFn LogFn) FS {
 }
 
 // LogFn is a function that is used to capture a log when WithLogging is used.
-type LogFn func(fmt string, args ...interface{})
+type LogFn func(fmt string, args ...any)
 
 type loggingFS struct {
 	FS
@@ -41,11 +42,13 @@ func (fs *loggingFS) Create(name string, category DiskWriteCategory) (File, erro
 func (fs *loggingFS) Open(name string, opts ...OpenOption) (File, error) {
 	var optsStr string
 	if len(opts) > 0 {
-		optsStr = " (options:"
+		var sb strings.Builder
+		sb.WriteString(" (options:")
 		for i := range opts {
-			optsStr += fmt.Sprintf(" %T", opts[i])
+			fmt.Fprintf(&sb, " %T", opts[i])
 		}
-		optsStr += ")"
+		sb.WriteString(")")
+		optsStr = sb.String()
 	}
 	fs.logFn("open: %s%s", name, optsStr)
 	f, err := fs.FS.Open(name, opts...)
@@ -106,24 +109,24 @@ func (fs *loggingFS) Lock(name string) (io.Closer, error) {
 	return fs.FS.Lock(name)
 }
 
-func (fs loggingFS) Remove(name string) error {
+func (fs *loggingFS) Remove(name string) error {
 	fs.logFn("remove: %s", name)
 	err := fs.FS.Remove(name)
 	return err
 }
 
-func (fs loggingFS) RemoveAll(name string) error {
+func (fs *loggingFS) RemoveAll(name string) error {
 	fs.logFn("remove-all: %s", name)
 	err := fs.FS.RemoveAll(name)
 	return err
 }
 
-func (fs loggingFS) GetDiskUsage(path string) (DiskUsage, error) {
+func (fs *loggingFS) GetDiskUsage(path string) (DiskUsage, error) {
 	fs.logFn("get-disk-usage: %s", path)
 	return fs.FS.GetDiskUsage(path)
 }
 
-func (fs loggingFS) Unwrap() FS {
+func (fs *loggingFS) Unwrap() FS {
 	return fs.FS
 }
 
@@ -145,6 +148,7 @@ func newLoggingFile(f File, name string, logFn LogFn) *loggingFile {
 
 func (f *loggingFile) Close() error {
 	f.logFn("close: %s", f.name)
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.File.Close()
 }
 
@@ -165,15 +169,17 @@ func (f *loggingFile) SyncTo(length int64) (fullSync bool, err error) {
 
 func (f *loggingFile) ReadAt(p []byte, offset int64) (int, error) {
 	f.logFn("read-at(%d, %d): %s", offset, len(p), f.name)
+	//nolint:wrapcheck // Callers compare io.EOF directly, so the wrapper must not wrap it.
 	return f.File.ReadAt(p, offset)
 }
 
 func (f *loggingFile) WriteAt(p []byte, offset int64) (int, error) {
 	f.logFn("write-at(%d, %d): %s", offset, len(p), f.name)
+	//nolint:wrapcheck // The wrapper passes on the file's error unwrapped, as vfs.File callers expect.
 	return f.File.WriteAt(p, offset)
 }
 
-func (f *loggingFile) Prefetch(offset int64, length int64) error {
+func (f *loggingFile) Prefetch(offset, length int64) error {
 	f.logFn("prefetch(%d, %d): %s", offset, length, f.name)
 	return f.File.Prefetch(offset, length)
 }

@@ -20,6 +20,8 @@ const (
 
 var dataDirPaths = []string{dataDirPath, dataSymlinkedDirPath}
 
+// TestParseYCSB_FromScratch tests parsing YCSB benchmark data without an
+// existing output file.
 func TestParseYCSB_FromScratch(t *testing.T) {
 	maybeSkip(t)
 
@@ -40,6 +42,8 @@ func TestParseYCSB_FromScratch(t *testing.T) {
 	}
 }
 
+// TestYCSB_Existing tests parsing YCSB benchmark data with an existing output
+// file.
 func TestYCSB_Existing(t *testing.T) {
 	maybeSkip(t)
 

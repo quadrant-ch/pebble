@@ -27,6 +27,9 @@ type deterministicStopwatchForTesting struct {
 	startTime crtime.Mono
 }
 
+// MakeStopwatch returns a stopwatch that is started at the current time.
+//
+//nolint:revive // The unexported type keeps the testing hook out of the public API.
 func MakeStopwatch() deterministicStopwatchForTesting {
 	return deterministicStopwatchForTesting{startTime: crtime.NowMono()}
 }
@@ -39,5 +42,8 @@ func (w deterministicStopwatchForTesting) Stop() time.Duration {
 	return dur
 }
 
+// SlowReadTracingThreshold is the minimum duration of a read that is
+// recorded as a trace event.
+//
 // TODO(sumeer): should the threshold be configurable.
 const SlowReadTracingThreshold = 5 * time.Millisecond

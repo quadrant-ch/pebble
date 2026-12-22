@@ -11,8 +11,8 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
 )
 
 //go:generate go run ./internal/genprops
@@ -24,12 +24,12 @@ const propertiesBlockRestartInterval = math.MaxInt32
 // meta block when an sstable is opened.
 type Properties struct {
 	// The number of entries in this table.
-	NumEntries uint64 `prop:"rocksdb.num.entries" options:"encodeempty"`
+	NumEntries uint64 `options:"encodeempty" prop:"rocksdb.num.entries"`
 	// Total raw key size.
-	RawKeySize uint64 `prop:"rocksdb.raw.key.size" options:"encodeempty"`
+	RawKeySize uint64 `options:"encodeempty" prop:"rocksdb.raw.key.size"`
 	// Total raw value size. If values are separated, this includes the size of
 	// the separated value, NOT the value handle.
-	RawValueSize uint64 `prop:"rocksdb.raw.value.size" options:"encodeempty"`
+	RawValueSize uint64 `options:"encodeempty" prop:"rocksdb.raw.value.size"`
 	// Total raw key size of point deletion tombstones. This value is comparable
 	// to RawKeySize.
 	RawPointTombstoneKeySize uint64 `prop:"pebble.raw.point-tombstone.key.size"`
@@ -42,9 +42,9 @@ type Properties struct {
 	NumSizedDeletions uint64 `prop:"pebble.num.deletions.sized"`
 	// The number of deletion entries in this table, including both point and
 	// range deletions.
-	NumDeletions uint64 `prop:"rocksdb.deleted.keys" options:"encodeempty"`
+	NumDeletions uint64 `options:"encodeempty" prop:"rocksdb.deleted.keys"`
 	// The number of range deletions in this table.
-	NumRangeDeletions uint64 `prop:"rocksdb.num.range-deletions" options:"encodeempty"`
+	NumRangeDeletions uint64 `options:"encodeempty" prop:"rocksdb.num.range-deletions"`
 	// The number of RANGEKEYDELs in this table.
 	NumRangeKeyDels uint64 `prop:"pebble.num.range-key-dels"`
 	// The number of RANGEKEYSETs in this table.
@@ -52,7 +52,7 @@ type Properties struct {
 	// Total size of value blocks and value index block. Only serialized if > 0.
 	ValueBlocksSize uint64 `prop:"pebble.value-blocks.size"`
 	// NumDataBlocks is the number of data blocks in this table.
-	NumDataBlocks uint64 `prop:"rocksdb.num.data.blocks" options:"encodeempty"`
+	NumDataBlocks uint64 `options:"encodeempty" prop:"rocksdb.num.data.blocks"`
 	// NumTombstoneDenseBlocks is the number of data blocks in this table that are
 	// considered tombstone-dense.
 	//
@@ -68,30 +68,30 @@ type Properties struct {
 	NumTombstoneDenseBlocks uint64 `prop:"pebble.num.tombstone-dense-blocks"`
 
 	// The name of the comparer used in this table.
-	ComparerName string `prop:"rocksdb.comparator" options:"encodeempty,intern"`
+	ComparerName string `options:"encodeempty,intern" prop:"rocksdb.comparator"`
 	// The total size of all data blocks.
-	DataSize uint64 `prop:"rocksdb.data.size" options:"encodeempty"`
+	DataSize uint64 `options:"encodeempty" prop:"rocksdb.data.size"`
 	// The name of the filter family used in this table. Empty if no filter
 	// policy is used.
-	FilterFamily string `prop:"rocksdb.filter.policy" options:"intern"`
+	FilterFamily string `options:"intern" prop:"rocksdb.filter.policy"`
 	// The size of filter block.
-	FilterSize uint64 `prop:"rocksdb.filter.size" options:"encodeempty"`
+	FilterSize uint64 `options:"encodeempty" prop:"rocksdb.filter.size"`
 	// Total number of index partitions if kTwoLevelIndexSearch is used.
 	IndexPartitions uint64 `prop:"rocksdb.index.partitions"`
 	// The size (uncompressed) of index block.
 	IndexSize uint64 `prop:"rocksdb.index.size"`
 	// The index type. TODO(peter): add a more detailed description.
-	IndexType uint32 `prop:"rocksdb.block.based.table.index.type" options:"encodeempty"`
+	IndexType uint32 `options:"encodeempty" prop:"rocksdb.block.based.table.index.type"`
 	// For formats >= TableFormatPebblev4, this is set to true if the obsolete
 	// bit is strict for all the point keys.
 	IsStrictObsolete bool `prop:"pebble.obsolete.is_strict"`
 	// The name of the key schema used in this table. Empty for formats <=
 	// TableFormatPebblev4.
-	KeySchemaName string `prop:"pebble.colblk.schema" options:"intern"`
+	KeySchemaName string `options:"intern" prop:"pebble.colblk.schema"`
 	// The name of the merger used in this table. Empty if no merger is used.
-	MergerName string `prop:"rocksdb.merge.operator" options:"encodeempty,intern"`
+	MergerName string `options:"encodeempty,intern" prop:"rocksdb.merge.operator"`
 	// The number of merge operands in the table.
-	NumMergeOperands uint64 `prop:"rocksdb.merge.operands" options:"encodeempty"`
+	NumMergeOperands uint64 `options:"encodeempty" prop:"rocksdb.merge.operands"`
 	// The number of RANGEKEYUNSETs in this table.
 	NumRangeKeyUnsets uint64 `prop:"pebble.num.range-key-unsets"`
 	// The number of value blocks in this table. Only serialized if > 0.
@@ -102,7 +102,7 @@ type Properties struct {
 	NumValuesInBlobFiles uint64 `prop:"pebble.num.values.in.blob-files"`
 	// A comma separated list of names of the property collectors used in this
 	// table.
-	PropertyCollectorNames string `prop:"rocksdb.property.collectors" options:"encodeempty,intern"`
+	PropertyCollectorNames string `options:"encodeempty,intern" prop:"rocksdb.property.collectors"`
 	// Total raw rangekey key size.
 	RawRangeKeyKeySize uint64 `prop:"pebble.raw.range-key.key.size"`
 	// Total raw rangekey value size.
@@ -120,7 +120,7 @@ type Properties struct {
 	// The compression algorithm used to compress blocks.
 	CompressionName string `prop:"rocksdb.compression"`
 	// The compression statistics encoded as a string. The format is:
-	// "<setting1>:<compressed1>/<uncompressed1>,<setting2>:<compressed2>/<uncompressed2>,..."
+	// "<setting1>:<compressed1>/<uncompressed1>,<setting2>:<compressed2>/<uncompressed2>,...".
 	CompressionStats string `prop:"pebble.compression_stats"`
 	// The minimum size a value must be to be separated into a blob file during writing.
 	ValueSeparationMinSize uint64 `prop:"pebble.value-separation.min-size"`
@@ -188,7 +188,7 @@ func (p *Properties) saveToColWriter(tblFormat TableFormat, w *colblk.KeyValueBl
 	m := p.accumulateProps(tblFormat)
 	for _, key := range slices.Sorted(maps.Keys(m)) {
 		// Zero-length keys are unsupported. See below about StringData.
-		if len(key) == 0 {
+		if key == "" {
 			continue
 		}
 		// Use an unsafe conversion to avoid allocating. AddKV is not
@@ -237,5 +237,6 @@ var (
 
 	// RocksDB always includes this in the properties block, so we include it for
 	// formats below TableFormatPebble.
-	rocksDBCompressionOptions = []byte("window_bits=-14; level=32767; strategy=0; max_dict_bytes=0; zstd_max_train_bytes=0; enabled=0; ")
+	rocksDBCompressionOptions = []byte("window_bits=-14; level=32767; strategy=0; max_dict_bytes=0; " +
+		"zstd_max_train_bytes=0; enabled=0; ")
 )

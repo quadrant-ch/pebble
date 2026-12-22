@@ -17,15 +17,17 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/testkeys"
 	"github.com/pmezard/go-difflib/difflib"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestIter runs data-driven tests of the range key iterator stack.
 func TestIter(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var iter keyspanimpl.MergingIter
@@ -42,12 +44,14 @@ func TestIter(t *testing.T) {
 				}
 			}
 
-			var spans []keyspan.Span
 			lines := strings.Split(strings.TrimSpace(td.Input), "\n")
+			spans := make([]keyspan.Span, 0, len(lines))
 			for _, line := range lines {
 				spans = append(spans, keyspan.ParseSpan(line))
 			}
-			transform := keyspan.TransformerFunc(func(suffixCmp base.CompareRangeSuffixes, s keyspan.Span, dst *keyspan.Span) error {
+			transform := keyspan.TransformerFunc(func(
+				suffixCmp base.CompareRangeSuffixes, s keyspan.Span, dst *keyspan.Span,
+			) error {
 				dst.Keys = rangekey.CoalesceInto(suffixCmp, dst.Keys[:0], visibleSeqNum, s.Keys)
 				// Update the span with the (potentially reduced) keys slice.
 				// CoalesceInto() left the keys sorted by suffix. Re-sort them by
@@ -67,7 +71,7 @@ func TestIter(t *testing.T) {
 				i := strings.IndexByte(line, ' ')
 				iterCmd := line
 				if i > 0 {
-					iterCmd = string(line[:i])
+					iterCmd = line[:i]
 				}
 				var s *keyspan.Span
 				var err error
@@ -100,6 +104,8 @@ func TestIter(t *testing.T) {
 	})
 }
 
+// TestDefragmenting runs data-driven tests of how the iterator stack
+// defragments spans.
 func TestDefragmenting(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 
@@ -107,7 +113,7 @@ func TestDefragmenting(t *testing.T) {
 	var spans []keyspan.Span
 	var hasPrefix bool
 	var prefix []byte
-	datadriven.RunTest(t, "testdata/defragmenting_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/defragmenting_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		switch td.Cmd {
 		case "define":
@@ -133,13 +139,17 @@ func TestDefragmenting(t *testing.T) {
 	})
 }
 
+// TestDefragmentingIter_Randomized tests defragmentation with random spans and
+// operations.
 func TestDefragmentingIter_Randomized(t *testing.T) {
 	seed := time.Now().UnixNano()
-	for i := int64(0); i < 100; i++ {
+	for i := range int64(100) {
 		testDefragmentingIteRandomizedOnce(t, seed+i)
 	}
 }
 
+// TestDefragmentingIter_RandomizedFixedSeed runs the randomized defragmentation
+// test with a fixed seed.
 func TestDefragmentingIter_RandomizedFixedSeed(t *testing.T) {
 	const seed = 1648173101214881000
 	testDefragmentingIteRandomizedOnce(t, seed)
@@ -160,7 +170,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 	const maxRangeKeys = 15
 	var original, fragmented []keyspan.Span
 	numRangeKeys := 1 + rng.IntN(maxRangeKeys)
-	for i := 0; i < numRangeKeys; i++ {
+	for i := range numRangeKeys {
 		startIdx := rng.Uint64N(ks.Count())
 		endIdx := rng.Uint64N(ks.Count())
 		for startIdx == endIdx {
@@ -235,12 +245,11 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 		totalWeight += op.weight
 	}
 	var referenceHistory, fragmentedHistory bytes.Buffer
-	for i := 0; i < numIterOps; i++ {
+	for i := range numIterOps {
 		p := rng.IntN(totalWeight)
 		opIndex := 0
-		if i == 0 {
-			// First op is always a First().
-		} else {
+		// First op is always a First().
+		if i != 0 {
 			for i, op := range ops {
 				if p < op.weight {
 					opIndex = i
@@ -253,7 +262,7 @@ func testDefragmentingIteRandomizedOnce(t *testing.T, seed int64) {
 		runIterOp(&referenceHistory, referenceIter, op)
 		runIterOp(&fragmentedHistory, fragmentedIter, op)
 		if !bytes.Equal(referenceHistory.Bytes(), fragmentedHistory.Bytes()) {
-			t.Fatal(debugContext(cmp, formatKey, original, fragmented,
+			t.Fatal(debugContext(original, fragmented,
 				referenceHistory.String(), fragmentedHistory.String()))
 		}
 	}
@@ -277,8 +286,6 @@ func fragment(cmp base.Compare, formatKey base.FormatKey, spans []keyspan.Span) 
 }
 
 func debugContext(
-	cmp base.Compare,
-	formatKey base.FormatKey,
 	original, fragmented []keyspan.Span,
 	refHistory, fragHistory string,
 ) string {
@@ -328,17 +335,19 @@ func runIterOp(w io.Writer, it keyspan.FragmentIterator, op string) {
 	default:
 		panic(errors.AssertionFailedf("unrecognized iter op %q", fields[0]))
 	}
-	fmt.Fprintf(w, "%-10s", op)
+	_, _ = fmt.Fprintf(w, "%-10s", op)
 	switch {
 	case err != nil:
-		fmt.Fprintf(w, "<err=%q>", err)
+		_, _ = fmt.Fprintf(w, "<err=%q>", err)
 	case s == nil:
-		fmt.Fprintln(w, ".")
+		_, _ = fmt.Fprintln(w, ".")
 	default:
-		fmt.Fprintln(w, s)
+		_, _ = fmt.Fprintln(w, s)
 	}
 }
 
+// BenchmarkTransform measures the performance of transforming spans for user
+// iteration.
 func BenchmarkTransform(b *testing.B) {
 	var bufs Buffers
 	var ui UserIteratorConfig
@@ -366,8 +375,8 @@ func BenchmarkTransform(b *testing.B) {
 						suffixes[i], suffixes[j] = suffixes[j], suffixes[i]
 					})
 
-					var keys []keyspan.Key
-					for k := 0; k < n; k++ {
+					keys := make([]keyspan.Key, 0, n)
+					for k := range n {
 						keys = append(keys, keyspan.Key{
 							Trailer: base.MakeTrailer(base.SeqNum(n-k), base.InternalKeyKindRangeKeySet),
 							Suffix:  suffixes[k],
@@ -376,7 +385,7 @@ func BenchmarkTransform(b *testing.B) {
 					dst := keyspan.Span{Keys: make([]keyspan.Key, 0, len(keys))}
 					b.ResetTimer()
 
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						err := ui.Transform(testkeys.Comparer.CompareRangeSuffixes, keyspan.Span{Keys: keys}, &dst)
 						if err != nil {
 							b.Fatal(err)

@@ -10,12 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/randvar"
 	"github.com/pmezard/go-difflib/difflib"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
+// TestGenerator tests that the generator tracks its live batches, iterators and
+// snapshots.
 func TestGenerator(t *testing.T) {
 	rng := randvar.NewRand()
 	g := newGenerator(rng, DefaultOpConfig(), newKeyManager(1 /* numInstances */, TestkeysKeyFormat))
@@ -23,20 +26,20 @@ func TestGenerator(t *testing.T) {
 	g.newBatch()
 	g.newBatch()
 	g.newBatch()
-	require.EqualValues(t, 3, len(g.liveBatches))
-	require.EqualValues(t, 0, len(g.batches))
+	require.Len(t, g.liveBatches, 3)
+	require.Empty(t, g.batches)
 
 	g.newIndexedBatch()
 	g.newIndexedBatch()
 	g.newIndexedBatch()
-	require.EqualValues(t, 6, len(g.liveBatches))
-	require.EqualValues(t, 3, len(g.batches))
-	require.EqualValues(t, 3, len(g.readers))
+	require.Len(t, g.liveBatches, 6)
+	require.Len(t, g.batches, 3)
+	require.Len(t, g.readers, 3)
 
 	g.newIter()
 	g.newIter()
 	g.newIter()
-	require.EqualValues(t, 3, len(g.liveIters))
+	require.Len(t, g.liveIters, 3)
 
 	g.batchAbort()
 	g.batchAbort()
@@ -45,19 +48,19 @@ func TestGenerator(t *testing.T) {
 	g.batchAbort()
 	g.batchAbort()
 
-	require.EqualValues(t, 0, len(g.liveBatches))
-	require.EqualValues(t, 0, len(g.batches))
-	require.EqualValues(t, 0, len(g.iters))
-	require.EqualValues(t, 1, len(g.liveReaders))
-	require.EqualValues(t, 0, len(g.readers))
-	require.EqualValues(t, 0, len(g.liveSnapshots))
-	require.EqualValues(t, 0, len(g.snapshots))
-	require.EqualValues(t, 1, len(g.liveWriters))
+	require.Empty(t, g.liveBatches)
+	require.Empty(t, g.batches)
+	require.Empty(t, g.iters)
+	require.Len(t, g.liveReaders, 1)
+	require.Empty(t, g.readers)
+	require.Empty(t, g.liveSnapshots)
+	require.Empty(t, g.snapshots)
+	require.Len(t, g.liveWriters, 1)
 
 	g.randIter(g.iterClose)()
 	g.randIter(g.iterClose)()
 	g.randIter(g.iterClose)()
-	require.EqualValues(t, 0, len(g.liveIters))
+	require.Empty(t, g.liveIters)
 
 	if testing.Verbose() {
 		t.Logf("\n%s", g)
@@ -68,8 +71,8 @@ func TestGenerator(t *testing.T) {
 	g.newSnapshot()
 	g.newSnapshot()
 	g.newSnapshot()
-	require.EqualValues(t, 3, len(g.liveSnapshots))
-	require.EqualValues(t, 3, len(g.snapshots))
+	require.Len(t, g.liveSnapshots, 3)
+	require.Len(t, g.snapshots, 3)
 
 	g.newIter()
 	g.newIter()
@@ -78,19 +81,19 @@ func TestGenerator(t *testing.T) {
 	g.snapshotClose()
 	g.snapshotClose()
 
-	require.EqualValues(t, 0, len(g.liveBatches))
-	require.EqualValues(t, 0, len(g.batches))
-	require.EqualValues(t, 0, len(g.iters))
-	require.EqualValues(t, 1, len(g.liveReaders))
-	require.EqualValues(t, 0, len(g.readers))
-	require.EqualValues(t, 0, len(g.liveSnapshots))
-	require.EqualValues(t, 0, len(g.snapshots))
-	require.EqualValues(t, 1, len(g.liveWriters))
+	require.Empty(t, g.liveBatches)
+	require.Empty(t, g.batches)
+	require.Empty(t, g.iters)
+	require.Len(t, g.liveReaders, 1)
+	require.Empty(t, g.readers)
+	require.Empty(t, g.liveSnapshots)
+	require.Empty(t, g.snapshots)
+	require.Len(t, g.liveWriters, 1)
 
 	g.randIter(g.iterClose)()
 	g.randIter(g.iterClose)()
 	g.randIter(g.iterClose)()
-	require.EqualValues(t, 0, len(g.liveIters))
+	require.Empty(t, g.liveIters)
 
 	if testing.Verbose() {
 		t.Logf("\n%s", g)
@@ -111,21 +114,23 @@ func TestGenerator(t *testing.T) {
 	g.randIter(g.iterClose)()
 	g.randIter(g.iterClose)()
 
-	require.EqualValues(t, 0, len(g.liveBatches))
-	require.EqualValues(t, 0, len(g.batches))
-	require.EqualValues(t, 0, len(g.liveIters))
-	require.EqualValues(t, 0, len(g.iters))
-	require.EqualValues(t, 1, len(g.liveReaders))
-	require.EqualValues(t, 0, len(g.readers))
-	require.EqualValues(t, 0, len(g.liveSnapshots))
-	require.EqualValues(t, 0, len(g.snapshots))
-	require.EqualValues(t, 1, len(g.liveWriters))
+	require.Empty(t, g.liveBatches)
+	require.Empty(t, g.batches)
+	require.Empty(t, g.liveIters)
+	require.Empty(t, g.iters)
+	require.Len(t, g.liveReaders, 1)
+	require.Empty(t, g.readers)
+	require.Empty(t, g.liveSnapshots)
+	require.Empty(t, g.snapshots)
+	require.Len(t, g.liveWriters, 1)
 
 	if testing.Verbose() {
 		t.Logf("\n%s", g)
 	}
 }
 
+// TestGeneratorRandom tests that the generator is deterministic for a given
+// seed.
 func TestGeneratorRandom(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	ops := randvar.NewUniform(1000, 10000)
@@ -139,7 +144,7 @@ func TestGeneratorRandom(t *testing.T) {
 	}
 
 	for i := range cfgs {
-		t.Run(fmt.Sprintf("config=%s", cfgs[i]), func(t *testing.T) {
+		t.Run("config="+cfgs[i], func(t *testing.T) {
 			cfg := DefaultOpConfig
 			if cfgs[i] == "multiInstance" {
 				cfg = func() OpConfig {
@@ -151,7 +156,7 @@ func TestGeneratorRandom(t *testing.T) {
 			// Ensure that generate doesn't use any other source of randomness other
 			// than rng.
 			referenceOps := generateFromSeed(cfg())
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				regeneratedOps := generateFromSeed(cfg())
 				diff, err := difflib.GetUnifiedDiffString(difflib.UnifiedDiff{
 					A:       difflib.SplitLines(referenceOps),
@@ -159,7 +164,7 @@ func TestGeneratorRandom(t *testing.T) {
 					Context: 1,
 				})
 				require.NoError(t, err)
-				if len(diff) > 0 {
+				if diff != "" {
 					t.Fatalf("Diff:\n%s", diff)
 				}
 			}
@@ -170,11 +175,13 @@ func TestGeneratorRandom(t *testing.T) {
 	}
 }
 
+// TestGenerateDisjointKeyRanges tests that the generated key ranges do not
+// overlap.
 func TestGenerateDisjointKeyRanges(t *testing.T) {
 	rng := randvar.NewRand()
 	g := newGenerator(rng, DefaultOpConfig(), newKeyManager(1 /* numInstances */, TestkeysKeyFormat))
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		keyRanges := g.generateDisjointKeyRanges(5)
 		for j := range keyRanges {
 			t.Logf("%d: %d: %s", i, j, keyRanges[j])
@@ -196,6 +203,8 @@ func TestGenerateDisjointKeyRanges(t *testing.T) {
 	}
 }
 
+// TestCockroachSuffixKeyspace tests the order of the suffixes in the
+// cockroachkvs suffix keyspace.
 func TestCockroachSuffixKeyspace(t *testing.T) {
 	testCasesByMaxLogical := [][]string{
 		0: {

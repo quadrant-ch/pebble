@@ -13,21 +13,22 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 )
 
 // ReadAll returns all point keys, range del spans, and range key spans from an
 // sstable. Closes the Readable. Panics on errors.
 func ReadAll(
-	r objstorage.Readable, ro ReaderOptions, blobValueFetcher base.ValueFetcher,
+	r objstorage.Readable, ro ReaderOptions, _ base.ValueFetcher,
 ) (points []base.InternalKV, rangeDels, rangeKeys []keyspan.Span, err error) {
 	reader, err := NewReader(context.Background(), r, ro)
 	if err != nil {
@@ -119,18 +120,24 @@ type ParsedKVOrSpan struct {
 	Meta                base.KVMeta
 }
 
+// IsKeySpan returns true if this is a key span.
 func (kv ParsedKVOrSpan) IsKeySpan() bool {
 	return kv.Span != nil
 }
 
+// HasBlobValue returns true if this is a key-value pair with a value in a blob
+// file.
 func (kv ParsedKVOrSpan) HasBlobValue() bool {
 	return kv.Span == nil && kv.Value == nil
 }
 
+// HasDualTierBlobValue returns true if this is a key-value pair with a value in
+// both a hot tier and a cold tier blob file.
 func (kv ParsedKVOrSpan) HasDualTierBlobValue() bool {
 	return kv.HasBlobValue() && kv.SecondaryBlobHandle.ValueLen != 0
 }
 
+// String implements [fmt.Stringer].
 func (kv ParsedKVOrSpan) String() string {
 	if kv.IsKeySpan() {
 		return fmt.Sprintf("Span: %s", kv.Span)
@@ -140,7 +147,8 @@ func (kv ParsedKVOrSpan) String() string {
 		return fmt.Sprintf("%s%s = %s", prefix, kv.Key, kv.Value)
 	}
 	if kv.HasDualTierBlobValue() {
-		return fmt.Sprintf("%s%s = hot-blob:%s cold-blob:%s attr=%d", prefix, kv.Key, kv.BlobHandle, kv.SecondaryBlobHandle, kv.Attr)
+		return fmt.Sprintf("%s%s = hot-blob:%s cold-blob:%s attr=%d",
+			prefix, kv.Key, kv.BlobHandle, kv.SecondaryBlobHandle, kv.Attr)
 	}
 	return fmt.Sprintf("%s%s = blob:%s attr=%d", prefix, kv.Key, kv.BlobHandle, kv.Attr)
 }
@@ -157,7 +165,7 @@ func (kv ParsedKVOrSpan) String() string {
 //	a#1,SET:a
 //	force-obsolete: d#2,SET:d
 //	f#3,SET:blob{fileNum=1 blockNum=2 offset=110 valueLen=200}attr=7
-//	g#4,SET:hot-blob{fileNum=1 blockNum=2 offset=110 valueLen=200}cold-blob{fileNum=2 blockNum=3 offset=220 valueLen=200}attr=7
+//	g#4,SET:hot-blob{fileNum=1 blockNum=2 offset=5 valueLen=20}cold-blob{fileNum=2 blockNum=3 offset=7 valueLen=20}attr=7
 //	a#1,SET:valueA;tiering:span=1,attr=10
 //	Span: d-e:{(#4,RANGEDEL)}
 //	Span: a-d:{(#11,RANGEKEYSET,@10,foo)}
@@ -174,8 +182,8 @@ func ParseTestKVsAndSpans(input string, bv *blobtest.Values) (_ []ParsedKVOrSpan
 	}()
 	var result []ParsedKVOrSpan
 	for line := range crstrings.LinesSeq(input) {
-		if strings.HasPrefix(line, "Span:") {
-			span := keyspan.ParseSpan(strings.TrimPrefix(line, "Span:"))
+		if after, ok := strings.CutPrefix(line, "Span:"); ok {
+			span := keyspan.ParseSpan(after)
 			result = append(result, ParsedKVOrSpan{Span: &span})
 			continue
 		}
@@ -282,20 +290,32 @@ func ParseTestSST(w RawWriter, input string, bv *blobtest.Values) error {
 	return nil
 }
 
+// optionString returns the text of an option given as a string or a
+// [fmt.Stringer].
+func optionString(arg any) (string, error) {
+	switch arg := arg.(type) {
+	case string:
+		return arg, nil
+	case fmt.Stringer:
+		return arg.String(), nil
+	default:
+		return "", errors.Errorf("unsupported option type %T", arg)
+	}
+}
+
 // ParseWriterOptions modifies WriterOptions based on the given arguments. Each
-// argument is a string or a fmt.Stringer (like datadriven.TestData.CmdArg) with
+// argument is a string or a [fmt.Stringer] (like datadriven.TestData.CmdArg) with
 // format either "<key>" or "<key>=<value>".
 //
 // Note that the test can specify a table format. If a format is already
 // specified in WriterOptions, the test format must not be newer than that.
 func ParseWriterOptions[StringOrStringer any](o *WriterOptions, args ...StringOrStringer) error {
 	for _, arg := range args {
-		str, ok := any(arg).(string)
-		if !ok {
-			str = any(arg).(fmt.Stringer).String()
+		str, err := optionString(arg)
+		if err != nil {
+			return err
 		}
 		key, value, _ := strings.Cut(str, "=")
-		var err error
 		switch key {
 		case "table-format":
 			var tableFormat TableFormat

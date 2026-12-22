@@ -6,17 +6,17 @@ package pebble
 
 import (
 	"context"
-	"fmt"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TestScanObsoleteFilesUsesFullPath verifies that scanObsoleteFiles uses
@@ -29,7 +29,7 @@ func TestScanObsoleteFilesUsesFullPath(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	mem := vfs.NewMem()
-	dir := "db" // non-root dirname to exercise the path joining
+	dir := "db" // non-root dirname to exercise the path joining.
 
 	// Open a DB, write some data, and flush to force MANIFEST rotation.
 	d, err := Open(dir, &Options{
@@ -81,7 +81,7 @@ func TestScanObsoleteFilesUsesFullPath(t *testing.T) {
 	d.TestOnlyWaitForCleaning()
 
 	// Verify we actually observed some Stat calls (the test is meaningful).
-	require.True(t, tracker.statCount > 0, "expected at least one Stat call")
+	require.Positive(t, tracker.statCount, "expected at least one Stat call")
 	require.NoError(t, d.Close())
 }
 
@@ -96,7 +96,7 @@ type statTrackingFS struct {
 
 func (fs *statTrackingFS) Stat(name string) (vfs.FileInfo, error) {
 	// Check if this is a MANIFEST or OPTIONS file by looking at the basename.
-	baseName := fs.FS.PathBase(name)
+	baseName := fs.PathBase(name)
 	if strings.HasPrefix(baseName, "MANIFEST-") || strings.HasPrefix(baseName, "OPTIONS-") {
 		fs.statCount++
 		// The name must be prefixed with the database directory. A bare
@@ -108,6 +108,7 @@ func (fs *statTrackingFS) Stat(name string) (vfs.FileInfo, error) {
 	return fs.FS.Stat(name)
 }
 
+// TestCleaner runs data-driven tests of how obsolete files are cleaned.
 func TestCleaner(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	dbs := make(map[string]*DB)
@@ -178,7 +179,7 @@ func TestCleaner(t *testing.T) {
 				return err.Error()
 			}
 			sort.Strings(paths)
-			return fmt.Sprintf("%s\n", strings.Join(paths, "\n"))
+			return strings.Join(paths, "\n") + "\n"
 
 		case "open":
 			if len(td.CmdArgs) < 1 || len(td.CmdArgs) > 3 {
@@ -226,7 +227,7 @@ func TestCleaner(t *testing.T) {
 			return memLog.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

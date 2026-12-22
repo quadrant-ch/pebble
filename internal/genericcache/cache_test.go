@@ -16,11 +16,13 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/testutils"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
 type intKey int
@@ -35,12 +37,14 @@ func (k intKey) Shard(numShards int) int {
 	return int(k) % numShards
 }
 
+// TestBasic tests that values are initialized, reused and released as they are
+// accessed.
 func TestBasic(t *testing.T) {
 	valStr := func(k intKey, opts int) string {
 		return fmt.Sprintf("%d:%d", k, opts)
 	}
 	initFn := func(
-		ctx context.Context, k intKey, opts int, v ValueRef[intKey, string, int]) error {
+		_ context.Context, k intKey, opts int, v ValueRef[intKey, string, int]) error {
 		*v.Value() = valStr(k, opts)
 		return nil
 	}
@@ -71,13 +75,14 @@ func TestBasic(t *testing.T) {
 	c.Close()
 }
 
+// TestClockPro tests the hits and misses for a recorded sequence of accesses.
 func TestClockPro(t *testing.T) {
 	// Reuse the data from the block cache. See
 	// internal/cache/clockpro_test.go:TestCache.
 	f, err := os.Open("../cache/testdata/cache")
 	require.NoError(t, err)
 
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, string, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, string, struct{}]) error {
 		*v.Value() = fmt.Sprint(k)
 		return nil
 	}
@@ -101,7 +106,7 @@ func TestClockPro(t *testing.T) {
 
 		ref, err := c.FindOrCreate(context.Background(), intKey(key), struct{}{})
 		require.NoError(t, err)
-		require.Equal(t, fmt.Sprint(key), *ref.Value())
+		require.Equal(t, strconv.Itoa(key), *ref.Value())
 		ref.Unref()
 
 		hit := c.shards[0].hits.Load() != oldHits
@@ -112,9 +117,10 @@ func TestClockPro(t *testing.T) {
 	}
 }
 
+// TestEvict tests that evicted values are released and initialized again.
 func TestEvict(t *testing.T) {
 	var initialized []int
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		initialized = append(initialized, int(k))
 		*v.Value() = int(k)
 		return nil
@@ -163,8 +169,9 @@ func TestEvict(t *testing.T) {
 	expectReleased(2, 3, 4)
 }
 
+// TestEvictPanic tests that evicting a value that is still referenced panics.
 func TestEvictPanic(t *testing.T) {
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		*v.Value() = int(k)
 		return nil
 	}
@@ -191,11 +198,18 @@ func TestEvictPanic(t *testing.T) {
 	})
 }
 
+// TestErrorHandling tests that initialization errors are returned to concurrent
+// callers and are not cached.
 func TestErrorHandling(t *testing.T) {
+	synctest.Test(t, testErrorHandling)
+}
+
+func testErrorHandling(t *testing.T) {
+	proceed := make(chan struct{})
 	var fail atomic.Int32
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		if errVal := fail.Load(); errVal != 0 {
-			time.Sleep(10 * time.Millisecond)
+			<-proceed
 			return errors.Newf("%d", errVal)
 		}
 		*v.Value() = int(k)
@@ -205,6 +219,7 @@ func TestErrorHandling(t *testing.T) {
 		*v = -1
 	}
 	c := New[intKey, int](20, 4, initFn, releaseFn)
+	defer c.Close()
 	ctx := t.Context()
 
 	fail.Store(1)
@@ -215,6 +230,9 @@ func TestErrorHandling(t *testing.T) {
 			require.ErrorContains(t, err, "1")
 		})
 	}
+	// Let the first caller fail only once all callers wait for the value.
+	synctest.Wait()
+	close(proceed)
 	wg.Wait()
 
 	fail.Store(2)
@@ -226,17 +244,19 @@ func TestErrorHandling(t *testing.T) {
 	// A new attempt should succeed.
 	v, err := c.FindOrCreate(ctx, 1, struct{}{})
 	require.NoError(t, err)
-	require.Equal(t, *v.Value(), 1)
+	require.Equal(t, 1, *v.Value())
 	v.Unref()
 }
 
+// TestContextCancellation tests that waiting for another goroutine to
+// initialize a value respects context cancellation.
 func TestContextCancellation(t *testing.T) {
 	// Test that findOrCreateValue respects context cancellation when waiting
 	// for another goroutine to initialize a value.
 	ready := make(chan struct{})
 	proceed := make(chan struct{})
 
-	initFn := func(ctx context.Context, k intKey, opts struct{}, v ValueRef[intKey, int, struct{}]) error {
+	initFn := func(_ context.Context, k intKey, _ struct{}, v ValueRef[intKey, int, struct{}]) error {
 		close(ready)
 		<-proceed
 		*v.Value() = int(k)
@@ -250,14 +270,12 @@ func TestContextCancellation(t *testing.T) {
 
 	// Start a goroutine that will initialize the value but block.
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		ref, err := c.FindOrCreate(context.Background(), 1, struct{}{})
 		require.NoError(t, err)
 		require.Equal(t, 1, *ref.Value())
 		ref.Unref()
-	}()
+	})
 
 	// Wait for the first goroutine to start initializing.
 	<-ready

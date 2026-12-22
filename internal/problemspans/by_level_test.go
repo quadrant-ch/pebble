@@ -14,10 +14,12 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestByLevel runs data-driven tests of ByLevel.
 func TestByLevel(t *testing.T) {
 	const numLevels = 7
 	now := crtime.Mono(0)
@@ -41,11 +43,10 @@ func TestByLevel(t *testing.T) {
 
 		var out bytes.Buffer
 		switch td.Cmd {
-
 		case "add":
 			for line := range crstrings.LinesSeq(td.Input) {
 				parts := strings.SplitN(line, " ", 2)
-				require.Equalf(t, 2, len(parts), "%s", line)
+				require.Lenf(t, parts, 2, "%s", line)
 				var level int
 				_, err := fmt.Sscanf(parts[0], "L%d", &level)
 				require.NoError(t, err)
@@ -63,7 +64,7 @@ func TestByLevel(t *testing.T) {
 		case "overlap":
 			for line := range crstrings.LinesSeq(td.Input) {
 				parts := strings.SplitN(line, " ", 2)
-				require.Equal(t, 2, len(parts))
+				require.Len(t, parts, 2)
 				var level int
 				_, err := fmt.Sscanf(parts[0], "L%d", &level)
 				require.NoError(t, err)

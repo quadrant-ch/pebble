@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestRateCalculatorDataDriven runs data-driven simulations of the deletion
+// rate calculator.
 func TestRateCalculatorDataDriven(t *testing.T) {
 	datadriven.RunTest(t, "testdata/rate-calc", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -30,11 +32,14 @@ func TestRateCalculatorDataDriven(t *testing.T) {
 	})
 }
 
+// MB is the number of bytes in a mebibyte.
 const MB = 1 << 20
+
+// GB is the number of bytes in a gibibyte.
 const GB = 1 << 30
 
 func runSimulation(t *testing.T, td *datadriven.TestData) string {
-	// Parse configuration from arguments
+	// Parse configuration from arguments.
 	type testConfig struct {
 		baselineRate            uint64
 		freeSpaceThresholdBytes uint64
@@ -125,23 +130,23 @@ func runSimulation(t *testing.T, td *datadriven.TestData) string {
 			continue
 		}
 
-		// Parse format: "15s recent=1MiB queued=10MiB [disable-pacing]"
+		// Parse format: "15s recent=1MiB queued=10MiB [disable-pacing]".
 		duration, err := time.ParseDuration(parts[0])
 		require.NoError(t, err, "failed to parse duration %q", parts[0])
 
-		// Parse key=value pairs for recent and queued
+		// Parse key=value pairs for recent and queued.
 		var recentBytes, queuedBytes uint64
 		disablePacing := false
 
 		for i := 1; i < len(parts); i++ {
 			part := parts[i]
-			// Handle disable-pacing flag
+			// Handle disable-pacing flag.
 			if part == "disable-pacing" {
 				disablePacing = true
 				continue
 			}
 
-			// Parse key=value
+			// Parse key=value.
 			kv := strings.SplitN(part, "=", 2)
 			if len(kv) != 2 {
 				td.Fatalf(t, "invalid key=value pair %q in line %q", part, line)
@@ -183,7 +188,8 @@ func runSimulation(t *testing.T, td *datadriven.TestData) string {
 			fmt.Fprintf(&output, "%s: rate=%s debt=0B\n", time.Duration(currentTime), rateStr)
 		} else {
 			waitTime := rc.DebtWaitTime().Round(time.Second)
-			fmt.Fprintf(&output, "%s: rate=%s debt=%s (wait %v)\n", time.Duration(currentTime), rateStr, crhumanize.Bytes(uint64(rc.debtBytes), crhumanize.Compact), waitTime)
+			fmt.Fprintf(&output, "%s: rate=%s debt=%s (wait %v)\n", time.Duration(currentTime), rateStr,
+				crhumanize.Bytes(uint64(rc.debtBytes), crhumanize.Compact), waitTime)
 		}
 	}
 

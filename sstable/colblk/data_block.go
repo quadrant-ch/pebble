@@ -15,14 +15,16 @@ import (
 
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // KeySchema defines the schema of a user key, as defined by the user's
@@ -57,7 +59,7 @@ type KeySchema struct {
 // once when the block is read from disk. It is always 8-byte aligned.
 //
 // Portions of this buffer can be cast to the structures we need (through
-// unsafe.Pointer), but note that any pointers in these structures will be
+// [unsafe.Pointer]), but note that any pointers in these structures will be
 // invisible to the GC. Pointers to the block's data buffer are ok, since the
 // metadata and the data have the same lifetime (sharing the underlying
 // allocation).
@@ -291,7 +293,7 @@ func (w *defaultKeyWriter) ComparePrev(key []byte) KeyComparison {
 }
 
 func (w *defaultKeyWriter) WriteKey(
-	row int, key []byte, keyPrefixLen, keyPrefixLenSharedWithPrev int32,
+	_ int, key []byte, keyPrefixLen, keyPrefixLenSharedWithPrev int32,
 ) {
 	w.prefixes.Put(key[:keyPrefixLen], int(keyPrefixLenSharedWithPrev))
 	w.suffixes.Put(key[keyPrefixLen:])
@@ -317,12 +319,14 @@ func (w *defaultKeyWriter) Reset() {
 }
 
 func (w *defaultKeyWriter) WriteDebug(dst io.Writer, rows int) {
-	fmt.Fprint(dst, "0: prefixes:       ")
-	w.prefixes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
-	fmt.Fprint(dst, "1: suffixes:       ")
-	w.suffixes.WriteDebug(dst, rows)
-	fmt.Fprintln(dst)
+	p := errprint.New(dst)
+	p.Print("0: prefixes:       ")
+	w.prefixes.WriteDebug(p, rows)
+	p.Println()
+	p.Print("1: suffixes:       ")
+	w.suffixes.WriteDebug(p, rows)
+	p.Println()
+	_ = p.Err() // WriteDebug has no way to return an error.
 }
 
 func (w *defaultKeyWriter) Size(rows int, offset uint32) uint32 {
@@ -366,7 +370,7 @@ func (ks *defaultKeySeeker) init(d *DataBlockDecoder, bd *BlockDecoder) {
 }
 
 // IsLowerBound is part of the KeySeeker interface.
-func (ks *defaultKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) bool {
+func (ks *defaultKeySeeker) IsLowerBound(k, syntheticSuffix []byte) bool {
 	si := ks.comparer.Split(k)
 	if v := bytes.Compare(ks.prefixes.UnsafeFirstSlice(), k[:si]); v != 0 {
 		return v > 0
@@ -380,7 +384,7 @@ func (ks *defaultKeySeeker) IsLowerBound(k []byte, syntheticSuffix []byte) bool 
 
 // SeekGE is part of the KeySeeker interface.
 func (ks *defaultKeySeeker) SeekGE(
-	key []byte, boundRow int, searchDir int8,
+	key []byte, _ int, _ int8,
 ) (row int, equalPrefix bool) {
 	si := ks.comparer.Split(key)
 	row, eq := ks.prefixes.Search(key[:si])
@@ -411,12 +415,12 @@ func (ks *defaultKeySeeker) seekGEOnSuffix(index int, suffix []byte) (row int, e
 	l := index + 1
 	u := nextPrefixRow
 	for l < u {
-		h := int(uint(l+u) >> 1) // avoid overflow when computing h
-		// l ≤ h < u
+		h := int(uint(l+u) >> 1) // avoid overflow when computing h.
+		// l ≤ h < u.
 		if ks.comparer.ComparePointSuffixes(ks.suffixes.At(h), suffix) >= 0 {
-			u = h // preserves f(u) == true
+			u = h // preserves f(u) == true.
 		} else {
-			l = h + 1 // preserves f(l-1) == false
+			l = h + 1 // preserves f(l-1) == false.
 		}
 	}
 	// If l == nextPrefixRow, no row in the prefix group satisfied the suffix
@@ -434,7 +438,7 @@ func (ks *defaultKeySeeker) MaterializeUserKey(keyIter *PrefixBytesIter, prevRow
 	suffix := ks.suffixes.At(row)
 	res := keyIter.Buf[:len(keyIter.Buf)+len(suffix)]
 	memmove(
-		unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)))+uintptr(len(keyIter.Buf))),
+		unsafe.Add(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)), len(keyIter.Buf)),
 		unsafe.Pointer(unsafe.SliceData(suffix)),
 		uintptr(len(suffix)),
 	)
@@ -452,7 +456,7 @@ func (ks *defaultKeySeeker) MaterializeUserKeyWithSyntheticSuffix(
 	}
 	res := keyIter.Buf[:len(keyIter.Buf)+len(suffix)]
 	memmove(
-		unsafe.Pointer(uintptr(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)))+uintptr(len(keyIter.Buf))),
+		unsafe.Add(unsafe.Pointer(unsafe.SliceData(keyIter.Buf)), len(keyIter.Buf)),
 		unsafe.Pointer(unsafe.SliceData(suffix)),
 		uintptr(len(suffix)),
 	)
@@ -520,6 +524,9 @@ const (
 	dataBlockColumnTieringSpanID
 	dataBlockColumnTieringAttribute
 	dataBlockColumnSecondaryBlobHandle
+)
+
+const (
 	dataBlockColumnMaxV1 = dataBlockColumnTieringSpanID
 	dataBlockColumnMaxV2 = dataBlockColumnSecondaryBlobHandle + 1
 )
@@ -581,6 +588,8 @@ type OptionalColumnConfig struct {
 	HasColumnAttribute bool
 }
 
+// SupportsTiering returns true if the block has the columns needed for tiering
+// metadata.
 func (c *OptionalColumnConfig) SupportsTiering() bool {
 	return c.HasColumnSpanID && c.HasColumnAttribute
 }
@@ -599,10 +608,10 @@ func WithTieringColumns() OptionalColumnConfig {
 	}
 }
 
-// The data block header is a 4-byte uint32 encoding the maximum length of a key
-// contained within the block. This is used by iterators to avoid the need to
-// grow key buffers while iterating over the block, ensuring that the key buffer
-// is always sufficiently large.
+// DataBlockCustomHeaderSize is the size of the data block header, a 4-byte
+// uint32 encoding the maximum length of a key contained within the block. This is
+// used by iterators to avoid the need to grow key buffers while iterating over
+// the block, ensuring that the key buffer is always sufficiently large.
 // This is serialized immediately after the KeySchema specific header.
 const DataBlockCustomHeaderSize = 4
 
@@ -759,7 +768,7 @@ func (w *DataBlockEncoder) internalAdd(
 		// Only dual-tier blobs populate this column with the secondary handle.
 		w.secondaryBlobHandles.Put(secondaryHandle)
 	}
-	if len(ikey.UserKey) > int(w.maximumKeyLength) {
+	if len(ikey.UserKey) > w.maximumKeyLength {
 		w.maximumKeyLength = len(ikey.UserKey)
 	}
 	w.rows++
@@ -784,7 +793,7 @@ func (w *DataBlockEncoder) Size() int {
 		off = w.tieringAttributes.Size(w.rows, off)
 		off = w.secondaryBlobHandles.Size(w.rows, off)
 	}
-	off++ // trailer padding byte
+	off++ // trailer padding byte.
 	return int(off)
 }
 
@@ -830,7 +839,8 @@ func (w *DataBlockEncoder) Finish(rows, size int) (finished []byte, lastKey base
 	// Write the key schema custom header.
 	w.KeyWriter.FinishHeader(w.enc.Data()[:w.Schema.HeaderSize])
 	// Write the max key length in the data block custom header.
-	binary.LittleEndian.PutUint32(w.enc.Data()[w.Schema.HeaderSize:w.Schema.HeaderSize+DataBlockCustomHeaderSize], uint32(w.maximumKeyLength))
+	binary.LittleEndian.PutUint32(w.enc.Data()[w.Schema.HeaderSize:w.Schema.HeaderSize+DataBlockCustomHeaderSize],
+		uint32(w.maximumKeyLength))
 	w.enc.Encode(rows, w.KeyWriter)
 	w.enc.Encode(rows, &w.trailers)
 	w.enc.Encode(rows, &w.prefixSame)
@@ -886,7 +896,7 @@ type assertNoExternalValues struct{}
 var _ block.GetInternalValueForPrefixAndValueHandler = assertNoExternalValues{}
 
 func (assertNoExternalValues) GetInternalValueForPrefixAndValueHandle(
-	value []byte,
+	_ []byte,
 ) base.InternalValue {
 	panic(errors.AssertionFailedf("pebble: sstable contains values in value blocks"))
 }
@@ -939,7 +949,7 @@ func (rw *DataBlockRewriter) RewriteSuffixes(
 	rw.KeySchema.InitKeySeekerMetadata(meta, &rw.decoder, bd)
 	rw.keySeeker = rw.KeySchema.KeySeeker(meta)
 	rw.encoder.Reset()
-	if err = rw.iter.Init(&rw.decoder, bd, blockiter.Transforms{}, *rw.tieringColConfig); err != nil {
+	if err := rw.iter.Init(&rw.decoder, bd, blockiter.Transforms{}, *rw.tieringColConfig); err != nil {
 		return base.InternalKey{}, base.InternalKey{}, nil, err
 	}
 
@@ -1083,7 +1093,7 @@ type DataBlockDecoder struct {
 	// maximumKeyLength is the maximum length of a user key in the block.
 	// Iterators may use it to allocate a sufficiently large buffer up front,
 	// and elide size checks during iteration. Note that iterators should add +1
-	// to the key length to ensure pointer arithmetric that computes a pointer
+	// to the key length to ensure pointer arithmetic that computes a pointer
 	// to the tail of the key does not point to memory beyond the allocation
 	// (prohibited by Go pointer rules).
 	maximumKeyLength uint32
@@ -1110,7 +1120,7 @@ func (d *DataBlockDecoder) Init(schema *KeySchema, data []byte) BlockDecoder {
 	return bd
 }
 
-// Describe descirbes the binary format of the data block, assuming f.Offset()
+// Describe describes the binary format of the data block, assuming f.Offset()
 // is positioned at the beginning of the same data block described by d.
 func (d *DataBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node, bd BlockDecoder) {
 	// Set the relative offset. When loaded into memory, the beginning of blocks
@@ -1127,7 +1137,7 @@ func (d *DataBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node, bd
 	}
 	f.HexBytesln(4, "maximum key length: %d", d.maximumKeyLength)
 	bd.HeaderToBinFormatter(f, n)
-	for i := 0; i < int(bd.header.Columns); i++ {
+	for i := range int(bd.header.Columns) {
 		bd.ColumnToBinFormatter(f, n, i, int(bd.header.Rows))
 	}
 	f.HexBytesln(1, "block padding byte")
@@ -1160,7 +1170,7 @@ func (v *DataBlockValidator) Validate(
 	prevKey := base.InternalKey{UserKey: v.prevUserKeyBuf[:0]}
 	v.curKeyIter.Init(int(v.dec.maximumKeyLength), nil)
 
-	for i := 0; i < int(n); i++ {
+	for i := range int(n) {
 		k := base.InternalKey{
 			UserKey: keySeeker.MaterializeUserKey(&v.curKeyIter, i-1, i),
 			Trailer: base.InternalKeyTrailer(v.dec.trailers.At(i)),
@@ -1245,7 +1255,7 @@ type DataBlockIter struct {
 	keyIter PrefixBytesIter
 	row     int
 	kv      base.InternalKV
-	kvRow   int // the row currently held in kv
+	kvRow   int // the row currently held in kv.
 
 	// nextObsoletePoint is the row index of the first obsolete point after i.row.
 	// It is used to optimize skipping of obsolete points during forward
@@ -1310,7 +1320,8 @@ func (i *DataBlockIter) Init(
 	i.keySeeker = i.keySchema.KeySeeker(meta)
 
 	// The worst case is when the largest key in the block has no suffix.
-	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + d.maximumKeyLength + i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
+	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + d.maximumKeyLength +
+		i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
 	i.keyIter.Init(maxKeyLength, i.transforms.SyntheticPrefix())
 	i.row = -1
 	i.kv = base.InternalKV{}
@@ -1351,7 +1362,8 @@ func (i *DataBlockIter) InitHandle(
 	i.noTransforms = i.transforms.NoTransforms()
 
 	// The worst case is when the largest key in the block has no suffix.
-	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + i.d.maximumKeyLength + i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
+	maxKeyLength := int(i.transforms.SyntheticPrefixAndSuffix.PrefixLen() + i.d.maximumKeyLength +
+		i.transforms.SyntheticPrefixAndSuffix.SuffixLen())
 	i.keyIter.Init(maxKeyLength, i.transforms.SyntheticPrefix())
 	i.row = -1
 	i.kv = base.InternalKV{}
@@ -1415,8 +1427,8 @@ func (i *DataBlockIter) IsLowerBound(k []byte) bool {
 	if i.transforms.HasSyntheticPrefix() {
 		var keyPrefix []byte
 		keyPrefix, k = splitKey(k, len(i.transforms.SyntheticPrefix()))
-		if cmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); cmp != 0 {
-			return cmp < 0
+		if prefixCmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); prefixCmp != 0 {
+			return prefixCmp < 0
 		}
 	}
 	// If we are hiding obsolete points, it is possible that all points < k are
@@ -1442,8 +1454,8 @@ func (i *DataBlockIter) seekGEInternal(
 	if i.transforms.HasSyntheticPrefix() {
 		var keyPrefix []byte
 		keyPrefix, key = splitKey(key, len(i.transforms.SyntheticPrefix()))
-		if cmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); cmp != 0 {
-			if cmp < 0 {
+		if prefixCmp := bytes.Compare(keyPrefix, i.transforms.SyntheticPrefix()); prefixCmp != 0 {
+			if prefixCmp < 0 {
 				return 0, false
 			}
 			return i.maxRow + 1, false
@@ -1794,7 +1806,7 @@ func (i *DataBlockIter) NextWithSamePrefix() (kv *base.InternalKV, prefixExhaust
 // organized as a slice of 64-bit words. If a 64-bit word in the bitmap is zero
 // then all of the rows corresponding to the bits in that word have the same
 // prefix and we can skip ahead. If a row is non-zero a small bit of bit
-// shifting and masking combined with bits.TrailingZeros64 can identify the
+// shifting and masking combined with [bits.TrailingZeros64] can identify the
 // next bit that is set after the current row. The bitmap uses 1 bit/row (0.125
 // bytes/row). A 32KB block containing 1300 rows (25 bytes/row) would need a
 // bitmap of 21 64-bit words. Even in the worst case where every word is 0 this
@@ -1889,7 +1901,7 @@ func (i *DataBlockIter) atObsoletePointCheck() {
 // Error implements the base.InternalIterator interface. A DataBlockIter is
 // infallible and always returns a nil error.
 func (i *DataBlockIter) Error() error {
-	return nil // infallible
+	return nil // infallible.
 }
 
 // TreeStepsNode is part of the blockiter.Data interface.
@@ -1904,6 +1916,8 @@ func (i *DataBlockIter) TreeStepsNode() treesteps.NodeInfo {
 }
 
 // decodeRow decodes i.row into i.kv. If i.row is invalid, it returns nil.
+//
+//nolint:dupl // The key is decoded inline per row; decodeKey is not inlined by the compiler.
 func (i *DataBlockIter) decodeRow() *base.InternalKV {
 	switch {
 	case i.row < 0 || i.row > i.maxRow:
@@ -1949,6 +1963,8 @@ func (i *DataBlockIter) decodeRow() *base.InternalKV {
 // decodeKey updates i.kv.K to the key for i.row (which must be valid).
 // This function does not inline, so we copy its code verbatim. For any updates
 // to this code, all code preceded by "Inline decodeKey" must be updated.
+//
+//nolint:dupl // The key is decoded inline per row; decodeKey is not inlined by the compiler.
 func (i *DataBlockIter) decodeKey() {
 	if i.noTransforms {
 		// Fast path.

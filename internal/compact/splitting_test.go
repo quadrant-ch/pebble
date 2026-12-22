@@ -13,11 +13,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestOutputSplitter runs data-driven tests of OutputSplitter.
 func TestOutputSplitter(t *testing.T) {
 	var s *OutputSplitter
 	var grandparents manifest.LevelMetadata
@@ -57,7 +60,8 @@ func TestOutputSplitter(t *testing.T) {
 			for i, l := range strings.Split(d.Input, "\n") {
 				var key string
 				var estimatedSize uint64
-				fmt.Sscanf(l, "%s %d", &key, &estimatedSize)
+				_, err := fmt.Sscanf(l, "%s %d", &key, &estimatedSize)
+				require.NoError(t, err)
 				// Advance the frontier, except (sometimes) for the first key where the
 				// splitter allows for the frontier to already be at the next user key.
 				if i > 0 || rand.IntN(2) == 0 {
@@ -77,10 +81,11 @@ func TestOutputSplitter(t *testing.T) {
 	})
 }
 
+// TestFrontiers runs data-driven tests of tracking key frontiers.
 func TestFrontiers(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var keySets [][][]byte
-	datadriven.RunTest(t, "testdata/frontiers", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/frontiers", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "init":
 			// Init configures a frontier per line of input. Each line should
@@ -126,7 +131,7 @@ func initTestFrontier(f *Frontiers, keys ...[]byte) *frontier {
 	if len(keys) > 0 {
 		key, keys = keys[0], keys[1:]
 	}
-	reached := func(k []byte) (nextKey []byte) {
+	reached := func(_ []byte) (nextKey []byte) {
 		if len(keys) > 0 {
 			nextKey, keys = keys[0], keys[1:]
 		}

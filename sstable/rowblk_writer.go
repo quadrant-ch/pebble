@@ -14,18 +14,19 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/sstable/valblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
 )
 
 // encodedBHPEstimatedSize estimates the size of the encoded BlockHandleWithProperties.
@@ -266,7 +267,7 @@ func (s *sizeEstimate) writtenWithTotal(newTotalSize uint64, inflightSize int) {
 	s.writtenWithDelta(finalEntrySize, inflightSize)
 }
 
-func (s *sizeEstimate) writtenWithDelta(finalEntrySize int, inflightSize int) {
+func (s *sizeEstimate) writtenWithDelta(finalEntrySize, inflightSize int) {
 	if inflightSize > 0 {
 		// This entry was previously inflight, so we should decrement inflight
 		// entries and update the "compression" stats for future estimation.
@@ -303,7 +304,7 @@ func (i *indexBlockBuf) clear() {
 }
 
 var indexBlockBufPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &indexBlockBuf{}
 	},
 }
@@ -311,6 +312,7 @@ var indexBlockBufPool = sync.Pool{
 const indexBlockRestartInterval = 1
 
 func newIndexBlockBuf() *indexBlockBuf {
+	//nolint:forcetypeassert // indexBlockBufPool only holds *indexBlockBuf values.
 	i := indexBlockBufPool.Get().(*indexBlockBuf)
 	i.restartInterval = indexBlockRestartInterval
 	i.block.RestartInterval = indexBlockRestartInterval
@@ -370,7 +372,7 @@ type dataBlockEstimates struct {
 // previously provided to addInflightDataBlock(). If addInflightDataBlock()
 // has not been called, this must be set to 0. compressedSize is the
 // compressed size of the block.
-func (d *dataBlockEstimates) dataBlockCompressed(compressedSize int, inflightSize int) {
+func (d *dataBlockEstimates) dataBlockCompressed(compressedSize, inflightSize int) {
 	d.estimate.writtenWithDelta(compressedSize+block.TrailerLen, inflightSize)
 }
 
@@ -393,7 +395,7 @@ func (d *dataBlockEstimates) addInflightDataBlock(size int) {
 }
 
 var writeTaskPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		t := &writeTask{}
 		t.compressionDone = make(chan bool, 1)
 		return t
@@ -457,7 +459,7 @@ type dataBlockBuf struct {
 }
 
 func (d *dataBlockBuf) clear() {
-	// d.blockBuf.clear()
+	// d.blockBuf.clear().
 	d.dataBlock.Reset()
 
 	d.uncompressed = nil
@@ -467,12 +469,13 @@ func (d *dataBlockBuf) clear() {
 }
 
 var dataBlockBufPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &dataBlockBuf{}
 	},
 }
 
 func newDataBlockBuf(restartInterval int) *dataBlockBuf {
+	//nolint:forcetypeassert // dataBlockBufPool only holds *dataBlockBuf values.
 	d := dataBlockBufPool.Get().(*dataBlockBuf)
 	d.dataBlock.RestartInterval = restartInterval
 	return d
@@ -528,6 +531,8 @@ func (w *RawRowWriter) Add(key InternalKey, value []byte, forceObsolete bool, _ 
 		w.err = errors.Errorf(
 			"pebble: range keys must be added via one of the RangeKey* functions")
 		return w.err
+	default:
+		// All other kinds are point keys.
 	}
 	return w.addPoint(key, value, forceObsolete)
 }
@@ -535,7 +540,7 @@ func (w *RawRowWriter) Add(key InternalKey, value []byte, forceObsolete bool, _ 
 // AddWithBlobHandle implements the RawWriter interface. This implementation
 // does not support writing blob value handles.
 func (w *RawRowWriter) AddWithBlobHandle(
-	key InternalKey, h blob.InlineHandle, attr base.ShortAttribute, forceObsolete bool, _ base.KVMeta,
+	_ InternalKey, _ blob.InlineHandle, _ base.ShortAttribute, _ bool, _ base.KVMeta,
 ) error {
 	w.err = errors.Newf("pebble: blob value handles are not supported in %s", w.tableFormat.String())
 	return w.err
@@ -544,10 +549,10 @@ func (w *RawRowWriter) AddWithBlobHandle(
 // AddWithDualTierBlobHandles implements the RawWriter interface. This
 // implementation does not support writing dual-tier blob value handles.
 func (w *RawRowWriter) AddWithDualTierBlobHandles(
-	key InternalKey,
-	hotHandle, secondaryHandle blob.InlineHandle,
-	attr base.ShortAttribute,
-	forceObsolete bool,
+	_ InternalKey,
+	_, _ blob.InlineHandle,
+	_ base.ShortAttribute,
+	_ bool,
 	_ base.KVMeta,
 ) error {
 	w.err = errors.Newf("pebble: dual-tier blob value handles are not supported in %s", w.tableFormat.String())
@@ -581,10 +586,10 @@ func (w *RawRowWriter) getLastPointUserKey() []byte {
 	return w.dataBlockBuf.dataBlock.CurUserKey()
 }
 
-// REQUIRES: w.tableFormat >= TableFormatPebblev3
+// REQUIRES: w.tableFormat >= TableFormatPebblev3.
 func (w *RawRowWriter) makeAddPointDecisionV3(
 	key InternalKey, valueLen int,
-) (setHasSamePrefix bool, writeToValueBlock bool, isObsolete bool, err error) {
+) (setHasSamePrefix, writeToValueBlock, isObsolete bool, err error) {
 	prevPointKeyInfo := w.lastPointKeyInfo
 	w.lastPointKeyInfo.userKeyLen = len(key.UserKey)
 	w.lastPointKeyInfo.prefixLen = w.split(key.UserKey)
@@ -811,6 +816,8 @@ func (w *RawRowWriter) addPoint(key InternalKey, value []byte, forceObsolete boo
 		w.props.RawPointTombstoneValueSize += size
 	case InternalKeyKindMerge:
 		w.props.NumMergeOperands++
+	default:
+		// All other kinds only count as entries.
 	}
 	w.props.RawKeySize += uint64(key.Size())
 	w.props.RawValueSize += uint64(len(value))
@@ -898,7 +905,7 @@ func (w *RawRowWriter) addRangeKey(key InternalKey, value []byte) error {
 		if err != nil {
 			// We panic here as we should have previously decoded and validated this
 			// key and value when it was first added to the range key block.
-			panic(err)
+			panic(errors.NewAssertionErrorWithWrappedErrf(err, "decoding the end key of the previous range key"))
 		}
 
 		curStartKey := key
@@ -965,7 +972,7 @@ func (w *RawRowWriter) addRangeKey(key InternalKey, value []byte) error {
 	case base.InternalKeyKindRangeKeyUnset:
 		w.props.NumRangeKeyUnsets++
 	default:
-		panic(errors.Errorf("pebble: invalid range key type: %s", key.Kind()))
+		panic(errors.AssertionFailedf("pebble: invalid range key type: %s", key.Kind()))
 	}
 
 	// Add the key to the block.
@@ -1044,6 +1051,7 @@ func (w *RawRowWriter) flush(key InternalKey) error {
 	w.addPrevDataBlockToIndexBlockProps()
 
 	// Schedule a write.
+	//nolint:forcetypeassert // writeTaskPool only holds *writeTask values.
 	writeTask := writeTaskPool.Get().(*writeTask)
 	// We're setting compressionDone to indicate that compression of this block
 	// has already been completed.
@@ -1254,14 +1262,14 @@ func shouldFlush(
 	if numEntries%restartInterval == 0 {
 		newSize += 4
 	}
-	newSize += 4                            // varint for shared prefix length
-	newSize += uvarintLen(uint32(keyLen))   // varint for unshared key bytes
-	newSize += uvarintLen(uint32(valueLen)) // varint for value size
+	newSize += 4                            // varint for shared prefix length.
+	newSize += uvarintLen(uint32(keyLen))   // varint for unshared key bytes.
+	newSize += uvarintLen(uint32(valueLen)) // varint for value size.
 
 	return flushGovernor.ShouldFlush(estimatedBlockSize, newSize)
 }
 
-func cloneKeyWithBuf(k InternalKey, a bytealloc.A) (bytealloc.A, InternalKey) {
+func cloneKeyWithBuf(k InternalKey, a bytealloc.A) (newAlloc bytealloc.A, cloned InternalKey) {
 	if len(k.UserKey) == 0 {
 		return a, k
 	}
@@ -1325,7 +1333,7 @@ func (w *RawRowWriter) writeTwoLevelIndex() (block.Handle, error) {
 		return block.Handle{}, err
 	}
 	// Add the final unfinished index.
-	if err = w.finishIndexBlock(w.indexBlock, props); err != nil {
+	if err := w.finishIndexBlock(w.indexBlock, props); err != nil {
 		return block.Handle{}, err
 	}
 
@@ -1415,7 +1423,6 @@ func (w *RawRowWriter) IsLikelyMVCCGarbage(k []byte, keyKind base.InternalKeyKin
 	return w.dataBlockBuf.dataBlock.CurKey().Kind().IsSet() &&
 		keyKind.IsSet() &&
 		bytes.Equal(w.split.Prefix(k), w.split.Prefix(w.dataBlockBuf.dataBlock.CurUserKey()))
-
 }
 
 // EncodeSpan encodes the keys in the given span. The span can contain either
@@ -1537,7 +1544,7 @@ func (w *RawRowWriter) Close() (err error) {
 		// NB: RocksDB includes the block trailer length in the index size
 		// property, though it doesn't include the trailer in the filter size
 		// property.
-		w.props.IndexSize = uint64(w.indexBlock.estimatedSize()) + block.TrailerLen
+		w.props.IndexSize = w.indexBlock.estimatedSize() + block.TrailerLen
 		w.props.NumDataBlocks = uint64(w.indexBlock.block.EntryCount())
 		// Write the single level index block.
 		if _, err = w.layout.WriteIndexBlock(w.indexBlock.finish()); err != nil {
@@ -1639,7 +1646,7 @@ func (w *RawRowWriter) Close() (err error) {
 
 	// Check that the features present in the table are compatible with the format
 	// configured for the table.
-	if err = w.assertFormatCompatibility(); err != nil {
+	if err := w.assertFormatCompatibility(); err != nil {
 		return err
 	}
 
@@ -1729,12 +1736,15 @@ func newRowWriter(writable objstorage.Writable, o WriterOptions) *RawRowWriter {
 		deletionSizeRatioThreshold: o.DeletionSizeRatioThreshold,
 	}
 	w.layout.Init(writable, o)
-	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
-	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+	w.dataFlush = block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
+	w.indexFlush = block.MakeFlushGovernor(o.IndexBlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+		o.AllocatorSizeClasses)
 	if w.tableFormat >= TableFormatPebblev3 {
 		w.shortAttributeExtractor = o.ShortAttributeExtractor
 		if !o.DisableValueBlocks {
-			flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold, o.AllocatorSizeClasses)
+			flushGovernor := block.MakeFlushGovernor(o.BlockSize, o.BlockSizeThreshold, o.SizeClassAwareThreshold,
+				o.AllocatorSizeClasses)
 			// We use the value block writer in the same goroutine so it's safe to share
 			// the physBlockMaker.
 			w.valueBlockWriter = valblk.NewWriter(flushGovernor, &w.layout.physBlockMaker, func(compressedSize int) {
@@ -1819,9 +1829,10 @@ func (w *RawRowWriter) rewriteSuffixes(
 	}
 
 	// Copy data blocks in parallel, rewriting suffixes as we go.
-	blocks, err := rewriteDataBlocksInParallel(r, sst, wo, l.Data, from, to, concurrency, w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
-		return rowblk.NewRewriter(r.Comparer, wo.BlockRestartInterval)
-	})
+	blocks, err := rewriteDataBlocksInParallel(r, sst, wo, l.Data, from, to, concurrency,
+		w.layout.physBlockMaker.Compressor.Stats(), func() blockRewriter {
+			return rowblk.NewRewriter(r.Comparer, wo.BlockRestartInterval)
+		})
 	if err != nil {
 		return errors.Wrap(err, "rewriting data blocks")
 	}
@@ -1870,7 +1881,7 @@ func (w *RawRowWriter) rewriteSuffixes(
 		if i+1 < len(blocks) {
 			nextKey = blocks[i+1].start
 		}
-		if err = w.addIndexEntrySync(blocks[i].end, nextKey, bhp, w.dataBlockBuf.tmp[:]); err != nil {
+		if err := w.addIndexEntrySync(blocks[i].end, nextKey, bhp, w.dataBlockBuf.tmp[:]); err != nil {
 			return err
 		}
 	}
@@ -1930,7 +1941,7 @@ func (w *RawRowWriter) copyDataBlocks(
 		if err := w.addIndexEntrySep(sepKey, blocks[i].bh, w.dataBlockBuf.tmp[:]); err != nil {
 			return err
 		}
-		w.layout.offset += uint64(blocks[i].bh.Length) + block.TrailerLen
+		w.layout.offset += blocks[i].bh.Length + block.TrailerLen
 	}
 	return nil
 }
@@ -1951,7 +1962,7 @@ func (w *RawRowWriter) addDataBlock(b, sep []byte, bhp block.HandleWithPropertie
 	if err := w.addIndexEntrySep(sepKey, bhp, w.dataBlockBuf.tmp[:]); err != nil {
 		return err
 	}
-	w.meta.Size += uint64(bh.Length) + block.TrailerLen
+	w.meta.Size += bh.Length + block.TrailerLen
 	return nil
 }
 

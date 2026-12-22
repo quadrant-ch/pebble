@@ -12,7 +12,8 @@ import (
 
 	"github.com/DataDog/zstd"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 type zstdCompressor struct {
@@ -39,7 +40,7 @@ var zstdCompressorPool = sync.Pool{
 // relies on CGo.
 const UseStandardZstdLib = true
 
-func (z *zstdCompressor) Compress(compressedBuf []byte, b []byte) ([]byte, Setting) {
+func (z *zstdCompressor) Compress(compressedBuf, b []byte) ([]byte, Setting) {
 	if len(compressedBuf) < binary.MaxVarintLen64 {
 		compressedBuf = append(compressedBuf, make([]byte, binary.MaxVarintLen64-len(compressedBuf))...)
 	}
@@ -70,6 +71,7 @@ func (z *zstdCompressor) Close() {
 }
 
 func getZstdCompressor(level int) *zstdCompressor {
+	//nolint:forcetypeassert // zstdCompressorPool only holds *zstdCompressor values.
 	z := zstdCompressorPool.Get().(*zstdCompressor)
 	z.level = level
 	return z
@@ -95,7 +97,7 @@ func (z *zstdDecompressor) DecompressInto(dst, src []byte) error {
 	}
 	n, err := z.ctx.DecompressInto(dst, src)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "zstd decompression")
 	}
 	if n != len(dst) {
 		return base.CorruptionErrorf("ZSTD decompressed %d bytes, expected %d", n, len(dst))
@@ -104,7 +106,7 @@ func (z *zstdDecompressor) DecompressInto(dst, src []byte) error {
 	return nil
 }
 
-func (zstdDecompressor) DecompressedLen(b []byte) (decompressedLen int, err error) {
+func (*zstdDecompressor) DecompressedLen(b []byte) (decompressedLen int, err error) {
 	// This will also be used by zlib, bzip2 and lz4 to retrieve the decodedLen
 	// if we implement these algorithms in the future.
 	decodedLenU64, varIntLen := binary.Uvarint(b)
@@ -125,5 +127,6 @@ var zstdDecompressorPool = sync.Pool{
 }
 
 func getZstdDecompressor() *zstdDecompressor {
+	//nolint:forcetypeassert // zstdDecompressorPool only holds *zstdDecompressor values.
 	return zstdDecompressorPool.Get().(*zstdDecompressor)
 }

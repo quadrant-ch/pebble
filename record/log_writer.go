@@ -15,9 +15,10 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/crc"
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
 )
 
 var walSyncLabels = pprof.Labels("pebble", "wal-sync")
@@ -57,7 +58,7 @@ type syncSlot struct {
 // syncQueue is a lock-free fixed-size single-producer, single-consumer
 // queue. The single-producer can push to the head, and the single-consumer can
 // pop multiple values from the tail. Popping calls Done() on each of the
-// available *sync.WaitGroup elements.
+// available [*sync.WaitGroup] elements.
 type syncQueue struct {
 	// headTail packs together a 32-bit head index and a 32-bit tail index. Both
 	// are indexes into slots modulo len(slots)-1.
@@ -93,6 +94,7 @@ func (q *syncQueue) unpack(ptrs uint64) (head, tail uint32) {
 	return head, tail
 }
 
+//nolint:gocritic // ptrToRefParam: the pointer receives the sync error.
 func (q *syncQueue) push(wg *sync.WaitGroup, err *error) {
 	ptrs := q.headTail.Load()
 	head, tail := q.unpack(ptrs)
@@ -183,7 +185,7 @@ func (q *syncQueue) pop(head, tail uint32, err error, queueSemChan chan struct{}
 //     implementation, so calling snapshotForPop again will cause the previous
 //     snapshot to be overwritten.
 type pendingSyncs interface {
-	push(PendingSync)
+	push(pending PendingSync)
 	setBlocked()
 	clearBlocked()
 	empty() bool
@@ -214,12 +216,13 @@ type pendingSyncsWithSyncQueue struct {
 var _ pendingSyncs = &pendingSyncsWithSyncQueue{}
 
 func (q *pendingSyncsWithSyncQueue) push(ps PendingSync) {
+	//nolint:forcetypeassert // This queue is only used with pending syncs of its own type.
 	ps2 := ps.(*pendingSyncForSyncQueue)
 	q.syncQueue.push(ps2.wg, ps2.err)
 }
 
 func (q *pendingSyncsWithSyncQueue) snapshotForPop() pendingSyncsSnapshot {
-	head, tail, realLength := q.syncQueue.load()
+	head, tail, realLength := q.load()
 	q.snapshotBacking = syncQueueSnapshot{
 		head: head,
 		tail: tail,
@@ -229,6 +232,7 @@ func (q *pendingSyncsWithSyncQueue) snapshotForPop() pendingSyncsSnapshot {
 }
 
 func (q *pendingSyncsWithSyncQueue) pop(snap pendingSyncsSnapshot, err error) error {
+	//nolint:forcetypeassert // The snapshot was returned by this queue.
 	s := snap.(*syncQueueSnapshot)
 	return q.syncQueue.pop(s.head, s.tail, err, q.queueSemChan)
 }
@@ -276,6 +280,7 @@ func (si *pendingSyncsWithHighestSyncIndex) init(
 }
 
 func (si *pendingSyncsWithHighestSyncIndex) push(ps PendingSync) {
+	//nolint:forcetypeassert // This queue is only used with pending syncs of its own type.
 	ps2 := ps.(*PendingSyncIndex)
 	si.index.Store(ps2.Index)
 }
@@ -306,6 +311,7 @@ func (si *pendingSyncsWithHighestSyncIndex) load() int64 {
 }
 
 func (si *pendingSyncsWithHighestSyncIndex) pop(snap pendingSyncsSnapshot, err error) error {
+	//nolint:forcetypeassert // The snapshot was returned by this queue.
 	index := snap.(*PendingSyncIndex)
 	if index.Index == NoSyncIndex {
 		return nil
@@ -403,15 +409,15 @@ func (c *flusherCond) Unlock() {
 type durationFunc func() time.Duration
 
 // syncTimer is an interface for timers, modeled on the closure callback mode
-// of time.Timer. See time.AfterFunc and LogWriter.afterFunc. syncTimer is used
+// of [time.Timer]. See [time.AfterFunc] and LogWriter.afterFunc. syncTimer is used
 // by tests to mock out the timer functionality used to implement
 // min-sync-interval.
 type syncTimer interface {
-	Reset(time.Duration) bool
+	Reset(delay time.Duration) bool
 	Stop() bool
 }
 
-// LogWriter writes records to an underlying io.Writer. In order to support WAL
+// LogWriter writes records to an underlying [io.Writer]. In order to support WAL
 // file reuse, a LogWriter's records are tagged with the WAL's file
 // number. When reading a log file a record from a previous incarnation of the
 // file will return the error ErrInvalidChunk.
@@ -464,7 +470,7 @@ type LogWriter struct {
 		// minSyncInterval is the minimum duration between syncs.
 		minSyncInterval durationFunc
 
-		// WAL file operation latency histogram
+		// WAL file operation latency histogram.
 		walFileOpHistogram WALFileOpHistogram
 		pending            []*block
 		// Pushing and popping from pendingSyncs does not require flusher mutex to
@@ -500,11 +506,11 @@ type LogWriter struct {
 // (create, write, fsync, close, stat, opendir).
 type WALFileOpHistogram = prometheus.Histogram
 
-// LogWriterConfig is a struct used for configuring new LogWriters
+// LogWriterConfig is a struct used for configuring new LogWriters.
 type LogWriterConfig struct {
 	WALMinSyncInterval durationFunc
 
-	// WAL file operation latency histogram for this directory
+	// WAL file operation latency histogram for this directory.
 	WALFileOpHistogram WALFileOpHistogram
 
 	// QueueSemChan is an optional channel to pop from when popping a pending
@@ -550,7 +556,7 @@ var blockPool = sync.Pool{
 
 // NewLogWriter returns a new LogWriter.
 //
-// The io.Writer may also be used as an io.Closer and syncer. No other methods
+// The [io.Writer] may also be used as an [io.Closer] and syncer. No other methods
 // will be called on the writer.
 func NewLogWriter(
 	w io.Writer, logNum base.DiskFileNum, logWriterConfig LogWriterConfig,
@@ -567,6 +573,7 @@ func NewLogWriter(
 		// sufficient for that purpose.
 		logNum: uint32(logNum),
 		afterFunc: func(d time.Duration, f func()) syncTimer {
+			//nolint:forbidigo // This is the production timer behind the injectable afterFunc.
 			return time.AfterFunc(d, f)
 		},
 	}
@@ -590,6 +597,7 @@ func NewLogWriter(
 	}
 
 	r.free.blocks = make([]*block, 0, initialAllocatedBlocksCap)
+	//nolint:forcetypeassert // blockPool only holds *block values.
 	r.block = blockPool.Get().(*block)
 	r.flusher.ready.init(&r.flusher.Mutex, r.flusher.pendingSyncs)
 	r.flusher.flushedCond.L = &r.flusher.Mutex
@@ -627,11 +635,6 @@ func (w *LogWriter) flushLoop(context.Context) {
 		}
 		f.Unlock()
 	}()
-
-	// writtenOffset is the amount of data that has been written
-	// but not necessarily synced. This is used to update logWriter's
-	// syncedOffset after a sync.
-	var writtenOffset uint64 = 0
 
 	// The flush loop performs flushing of full and partial data blocks to the
 	// underlying writer (LogWriter.w), syncing of the writer, and notification
@@ -728,6 +731,9 @@ func (w *LogWriter) flushLoop(context.Context) {
 		data := w.block.buf[w.block.flushed:written]
 		w.block.flushed = written
 
+		// flushedBytes is the offset at which this iteration's writes begin.
+		// Only this goroutine advances it.
+		startOffset := f.flushedBytes
 		fErr := f.err
 		f.Unlock()
 		// If flusher has an error, we propagate it to waiters. Note in spite of
@@ -743,17 +749,10 @@ func (w *LogWriter) flushLoop(context.Context) {
 			f.Lock()
 			continue
 		}
-		writtenOffset += uint64(len(data))
-		synced, syncLatency, bytesWritten, err := w.flushPending(data, pending, snap)
+		synced, syncLatency, bytesWritten, err := w.flushPending(data, pending, snap, startOffset)
 		f.Lock()
-		if synced {
-			// NB: syncedOffset must be advanced on every successful sync; it is
-			// the durability watermark encoded into WAL-sync chunk headers and
-			// used by Reader.readAheadForCorruption to confirm corruption.
-			w.syncedOffset.Store(writtenOffset)
-			if f.walFileOpHistogram != nil {
-				f.walFileOpHistogram.Observe(float64(syncLatency))
-			}
+		if synced && f.walFileOpHistogram != nil {
+			f.walFileOpHistogram.Observe(float64(syncLatency))
 		}
 		if err == nil {
 			f.flushedBytes += bytesWritten
@@ -774,15 +773,15 @@ func (w *LogWriter) flushLoop(context.Context) {
 		if synced && f.minSyncInterval != nil {
 			// A sync was performed. Make sure we've waited for the min sync
 			// interval before syncing again.
-			if min := f.minSyncInterval(); min > 0 {
+			if interval := f.minSyncInterval(); interval > 0 {
 				f.pendingSyncs.setBlocked()
 				if syncTimer == nil {
-					syncTimer = w.afterFunc(min, func() {
+					syncTimer = w.afterFunc(interval, func() {
 						f.pendingSyncs.clearBlocked()
 						f.ready.Signal()
 					})
 				} else {
-					syncTimer.Reset(min)
+					syncTimer.Reset(interval)
 				}
 			}
 		}
@@ -795,8 +794,11 @@ func (w *LogWriter) flushLoop(context.Context) {
 	}
 }
 
+// flushPending writes the pending full blocks and then data, the unflushed
+// part of the current block, starting at startOffset in the log. If snap
+// holds sync requests, it syncs and notifies their waiters.
 func (w *LogWriter) flushPending(
-	data []byte, pending []*block, snap pendingSyncsSnapshot,
+	data []byte, pending []*block, snap pendingSyncsSnapshot, startOffset int64,
 ) (synced bool, syncLatency time.Duration, bytesWritten int64, err error) {
 	defer func() {
 		// Translate panics into errors. The errors will cause flushLoop to shut
@@ -816,7 +818,7 @@ func (w *LogWriter) flushPending(
 	}
 	if n := len(data); err == nil && n > 0 {
 		bytesWritten += int64(n)
-		// Measure write latency
+		// Measure write latency.
 		writeStart := crtime.NowMono()
 		_, err = w.w.Write(data)
 		if w.flusher.walFileOpHistogram != nil {
@@ -827,7 +829,7 @@ func (w *LogWriter) flushPending(
 	synced = !snap.empty()
 	if synced {
 		if err == nil && w.s != nil {
-			syncLatency, err = w.syncWithLatency()
+			syncLatency, err = w.syncTo(startOffset + bytesWritten)
 		} else {
 			synced = false
 		}
@@ -848,14 +850,14 @@ func (w *LogWriter) syncWithLatency() (time.Duration, error) {
 }
 
 func (w *LogWriter) flushBlock(b *block) error {
-	// Measure write latency for block flush
+	// Measure write latency for block flush.
 	writeStart := crtime.NowMono()
 	_, err := w.w.Write(b.buf[b.flushed:])
 	if w.flusher.walFileOpHistogram != nil {
 		w.flusher.walFileOpHistogram.Observe(float64(writeStart.Elapsed()))
 	}
 	if err != nil {
-		return err
+		return errors.Wrap(err, "writing WAL block")
 	}
 	b.written.Store(0)
 	b.flushed = 0
@@ -872,6 +874,7 @@ func (w *LogWriter) queueBlock() {
 	// because w.block is protected by w.flusher.Mutex.
 	w.free.Lock()
 	if len(w.free.blocks) == 0 {
+		//nolint:forcetypeassert // blockPool only holds *block values.
 		w.free.blocks = append(w.free.blocks, blockPool.Get().(*block))
 	}
 	nextBlock := w.free.blocks[len(w.free.blocks)-1]
@@ -941,7 +944,7 @@ func (w *LogWriter) closeInternal(lastQueuedRecord PendingSyncIndex) error {
 		w.pendingSyncsBackingIndex.externalSyncQueueCallback(lastQueuedRecord, err)
 	}
 	if w.c != nil {
-		// Measure close latency
+		// Measure close latency.
 		closeStart := crtime.NowMono()
 		cerr := w.c.Close()
 		if w.flusher.walFileOpHistogram != nil {
@@ -983,6 +986,8 @@ func (w *LogWriter) WriteRecord(p []byte) (int64, error) {
 // the wait group upon completion. Returns the offset just past the end of the
 // record.
 // External synchronisation provided by commitPipeline.mu.
+//
+//nolint:gocritic // ptrToRefParam: the pointer receives the sync error.
 func (w *LogWriter) SyncRecord(
 	p []byte, wg *sync.WaitGroup, err *error,
 ) (logSize int64, err2 error) {
@@ -1071,10 +1076,10 @@ func (w *LogWriter) emitEOFTrailer() {
 	// will treat the header as EOF when the log number does not match.
 	b := w.block
 	i := b.written.Load()
-	binary.LittleEndian.PutUint32(b.buf[i+0:i+4], 0) // CRC
-	binary.LittleEndian.PutUint16(b.buf[i+4:i+6], 0) // Size
+	binary.LittleEndian.PutUint32(b.buf[i+0:i+4], 0) // CRC.
+	binary.LittleEndian.PutUint16(b.buf[i+4:i+6], 0) // Size.
 	b.buf[i+6] = recyclableFullChunkEncoding
-	binary.LittleEndian.PutUint32(b.buf[i+7:i+11], w.logNum+1) // Log number
+	binary.LittleEndian.PutUint32(b.buf[i+7:i+11], w.logNum+1) // Log number.
 	b.written.Store(i + int32(recyclableHeaderSize))
 }
 
@@ -1162,6 +1167,19 @@ func (w *LogWriter) Metrics() LogWriterMetrics {
 	defer w.flusher.Unlock()
 	m := *w.flusher.metrics
 	return m
+}
+
+// syncTo syncs the log, which holds offset bytes, and then publishes offset
+// as the synced offset. The synced offset is the durability watermark encoded
+// into WAL sync chunk headers, which Reader.readAheadForCorruption uses to
+// tell corruption from an incomplete tail. flushPending calls syncTo before
+// it notifies sync waiters, so the records they write next encode the sync.
+func (w *LogWriter) syncTo(offset int64) (time.Duration, error) {
+	syncLatency, err := w.syncWithLatency()
+	if err == nil && offset >= 0 {
+		w.syncedOffset.Store(uint64(offset))
+	}
+	return syncLatency, err
 }
 
 // LogWriterMetrics contains misc metrics for the log writer.

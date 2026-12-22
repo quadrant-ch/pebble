@@ -9,21 +9,21 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // iterState tracks the positioning state of an iterator.
 type iterState int8
 
 const (
-	iterUnpositioned    iterState = iota // initial state, or after SetBounds
-	iterFwdValid                         // last forward op returned non-nil
-	iterFwdExhausted                     // last forward op returned nil
-	iterBwdValid                         // last backward op returned non-nil
-	iterBwdExhausted                     // last backward op returned nil
-	iterPrefixValid                      // SeekPrefixGE returned non-nil
-	iterPrefixExhausted                  // prefix mode, returned nil
+	iterUnpositioned    iterState = iota // initial state, or after SetBounds.
+	iterFwdValid                         // last forward op returned non-nil.
+	iterFwdExhausted                     // last forward op returned nil.
+	iterBwdValid                         // last backward op returned non-nil.
+	iterBwdExhausted                     // last backward op returned nil.
+	iterPrefixValid                      // SeekPrefixGE returned non-nil.
+	iterPrefixExhausted                  // prefix mode, returned nil.
 )
 
 // IllegalOpError is the error returned when an illegal operation is performed.
@@ -31,9 +31,10 @@ type IllegalOpError struct {
 	msg string
 }
 
+// Error implements the error interface.
 func (e *IllegalOpError) Error() string { return e.msg }
 
-func illegalOpf(format string, args ...interface{}) *IllegalOpError {
+func illegalOpf(format string, args ...any) *IllegalOpError {
 	return &IllegalOpError{msg: fmt.Sprintf(format, args...)}
 }
 
@@ -46,11 +47,11 @@ type OpCheckIter struct {
 	inner            Iter
 	cmp              *base.Comparer
 	state            iterState
-	atBoundary       bool   // true if the last returned key was a boundary key
-	lastKey          []byte // copy of the last returned user key (for NextPrefix validation)
+	atBoundary       bool   // true if the last returned key was a boundary key.
+	lastKey          []byte // copy of the last returned user key (for NextPrefix validation).
 	lower            []byte
 	upper            []byte
-	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE
+	lastSeekIsPrefix bool // true if last seek was SeekPrefixGE.
 	// trySeekBound is used to validate TrySeekUsingNext. The zero value (Key=nil,
 	// Boundary=Exclusive) indicates that TrySeekUsingNext is not legal. The
 	// special value (Key=nil, Boundary=Inclusive) indicates that any key is legal
@@ -142,7 +143,8 @@ func (c *OpCheckIter) checkTrySeekUsingNext(opName string, key []byte, isPrefix 
 			panic(illegalOpf("%s(%s, TrySeekUsingNext): no valid seek boundary",
 				opName, c.cmp.FormatKey(key)))
 		}
-	} else if cmpVal := c.cmp.Compare(key, c.trySeekBound.Key); cmpVal < 0 || (cmpVal == 0 && c.trySeekBound.Kind == base.Exclusive) {
+	} else if cmpVal := c.cmp.Compare(key, c.trySeekBound.Key); cmpVal < 0 ||
+		(cmpVal == 0 && c.trySeekBound.Kind == base.Exclusive) {
 		panic(illegalOpf("%s(%s, TrySeekUsingNext): key must be %s boundary key %s",
 			opName, c.cmp.FormatKey(key),
 			map[base.BoundaryKind]string{base.Inclusive: ">=", base.Exclusive: ">"}[c.trySeekBound.Kind],
@@ -223,6 +225,8 @@ func (c *OpCheckIter) Next() *base.InternalKV {
 		panic(illegalOpf("Next called on forward-exhausted iterator"))
 	case iterPrefixExhausted:
 		panic(illegalOpf("Next called on prefix-exhausted iterator"))
+	case iterFwdValid, iterBwdValid, iterBwdExhausted, iterPrefixValid:
+		// Next is legal in these states.
 	}
 
 	if len(c.lastKey) > 0 {
@@ -309,7 +313,7 @@ func (c *OpCheckIter) SetContext(ctx context.Context) {
 	c.inner.SetContext(ctx)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c *OpCheckIter) String() string {
 	return fmt.Sprintf("op-check(%s)", c.inner.String())
 }

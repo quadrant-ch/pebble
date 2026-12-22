@@ -4,7 +4,7 @@
 
 package keyspan
 
-import "github.com/cockroachdb/pebble/internal/base"
+import "github.com/quadrant-ch/pebble/v2/internal/base"
 
 // Transformer defines a transformation to be applied to a Span.
 type Transformer interface {
@@ -66,6 +66,7 @@ type TransformerIter struct {
 
 func (t *TransformerIter) applyTransform(span *Span) (*Span, error) {
 	if span == nil {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	t.span = Span{

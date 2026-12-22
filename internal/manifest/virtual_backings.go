@@ -14,8 +14,9 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/metrics"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/metrics"
 )
 
 // VirtualBackings maintains information about the set of backings that support
@@ -318,6 +319,7 @@ func (bv *VirtualBackings) ReplacementCandidate() (
 	return v.referencedDataFraction(), v.backing, tables
 }
 
+// String implements [fmt.Stringer].
 func (bv *VirtualBackings) String() string {
 	nums := bv.DiskFileNums()
 
@@ -329,8 +331,10 @@ func (bv *VirtualBackings) String() string {
 		fmt.Fprintf(&buf, "%d virtual backings, total size %d:\n", stats.Count, stats.Bytes)
 		for _, n := range nums {
 			v := bv.m[n]
-			fmt.Fprintf(&buf, "  %s:  size=%d  refBlobValueSize=%d  useCount=%d  protectionCount=%d  virtualizedSize=%d",
-				n, v.backing.Size, v.backing.ReferencedBlobValueSizeTotal, len(v.virtualTables), v.protectionCount, v.virtualizedSize)
+			fmt.Fprintf(&buf, "  %s:  size=%d  refBlobValueSize=%d  useCount=%d  "+
+				"protectionCount=%d  virtualizedSize=%d",
+				n, v.backing.Size, v.backing.ReferencedBlobValueSizeTotal, len(v.virtualTables),
+				v.protectionCount, v.virtualizedSize)
 			if v.placement != base.Local {
 				fmt.Fprintf(&buf, "  (remote)")
 			}
@@ -374,8 +378,8 @@ func (bv *VirtualBackings) mustGet(n base.DiskFileNum) *backingWithMetadata {
 }
 
 // inUse returns true if b is used to back at least one virtual table.
-func (v *backingWithMetadata) inUse() bool {
-	return len(v.virtualTables) > 0 || v.protectionCount > 0
+func (bm *backingWithMetadata) inUse() bool {
+	return len(bm.virtualTables) > 0 || bm.protectionCount > 0
 }
 
 type virtualBackingRewriteCandidatesHeap struct {
@@ -401,8 +405,10 @@ func (v *virtualBackingRewriteCandidatesHeap) Swap(i, j int) {
 }
 
 func (v *virtualBackingRewriteCandidatesHeap) Push(x any) {
-	x.(*backingWithMetadata).heapIndex = len(v.items)
-	v.items = append(v.items, x.(*backingWithMetadata))
+	//nolint:forcetypeassert // heap.Push is only called with a *backingWithMetadata.
+	item := x.(*backingWithMetadata)
+	item.heapIndex = len(v.items)
+	v.items = append(v.items, item)
 }
 
 func (v *virtualBackingRewriteCandidatesHeap) Pop() any {

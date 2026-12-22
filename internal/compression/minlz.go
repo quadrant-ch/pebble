@@ -6,8 +6,9 @@ package compression
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/minio/minlz"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 type minlzCompressor struct {
@@ -27,7 +28,7 @@ func (c *minlzCompressor) Compress(dst, src []byte) ([]byte, Setting) {
 
 	compressed, err := minlz.Encode(dst, src, c.level)
 	if err != nil {
-		panic(errors.Wrap(err, "minlz compression"))
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "minlz compression"))
 	}
 	msanWrite(compressed)
 	return compressed, Setting{Algorithm: MinLZ, Level: uint8(c.level)}
@@ -56,7 +57,7 @@ var _ Decompressor = minlzDecompressor{}
 func (minlzDecompressor) DecompressInto(buf, compressed []byte) error {
 	result, err := minlz.Decode(buf, compressed)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "minlz decompression")
 	}
 	if len(result) != len(buf) || (len(result) > 0 && &result[0] != &buf[0]) {
 		return base.CorruptionErrorf("pebble/table: decompressed into unexpected buffer: %p != %p",
@@ -68,6 +69,7 @@ func (minlzDecompressor) DecompressInto(buf, compressed []byte) error {
 
 func (minlzDecompressor) DecompressedLen(b []byte) (decompressedLen int, err error) {
 	l, err := minlz.DecodedLen(b)
+	//nolint:wrapcheck // Adding context needs a branch on every block read; the caller marks the error as corruption.
 	return l, err
 }
 

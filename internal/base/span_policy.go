@@ -11,10 +11,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // SpanPolicy contains policies that can vary by key range.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type SpanPolicy struct {
 	// KeyRange defines the key range for which this policy is valid.
 	//
@@ -111,6 +114,8 @@ func (p SpanPolicy) String() string {
 // ValueStoragePolicyAdjustment is used to determine where to store the values for
 // KVs, overriding global policies. Values can be configured to be stored in-place,
 // in value blocks, or in blob files.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type ValueStoragePolicyAdjustment struct {
 	// DisableSeparationBySuffix disables discriminating KVs depending on
 	// suffix.
@@ -146,15 +151,19 @@ type ValueStoragePolicyAdjustment struct {
 	MinimumMVCCGarbageSize int
 }
 
+// IsSet returns true if any adjustment is configured.
 func (vsp *ValueStoragePolicyAdjustment) IsSet() bool {
 	return *vsp != (ValueStoragePolicyAdjustment{})
 }
 
+// ContainsOverrides returns true if the adjustment overrides any of the global
+// value separation settings, other than disabling blob separation entirely.
 func (vsp *ValueStoragePolicyAdjustment) ContainsOverrides() bool {
 	return vsp.OverrideBlobSeparationMinimumSize > 0 || vsp.DisableSeparationBySuffix ||
 		vsp.MinimumMVCCGarbageSize > 0
 }
 
+// String implements [fmt.Stringer].
 func (vsp ValueStoragePolicyAdjustment) String() string {
 	var f []string
 	if vsp.DisableSeparationBySuffix {
@@ -175,7 +184,7 @@ func (vsp ValueStoragePolicyAdjustment) String() string {
 // TieringAttribute is a user-specified attribute for the key-value pair.
 //
 // Currently, the value is always a unix timestamp in seconds (what
-// time.Time.Unix() returns), but this could be extended in the future.
+// [time.Time.Unix]() returns), but this could be extended in the future.
 // and should be opaque to most of the Pebble code.
 //
 // The zero value is reserved to mean "no attribute" or "unknown".
@@ -209,10 +218,12 @@ type TieringPolicy struct {
 	AgeThreshold time.Duration
 }
 
+// IsSet returns true if the policy enables tiering.
 func (tp TieringPolicy) IsSet() bool {
 	return tp.SpanID != 0
 }
 
+// String implements [fmt.Stringer].
 func (tp TieringPolicy) String() string {
 	if tp.SpanID == 0 {
 		return ""

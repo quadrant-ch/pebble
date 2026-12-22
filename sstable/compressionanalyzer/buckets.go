@@ -11,30 +11,38 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/internal/metricsutil"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+	"github.com/cockroachdb/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/metricsutil"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // BlockSize identifies a range of block sizes.
 type BlockSize uint8
 
 const (
+	// Small is for blocks smaller than 24KB.
 	Small BlockSize = iota
+	// Medium is for blocks between 24KB and 48KB.
 	Medium
+	// Large is for blocks between 48KB and 128KB.
 	Large
+	// Huge is for blocks of at least 128KB.
 	Huge
 	numBlockSizes
 )
 
 var blockSizeCutoffKB = [...]int{
-	Small:  0,   // <24KB
-	Medium: 24,  // 24-48KB
-	Large:  48,  // 48-128KB
-	Huge:   128, // >128KB
+	Small:  0,   // <24KB.
+	Medium: 24,  // 24-48KB.
+	Large:  48,  // 48-128KB.
+	Huge:   128, // >128KB.
 }
 
+// String implements [fmt.Stringer].
 func (bs BlockSize) String() string {
 	switch bs {
 	case 0:
@@ -46,6 +54,8 @@ func (bs BlockSize) String() string {
 	}
 }
 
+// MakeBlockSize returns the BlockSize range that contains the given size in
+// bytes.
 func MakeBlockSize(size int) BlockSize {
 	for i := BlockSize(1); i < numBlockSizes; i++ {
 		if size < blockSizeCutoffKB[i]*1024 {
@@ -60,9 +70,16 @@ func MakeBlockSize(size int) BlockSize {
 type Compressibility uint8
 
 const (
+	// Incompressible is for blocks with a compression ratio below 1.1.
 	Incompressible Compressibility = iota
+	// MarginallyCompressible is for blocks with a compression ratio between 1.1
+	// and 1.5.
 	MarginallyCompressible
+	// ModeratelyCompressible is for blocks with a compression ratio between 1.5
+	// and 2.5.
 	ModeratelyCompressible
+	// HighlyCompressible is for blocks with a compression ratio of at least
+	// 2.5.
 	HighlyCompressible
 	numCompressibility
 )
@@ -70,12 +87,14 @@ const (
 // Each cutoff is a compression ratio (i.e. uncompressed size / compressed
 // size), based on MinLZFastest.
 var compressibilityCutoffs = [...]float64{
-	Incompressible:         0,   // compressed to >90%
-	MarginallyCompressible: 1.1, // compressed to 67-90%
-	ModeratelyCompressible: 1.5, // compressed to 40-67%
-	HighlyCompressible:     2.5, // compressed to <40%
+	Incompressible:         0,   // compressed to >90%.
+	MarginallyCompressible: 1.1, // compressed to 67-90%.
+	ModeratelyCompressible: 1.5, // compressed to 40-67%.
+	HighlyCompressible:     2.5, // compressed to <40%.
 }
 
+// MakeCompressibility returns the Compressibility for a block with the given
+// uncompressed and compressed sizes.
 func MakeCompressibility(uncompressedSize, compressedSize int) Compressibility {
 	ratio := float64(uncompressedSize) / float64(compressedSize)
 	for i := Compressibility(1); i < numCompressibility; i++ {
@@ -86,6 +105,7 @@ func MakeCompressibility(uncompressedSize, compressedSize int) Compressibility {
 	return numCompressibility - 1
 }
 
+// String implements [fmt.Stringer].
 func (c Compressibility) String() string {
 	switch c {
 	case 0:
@@ -97,6 +117,7 @@ func (c Compressibility) String() string {
 	}
 }
 
+// Profiles lists the compression profiles that are analyzed.
 var Profiles = [...]*block.CompressionProfile{
 	{
 		Name:                "Snappy",
@@ -170,44 +191,49 @@ type PerProfile struct {
 	DecompressionTime metricsutil.WeightedWelford
 }
 
+// String returns a table of the results, omitting buckets with fewer than
+// minSamples samples.
 func (b *Buckets) String(minSamples int) string {
 	var buf strings.Builder
 	tw := tabwriter.NewWriter(&buf, 2, 1, 2, ' ', 0)
+	p := errprint.New(tw)
 
-	fmt.Fprintf(tw, "Kind\tSize Range\tTest CR\tSamples\tSize\t")
-	for _, p := range Profiles {
-		fmt.Fprintf(tw, "\t%s", p.Name)
+	p.Printf("Kind\tSize Range\tTest CR\tSamples\tSize\t")
+	for _, profile := range Profiles {
+		p.Printf("\t%s", profile.Name)
 	}
-	fmt.Fprintf(tw, "\n")
+	p.Printf("\n")
 	for k := range blockkind.All() {
-		for sz := BlockSize(0); sz < numBlockSizes; sz++ {
-			for c := Compressibility(0); c < numCompressibility; c++ {
+		for sz := range numBlockSizes {
+			for c := range numCompressibility {
 				bucket := &b[k][sz][c]
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue
 				}
-				fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024, stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
-				for _, e := range (*b)[k][sz][c].Experiments {
+				p.Printf("%s\t%s\t%s\t%d\t%.1fKB %s\tCR", k, sz, c,
+					bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean()/1024,
+					stdDevStr(bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev()))
+				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionRatio.Mean(), e.CompressionRatio.StdDev()
-					fmt.Fprintf(tw, "\t%.2f %s", mean, stdDevStr(mean, stdDev))
+					p.Printf("\t%.2f %s", mean, stdDevStr(mean, stdDev))
 				}
-				fmt.Fprintf(tw, "\n")
-				fmt.Fprintf(tw, "\t\t\t\t\tComp")
-				for _, e := range (*b)[k][sz][c].Experiments {
+				p.Printf("\n")
+				p.Printf("\t\t\t\t\tComp")
+				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.CompressionTime.Mean(), e.CompressionTime.StdDev()
-					fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
+					p.Printf("\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
 				}
-				fmt.Fprintf(tw, "\n")
-				fmt.Fprintf(tw, "\t\t\t\t\tDecomp")
-				for _, e := range (*b)[k][sz][c].Experiments {
+				p.Printf("\n")
+				p.Printf("\t\t\t\t\tDecomp")
+				for _, e := range &(*b)[k][sz][c].Experiments {
 					mean, stdDev := e.DecompressionTime.Mean(), e.DecompressionTime.StdDev()
-					fmt.Fprintf(tw, "\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
+					p.Printf("\t%.0fMBps %s", toMBPS(mean), stdDevStr(mean, stdDev))
 				}
-				fmt.Fprintf(tw, "\n")
+				p.Printf("\n")
 			}
 		}
 	}
-	_ = tw.Flush()
+	_ = errors.CombineErrors(p.Err(), tw.Flush()) // Writes to buf cannot fail.
 	return buf.String()
 }
 
@@ -229,6 +255,8 @@ func stdDevStr(mean, stddev float64) string {
 	return fmt.Sprintf("± %d%%", percent)
 }
 
+// ToCSV returns the results in CSV format, omitting buckets with fewer than
+// minSamples samples.
 func (b *Buckets) ToCSV(minSamples int) string {
 	var buf strings.Builder
 	fmt.Fprintf(&buf, "Kind,Size Range,Test CR,Samples,Size,Size±")
@@ -242,14 +270,16 @@ func (b *Buckets) ToCSV(minSamples int) string {
 	}
 	fmt.Fprintf(&buf, "\n")
 	for k := range blockkind.All() {
-		for sz := BlockSize(0); sz < numBlockSizes; sz++ {
-			for c := Compressibility(0); c < numCompressibility; c++ {
+		for sz := range numBlockSizes {
+			for c := range numCompressibility {
 				bucket := &b[k][sz][c]
 				if bucket.UncompressedSize.Count() < int64(minSamples) {
 					continue
 				}
-				fmt.Fprintf(&buf, "%s,%s,%s,%d,%.0f,%.0f", k, sz, c, bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev())
-				for _, e := range (*b)[k][sz][c].Experiments {
+				fmt.Fprintf(&buf, "%s,%s,%s,%d,%.0f,%.0f", k, sz, c,
+					bucket.UncompressedSize.Count(), bucket.UncompressedSize.Mean(), bucket.UncompressedSize.StdDev())
+				for i := range bucket.Experiments {
+					e := &bucket.Experiments[i]
 					fmt.Fprintf(&buf, ",%.3f,%.3f", e.CompressionRatio.Mean(), e.CompressionRatio.StdDev())
 					fmt.Fprintf(&buf, ",%.3f,%.3f", e.CompressionTime.Mean(), e.CompressionTime.StdDev())
 					fmt.Fprintf(&buf, ",%.3f,%.3f", e.DecompressionTime.Mean(), e.DecompressionTime.StdDev())

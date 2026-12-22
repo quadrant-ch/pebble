@@ -12,6 +12,7 @@
 // implied. See the License for the specific language governing
 // permissions and limitations under the License.
 
+// Package rawalloc allocates byte slices without zeroing them.
 package rawalloc
 
 import "unsafe"
@@ -20,7 +21,7 @@ import "unsafe"
 // backing memory is uninitialized. This differs from make([]byte) which
 // guarantees that the backing memory for the slice is initialized to zero. Use
 // carefully.
-func New(len, cap int) []byte {
-	ptr := mallocgc(uintptr(cap), nil, false)
-	return unsafe.Slice((*byte)(ptr), cap)[:len]
+func New(length, capacity int) []byte {
+	ptr := mallocgc(uintptr(capacity), nil, false)
+	return unsafe.Slice((*byte)(ptr), capacity)[:length]
 }

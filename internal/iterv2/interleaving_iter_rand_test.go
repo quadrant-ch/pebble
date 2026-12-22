@@ -8,15 +8,17 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invalidating"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invalidating"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestInterleavingIterRandom tests random operations on InterleavingIter
+// against a reference iterator.
 func TestInterleavingIterRandom(t *testing.T) {
 	// To reproduce a failure:
-	// runRandomTest(t, <seed>)
+	// runRandomTest(t, <seed>).
 	for range 200 {
 		runRandomTest(t, rand.Uint64())
 	}
@@ -81,9 +83,8 @@ func runRandomTest(t *testing.T, seed uint64) {
 	}
 
 	var spanIter keyspan.FragmentIterator
-	if len(spans) == 0 && rng.IntN(2) == 0 {
-		// Use nil span iterator.
-	} else {
+	// Without spans, sometimes use a nil span iterator.
+	if len(spans) > 0 || rng.IntN(2) != 0 {
 		spanIter = keyspan.NewIter(cmp.Compare, spans)
 		if rand.IntN(2) == 0 {
 			spanIter = keyspan.NewInvalidatingIter(spanIter)

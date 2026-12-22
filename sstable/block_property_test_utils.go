@@ -9,7 +9,8 @@ import (
 	"strconv"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 // Code in this file contains utils for testing. It implements interval block
@@ -36,7 +37,8 @@ func NewTestKeysBlockPropertyCollector() BlockPropertyCollector {
 // and keys with suffixes within the range [filterMin, filterMax). For keys with
 // suffixes outside the range, iteration is nondeterministic.
 func NewTestKeysBlockPropertyFilter(filterMin, filterMax uint64) *BlockIntervalFilter {
-	return NewBlockIntervalFilter(testKeysBlockPropertyName, filterMin, filterMax, testKeysBlockIntervalSyntheticReplacer{})
+	return NewBlockIntervalFilter(testKeysBlockPropertyName, filterMin, filterMax,
+		testKeysBlockIntervalSyntheticReplacer{})
 }
 
 var _ BlockIntervalSuffixReplacer = testKeysBlockIntervalSyntheticReplacer{}
@@ -54,7 +56,8 @@ func (sr testKeysBlockIntervalSyntheticReplacer) ApplySuffixReplacement(
 	// The testKeysSuffixIntervalMapper below maps keys with no suffix to
 	// [0, MaxUint64); ignore that.
 	if interval.Upper != math.MaxUint64 && uint64(decoded) < interval.Upper {
-		panic(errors.AssertionFailedf("the synthetic suffix %d is less than the property upper bound %d", decoded, interval.Upper))
+		panic(errors.AssertionFailedf("the synthetic suffix %d is less than the property upper bound %d",
+			decoded, interval.Upper))
 	}
 	return BlockInterval{uint64(decoded), uint64(decoded) + 1}, nil
 }
@@ -80,7 +83,7 @@ func (f TestKeysMaskingFilter) SetSuffix(suffix []byte) error {
 	if err != nil {
 		return err
 	}
-	f.BlockIntervalFilter.SetInterval(uint64(ts), math.MaxUint64)
+	f.SetInterval(uint64(ts), math.MaxUint64)
 	return nil
 }
 
@@ -90,7 +93,7 @@ func (f TestKeysMaskingFilter) Intersects(prop []byte) (bool, error) {
 }
 
 // SyntheticSuffixIntersects implements the BlockPropertyFilter interface.
-func (f TestKeysMaskingFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (f TestKeysMaskingFilter) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	return f.BlockIntervalFilter.SyntheticSuffixIntersects(prop, suffix)
 }
 
@@ -105,7 +108,7 @@ var _ IntervalMapper = &testKeysSuffixIntervalMapper{}
 
 // MapPointKey is part of the IntervalMapper interface.
 func (c *testKeysSuffixIntervalMapper) MapPointKey(
-	key InternalKey, value []byte,
+	key InternalKey, _ []byte,
 ) (BlockInterval, error) {
 	if c.ignorePoints {
 		return BlockInterval{}, nil
@@ -134,11 +137,13 @@ func testKeysSuffixToInterval(suffix []byte) BlockInterval {
 	}
 	n, err := testkeys.ParseSuffix(suffix)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid testkeys suffix %q", suffix))
 	}
 	return BlockInterval{uint64(n), uint64(n) + 1}
 }
 
+// MaxTestKeysSuffixProperty finds the maximum testkeys suffix in a table from
+// its suffix block property.
 type MaxTestKeysSuffixProperty struct{}
 
 // Name is part of the MaxTestKeysSuffixProperty interface.

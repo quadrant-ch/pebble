@@ -22,7 +22,7 @@ var lockedFiles struct {
 	}
 }
 
-// lockCloser hides all of an os.File's methods, except for Close.
+// lockCloser hides all of an [os.File]'s methods, except for Close.
 type lockCloser struct {
 	name string
 	f    *os.File
@@ -32,11 +32,11 @@ func (l lockCloser) Close() error {
 	lockedFiles.mu.Lock()
 	defer lockedFiles.mu.Unlock()
 	if !lockedFiles.mu.files[l.name] {
-		panic(errors.Errorf("lock file %q is not locked", l.name))
+		panic(errors.AssertionFailedf("lock file %q is not locked", l.name))
 	}
 	delete(lockedFiles.mu.files, l.name)
 
-	return l.f.Close()
+	return errors.WithStack(l.f.Close())
 }
 
 func (defaultFS) Lock(name string) (io.Closer, error) {
@@ -49,9 +49,10 @@ func (defaultFS) Lock(name string) (io.Closer, error) {
 		return nil, errors.New("lock held by current process")
 	}
 
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.Create(name)
 	if err != nil {
-		return nil, err
+		return nil, errors.WithStack(err)
 	}
 	spec := unix.Flock_t{
 		Type:   unix.F_WRLCK,
@@ -61,8 +62,8 @@ func (defaultFS) Lock(name string) (io.Closer, error) {
 		Pid:    int32(os.Getpid()),
 	}
 	if err := unix.FcntlFlock(f.Fd(), unix.F_SETLK, &spec); err != nil {
-		f.Close()
-		return nil, err
+		_ = f.Close()
+		return nil, errors.Wrapf(err, "locking %q", name)
 	}
 	lockedFiles.mu.files[name] = true
 	return lockCloser{name, f}, nil

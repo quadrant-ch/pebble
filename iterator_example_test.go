@@ -8,10 +8,11 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// ExampleIterator demonstrates iterating over all keys.
 func ExampleIterator() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {
@@ -41,6 +42,8 @@ func ExampleIterator() {
 	// world
 }
 
+// ExampleIterator_prefixIteration demonstrates iterating over keys with a given
+// prefix.
 func ExampleIterator_prefixIteration() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {
@@ -51,12 +54,12 @@ func ExampleIterator_prefixIteration() {
 		end := make([]byte, len(b))
 		copy(end, b)
 		for i := len(end) - 1; i >= 0; i-- {
-			end[i] = end[i] + 1
+			end[i]++
 			if end[i] != 0 {
 				return end[:i+1]
 			}
 		}
-		return nil // no upper-bound
+		return nil // no upper-bound.
 	}
 
 	prefixIterOptions := func(prefix []byte) *pebble.IterOptions {
@@ -88,6 +91,7 @@ func ExampleIterator_prefixIteration() {
 	// hello world
 }
 
+// ExampleIterator_SeekGE demonstrates seeking an iterator to a key.
 func ExampleIterator_SeekGE() {
 	db, err := pebble.Open("", &pebble.Options{FS: vfs.NewMem()})
 	if err != nil {
@@ -102,13 +106,16 @@ func ExampleIterator_SeekGE() {
 	}
 
 	iter, _ := db.NewIter(nil)
-	if iter.SeekGE([]byte("a")); iter.Valid() {
+	iter.SeekGE([]byte("a"))
+	if iter.Valid() {
 		fmt.Printf("%s\n", iter.Key())
 	}
-	if iter.SeekGE([]byte("hello w")); iter.Valid() {
+	iter.SeekGE([]byte("hello w"))
+	if iter.Valid() {
 		fmt.Printf("%s\n", iter.Key())
 	}
-	if iter.SeekGE([]byte("w")); iter.Valid() {
+	iter.SeekGE([]byte("w"))
+	if iter.Valid() {
 		fmt.Printf("%s\n", iter.Key())
 	}
 	if err := iter.Close(); err != nil {

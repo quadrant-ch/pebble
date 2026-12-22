@@ -7,8 +7,8 @@ package keyspan
 import (
 	"context"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // FragmentIterator defines an iterator interface over spans. The spans
@@ -129,18 +129,19 @@ func (i *Iter) SeekGE(key []byte) (*Span, error) {
 	i.index = 0
 	upper := len(i.spans)
 	for i.index < upper {
-		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h
-		// i.index ≤ h < upper
+		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h.
+		// i.index ≤ h < upper.
 		if i.cmp(key, i.spans[h].End) >= 0 {
-			i.index = h + 1 // preserves f(i-1) == false
+			i.index = h + 1 // preserves f(i-1) == false.
 		} else {
-			upper = h // preserves f(j) == true
+			upper = h // preserves f(j) == true.
 		}
 	}
 
 	// i.index == upper, f(i.index-1) == false, and f(upper) (= f(i.index)) ==
 	// true => answer is i.index.
 	if i.index >= len(i.spans) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
@@ -155,12 +156,12 @@ func (i *Iter) SeekLT(key []byte) (*Span, error) {
 	i.index = 0
 	upper := len(i.spans)
 	for i.index < upper {
-		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h
-		// i.index ≤ h < upper
+		h := int(uint(i.index+upper) >> 1) // avoid overflow when computing h.
+		// i.index ≤ h < upper.
 		if i.cmp(key, i.spans[h].Start) > 0 {
-			i.index = h + 1 // preserves f(i-1) == false
+			i.index = h + 1 // preserves f(i-1) == false.
 		} else {
-			upper = h // preserves f(j) == true
+			upper = h // preserves f(j) == true.
 		}
 	}
 	// i.index == upper, f(i.index-1) == false, and f(upper) (= f(i.index)) ==
@@ -170,6 +171,7 @@ func (i *Iter) SeekLT(key []byte) (*Span, error) {
 	// the largest whose key is < the key sought.
 	i.index--
 	if i.index < 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
@@ -178,6 +180,7 @@ func (i *Iter) SeekLT(key []byte) (*Span, error) {
 // First implements FragmentIterator.First.
 func (i *Iter) First() (*Span, error) {
 	if len(i.spans) == 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index = 0
@@ -187,6 +190,7 @@ func (i *Iter) First() (*Span, error) {
 // Last implements FragmentIterator.Last.
 func (i *Iter) Last() (*Span, error) {
 	if len(i.spans) == 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index = len(i.spans) - 1
@@ -196,10 +200,12 @@ func (i *Iter) Last() (*Span, error) {
 // Next implements FragmentIterator.Next.
 func (i *Iter) Next() (*Span, error) {
 	if i.index >= len(i.spans) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index++
 	if i.index >= len(i.spans) {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
@@ -208,27 +214,30 @@ func (i *Iter) Next() (*Span, error) {
 // Prev implements FragmentIterator.Prev.
 func (i *Iter) Prev() (*Span, error) {
 	if i.index < 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	i.index--
 	if i.index < 0 {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	return &i.spans[i.index], nil
 }
 
 // SetContext is part of the FragmentIterator interface.
-func (i *Iter) SetContext(ctx context.Context) {}
+func (i *Iter) SetContext(_ context.Context) {}
 
 // Close implements FragmentIterator.Close.
 func (i *Iter) Close() {}
 
+// String implements [fmt.Stringer].
 func (i *Iter) String() string {
 	return "keyspan.Iter"
 }
 
 // WrapChildren implements FragmentIterator.
-func (i *Iter) WrapChildren(wrap WrapFn) {}
+func (i *Iter) WrapChildren(_ WrapFn) {}
 
 // TreeStepsNode is part of the FragmentIterator interface.
 func (i *Iter) TreeStepsNode() treesteps.NodeInfo {

@@ -2,12 +2,14 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package invariants provides checks that are enabled only in invariants and
+// race builds.
 package invariants
 
 import (
 	"runtime"
 
-	"github.com/cockroachdb/pebble/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 )
 
 // Enabled is true if we were built with the "invariants" or "race" build tags.
@@ -27,7 +29,7 @@ const RaceEnabled = buildtags.Race
 // finalizer-related race detector bugs.
 const UseFinalizers = !buildtags.Race && (buildtags.Invariants || buildtags.Tracing)
 
-// SetFinalizer is a wrapper around runtime.SetFinalizer that is a no-op under
+// SetFinalizer is a wrapper around [runtime.SetFinalizer] that is a no-op under
 // race builds or if neither the invariants nor tracing build tags are
 // specified.
 //
@@ -37,7 +39,7 @@ const UseFinalizers = !buildtags.Race && (buildtags.Invariants || buildtags.Trac
 // This function is a no-op if UseFinalizers is false and it should inline to
 // nothing. However, note that it might not inline so in very hot paths it's
 // best to check UseFinalizers first.
-func SetFinalizer(obj, finalizer interface{}) {
+func SetFinalizer(obj, finalizer any) {
 	if UseFinalizers {
 		runtime.SetFinalizer(obj, finalizer)
 	}

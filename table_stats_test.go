@@ -16,18 +16,20 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestTableStats runs data-driven tests of loading table statistics.
 func TestTableStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// loadedInfo is protected by d.mu.
@@ -101,7 +103,7 @@ func TestTableStats(t *testing.T) {
 			if err := runBatchDefineCmd(td, b); err != nil {
 				return err.Error()
 			}
-			b.Commit(nil)
+			require.NoError(t, b.Commit(nil))
 			return ""
 
 		case "flush":
@@ -197,18 +199,20 @@ func TestTableStats(t *testing.T) {
 			return runSSTablePropertiesCmd(t, td, d)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestTableRangeDeletionIter runs data-driven tests of the iterator over a
+// table's range deletions and range key deletions.
 func TestTableRangeDeletionIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var m *manifest.TableMetadata
 	cmp := testkeys.Comparer
 	keySchema := colblk.DefaultKeySchema(cmp, 16)
 	fs := vfs.NewMem()
-	datadriven.RunTest(t, "testdata/table_stats_deletion_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/table_stats_deletion_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch cmd := td.Cmd; cmd {
 		case "build":
 			f, err := fs.Create("tmp.sst", vfs.WriteCategoryUnspecified)
@@ -261,7 +265,7 @@ func TestTableRangeDeletionIter(t *testing.T) {
 			if err != nil {
 				return errors.CombineErrors(err, readable.Close()).Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			iter, err := newCombinedDeletionKeyspanIter(context.Background(), cmp, r, m, sstable.NoReadEnv)
 			if err != nil {
 				return err.Error()
@@ -280,7 +284,7 @@ func TestTableRangeDeletionIter(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", cmd)
+			return "unknown command: " + cmd
 		}
 	})
 }
@@ -309,7 +313,7 @@ func TestStatsAfterReopen(t *testing.T) {
 	key := func() []byte {
 		return []byte(fmt.Sprintf("%03d", rand.Intn(1000)))
 	}
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		if rand.Intn(10) == 0 {
 			a, b := key(), key()
 			for bytes.Compare(a, b) >= 0 {
@@ -326,8 +330,10 @@ func TestStatsAfterReopen(t *testing.T) {
 		var buf bytes.Buffer
 		m := d.Metrics()
 		fmt.Fprintf(&buf, "Table compression:\n")
+		//nolint:musttag // The expected output uses the Go field names.
 		fmt.Fprintf(&buf, "%s\n", testutils.CheckErr(json.MarshalIndent(m.Table.Compression, "  ", "  ")))
 		fmt.Fprintf(&buf, "Blob compression:\n")
+		//nolint:musttag // The expected output uses the Go field names.
 		fmt.Fprintf(&buf, "%s\n", testutils.CheckErr(json.MarshalIndent(m.BlobFiles.Compression, "  ", "  ")))
 		return buf.String()
 	}

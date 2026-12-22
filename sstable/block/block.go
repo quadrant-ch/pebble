@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package block implements the physical layer of sstable and blob file blocks,
+// including handles, checksums, compression, caching and reads.
 package block
 
 import (
@@ -17,18 +19,19 @@ import (
 	"github.com/cespare/xxhash/v2"
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bitflip"
-	"github.com/cockroachdb/pebble/internal/bytesprofile"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/crc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/objiotracing"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bitflip"
+	"github.com/quadrant-ch/pebble/v2/internal/bytesprofile"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/crc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/objiotracing"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // Kind is a convenience alias.
@@ -50,7 +53,7 @@ func (h Handle) EncodeVarints(dst []byte) int {
 	return n + m
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (h Handle) String() string {
 	return fmt.Sprintf("(%d, %d)", h.Offset, h.Length)
 }
@@ -77,7 +80,7 @@ func (h HandleWithProperties) EncodeVarints(dst []byte) []byte {
 // may validate that the number of bytes decoded is equal to the length of src,
 // which will be false if the properties are not decoded. In those cases the
 // caller should use DecodeHandleWithProperties.
-func DecodeHandle(src []byte) (Handle, int) {
+func DecodeHandle(src []byte) (handle Handle, bytesRead int) {
 	offset, n := binary.Uvarint(src)
 	length, m := binary.Uvarint(src[n:])
 	if n == 0 || m == 0 {
@@ -114,7 +117,7 @@ const (
 	ChecksumTypeXXHash64 ChecksumType = 3
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t ChecksumType) String() string {
 	switch t {
 	case ChecksumTypeCRC32c:
@@ -126,7 +129,7 @@ func (t ChecksumType) String() string {
 	case ChecksumTypeXXHash64:
 		return "xxhash64"
 	default:
-		panic(errors.Newf("sstable: unknown checksum type: %d", t))
+		panic(errors.AssertionFailedf("sstable: unknown checksum type: %d", t))
 	}
 }
 
@@ -137,6 +140,7 @@ type Checksummer struct {
 	blockTypeBuf [1]byte
 }
 
+// Init initializes the Checksummer with the given checksum type.
 func (c *Checksummer) Init(typ ChecksumType) {
 	c.Type = typ
 }
@@ -158,7 +162,7 @@ func (c *Checksummer) Checksum(block []byte, blockType byte) (checksum uint32) {
 		_, _ = c.xxHasher.Write(c.blockTypeBuf[:])
 		checksum = uint32(c.xxHasher.Sum64())
 	default:
-		panic(errors.Newf("unsupported checksum type: %d", c.Type))
+		panic(errors.AssertionFailedf("unsupported checksum type: %d", c.Type))
 	}
 	return checksum
 }
@@ -188,6 +192,8 @@ func ValidateChecksum(checksumType ChecksumType, b []byte, bh Handle) error {
 			checksumFunction = func(data []byte) uint32 {
 				return uint32(xxhash.Sum64(data))
 			}
+		default:
+			// The first switch returned an error for all other types.
 		}
 		found, indexFound, bitFound := bitflip.CheckSliceForBitFlip(data, checksumFunction, expectedChecksum)
 		err := base.CorruptionErrorf("block %d/%d: %s checksum mismatch %x != %x",
@@ -257,7 +263,7 @@ const _ uint = -(MetadataSize % 8)
 //
 // We can only do this a few releases after introducing some slack into the
 // AllocationOverheadAllowance.
-// const _ uint = -((cache.ValueMetadataSize + MetadataSize) % 64)
+// const _ uint = -((cache.ValueMetadataSize + MetadataSize) % 64).
 
 // NoReadEnv is the empty ReadEnv which reports no stats and does not use a
 // buffer pool.
@@ -499,7 +505,7 @@ func (r *Reader) doRead(
 	if sema := r.opts.LoadBlockSema; sema != nil {
 		if err := sema.Acquire(ctx, 1); err != nil {
 			// An error here can only come from the context.
-			return Value{}, err
+			return Value{}, errors.Wrap(err, "waiting to load a block")
 		}
 		defer sema.Release(1)
 	}

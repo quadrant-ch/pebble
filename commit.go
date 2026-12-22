@@ -11,9 +11,10 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/record"
+
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/record"
 )
 
 // commitQueue is a lock-free fixed-size single-producer, multi-consumer
@@ -50,7 +51,7 @@ func (q *commitQueue) unpack(ptrs uint64) (head, tail uint32) {
 	const mask = 1<<dequeueBits - 1
 	head = uint32((ptrs >> dequeueBits) & mask)
 	tail = uint32(ptrs & mask)
-	return
+	return head, tail
 }
 
 func (q *commitQueue) pack(head, tail uint32) uint64 {
@@ -141,6 +142,19 @@ type commitEnv struct {
 	// the memtable the batch should be applied to. Serial execution enforced by
 	// commitPipeline.mu.
 	write func(b *Batch, wg *sync.WaitGroup, err *error) (*memTable, error)
+
+	// testingBeforePublish, if non-nil, is invoked at the top of
+	// commitPipeline.publish. It fires for both regular commits and ingests
+	// (both route through publish). Used by tests to widen the apply->publish
+	// race window. An ingest that installs its sstables in the version has
+	// already advanced visibleSeqNum by then (see DB.ingestApply).
+	testingBeforePublish func()
+
+	// afterPublish is invoked at the end of publish, after visibleSeqNum has been
+	// bumped. The handler is expected to perform atomic fast-path checks and
+	// only acquire DB.mu when there is work to do (scheduling a flush that was
+	// waiting for the publish).
+	afterPublish func()
 }
 
 // A commitPipeline manages the stages of committing a set of mutations
@@ -295,8 +309,8 @@ func (p *commitPipeline) directWrite(b *Batch) error {
 // Commit the specified batch, writing it to the WAL, optionally syncing the
 // WAL, and applying the batch to the memtable. Upon successful return the
 // batch's mutations will be visible for reading.
-// REQUIRES: noSyncWait => syncWAL
-func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
+// REQUIRES: noSyncWait => syncWAL.
+func (p *commitPipeline) Commit(b *Batch, syncWAL, noSyncWait bool) error {
 	if b.Empty() {
 		return nil
 	}
@@ -317,7 +331,7 @@ func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 	// for reuse. See Batch.release().
 	mem, err := p.prepare(b, syncWAL, noSyncWait)
 	if err != nil {
-		b.db = nil // prevent batch reuse on error
+		b.db = nil // prevent batch reuse on error.
 		// NB: we are not doing <-p.commitQueueSem since the batch is still
 		// sitting in the pending queue. We should consider fixing this by also
 		// removing the batch from the pending queue.
@@ -326,7 +340,7 @@ func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 
 	// Apply the batch to the memtable.
 	if err := p.env.apply(b, mem); err != nil {
-		b.db = nil // prevent batch reuse on error
+		b.db = nil // prevent batch reuse on error.
 		// NB: we are not doing <-p.commitQueueSem since the batch is still
 		// sitting in the pending queue. We should consider fixing this by also
 		// removing the batch from the pending queue.
@@ -341,7 +355,7 @@ func (p *commitPipeline) Commit(b *Batch, syncWAL bool, noSyncWait bool) error {
 	if !noSyncWait {
 		// Already waited for commit, so look at the error.
 		if b.commitErr != nil {
-			b.db = nil // prevent batch reuse on error
+			b.db = nil // prevent batch reuse on error.
 			err = b.commitErr
 		}
 	}
@@ -427,7 +441,7 @@ func (p *commitPipeline) AllocateSeqNum(
 	<-p.commitQueueSem
 }
 
-func (p *commitPipeline) prepare(b *Batch, syncWAL bool, noSyncWait bool) (*memTable, error) {
+func (p *commitPipeline) prepare(b *Batch, syncWAL, noSyncWait bool) (*memTable, error) {
 	n := uint64(b.Count())
 	if n == invalidBatchCount {
 		return nil, ErrInvalidBatch
@@ -474,6 +488,10 @@ func (p *commitPipeline) prepare(b *Batch, syncWAL bool, noSyncWait bool) (*memT
 }
 
 func (p *commitPipeline) publish(b *Batch) {
+	if p.env.testingBeforePublish != nil {
+		p.env.testingBeforePublish()
+	}
+
 	// Mark the batch as applied.
 	b.applied.Store(true)
 
@@ -517,4 +535,6 @@ func (p *commitPipeline) publish(b *Batch) {
 
 		t.commit.Done()
 	}
+
+	p.env.afterPublish()
 }

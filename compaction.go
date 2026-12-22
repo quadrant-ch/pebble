@@ -18,23 +18,25 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/compact"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/problemspans"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/tombspan"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/objiotracing"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/valsep"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/compact"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/problemspans"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/tombspan"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/objiotracing"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/valsep"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var errEmptyTable = errors.New("pebble: empty table")
@@ -215,18 +217,19 @@ func AllCompactionKindStrings() map[string]bool {
 	return kinds
 }
 
+//nolint:interfacebloat // Each compaction kind implements every step.
 type compaction interface {
-	AddInProgressLocked(*DB)
+	AddInProgressLocked(d *DB)
 	BeganAt() time.Time
 	Bounds() *base.UserKeyBounds
 	Cancel()
-	Execute(JobID, *DB) error
+	Execute(jobID JobID, d *DB) error
 	GrantHandle() CompactionGrantHandle
 	Info() compactionInfo
 	IsDownload() bool
 	IsFlush() bool
-	PprofLabels(UserKeyCategories) pprof.LabelSet
-	RecordError(*problemspans.ByLevel, error)
+	PprofLabels(categories UserKeyCategories) pprof.LabelSet
+	RecordError(problemSpans *problemspans.ByLevel, err error)
 	Tables() iter.Seq2[int, *manifest.TableMetadata]
 	UsesBurstConcurrency() bool
 	VersionEditApplied() bool
@@ -235,6 +238,7 @@ type compaction interface {
 // tableCompaction is a table compaction from one level to the next, starting
 // from a given version. It implements the compaction interface.
 type tableCompaction struct {
+	//nolint:containedctx // The context lives as long as the compaction.
 	ctx context.Context
 	// cancel is a bool that can be used by other goroutines to signal a compaction
 	// to cancel, such as if a conflicting excise operation raced it to manifest
@@ -285,7 +289,7 @@ type tableCompaction struct {
 	outputLevel *compactionLevel
 
 	// extraLevels point to additional levels in between the input and output
-	// levels that get compacted in multilevel compactions
+	// levels that get compacted in multilevel compactions.
 	extraLevels []*compactionLevel
 
 	inputs []compactionLevel
@@ -375,6 +379,17 @@ func (c *tableCompaction) AddInProgressLocked(d *DB) {
 		for f := range cl.files.All() {
 			if f.IsCompacting() {
 				d.opts.Logger.Fatalf("L%d->L%d: %s already being compacted", c.startLevel.level, c.outputLevel.level, f.TableNum)
+			}
+			// A compaction may drop keys shadowed by its inputs' keys, so a snapshot
+			// opened at visibleSeqNum must see every input key. Every table is
+			// published before others can observe it in the version (see
+			// versionSet.UpdateVersionLocked).
+			if invariants.Enabled {
+				if visible := d.mu.versions.visibleSeqNum.Load(); f.SeqNums.High >= visible {
+					panic(errors.AssertionFailedf(
+						"pebble: compaction input %s has seqnums %s, not below visibleSeqNum %d",
+						f.TableNum, f.SeqNums, errors.Safe(visible)))
+				}
 			}
 			f.SetCompactionState(manifest.CompactionStateCompacting)
 			if c.startLevel != nil && c.outputLevel != nil && c.startLevel.level == 0 {
@@ -488,7 +503,7 @@ func (c *tableCompaction) UsesBurstConcurrency() bool { return false }
 
 func (c *tableCompaction) VersionEditApplied() bool { return c.versionEditApplied }
 
-// compactionMetrics contians metrics surrounding a compaction.
+// compactionMetrics contains metrics surrounding a compaction.
 type compactionMetrics struct {
 	// beganAt is the time when the compaction began.
 	beganAt time.Time
@@ -708,8 +723,8 @@ func (c *tableCompaction) maybeSwitchToMoveOrCopy(
 		return
 	}
 
-	iter := c.startLevel.files.Iter()
-	meta := iter.First()
+	files := c.startLevel.files.Iter()
+	meta := files.First()
 
 	// We should always be passed a provider, except in some unit tests.
 	isRemote := provider != nil && !objstorage.IsLocalTable(provider, meta.TableBacking.DiskFileNum)
@@ -852,13 +867,12 @@ func newFlush(
 			}
 			c.kind = compactionKindIngestedFlushable
 			return c, nil
-		} else {
-			// Make sure there's no ingestedFlushable after the first flushable
-			// in the list.
-			for _, f := range c.flush.flushables[1:] {
-				if _, ok := f.flushable.(*ingestedFlushable); ok {
-					panic(errors.AssertionFailedf("pebble: flushables shouldn't contain ingestedFlushable"))
-				}
+		}
+		// Make sure there's no ingestedFlushable after the first flushable
+		// in the list.
+		for _, f := range c.flush.flushables[1:] {
+			if _, ok := f.flushable.(*ingestedFlushable); ok {
+				panic(errors.AssertionFailedf("pebble: flushables shouldn't contain ingestedFlushable"))
 			}
 		}
 	}
@@ -933,7 +947,7 @@ func newFlush(
 
 func (c *tableCompaction) hasExtraLevelData() bool {
 	if len(c.extraLevels) == 0 {
-		// not a multi level compaction
+		// not a multi level compaction.
 		return false
 	} else if c.extraLevels[0].files.Empty() {
 		// a multi level compaction without data in the intermediate input level;
@@ -1147,7 +1161,9 @@ func (c *tableCompaction) newInputIters(
 				}
 			}
 			if hasRangeKeys {
-				newRangeKeyIterWrapper := func(ctx context.Context, file *manifest.TableMetadata, iterOptions keyspan.SpanIterOptions) (keyspan.FragmentIterator, error) {
+				newRangeKeyIterWrapper := func(
+					ctx context.Context, file *manifest.TableMetadata, _ keyspan.SpanIterOptions,
+				) (keyspan.FragmentIterator, error) {
 					iters, err := newIters(ctx, file, &iterOpts, iiopts, iterRangeKeys)
 					if err != nil {
 						return nil, err
@@ -1230,7 +1246,10 @@ func (c *tableCompaction) newInputIters(
 		mi.Init(c.comparer, keyspan.NoopTransform, new(keyspanimpl.MergingBuffers), rangeKeyIters...)
 		// TODO(radu): why do we have a defragmenter here but not above?
 		di := &keyspan.DefragmentingIter{}
-		di.Init(c.comparer, mi, keyspan.DefragmentInternal, keyspan.StaticDefragmentReducer, new(keyspan.DefragmentingBuffers))
+		di.Init(
+			c.comparer, mi, keyspan.DefragmentInternal, keyspan.StaticDefragmentReducer,
+			new(keyspan.DefragmentingBuffers),
+		)
 		rangeKeyIter = di
 	}
 	return pointIter, rangeDelIter, rangeKeyIter, nil
@@ -1250,6 +1269,7 @@ func (c *tableCompaction) newRangeDelIter(
 		return nil, err
 	} else if iterSet.rangeDeletion == nil {
 		// The file doesn't contain any range deletions.
+		//nolint:nilnil // A nil iterator means that the table has no range deletions.
 		return nil, nil
 	}
 	// Ensure that rangeDelIter is not closed until the compaction is
@@ -1389,19 +1409,104 @@ func (d *DB) maybeScheduleFlush() {
 	go d.flush()
 }
 
-func (d *DB) passedFlushThreshold() bool {
-	var n int
-	var size uint64
-	for ; n < len(d.mu.mem.queue)-1; n++ {
-		if !d.mu.mem.queue[n].readyForFlush() {
+// readyFlushablesLocked returns the number of flushables at the front of the
+// flushable queue that can be flushed now. A flushable can be flushed once it
+// has no outstanding writers and all of its sequence numbers have been
+// published; see flushable.seqNumUpperBound for why the latter is necessary.
+// The mutable memtable is never included.
+//
+// If it stops at a flushable whose sequence numbers have not all been
+// published, it arranges for the publish that reaches them to call
+// maybeScheduleFlush. A flushable that has outstanding writers needs no such
+// arrangement: the last writer calls maybeScheduleFlush when it drops its
+// reference.
+//
+// d.mu must be held.
+func (d *DB) readyFlushablesLocked() int {
+	queue := d.mu.mem.queue
+	n := 0
+	for ; n < len(queue)-1; n++ {
+		if !queue[n].readyForFlush() {
 			break
 		}
-		if d.mu.mem.queue[n].flushForced {
+		bound := queue[n].seqNumUpperBound()
+		if bound <= d.mu.versions.visibleSeqNum.Load() {
+			continue
+		}
+		// Arm the wait before loading visibleSeqNum again. A publisher stores
+		// visibleSeqNum before loading flushWaitSeqNum (see
+		// maybeScheduleFlushAfterPublish), so with sequentially consistent
+		// atomics either it observes the wait and reschedules the flush, or we
+		// observe the published visibleSeqNum here. In the latter case the wait
+		// stays armed, which costs at most one redundant maybeScheduleFlush.
+		d.armFlushWait(bound)
+		if bound > d.mu.versions.visibleSeqNum.Load() {
+			break
+		}
+	}
+	// A large batch shares its WAL with the memtable before it in the queue,
+	// and the two must be flushed together: a flush advances the minimum
+	// unflushed log number to the log number of the first flushable it leaves
+	// behind (see flush1). The large batch can be unready only because it is
+	// unpublished, in which case the memtable waits with it.
+	if !d.opts.DisableWAL {
+		for n > 0 && queue[n-1].logNum == queue[n].logNum {
+			n--
+		}
+	}
+	return n
+}
+
+// armFlushWait arranges for the publish that advances visibleSeqNum to at
+// least bound to call maybeScheduleFlush (see flushWaitSeqNum).
+//
+// An armed wait is only ever lowered here, never raised or cleared: callers of
+// readyFlushablesLocked that do not schedule a flush (such as the compaction
+// picker, via passedFlushThreshold) must not discard a wait whose flushable
+// may have become ready since it was armed. Once the publish that satisfies
+// the smaller wait reschedules the flush, the flush scheduler arms the larger
+// one if it still needs it.
+func (d *DB) armFlushWait(bound base.SeqNum) {
+	for {
+		cur := d.flushWaitSeqNum.Load()
+		if cur != 0 && cur <= bound {
+			return
+		}
+		if d.flushWaitSeqNum.CompareAndSwap(cur, bound) {
+			return
+		}
+	}
+}
+
+// maybeScheduleFlushAfterPublish reschedules a flush that is waiting for
+// visibleSeqNum to advance (see flushWaitSeqNum), if it has advanced far
+// enough. It is called by commitPipeline.publish after advancing visibleSeqNum,
+// without d.mu held. The check is cheap in the common case where no flush is
+// waiting.
+func (d *DB) maybeScheduleFlushAfterPublish() {
+	waitSeqNum := d.flushWaitSeqNum.Load()
+	if waitSeqNum == 0 || waitSeqNum > d.mu.versions.visibleSeqNum.Load() {
+		return
+	}
+	// Only one publisher reschedules the flush for a given wait.
+	if !d.flushWaitSeqNum.CompareAndSwap(waitSeqNum, 0) {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.maybeScheduleFlush()
+}
+
+func (d *DB) passedFlushThreshold() bool {
+	n := d.readyFlushablesLocked()
+	var size uint64
+	for i := range n {
+		if d.mu.mem.queue[i].flushForced {
 			// A flush was forced. Pretend the memtable size is the configured
 			// size. See minFlushSize below.
 			size += d.opts.MemTableSize
 		} else {
-			size += d.mu.mem.queue[n].totalBytes()
+			size += d.mu.mem.queue[i].totalBytes()
 		}
 	}
 	if n == 0 {
@@ -1435,6 +1540,7 @@ func (d *DB) maybeScheduleDelayedFlush(tbl *memTable, dur time.Duration) {
 	}
 	mem.delayedFlushForcedAt = deadline
 	go func() {
+		//nolint:forbidigo // The delay bounds how long real memory stays unflushed; timeNow has no timers.
 		timer := time.NewTimer(dur)
 		defer timer.Stop()
 
@@ -1477,6 +1583,7 @@ func (d *DB) flush() {
 		idleDuration := flushingWorkStart.Sub(d.mu.compact.noOngoingFlushStartTime)
 		var bytesFlushed uint64
 		var err error
+		//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 		if bytesFlushed, err = d.flush1(); err != nil {
 			// TODO(peter): count consecutive flush errors and backoff.
 			d.opts.EventListener.BackgroundError(err)
@@ -1489,6 +1596,7 @@ func (d *DB) flush() {
 		d.mu.compact.flushWriteThroughput.IdleDuration += idleDuration
 		// More flush work may have arrived while we were flushing, so schedule
 		// another flush if needed.
+		//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 		d.maybeScheduleFlush()
 		// Let the CompactionScheduler know, so that it can react immediately to
 		// an increase in DB.GetAllowedWithoutPermission.
@@ -1515,6 +1623,7 @@ func (d *DB) runIngestFlush(c *tableCompaction) (*manifest.VersionEdit, error) {
 	baseLevel := d.mu.versions.picker.getBaseLevel()
 	ve := &manifest.VersionEdit{}
 	var ingestSplitFiles []ingestSplitFile
+	//nolint:forcetypeassert // A flush of this kind holds exactly one ingestedFlushable.
 	ingestFlushable := c.flush.flushables[0].flushable.(*ingestedFlushable)
 
 	suggestSplit := d.opts.IngestSplit != nil && d.opts.IngestSplit() &&
@@ -1552,7 +1661,7 @@ func (d *DB) runIngestFlush(c *tableCompaction) (*manifest.VersionEdit, error) {
 				return nil, err
 			}
 			level, fileToSplit, err = ingestTargetLevel(
-				ctx, d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, file, suggestSplit,
+				d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, file, suggestSplit,
 			)
 			if err != nil {
 				return nil, err
@@ -1636,19 +1745,25 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 	// previous memtable in the queue. We must ensure the property that both the
 	// large batch and the memtable with which it shares a WAL are flushed
 	// together. The property ensures that the minimum unflushed log number
-	// isn't incremented incorrectly. Since a flushableBatch.readyToFlush always
-	// returns true, and since the large batch will always be placed right after
-	// the memtable with which it shares a WAL, the property is naturally
-	// ensured. The large batch will always be placed after the memtable with
-	// which it shares a WAL because we ensure it in DB.commitWrite by holding
-	// the commitPipeline.mu and then holding DB.mu. As an extra defensive
-	// measure, if we try to flush the memtable without also flushing the
-	// flushable batch in the same flush, since the memtable and flushableBatch
-	// have the same logNum, the logNum invariant check below will trigger.
+	// isn't incremented incorrectly. The large batch will always be placed
+	// right after the memtable with which it shares a WAL because we ensure it
+	// in DB.commitWrite by holding the commitPipeline.mu and then holding
+	// DB.mu, and readyFlushablesLocked never includes such a memtable without
+	// the large batch. As an extra defensive measure, if we try to flush the
+	// memtable without also flushing the flushable batch in the same flush,
+	// since the memtable and flushableBatch have the same logNum, the logNum
+	// invariant check below will trigger.
+	//
+	// NB: readyFlushablesLocked only includes flushables whose sequence numbers
+	// have all been published, and the flush captures the snapshot list (see
+	// runDefaultTableCompaction) after that check. Since NewSnapshot loads
+	// visibleSeqNum under d.mu, every snapshot below a flushed sequence number
+	// is in the list.
+	ready := d.readyFlushablesLocked()
 	var n, inputs int
 	var inputBytes uint64
 	var ingest bool
-	for ; n < len(d.mu.mem.queue)-1; n++ {
+	for ; n < ready; n++ {
 		if f, ok := d.mu.mem.queue[n].flushable.(*ingestedFlushable); ok {
 			if n == 0 {
 				// The first flushable is of type ingestedFlushable. Since these
@@ -1666,13 +1781,9 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 				inputs = len(f.files)
 				ingest = true
 				break
-			} else {
-				// There was some prefix of flushables which weren't of type
-				// ingestedFlushable. So, perform a flush for those.
-				break
 			}
-		}
-		if !d.mu.mem.queue[n].readyForFlush() {
+			// There was some prefix of flushables which weren't of type
+			// ingestedFlushable. So, perform a flush for those.
 			break
 		}
 		inputBytes += d.mu.mem.queue[n].inuseBytes()
@@ -1691,9 +1802,10 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 	// new minimum unflushed log number.
 	minUnflushedLogNum := d.mu.mem.queue[n].logNum
 	if !d.opts.DisableWAL {
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if logNum := d.mu.mem.queue[i].logNum; logNum >= minUnflushedLogNum {
-				panic(errors.AssertionFailedf("logNum invariant violated: flushing %d items; %d:type=%T,logNum=%d; %d:type=%T,logNum=%d",
+				panic(errors.AssertionFailedf(
+					"logNum invariant violated: flushing %d items; %d:type=%T,logNum=%d; %d:type=%T,logNum=%d",
 					errors.Safe(n),
 					errors.Safe(i), errors.Safe(d.mu.mem.queue[i].flushable), logNum,
 					errors.Safe(n), errors.Safe(d.mu.mem.queue[n].flushable), minUnflushedLogNum))
@@ -1769,7 +1881,6 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 				ValueSize:       b.Stats.UncompressedValueBytes,
 				MVCCGarbageSize: b.Stats.MVCCGarbageBytes,
 			})
-
 		}
 
 		// The flush succeeded or it produced an empty sstable. In either case we
@@ -1785,13 +1896,14 @@ func (d *DB) flush1() (bytesFlushed uint64, err error) {
 				// calculation even when the WAL is disabled.
 				l0Metrics.TableBytesIn = l0Metrics.TablesFlushed.Bytes + l0Metrics.BlobBytesFlushed
 			} else {
-				for i := 0; i < n; i++ {
+				for i := range n {
 					l0Metrics.TableBytesIn += d.mu.mem.queue[i].logSize
 				}
 			}
 		} else {
 			// c.kind == compactionKindIngestedFlushable && we could have deleted files due
 			// to ingest-time splits or excises.
+			//nolint:forcetypeassert // A flush of this kind holds exactly one ingestedFlushable.
 			ingestFlushable := c.flush.flushables[0].flushable.(*ingestedFlushable)
 			exciseBounds := ingestFlushable.exciseSpan.UserKeyBounds()
 			for c2 := range d.mu.compact.inProgress {
@@ -1927,7 +2039,7 @@ func (d *DB) maybeTransitionSnapshotsToFileOnlyLocked() {
 				// the flushable is a flushable ingest and not a memtable. In that
 				// case we don't open the sstables to check; we just pessimistically
 				// assume an overlap.
-				d.mu.mem.queue[i].computePossibleOverlaps(func(b bounded) shouldContinue {
+				d.mu.mem.queue[i].computePossibleOverlaps(func(_ bounded) shouldContinue {
 					overlapsFlushable = true
 					return stopIteration
 				}, protectedRanges...)
@@ -2075,12 +2187,12 @@ func (d *DB) pickAnyCompaction(env compactionEnv) (pc pickedCompaction) {
 		if pc := d.mu.versions.picker.pickHighPrioritySpaceCompaction(env); pc != nil {
 			return pc
 		}
-		if pc = d.mu.versions.picker.pickAutoScore(env); pc != nil {
+		if pc := d.mu.versions.picker.pickAutoScore(env); pc != nil {
 			return pc
 		}
 	}
 	// Pick a manual compaction, if any.
-	if pc = d.pickManualCompaction(env); pc != nil {
+	if pc := d.pickManualCompaction(env); pc != nil {
 		return pc
 	}
 	if !d.opts.DisableAutomaticCompactions {
@@ -2170,9 +2282,8 @@ func (d *DB) GetWaitingCompaction() (bool, WaitingCompaction) {
 			// return early.
 			d.mu.versions.pickedCompactionCache.setNotWaiting()
 			return false, WaitingCompaction{}
-		} else {
-			d.mu.versions.pickedCompactionCache.add(pc)
 		}
+		d.mu.versions.pickedCompactionCache.add(pc)
 	}
 	// INVARIANT: pc != nil and is in the cache.
 	return true, pc.WaitingCompaction()
@@ -2478,15 +2589,17 @@ func (d *DB) compact1(jobID JobID, c *tableCompaction) (err error) {
 // d.mu must be held when calling this method. The mutex will be released when
 // doing IO.
 func (d *DB) runCopyCompaction(
-	jobID JobID, c *tableCompaction,
+	c *tableCompaction,
 ) (ve *manifest.VersionEdit, stats compact.Stats, blobs []compact.OutputBlob, _ error) {
 	if c.cancel.Load() {
 		return nil, compact.Stats{}, blobs, ErrCancelledCompaction
 	}
-	iter := c.startLevel.files.Iter()
-	inputMeta := iter.First()
-	if iter.Next() != nil {
-		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf("got more than one file for a move compaction")
+	files := c.startLevel.files.Iter()
+	inputMeta := files.First()
+	if files.Next() != nil {
+		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf(
+			"got more than one file for a move compaction",
+		)
 	}
 	if inputMeta.BlobReferenceDepth > 0 || len(inputMeta.BlobReferences) > 0 {
 		return nil, compact.Stats{}, []compact.OutputBlob{}, base.AssertionFailedf(
@@ -2595,7 +2708,9 @@ func (d *DB) runCopyCompaction(
 
 		// NB: external files are always virtual.
 		var wrote uint64
-		err = d.fileCache.withReader(c.ctx, block.NoReadEnv, inputMeta.VirtualMeta(), func(r *sstable.Reader, env sstable.ReadEnv) error {
+		err = d.fileCache.withReader(c.ctx, block.NoReadEnv, inputMeta.VirtualMeta(), func(
+			r *sstable.Reader, _ sstable.ReadEnv,
+		) error {
 			var err error
 			writerOpts := d.opts.MakeWriterOptions(c.outputLevel.level, d.TableFormat())
 			writerOpts.CompressionCounters = d.compressionCounters.Compressed.ForLevel(base.MakeLevel(c.outputLevel.level))
@@ -2651,11 +2766,11 @@ func (d *DB) runCopyCompaction(
 }
 
 func (d *DB) runMoveCompaction(
-	jobID JobID, c *tableCompaction,
+	c *tableCompaction,
 ) (ve *manifest.VersionEdit, stats compact.Stats, blobs []compact.OutputBlob, _ error) {
-	iter := c.startLevel.files.Iter()
-	meta := iter.First()
-	if iter.Next() != nil {
+	files := c.startLevel.files.Iter()
+	meta := files.First()
+	if files.Next() != nil {
 		return nil, stats, blobs, base.AssertionFailedf("got more than one file for a move compaction")
 	}
 	if c.cancel.Load() {
@@ -2697,13 +2812,14 @@ func (d *DB) runCompaction(
 	case compactionKindDeleteOnly:
 		return d.runDeleteOnlyCompaction(c)
 	case compactionKindMove:
-		return d.runMoveCompaction(jobID, c)
+		return d.runMoveCompaction(c)
 	case compactionKindCopy:
-		return d.runCopyCompaction(jobID, c)
+		return d.runCopyCompaction(c)
 	case compactionKindIngestedFlushable:
 		panic(errors.AssertionFailedf("pebble: runCompaction cannot handle compactionKindIngestedFlushable."))
+	default:
+		return d.runDefaultTableCompaction(jobID, c)
 	}
-	return d.runDefaultTableCompaction(jobID, c)
 }
 
 func (d *DB) runDefaultTableCompaction(
@@ -2846,7 +2962,7 @@ func (d *DB) compactAndWrite(
 			})
 		},
 	}
-	iter := compact.NewIter(cfg, pointIter, rangeDelIter, rangeKeyIter)
+	compactIter := compact.NewIter(cfg, pointIter, rangeDelIter, rangeKeyIter)
 
 	runnerCfg := compact.RunnerConfig{
 		CompactionBounds:           c.bounds,
@@ -2856,7 +2972,7 @@ func (d *DB) compactAndWrite(
 		TargetOutputFileSize:       c.maxOutputFileSize,
 		GrantHandle:                c.grantHandle,
 	}
-	runner := compact.NewRunner(runnerCfg, iter)
+	runner := compact.NewRunner(runnerCfg, compactIter)
 
 	var spanPolicySet bool
 	var spanPolicy base.SpanPolicy
@@ -3149,16 +3265,16 @@ func validateVersionEdit(
 }
 
 func getDiskWriteCategoryForCompaction(opts *Options, kind compactionKind) vfs.DiskWriteCategory {
-	if opts.EnableSQLRowSpillMetrics {
+	switch {
+	case opts.EnableSQLRowSpillMetrics:
 		// In the scenario that the Pebble engine is used for SQL row spills the
 		// data written to the memtable will correspond to spills to disk and
 		// should be categorized as such.
 		return "sql-row-spill"
-	} else if kind == compactionKindFlush {
+	case kind == compactionKindFlush:
 		return "pebble-memtable-flush"
-	} else if kind == compactionKindBlobFileRewrite {
+	case kind == compactionKindBlobFileRewrite:
 		return "pebble-blob-file-rewrite"
-	} else {
-		return "pebble-compaction"
 	}
+	return "pebble-compaction"
 }

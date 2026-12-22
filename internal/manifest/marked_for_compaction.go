@@ -8,8 +8,9 @@ import (
 	"iter"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	googlebtree "github.com/google/btree"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // MarkedForCompactionSet implements an ordered set of tables that are marked

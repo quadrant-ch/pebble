@@ -14,12 +14,12 @@ import (
 
 // DurationIsAtLeast verifies that the given duration is at least the given
 // value.
-func DurationIsAtLeast(t testing.TB, d, minValue time.Duration) {
-	t.Helper()
+func DurationIsAtLeast(tb testing.TB, d, minValue time.Duration) {
+	tb.Helper()
 	if runtime.GOOS == "windows" && minValue < 10*time.Millisecond {
 		// Windows timer precision is coarse (on the order of 1 millisecond) and can
 		// cause the duration for short operations to be 0.
 		return
 	}
-	require.GreaterOrEqual(t, d, minValue)
+	require.GreaterOrEqual(tb, d, minValue)
 }

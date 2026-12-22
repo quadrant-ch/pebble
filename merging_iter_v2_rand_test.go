@@ -5,14 +5,13 @@
 package pebble
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 // TestMergingIterV2Rand generates random levels and cross-checks the
@@ -20,7 +19,7 @@ import (
 // (First + Next).
 func TestMergingIterV2Rand(t *testing.T) {
 	// To reproduce a failure:
-	// runMergingIterV2RandomTest(t, <seed>)
+	// runMergingIterV2RandomTest(t, <seed>).
 	for range 200 {
 		runMergingIterV2RandomTest(t, rand.Uint64())
 	}
@@ -48,13 +47,13 @@ func runMergingIterV2RandomTest(t *testing.T, seed uint64) {
 	// On failure, log seed and configuration.
 	defer func() {
 		if t.Failed() {
-			fmt.Printf("seed: %d\n", seed)
-			fmt.Printf("snapshot: %d\n", snapshot)
-			fmt.Printf("cfg: %+v\n", cfg)
+			t.Logf("seed: %d", seed)
+			t.Logf("snapshot: %d", snapshot)
+			t.Logf("cfg: %+v", cfg)
 			for levelIdx, l := range levels {
-				fmt.Printf("L%d:\n", levelIdx)
-				fmt.Printf("  points: %s\n", base.FormatKeys(l.Points))
-				fmt.Printf("  spans: %v\n", l.Spans)
+				t.Logf("L%d:", levelIdx)
+				t.Logf("  points: %s", base.FormatKeys(l.Points))
+				t.Logf("  spans: %v", l.Spans)
 			}
 		}
 	}()

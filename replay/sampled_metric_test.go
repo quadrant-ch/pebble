@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestSampledMetric runs data-driven tests of SampledMetric.
 func TestSampledMetric(t *testing.T) {
 	var m SampledMetric
 	var buf bytes.Buffer

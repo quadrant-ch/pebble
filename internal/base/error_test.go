@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestCorruptBlockData tests extracting corrupt block data from a wrapped
+// error.
 func TestCorruptBlockData(t *testing.T) {
 	data := []byte("test block data")
 	inner := errors.New("inner error")

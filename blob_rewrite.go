@@ -15,17 +15,18 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/problemspans"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/objiotracing"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/problemspans"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/objiotracing"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 // A pickedBlobFileCompaction is a blob file rewrite compaction that has been
@@ -118,7 +119,7 @@ type blobFileRewriteCompaction struct {
 
 func (c *blobFileRewriteCompaction) String() string {
 	s := fmt.Sprintf("blob file (ID: %s) %s (%s) being rewritten",
-		c.input.FileID, c.input.Physical.FileNum, humanizeBytes(uint64(c.input.Physical.Size)))
+		c.input.FileID, c.input.Physical.FileNum, humanizeBytes(c.input.Physical.Size))
 	if c.highPriority {
 		s += " (high priority)"
 	}
@@ -150,7 +151,7 @@ func (c *blobFileRewriteCompaction) IsFlush() bool                      { return
 func (c *blobFileRewriteCompaction) GrantHandle() CompactionGrantHandle { return c.grantHandle }
 func (c *blobFileRewriteCompaction) Tables() iter.Seq2[int, *manifest.TableMetadata] {
 	// No tables; return an empty iterator.
-	return func(yield func(int, *manifest.TableMetadata) bool) {}
+	return func(_ func(int, *manifest.TableMetadata) bool) {}
 }
 
 func (c *blobFileRewriteCompaction) ObjioTracingContext(ctx context.Context) context.Context {
@@ -324,7 +325,10 @@ func (d *DB) runBlobFileRewriteLocked(
 	}
 
 	// Create a new file for the rewritten blob file.
-	writable, objMeta, err := d.newCompactionOutputBlob(jobID, compactionKindBlobFileRewrite, -1, &c.bytesWritten, c.objCreateOpts)
+	//nolint:contextcheck // Creating the output object takes no context.
+	writable, objMeta, err := d.newCompactionOutputBlob(
+		jobID, compactionKindBlobFileRewrite, -1, &c.bytesWritten, c.objCreateOpts,
+	)
 	if err != nil {
 		return objstorage.ObjectMetadata{}, nil, err
 	}
@@ -384,24 +388,25 @@ func (d *DB) runBlobFileRewriteLocked(
 // referencing sstables for a particular blockID.
 type blockHeap []*sstable.BlobRefLivenessEncoding
 
-// Len implements sort.Interface.
-func (h blockHeap) Len() int { return len(h) }
+// Len implements [sort.Interface].
+func (h *blockHeap) Len() int { return len(*h) }
 
-// Less implements sort.Interface.
-func (h blockHeap) Less(i, j int) bool { return h[i].BlockID < h[j].BlockID }
+// Less implements [sort.Interface].
+func (h *blockHeap) Less(i, j int) bool { return (*h)[i].BlockID < (*h)[j].BlockID }
 
-// Swap implements sort.Interface.
-func (h blockHeap) Swap(i, j int) {
-	h[i], h[j] = h[j], h[i]
+// Swap implements [sort.Interface].
+func (h *blockHeap) Swap(i, j int) {
+	(*h)[i], (*h)[j] = (*h)[j], (*h)[i]
 }
 
-// Push implements heap.Interface.
+// Push implements [heap.Interface].
 func (h *blockHeap) Push(x any) {
+	//nolint:forcetypeassert // heap.Push is only called with a liveness encoding.
 	blobEnc := x.(*sstable.BlobRefLivenessEncoding)
 	*h = append(*h, blobEnc)
 }
 
-// Pop implements heap.Interface.
+// Pop implements [heap.Interface].
 func (h *blockHeap) Pop() any {
 	old := *h
 	n := len(old)
@@ -503,6 +508,7 @@ func (rw *blobFileRewriter) Rewrite(ctx context.Context) (blob.FileWriterStats, 
 
 	// Begin constructing our output blob file. We maintain a map of blockID
 	// to accumulated liveness data across all referencing sstables.
+	//nolint:forcetypeassert // The heap only holds liveness encodings.
 	firstBlock := heap.Pop(&rw.blkHeap).(*sstable.BlobRefLivenessEncoding)
 	pending := blockValues{
 		blockID:      firstBlock.BlockID,
@@ -510,6 +516,7 @@ func (rw *blobFileRewriter) Rewrite(ctx context.Context) (blob.FileWriterStats, 
 		liveValueIDs: slices.Collect(sstable.IterSetBitsInRunLengthBitmap(firstBlock.Bitmap)),
 	}
 	for rw.blkHeap.Len() > 0 {
+		//nolint:forcetypeassert // The heap only holds liveness encodings.
 		nextBlock := heap.Pop(&rw.blkHeap).(*sstable.BlobRefLivenessEncoding)
 
 		// If we are encountering a new block, write the last accumulated block

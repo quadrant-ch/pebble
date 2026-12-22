@@ -6,6 +6,7 @@ package tool
 
 import "testing"
 
+// TestRemotecat runs data-driven tests of the remotecat commands.
 func TestRemotecat(t *testing.T) {
 	runTests(t, "testdata/remotecat")
 }

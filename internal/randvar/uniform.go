@@ -28,10 +28,10 @@ type Uniform struct {
 }
 
 // NewUniform constructs a new Uniform generator with the given parameters.
-// The caller must ensure min <= max.
-func NewUniform(min, max uint64) *Uniform {
-	u := &Uniform{min: min}
-	u.max.Store(max)
+// The caller must ensure minValue <= maxValue.
+func NewUniform(minValue, maxValue uint64) *Uniform {
+	u := &Uniform{min: minValue}
+	u.max.Store(maxValue)
 	return u
 }
 

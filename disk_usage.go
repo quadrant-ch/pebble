@@ -6,10 +6,11 @@ package pebble
 
 import (
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/metrics"
-	"github.com/cockroachdb/pebble/objstorage"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/metrics"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // EstimateDiskUsage returns the estimated filesystem space used in bytes for
@@ -75,6 +76,8 @@ func (u *TableUsageByPlacement) Accumulate(rhs TableUsageByPlacement) {
 }
 
 // TableDiskUsage contains space usage information for a set of sstables.
+//
+//nolint:recvcheck // The accessor works on copies; Accumulate changes the receiver.
 type TableDiskUsage struct {
 	// Physical contains the count and total size of physical tables in the set.
 	Physical metrics.CountAndSize

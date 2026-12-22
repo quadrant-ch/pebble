@@ -5,8 +5,9 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
 )
 
 var scanConfig = bench.DefaultScanConfig()
@@ -19,6 +20,7 @@ var scanCmd = &cobra.Command{
 	Run:   runScan,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	scanCmd.Flags().BoolVarP(
 		&scanConfig.Reverse, "reverse", "r", false, "reverse scan")
@@ -29,7 +31,7 @@ func init() {
 		"value size distribution [{zipf,uniform}:]min[-max][/<target-compression>]")
 }
 
-func runScan(cmd *cobra.Command, args []string) {
+func runScan(_ *cobra.Command, args []string) {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	bench.RunScan(args[0], &commonCfg, &scanConfig)
 }

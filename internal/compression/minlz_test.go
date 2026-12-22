@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestMinLZLargeBlock tests compressing blocks with sizes around and above the
+// MinLZ maximum block size.
 func TestMinLZLargeBlock(t *testing.T) {
 	for _, delta := range []int{-1, 0, 1, 1 << rand.IntN(24)} {
 		b := make([]byte, minlz.MaxBlockSize+delta)
@@ -19,8 +21,8 @@ func TestMinLZLargeBlock(t *testing.T) {
 			b[i] = byte(i)
 		}
 		c := GetCompressor(MinLZFastest)
-		defer c.Close()
 		compressed, st := c.Compress(nil, b)
+		c.Close()
 
 		d := GetDecompressor(st.Algorithm)
 		decompressed := make([]byte, len(b))

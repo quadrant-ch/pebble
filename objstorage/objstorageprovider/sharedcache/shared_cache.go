@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package sharedcache implements a persistent cache for data read from remote
+// objects.
 package sharedcache
 
 import (
@@ -13,12 +15,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // Exported to enable exporting from package pebble to enable
@@ -227,9 +231,9 @@ func (c *Cache) ReadAt(
 	// TODO(radu): for compaction reads, we may not want to read from the cache at
 	// all.
 	{
-		start := time.Now()
+		start := crtime.NowMono()
 		n, err := c.get(fileNum, p, ofs)
-		c.metrics.getLatency.Observe(float64(time.Since(start)))
+		c.metrics.getLatency.Observe(float64(start.Elapsed()))
 		if err != nil {
 			return err
 		}
@@ -251,7 +255,8 @@ func (c *Cache) ReadAt(
 
 		if invariants.Enabled {
 			if n != 0 && c.bm.Remainder(ofs) != 0 {
-				panic(errors.AssertionFailedf("after non-zero read from cache, ofs is not block-aligned: %v %v", errors.Safe(ofs), errors.Safe(n)))
+				panic(errors.AssertionFailedf("after non-zero read from cache, ofs is not block-aligned: %v %v",
+					errors.Safe(ofs), errors.Safe(n)))
 			}
 		}
 	}
@@ -282,9 +287,9 @@ func (c *Cache) ReadAt(
 	}
 	copy(p, adjustedP[sizeOfOffAdjustment:])
 
-	start := time.Now()
+	start := crtime.NowMono()
 	c.writeWorkers.QueueWrite(fileNum, adjustedP, adjustedOfs)
-	c.metrics.queuePutLatency.Observe(float64(time.Since(start)))
+	c.metrics.queuePutLatency.Observe(float64(start.Elapsed()))
 
 	return nil
 }
@@ -335,7 +340,8 @@ func (c *Cache) get(fileNum base.DiskFileNum, p []byte, ofs int64) (n int, _ err
 func (c *Cache) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 	if invariants.Enabled {
 		if c.bm.Remainder(ofs) != 0 || c.bm.Remainder(int64(len(p))) != 0 {
-			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v", errors.Safe(ofs), errors.Safe(len(p))))
+			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v",
+				errors.Safe(ofs), errors.Safe(len(p))))
 		}
 	}
 
@@ -446,7 +452,8 @@ func (s *shard) init(
 	}
 	s.bm = makeBlockMath(blockSize)
 	s.shardingBlockSize = shardingBlockSize
-	file, err := fs.OpenReadWrite(fs.PathJoin(fsDir, fmt.Sprintf("SHARED-CACHE-%03d", shardIdx)), vfs.WriteCategoryUnspecified)
+	path := fs.PathJoin(fsDir, fmt.Sprintf("SHARED-CACHE-%03d", shardIdx))
+	file, err := fs.OpenReadWrite(path, vfs.WriteCategoryUnspecified)
 	if err != nil {
 		return err
 	}
@@ -475,7 +482,7 @@ func (s *shard) close() error {
 	defer func() {
 		s.file = nil
 	}()
-	return s.file.Close()
+	return errors.Wrap(s.file.Close(), "closing shared cache file")
 }
 
 // freePush pushes a block to the front of the free list.
@@ -588,25 +595,25 @@ func (s *shard) get(fileNum base.DiskFileNum, p []byte, ofs int64) (n int, _ err
 
 		readAt := s.bm.BlockOffset(cacheBlockIdx)
 		readSize := s.bm.BlockSize()
-		if n == 0 { // if first read
+		if n == 0 { // if first read.
 			rem := s.bm.Remainder(ofs)
 			readAt += rem
 			readSize -= int(rem)
 		}
 
 		if len(p[n:]) <= readSize {
-			start := time.Now()
+			start := crtime.NowMono()
 			numRead, err := s.file.ReadAt(p[n:], readAt)
-			s.cache.metrics.diskReadLatency.Observe(float64(time.Since(start)))
+			s.cache.metrics.diskReadLatency.Observe(float64(start.Elapsed()))
 			s.dropReadLock(cacheBlockIdx)
-			return n + numRead, err
+			return n + numRead, errors.Wrap(err, "reading shared cache block")
 		}
-		start := time.Now()
+		start := crtime.NowMono()
 		numRead, err := s.file.ReadAt(p[n:n+readSize], readAt)
-		s.cache.metrics.diskReadLatency.Observe(float64(time.Since(start)))
+		s.cache.metrics.diskReadLatency.Observe(float64(start.Elapsed()))
 		s.dropReadLock(cacheBlockIdx)
 		if err != nil {
-			return 0, err
+			return 0, errors.Wrap(err, "reading shared cache block")
 		}
 
 		// Note that numRead == readSize, since we checked for an error above.
@@ -630,7 +637,8 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 			panic(errors.AssertionFailedf("set crosses shard boundary: %v %v", errors.Safe(ofs), errors.Safe(len(p))))
 		}
 		if s.bm.Remainder(ofs) != 0 || s.bm.Remainder(int64(len(p))) != 0 {
-			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v", errors.Safe(ofs), errors.Safe(len(p))))
+			panic(errors.AssertionFailedf("set with ofs & len not multiples of block size: %v %v",
+				errors.Safe(ofs), errors.Safe(len(p))))
 		}
 		s.assertShardStateIsConsistent()
 	}
@@ -699,14 +707,11 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 
 		writeAt := s.bm.BlockOffset(cacheBlockIdx)
 
-		writeSize := s.bm.BlockSize()
-		if len(p[n:]) <= writeSize {
-			writeSize = len(p[n:])
-		}
+		writeSize := min(len(p[n:]), s.bm.BlockSize())
 
-		start := time.Now()
+		start := crtime.NowMono()
 		_, err := s.file.WriteAt(p[n:n+writeSize], writeAt)
-		s.cache.metrics.diskWriteLatency.Observe(float64(time.Since(start)))
+		s.cache.metrics.diskWriteLatency.Observe(float64(start.Elapsed()))
 		if err != nil {
 			// Free the block.
 			s.mu.Lock()
@@ -714,7 +719,7 @@ func (s *shard) set(fileNum base.DiskFileNum, p []byte, ofs int64) error {
 			s.lruUnlink(cacheBlockIdx)
 			s.freePush(cacheBlockIdx)
 			s.mu.Unlock()
-			return err
+			return errors.Wrap(err, "writing shared cache block")
 		}
 		s.dropWriteLock(cacheBlockIdx)
 		n += writeSize
@@ -726,7 +731,8 @@ func (s *shard) dropReadLock(cacheBlockInd cacheBlockIndex) {
 	s.mu.Lock()
 	s.mu.blocks[cacheBlockInd].lock -= readLockTakenInc
 	if invariants.Enabled && s.mu.blocks[cacheBlockInd].lock < 0 {
-		panic(errors.AssertionFailedf("unexpected lock state %v in dropReadLock", errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
+		panic(errors.AssertionFailedf("unexpected lock state %v in dropReadLock",
+			errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
 	}
 	s.mu.Unlock()
 }
@@ -735,7 +741,8 @@ func (s *shard) dropReadLock(cacheBlockInd cacheBlockIndex) {
 func (s *shard) dropWriteLock(cacheBlockInd cacheBlockIndex) {
 	s.mu.Lock()
 	if invariants.Enabled && s.mu.blocks[cacheBlockInd].lock != writeLockTaken {
-		panic(errors.AssertionFailedf("unexpected lock state %v in dropWriteLock", errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
+		panic(errors.AssertionFailedf("unexpected lock state %v in dropWriteLock",
+			errors.Safe(s.mu.blocks[cacheBlockInd].lock)))
 	}
 	s.mu.blocks[cacheBlockInd].lock = unlocked
 	s.mu.Unlock()
@@ -759,7 +766,8 @@ func (s *shard) assertShardStateIsConsistent() {
 		}
 	}
 	if lruLen != len(s.mu.where) {
-		panic(errors.AssertionFailedf("lru list len is %d but where map has %d entries", errors.Safe(lruLen), errors.Safe(len(s.mu.where))))
+		panic(errors.AssertionFailedf("lru list len is %d but where map has %d entries",
+			errors.Safe(lruLen), errors.Safe(len(s.mu.where))))
 	}
 	freeLen := 0
 	for n := s.mu.freeHead; n != invalidBlockIndex; n = s.mu.blocks[n].next {
@@ -767,7 +775,8 @@ func (s *shard) assertShardStateIsConsistent() {
 	}
 
 	if lruLen+freeLen != int(s.sizeInBlocks) {
-		panic(errors.AssertionFailedf("%d lru blocks and %d free blocks don't add up to %d", errors.Safe(lruLen), errors.Safe(freeLen), errors.Safe(s.sizeInBlocks)))
+		panic(errors.AssertionFailedf("%d lru blocks and %d free blocks don't add up to %d",
+			errors.Safe(lruLen), errors.Safe(freeLen), errors.Safe(s.sizeInBlocks)))
 	}
 	for i := range s.mu.blocks {
 		if state := s.mu.blocks[i].lock; state < writeLockTaken {
@@ -850,7 +859,7 @@ func (w *writeWorkers) Start(c *Cache, numWorkers int) {
 	w.doneCh = doneCh
 	w.tasksCh = tasksCh
 	w.doneWaitGroup.Add(numWorkers)
-	for i := 0; i < numWorkers; i++ {
+	for range numWorkers {
 		go func() {
 			defer w.doneWaitGroup.Done()
 			for {
@@ -865,9 +874,9 @@ func (w *writeWorkers) Start(c *Cache, numWorkers int) {
 					}
 					// TODO(radu): set() can perform multiple writes; perhaps each one
 					// should be its own task.
-					start := time.Now()
+					start := crtime.NowMono()
 					err := c.set(task.fileNum, task.p, task.offset)
-					c.metrics.putLatency.Observe(float64(time.Since(start)))
+					c.metrics.putLatency.Observe(float64(start.Elapsed()))
 					if err != nil {
 						c.metrics.writeBackFailures.Add(1)
 						// TODO(radu): throttle logs.

@@ -2,18 +2,21 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package rangekeystack constructs the range key iterator stack used for user
+// iteration.
 package rangekeystack
 
 import (
 	"bytes"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangekey"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
 )
 
 // UserIteratorConfig holds state for constructing the range key iterator stack
@@ -27,7 +30,7 @@ import (
 // outside the iterator bounds (or the current prefix's bounds, during prefix
 // iteration mode).
 //
-// To provide determinisim during iteration, the BoundedIter is wrapped by a
+// To provide determinism during iteration, the BoundedIter is wrapped by a
 // DefragmentingIter that defragments abutting spans with identical
 // user-observable state.
 //

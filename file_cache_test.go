@@ -17,18 +17,19 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 type fileCacheTestFile struct {
@@ -74,6 +75,7 @@ func (fs *fileCacheTestFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, 
 	delay := fs.openDelay
 	fs.mu.Unlock()
 	if delay > 0 {
+		//nolint:forbidigo // The test file system injects a delay into Open.
 		time.Sleep(delay)
 	}
 	f, err := fs.FS.Open(name, opts...)
@@ -110,12 +112,12 @@ func (fs *fileCacheTestFS) setOpenError(enabled bool) {
 // the number still open is no greater than fileCacheTestCacheSize.
 func (fs *fileCacheTestFS) validateOpenFiles(f func(i, gotO, gotC int) error) error {
 	// try backs off to let any clean-up goroutines do their work.
-	return try(100*time.Microsecond, 20*time.Second, func() error {
+	return try(func() error {
 		fs.mu.Lock()
 		defer fs.mu.Unlock()
 
 		numStillOpen := 0
-		for i := 0; i < fileCacheTestNumFiles; i++ {
+		for i := range fileCacheTestNumFiles {
 			typ := base.FileTypeTable
 			if i >= fileCacheTestNumTables {
 				typ = base.FileTypeBlob
@@ -145,11 +147,11 @@ func (fs *fileCacheTestFS) validateOpenFiles(f func(i, gotO, gotC int) error) er
 // validateNoneStillOpen validates that no tables in the cache are open.
 func (fs *fileCacheTestFS) validateNoneStillOpen() error {
 	// try backs off to let any clean-up goroutines do their work.
-	return try(100*time.Microsecond, 20*time.Second, func() error {
+	return try(func() error {
 		fs.mu.Lock()
 		defer fs.mu.Unlock()
 
-		for i := 0; i < fileCacheTestNumTables; i++ {
+		for i := range fileCacheTestNumTables {
 			filename := base.MakeFilepath(fs, "", base.FileTypeTable, base.DiskFileNum(i))
 			gotO, gotC := fs.openCounts[filename], fs.closeCounts[filename]
 			if gotO != gotC {
@@ -177,8 +179,12 @@ type fileCacheTest struct {
 // newFileCacheTest returns a shareable file cache to be used for tests.
 // It is the caller's responsibility to unref the file cache.
 func newFileCacheTest(
-	tb testing.TB, blockCacheSize int64, fileCacheSize int, fileCacheNumShards int,
+	tb testing.TB, fileCacheSize int, fileCacheNumShards int,
 ) *fileCacheTest {
+	tb.Helper()
+
+	const blockCacheSize = 8 << 20
+
 	blockCache := NewCache(blockCacheSize)
 	blockCacheHandle := blockCache.NewHandle()
 	fileCache := NewFileCache(fileCacheNumShards, fileCacheSize)
@@ -222,10 +228,12 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer objProvider.Close()
+	defer func() { _ = objProvider.Close() }()
 
-	for i := 0; i < fileCacheTestNumTables; i++ {
-		w, _, err := objProvider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(i), objstorage.CreateOptions{})
+	for i := range fileCacheTestNumTables {
+		w, _, err := objProvider.Create(
+			context.Background(), base.FileTypeTable, base.DiskFileNum(i), objstorage.CreateOptions{},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +249,7 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 			t.Fatal(err)
 		}
 	}
-	for i := 0; i < fileCacheTestNumBlobs; i++ {
+	for i := range fileCacheTestNumBlobs {
 		fn := base.DiskFileNum(i + fileCacheTestNumTables)
 		w, _, err := objProvider.Create(context.Background(), base.FileTypeBlob, fn, objstorage.CreateOptions{})
 		if err != nil {
@@ -264,14 +272,16 @@ func (t *fileCacheTest) newTestHandle() (*fileCacheHandle, *fileCacheTestFS) {
 		FileCache: t.fileCache,
 	}
 	opts.EnsureDefaults()
-	h := t.fileCache.newHandle(t.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
+	h := t.fileCache.newHandle(
+		t.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn,
+	)
 	return h, fs
 }
 
 // Test basic reference counting for the file cache.
 func TestFileCacheRefs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 2)
+	fct := newFileCacheTest(t, 10, 2)
 	// We don't call the full fct.cleanup() method because we will unref the
 	// fileCache in the test.
 	defer fct.blockCacheHandle.Close()
@@ -313,7 +323,6 @@ func TestFileCacheRefs(t *testing.T) {
 		}()
 		fc.Unref()
 	}()
-
 }
 
 // Basic test to determine if reads through the file cache are wired correctly.
@@ -334,12 +343,12 @@ func TestVirtualReadsWiring(t *testing.T) {
 	// Some combination of sets, range deletes, and range key sets/unsets, so
 	// all of the file cache iterator functions are utilized.
 	require.NoError(t, b.Set([]byte{'a'}, []byte{'a'}, nil))                           // SeqNum start.
-	require.NoError(t, b.Set([]byte{'d'}, []byte{'d'}, nil))                           // SeqNum: +1
-	require.NoError(t, b.DeleteRange([]byte{'c'}, []byte{'e'}, nil))                   // SeqNum: +2
-	require.NoError(t, b.Set([]byte{'f'}, []byte{'f'}, nil))                           // SeqNum: +3
-	require.NoError(t, b.RangeKeySet([]byte{'f'}, []byte{'k'}, nil, []byte{'c'}, nil)) // SeqNum: +4
-	require.NoError(t, b.RangeKeyUnset([]byte{'j'}, []byte{'k'}, nil, nil))            // SeqNum: +5
-	require.NoError(t, b.Set([]byte{'z'}, []byte{'z'}, nil))                           // SeqNum: +6
+	require.NoError(t, b.Set([]byte{'d'}, []byte{'d'}, nil))                           // SeqNum: +1.
+	require.NoError(t, b.DeleteRange([]byte{'c'}, []byte{'e'}, nil))                   // SeqNum: +2.
+	require.NoError(t, b.Set([]byte{'f'}, []byte{'f'}, nil))                           // SeqNum: +3.
+	require.NoError(t, b.RangeKeySet([]byte{'f'}, []byte{'k'}, nil, []byte{'c'}, nil)) // SeqNum: +4.
+	require.NoError(t, b.RangeKeyUnset([]byte{'j'}, []byte{'k'}, nil, nil))            // SeqNum: +5.
+	require.NoError(t, b.Set([]byte{'z'}, []byte{'z'}, nil))                           // SeqNum: +6.
 	require.NoError(t, d.Apply(b, nil))
 	require.NoError(t, d.Flush())
 	require.NoError(t, d.Compact(context.Background(), []byte{'a'}, []byte{'b'}, false))
@@ -424,8 +433,7 @@ func TestVirtualReadsWiring(t *testing.T) {
 
 	ve.DeletedTables = make(map[manifest.DeletedTableEntry]*manifest.TableMetadata)
 	ve.DeletedTables[d1] = parentFile
-	ve.NewTables = append(ve.NewTables, n1)
-	ve.NewTables = append(ve.NewTables, n2)
+	ve.NewTables = append(ve.NewTables, n1, n2)
 	ve.CreatedBackingTables = append(ve.CreatedBackingTables, parentFile.TableBacking)
 
 	require.NoError(t, applyVE(&ve))
@@ -446,16 +454,16 @@ func TestVirtualReadsWiring(t *testing.T) {
 	for i, x := 0, iter.First(); x; i, x = i+1, iter.Next() {
 		require.Equal(t, []byte{expected[i]}, iter.Value())
 	}
-	iter.Close()
+	require.NoError(t, iter.Close())
 
 	// We don't defer this Close in case we get a panic while holding d.mu.
-	d.Close()
+	require.NoError(t, d.Close())
 }
 
 // The file cache shouldn't be usable after all the dbs close.
 func TestSharedFileCacheUseAfterAllFree(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	// We don't call the full fct.cleanup() method because we will unref the
 	// fileCache in the test.
 	defer fct.blockCacheHandle.Close()
@@ -512,7 +520,7 @@ func TestSharedFileCacheUseAfterAllFree(t *testing.T) {
 // usable by a db, after one of the db's releases its reference.
 func TestSharedFileCacheUseAfterOneFree(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	defer fct.cleanup()
 
 	if v := fct.fileCache.refs.Load(); v != 1 {
@@ -558,7 +566,7 @@ func TestSharedFileCacheUseAfterOneFree(t *testing.T) {
 // than one database at once.
 func TestSharedFileCacheUsable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	defer fct.cleanup()
 
 	db1, err := Open("test",
@@ -601,9 +609,11 @@ func TestSharedFileCacheUsable(t *testing.T) {
 	require.NoError(t, db2.Compact(context.Background(), start, end, false))
 }
 
+// TestSharedTableConcurrent tests concurrent use of two databases that share a
+// file cache.
 func TestSharedTableConcurrent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, 10, 1)
+	fct := newFileCacheTest(t, 10, 1)
 	defer fct.cleanup()
 
 	db1, err := Open("test",
@@ -632,7 +642,7 @@ func TestSharedTableConcurrent(t *testing.T) {
 	// Now that both dbs have a reference to the file cache,
 	// we'll run go routines which will use the DBs concurrently.
 	concFunc := func(db *DB) {
-		for i := 0; i < 1000; i++ {
+		for range 1000 {
 			start := []byte("a")
 			end := []byte("z")
 			require.NoError(t, db.Set(start, nil, nil))
@@ -650,7 +660,7 @@ func TestSharedTableConcurrent(t *testing.T) {
 
 func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 	const N = 2000
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
@@ -658,7 +668,7 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 	rng := rand.New(rand.NewPCG(1, 1))
 
 	errc := make(chan error, N)
-	for i := 0; i < N; i++ {
+	for i := range N {
 		go func(i int) {
 			rngMu.Lock()
 			tableNum, sleepTime := rng.IntN(fileCacheTestNumTables), rng.IntN(1000)
@@ -675,6 +685,7 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 			iter := iters.Point()
 			kv := iter.SeekGE([]byte("k"), base.SeekGEFlagsNone)
 			if concurrent {
+				//nolint:forbidigo // The random pause varies how long goroutines hold their iterators.
 				time.Sleep(time.Duration(sleepTime) * time.Microsecond)
 			}
 			if kv == nil {
@@ -704,17 +715,22 @@ func testFileCacheRandomAccess(t *testing.T, concurrent bool) {
 		}
 	}
 	if concurrent {
-		for i := 0; i < N; i++ {
+		for range N {
 			require.NoError(t, <-errc)
 		}
 	}
 	fs.validateAndCloseHandle(t, h, nil)
 }
 
+// TestFileCacheRandomAccessSequential tests random accesses to the file cache
+// from a single goroutine.
 func TestFileCacheRandomAccessSequential(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testFileCacheRandomAccess(t, false)
 }
+
+// TestFileCacheRandomAccessConcurrent tests random accesses to the file cache
+// from multiple goroutines.
 func TestFileCacheRandomAccessConcurrent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testFileCacheRandomAccess(t, true)
@@ -726,11 +742,11 @@ func testFileCacheFrequentlyUsedInternal(t *testing.T, rangeIter bool) {
 		pinned0 = 7
 		pinned1 = 11
 	)
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
-	for i := 0; i < N; i++ {
+	for i := range N {
 		for _, j := range [...]int{pinned0, i % fileCacheTestNumFiles, pinned1} {
 			obj := fct.fileByIdx(j)
 			ftyp, fn := obj.FileInfo()
@@ -771,15 +787,19 @@ func testFileCacheFrequentlyUsedInternal(t *testing.T, rangeIter bool) {
 	})
 }
 
+// TestFileCacheFrequentlyUsed tests that frequently used files stay in the file
+// cache.
 func TestFileCacheFrequentlyUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i, iterType := range []string{"point", "range"} {
-		t.Run(fmt.Sprintf("iter=%s", iterType), func(t *testing.T) {
+		t.Run("iter="+iterType, func(t *testing.T) {
 			testFileCacheFrequentlyUsedInternal(t, i == 1)
 		})
 	}
 }
 
+// TestSharedFileCacheFrequentlyUsed tests that frequently used files stay in a
+// file cache that is shared by two handles.
 func TestSharedFileCacheFrequentlyUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const (
@@ -787,13 +807,13 @@ func TestSharedFileCacheFrequentlyUsed(t *testing.T) {
 		pinned0 = 7
 		pinned1 = 11
 	)
-	fct := newFileCacheTest(t, 8<<20, 2*fileCacheTestCacheSize, 10)
+	fct := newFileCacheTest(t, 2*fileCacheTestCacheSize, 10)
 	defer fct.cleanup()
 
 	h1, fs1 := fct.newTestHandle()
 	h2, fs2 := fct.newTestHandle()
 
-	for i := 0; i < N; i++ {
+	for i := range N {
 		for _, j := range [...]int{pinned0, i % fileCacheTestNumFiles, pinned1} {
 			obj := fct.fileByIdx(j)
 			ftyp, fn := obj.FileInfo()
@@ -850,12 +870,12 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 		N      = 1000
 		lo, hi = 10, 20
 	)
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
 	rng := rand.New(rand.NewPCG(2, 2))
-	for i := 0; i < N; i++ {
+	for i := range N {
 		obj := fct.fileByIdx(rng.IntN(fileCacheTestNumFiles))
 		ftyp, fn := obj.FileInfo()
 		if ftyp == base.FileTypeBlob {
@@ -890,7 +910,7 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 
 	sumEvicted, nEvicted := 0, 0
 	sumSafe, nSafe := 0, 0
-	fs.validateAndCloseHandle(t, h, func(i, gotO, gotC int) error {
+	fs.validateAndCloseHandle(t, h, func(i, gotO, _ int) error {
 		if lo <= i && i < hi {
 			sumEvicted += gotO
 			nEvicted++
@@ -912,22 +932,27 @@ func testFileCacheEvictionsInternal(t *testing.T, rangeIter bool) {
 	}
 }
 
+// TestFileCacheEvictions tests that files that are explicitly evicted are
+// reopened more often than other files.
 func TestFileCacheEvictions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for i, iterType := range []string{"point", "range"} {
-		t.Run(fmt.Sprintf("iter=%s", iterType), func(t *testing.T) {
+		t.Run("iter="+iterType, func(t *testing.T) {
 			testFileCacheEvictionsInternal(t, i == 1)
 		})
 	}
 }
 
+// TestSharedFileCacheEvictions tests that files that are explicitly evicted are
+// reopened more often than other files, with two handles that share a file
+// cache.
 func TestSharedFileCacheEvictions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const (
 		N      = 1000
 		lo, hi = 10, 20
 	)
-	fct := newFileCacheTest(t, 8<<20, 2*fileCacheTestCacheSize, 10)
+	fct := newFileCacheTest(t, 2*fileCacheTestCacheSize, 10)
 	defer fct.cleanup()
 
 	h1, fs1 := fct.newTestHandle()
@@ -935,7 +960,7 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 
 	// TODO(radu): this test fails on most seeds.
 	rng := rand.New(rand.NewPCG(0, 0))
-	for i := 0; i < N; i++ {
+	for i := range N {
 		j := rng.IntN(fileCacheTestNumFiles)
 		obj := fct.fileByIdx(j)
 		ftyp, fn := obj.FileInfo()
@@ -981,7 +1006,7 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 	check := func(fs *fileCacheTestFS, h *fileCacheHandle) (float64, float64, float64) {
 		sumEvicted, nEvicted := 0, 0
 		sumSafe, nSafe := 0, 0
-		fs.validateAndCloseHandle(t, h, func(i, gotO, gotC int) error {
+		fs.validateAndCloseHandle(t, h, func(i, gotO, _ int) error {
 			if lo <= i && i < hi {
 				sumEvicted += gotO
 				nEvicted++
@@ -1016,9 +1041,11 @@ func TestSharedFileCacheEvictions(t *testing.T) {
 	}
 }
 
+// TestFileCacheIterLeak tests that closing a file cache handle reports leaked
+// iterators.
 func TestFileCacheIterLeak(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 	h, _ := fct.newTestHandle()
 
@@ -1039,11 +1066,13 @@ func TestFileCacheIterLeak(t *testing.T) {
 	require.NoError(t, iters.Point().Close())
 }
 
+// TestSharedFileCacheIterLeak tests that leaked iterators are reported for the
+// handle that leaked them, when two handles share a file cache.
 func TestSharedFileCacheIterLeak(t *testing.T) {
 	// TODO(radu): figure out how we could test this without leaking goroutines.
-	// defer leaktest.AfterTest(t)()
+	// defer leaktest.AfterTest(t)().
 
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	// We don't call the full fct.cleanup() method because we will unref the
 	// fileCache in the test.
 	defer fct.blockCacheHandle.Close()
@@ -1077,19 +1106,22 @@ func TestSharedFileCacheIterLeak(t *testing.T) {
 	// FileCache, and when the FileCache closes, it will detect that there was a
 	// leaked iterator.
 	require.Panics(t, func() {
-		h3.Close()
+		_ = h3.Close()
 	})
 	require.NoError(t, iters.Point().Close())
 }
 
+// TestFileCacheRetryAfterFailure tests that a file can be opened after an
+// earlier attempt failed, so errors are not cached.
 func TestFileCacheRetryAfterFailure(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	ctx := context.Background()
 	// Test a retry can succeed after a failure, i.e., errors are not cached.
-	fct := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fct := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fct.cleanup()
 
 	t.Run("sstable", func(t *testing.T) {
+		//nolint:contextcheck // The function under test takes no context.
 		h, fs := fct.newTestHandle()
 
 		fs.setOpenError(true /* enabled */)
@@ -1110,6 +1142,7 @@ func TestFileCacheRetryAfterFailure(t *testing.T) {
 		fs.validateAndCloseHandle(t, h, nil)
 	})
 	t.Run("blob", func(t *testing.T) {
+		//nolint:contextcheck // The function under test takes no context.
 		h, fs := fct.newTestHandle()
 
 		fs.setOpenError(true /* enabled */)
@@ -1141,7 +1174,7 @@ func TestFileCacheContextCancellation(t *testing.T) {
 		cacheSize     = 5
 	)
 	// Small cache with 1 shard to maximize eviction and re-initialization.
-	fct := newFileCacheTest(t, 8<<20, cacheSize, 1)
+	fct := newFileCacheTest(t, cacheSize, 1)
 	defer fct.cleanup()
 	h, fs := fct.newTestHandle()
 
@@ -1154,7 +1187,7 @@ func TestFileCacheContextCancellation(t *testing.T) {
 	}
 	errc := make(chan error, numGoroutines)
 
-	for i := 0; i < numGoroutines; i++ {
+	for range numGoroutines {
 		go func() {
 			tableNum := rand.IntN(numFiles)
 			m := &manifest.TableMetadata{TableNum: base.TableNum(tableNum)}
@@ -1237,7 +1270,7 @@ func TestFileCacheContextCancellation(t *testing.T) {
 	// Collect all results before checking, to ensure all goroutines have
 	// finished before we potentially fail and run defers (which close the cache).
 	allErrs := make([]error, numGoroutines)
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		allErrs[i] = <-errc
 	}
 	for _, err := range allErrs {
@@ -1251,11 +1284,13 @@ func TestFileCacheContextCancellation(t *testing.T) {
 	fs.validateAndCloseHandle(t, h, nil)
 }
 
+// TestFileCacheErrorBadMagicNumber tests that opening a table with a bad magic
+// number returns an error.
 func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	obj := &objstorage.MemObj{}
 	tw := sstable.NewWriter(obj, sstable.WriterOptions{TableFormat: sstable.TableFormatPebblev2})
-	tw.Set([]byte("a"), nil)
+	require.NoError(t, tw.Set([]byte("a"), nil))
 	require.NoError(t, tw.Close())
 	buf := obj.Data()
 	// Bad magic number.
@@ -1267,19 +1302,21 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 	objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(fs, ""))
 	require.NoError(t, err)
 	w, _, err := objProvider.Create(context.Background(), base.FileTypeTable, testFileNum, objstorage.CreateOptions{})
-	w.Write(buf)
+	require.NoError(t, w.Write(buf))
 	require.NoError(t, w.Finish())
 
-	fcs := newFileCacheTest(t, 8<<20, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
+	fcs := newFileCacheTest(t, fileCacheTestCacheSize, []int{1, 2, 4, 10}[rand.IntN(4)])
 	defer fcs.cleanup()
 	opts := &Options{
 		Cache:     fcs.blockCache,
 		FileCache: fcs.fileCache,
 	}
 	opts.EnsureDefaults()
-	c := opts.FileCache.newHandle(fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
+	c := opts.FileCache.newHandle(
+		fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn,
+	)
 	require.NoError(t, err)
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 
 	m := &manifest.TableMetadata{TableNum: testFileNum}
 	m.InitPhysicalBacking()
@@ -1293,6 +1330,8 @@ func TestFileCacheErrorBadMagicNumber(t *testing.T) {
 		err.Error())
 }
 
+// TestFileCacheEvictClose tests that obsolete tables are deleted without errors
+// when the database is closed.
 func TestFileCacheEvictClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	errs := make(chan error, 10)
@@ -1321,6 +1360,8 @@ func TestFileCacheEvictClose(t *testing.T) {
 	}
 }
 
+// BenchmarkNewItersAlloc measures the allocations of creating table iterators
+// through the file cache.
 func BenchmarkNewItersAlloc(b *testing.B) {
 	opts := &Options{
 		FS:                 vfs.NewMem(),
@@ -1346,7 +1387,7 @@ func BenchmarkNewItersAlloc(b *testing.B) {
 	require.NoError(b, iters.CloseAll())
 	require.NoError(b, err)
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StartTimer()
 		iters, err := d.newIters(context.Background(), m, nil, internalIterOpts{}, iterPointKeys|iterRangeDeletions)
 		b.StopTimer()
@@ -1390,17 +1431,20 @@ func TestFileCacheNoSuchFileError(t *testing.T) {
 	}
 	require.NoError(t, mem.Remove(path.Join(dirname, sst)))
 
+	//nolint:dogsled // Only the fatal log from the failed read matters.
 	_, _, _ = d.Get([]byte("a"))
-	require.NotZero(t, len(logger.fatalMsgs), "no fatal message emitted")
-	require.Equal(t, 1, len(logger.fatalMsgs), "expected one fatal message; got: %v", logger.fatalMsgs)
+	require.NotEmpty(t, logger.fatalMsgs, "no fatal message emitted")
+	require.Len(t, logger.fatalMsgs, 1, "expected one fatal message; got: %v", logger.fatalMsgs)
 	require.Contains(t, logger.fatalMsgs[0], "directory contains 7 files, 2 unknown, 0 tables, 2 logs, 1 manifests")
 }
 
+// BenchmarkFileCacheHotPath measures the performance of file cache lookups that
+// hit.
 func BenchmarkFileCacheHotPath(b *testing.B) {
 	mem := vfs.NewMem()
 	objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, ""))
 	require.NoError(b, err)
-	defer objProvider.Close()
+	defer func() { _ = objProvider.Close() }()
 
 	makeTable := func(dfn base.DiskFileNum) {
 		require.NoError(b, err)
@@ -1411,7 +1455,7 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 		require.NoError(b, w.Close())
 	}
 
-	fcs := newFileCacheTest(b, 8<<20 /* 8 MB */, 2, 1)
+	fcs := newFileCacheTest(b, 2, 1)
 	defer fcs.cleanup()
 
 	opts := &Options{
@@ -1420,8 +1464,10 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 		LoggerAndTracer: &base.LoggerWithNoopTracer{Logger: base.DefaultLogger},
 	}
 	opts.EnsureDefaults()
-	h := fcs.fileCache.newHandle(fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn)
-	defer h.Close()
+	h := fcs.fileCache.newHandle(
+		fcs.blockCacheHandle, objProvider, opts.LoggerAndTracer, opts.MakeReaderOptions(), noopCorruptionFn,
+	)
+	defer func() { _ = h.Close() }()
 
 	makeTable(1)
 
@@ -1430,7 +1476,7 @@ func BenchmarkFileCacheHotPath(b *testing.B) {
 	m.TableBacking.Ref()
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		v, _ := h.findOrCreateTable(context.Background(), m, initFileOpts{})
 		v.Unref()
 	}
@@ -1442,10 +1488,10 @@ type catchFatalLogger struct {
 
 var _ Logger = (*catchFatalLogger)(nil)
 
-func (tl *catchFatalLogger) Infof(format string, args ...interface{})  {}
-func (tl *catchFatalLogger) Errorf(format string, args ...interface{}) {}
+func (tl *catchFatalLogger) Infof(_ string, _ ...any)  {}
+func (tl *catchFatalLogger) Errorf(_ string, _ ...any) {}
 
-func (tl *catchFatalLogger) Fatalf(format string, args ...interface{}) {
+func (tl *catchFatalLogger) Fatalf(format string, args ...any) {
 	tl.fatalMsgs = append(tl.fatalMsgs, fmt.Sprintf(format, args...))
 }
 
@@ -1497,17 +1543,22 @@ func (d *DB) checkVirtualBounds(m *manifest.TableMetadata) {
 
 		// Check that iterator keys are within bounds.
 		for kv := pointIter.First(); kv != nil; kv = pointIter.Next() {
-			if d.cmp(kv.K.UserKey, m.PointKeyBounds.Smallest().UserKey) < 0 || d.cmp(kv.K.UserKey, m.PointKeyBounds.LargestUserKey()) > 0 {
+			if d.cmp(kv.K.UserKey, m.PointKeyBounds.Smallest().UserKey) < 0 ||
+				d.cmp(kv.K.UserKey, m.PointKeyBounds.LargestUserKey()) > 0 {
 				panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, kv.K.UserKey))
 			}
 		}
 		s, err := rangeDelIter.First()
 		for ; s != nil; s, err = rangeDelIter.Next() {
 			if d.cmp(s.SmallestKey().UserKey, m.PointKeyBounds.Smallest().UserKey) < 0 {
-				panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey))
+				panic(errors.Newf(
+					"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey,
+				))
 			}
 			if d.cmp(s.LargestKey().UserKey, m.PointKeyBounds.Largest().UserKey) > 0 {
-				panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey))
+				panic(errors.Newf(
+					"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey,
+				))
 			}
 		}
 		if err != nil {
@@ -1537,10 +1588,14 @@ func (d *DB) checkVirtualBounds(m *manifest.TableMetadata) {
 	s, err := rangeKeyIter.First()
 	for ; s != nil; s, err = rangeKeyIter.Next() {
 		if d.cmp(s.SmallestKey().UserKey, m.RangeKeyBounds.SmallestUserKey()) < 0 {
-			panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey))
+			panic(errors.Newf(
+				"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.SmallestKey().UserKey,
+			))
 		}
 		if d.cmp(s.LargestKey().UserKey, m.RangeKeyBounds.LargestUserKey()) > 0 {
-			panic(errors.Newf("pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey))
+			panic(errors.Newf(
+				"pebble: virtual sstable %s point key %s is not within bounds", m.TableNum, s.LargestKey().UserKey,
+			))
 		}
 	}
 	if err != nil {

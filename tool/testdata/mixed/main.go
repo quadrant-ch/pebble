@@ -20,9 +20,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 const outDir = "./tool/testdata/mixed"
@@ -78,7 +78,7 @@ func main() {
 	// Write some point and range keys.
 	ks := testkeys.Alpha(1)
 	b := db.NewBatch()
-	for i := int64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		writePoint(b, testkeys.KeyAt(ks, i, 1))
 	}
 	start, end := testkeys.Key(ks, 0), testkeys.Key(ks, ks.Count()-1)

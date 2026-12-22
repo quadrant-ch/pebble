@@ -10,12 +10,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // levelIterV2 provides a merged view of the sstables in a level.
@@ -70,6 +71,7 @@ type levelIterV2 struct {
 	// The context is stored here since (a) iterators are expected to be
 	// short-lived (since they pin sstables), and (b) plumbing a context into
 	// every method is very painful (and can hurt performance).
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx      context.Context
 	logger   Logger
 	comparer *Comparer
@@ -214,7 +216,7 @@ func (l *levelIterV2) init(
 		l.tableOpts.PointKeyFilters = l.filtersBuf[:0:1]
 	}
 	// TODO(radu): investigate maximum suffix property.
-	l.tableOpts.MaximumSuffixProperty = nil // opts.MaximumSuffixProperty
+	l.tableOpts.MaximumSuffixProperty = nil // opts.MaximumSuffixProperty.
 	l.tableOpts.UseL6Filters = opts.UseL6Filters
 	l.tableOpts.Category = opts.Category
 	l.tableOpts.layer = l.layer
@@ -821,7 +823,8 @@ func (l *levelIterV2) Prev() (kv *base.InternalKV) {
 			// to represent that empty span. After emitting, files.Current() is
 			// nil, so a subsequent Prev() will exhaust.
 			if l.lower != nil {
-				if firstFile := l.files.PeekNext(); firstFile != nil && l.comparer.Compare(l.lower, firstFile.PointKeyBounds.SmallestUserKey()) < 0 {
+				if firstFile := l.files.PeekNext(); firstFile != nil &&
+					l.comparer.Compare(l.lower, firstFile.PointKeyBounds.SmallestUserKey()) < 0 {
 					return l.emitBoundary(l.lower, -1)
 				}
 			}
@@ -849,7 +852,7 @@ func (l *levelIterV2) Prev() (kv *base.InternalKV) {
 // and span state but does NOT close the current file iterator; callers that
 // need a file close (e.g. SetBounds) must call closeFileIter separately.
 func (l *levelIterV2) reset(dir int8) {
-	l.err = nil // clear cached iteration error
+	l.err = nil // clear cached iteration error.
 	l.dir = dir
 	l.atSyntheticBoundary = false
 	l.prefixExhausted = false

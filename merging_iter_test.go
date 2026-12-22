@@ -19,23 +19,25 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils/indenttree"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils/indenttree"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestMergingIter tests the merging iterator over fake iterators.
 func TestMergingIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var stats base.InternalIteratorStats
@@ -56,6 +58,7 @@ func TestMergingIter(t *testing.T) {
 	})
 }
 
+// TestMergingIterSeek runs data-driven tests of seeks on the merging iterator.
 func TestMergingIterSeek(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var def string
@@ -69,9 +72,9 @@ func TestMergingIterSeek(t *testing.T) {
 			var iters []internalIterator
 			for line := range crstrings.LinesSeq(def) {
 				var kvs []base.InternalKV
-				// Parse space-separated key-value pairs, handling "key = value" format
-				fields := strings.Fields(line)
-				for _, f := range fields {
+				// Parse space-separated key-value pairs, handling "key = value" format.
+				fields := strings.FieldsSeq(line)
+				for f := range fields {
 					kv := base.ParseInternalKV(f)
 					kvs = append(kvs, kv)
 				}
@@ -81,15 +84,17 @@ func TestMergingIterSeek(t *testing.T) {
 			var stats base.InternalIteratorStats
 			iter := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
 				func(a []byte) int { return len(a) }, iters...)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestMergingIterNextPrev runs data-driven tests of the merging iterator with
+// the same keys split among the child iterators in different ways.
 func TestMergingIterNextPrev(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// The data is the same in each of these cases, but divided up amongst the
@@ -140,17 +145,19 @@ func TestMergingIterNextPrev(t *testing.T) {
 					var stats base.InternalIteratorStats
 					iter := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
 						func(a []byte) int { return len(a) }, iters...)
-					defer iter.Close()
+					defer func() { _ = iter.Close() }()
 					return itertest.RunInternalIterCmd(t, d, iter)
 
 				default:
-					return fmt.Sprintf("unknown command: %s", d.Cmd)
+					return "unknown command: " + d.Cmd
 				}
 			})
 		})
 	}
 }
 
+// TestMergingIterDataDriven runs data-driven tests of the merging iterator over
+// sstables.
 func TestMergingIterDataDriven(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memFS := vfs.NewMem()
@@ -164,7 +171,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 	readers := make(map[base.TableNum]*sstable.Reader)
 	defer func() {
 		for _, r := range readers {
-			r.Close()
+			require.NoError(t, r.Close())
 		}
 	}()
 	parser := itertest.NewParser()
@@ -204,7 +211,9 @@ func TestMergingIterDataDriven(t *testing.T) {
 				}
 			}
 			set.point = itertest.Attach(set.point, itertest.ProbeState{Log: &buf}, pointProbes[file.TableNum]...)
-			set.rangeDeletion = attachKeyspanProbes(set.rangeDeletion, keyspanProbeContext{log: &buf}, rangeDelProbes[file.TableNum]...)
+			set.rangeDeletion = attachKeyspanProbes(
+				set.rangeDeletion, keyspanProbeContext{log: &buf}, rangeDelProbes[file.TableNum]...,
+			)
 			return set, nil
 		}
 
@@ -227,7 +236,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 					}
 					files[l+1] = append(files[l+1], m)
 
-					name := fmt.Sprint(tableNum)
+					name := tableNum.String()
 					tableNum++
 					f, err := memFS.Create(name, vfs.WriteCategoryUnspecified)
 					if err != nil {
@@ -326,7 +335,7 @@ func TestMergingIterDataDriven(t *testing.T) {
 			}
 			miter := &mergingIter{}
 			miter.init(nil /* opts */, &stats, cmp, func(a []byte) int { return len(a) }, levelIters...)
-			defer miter.Close()
+			defer func() { _ = miter.Close() }()
 			miter.forceEnableSeekOpt = true
 			// Exercise SetContext for fun
 			// (https://github.com/cockroachdb/pebble/pull/3037 caused a SIGSEGV due
@@ -336,14 +345,17 @@ func TestMergingIterDataDriven(t *testing.T) {
 				itertest.Verbose, itertest.WithStats(&stats))
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildMergingIterTables(
 	b *testing.B, ch *cache.Handle, blockSize, restartInterval, count int,
 ) ([]*sstable.Reader, [][]byte, func()) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	files := make([]vfs.File, count)
 	for i := range files {
@@ -380,7 +392,9 @@ func buildMergingIterTables(
 		ikey.UserKey = key
 		j := rand.IntN(len(writers))
 		w := writers[j]
-		w.Add(ikey, nil, false /* forceObsolete */, base.KVMeta{})
+		if err := w.Add(ikey, nil, false /* forceObsolete */, base.KVMeta{}); err != nil {
+			b.Fatal(err)
+		}
 	}
 
 	for _, w := range writers {
@@ -415,6 +429,8 @@ func buildMergingIterTables(
 	}
 }
 
+// BenchmarkMergingIterSeekGE measures the performance of SeekGE on a merging
+// iterator.
 func BenchmarkMergingIterSeekGE(b *testing.B) {
 	const blockSize = 32 << 10
 
@@ -433,7 +449,9 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 							iters := make([]internalIterator, len(readers))
 							for i := range readers {
 								var err error
-								iters[i], err = readers[i].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+								iters[i], err = readers[i].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
 								require.NoError(b, err)
 							}
 							var stats base.InternalIteratorStats
@@ -442,94 +460,87 @@ func BenchmarkMergingIterSeekGE(b *testing.B) {
 							rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								m.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 							}
-							m.Close()
+							if err := m.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
 	}
 }
 
+// benchmarkMergingIter measures run on merging iterators over one to five
+// tables. The loop is part of run, so the measured steps are direct calls.
+func benchmarkMergingIter(b *testing.B, run func(b *testing.B, m *mergingIter)) {
+	b.Helper()
+	const blockSize = 32 << 10
+
+	for _, restartInterval := range []int{16} {
+		b.Run(fmt.Sprintf("restart=%d", restartInterval),
+			func(b *testing.B) {
+				for _, count := range []int{1, 2, 3, 4, 5} {
+					b.Run(fmt.Sprintf("count=%d", count),
+						func(b *testing.B) {
+							c := NewCache(128 << 20 /* 128MB */)
+							defer c.Unref()
+							ch := c.NewHandle()
+							defer ch.Close()
+							readers, _, cleanup := buildMergingIterTables(b, ch, blockSize, restartInterval, count)
+							defer cleanup()
+							iters := make([]internalIterator, len(readers))
+							for i := range readers {
+								var err error
+								iters[i], err = readers[i].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
+								require.NoError(b, err)
+							}
+							var stats base.InternalIteratorStats
+							m := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
+								func(a []byte) int { return len(a) }, iters...)
+
+							b.ResetTimer()
+							run(b, m)
+							if err := m.Close(); err != nil {
+								b.Fatal(err)
+							}
+						})
+				}
+			})
+	}
+}
+
+// BenchmarkMergingIterNext measures the performance of Next on a merging
+// iterator.
 func BenchmarkMergingIterNext(b *testing.B) {
-	const blockSize = 32 << 10
-
-	for _, restartInterval := range []int{16} {
-		b.Run(fmt.Sprintf("restart=%d", restartInterval),
-			func(b *testing.B) {
-				for _, count := range []int{1, 2, 3, 4, 5} {
-					b.Run(fmt.Sprintf("count=%d", count),
-						func(b *testing.B) {
-							c := NewCache(128 << 20 /* 128MB */)
-							defer c.Unref()
-							ch := c.NewHandle()
-							defer ch.Close()
-							readers, _, cleanup := buildMergingIterTables(b, ch, blockSize, restartInterval, count)
-							defer cleanup()
-							iters := make([]internalIterator, len(readers))
-							for i := range readers {
-								var err error
-								iters[i], err = readers[i].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
-								require.NoError(b, err)
-							}
-							var stats base.InternalIteratorStats
-							m := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
-								func(a []byte) int { return len(a) }, iters...)
-
-							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
-								kv := m.Next()
-								if kv == nil {
-									kv = m.First()
-								}
-								_ = kv
-							}
-							m.Close()
-						})
-				}
-			})
-	}
+	benchmarkMergingIter(b, func(b *testing.B, m *mergingIter) {
+		b.Helper()
+		for range b.N {
+			kv := m.Next()
+			if kv == nil {
+				kv = m.First()
+			}
+			_ = kv
+		}
+	})
 }
 
+// BenchmarkMergingIterPrev measures the performance of Prev on a merging
+// iterator.
 func BenchmarkMergingIterPrev(b *testing.B) {
-	const blockSize = 32 << 10
-
-	for _, restartInterval := range []int{16} {
-		b.Run(fmt.Sprintf("restart=%d", restartInterval),
-			func(b *testing.B) {
-				for _, count := range []int{1, 2, 3, 4, 5} {
-					b.Run(fmt.Sprintf("count=%d", count),
-						func(b *testing.B) {
-							c := NewCache(128 << 20 /* 128MB */)
-							defer c.Unref()
-							ch := c.NewHandle()
-							defer ch.Close()
-							readers, _, cleanup := buildMergingIterTables(b, ch, blockSize, restartInterval, count)
-							defer cleanup()
-							iters := make([]internalIterator, len(readers))
-							for i := range readers {
-								var err error
-								iters[i], err = readers[i].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
-								require.NoError(b, err)
-							}
-							var stats base.InternalIteratorStats
-							m := newMergingIter(nil /* logger */, &stats, DefaultComparer.Compare,
-								func(a []byte) int { return len(a) }, iters...)
-
-							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
-								kv := m.Prev()
-								if kv == nil {
-									kv = m.Last()
-								}
-								_ = kv
-							}
-							m.Close()
-						})
-				}
-			})
-	}
+	benchmarkMergingIter(b, func(b *testing.B, m *mergingIter) {
+		b.Helper()
+		for range b.N {
+			kv := m.Prev()
+			if kv == nil {
+				kv = m.Last()
+			}
+			_ = kv
+		}
+	})
 }
 
 // Builds levels for BenchmarkMergingIterSeqSeekGEWithBounds. The lowest level,
@@ -545,20 +556,24 @@ func BenchmarkMergingIterPrev(b *testing.B) {
 func buildLevelsForMergingIterSeqSeek(
 	b *testing.B,
 	ch *cache.Handle,
-	blockSize, restartInterval, levelCount int,
+	restartInterval, levelCount int,
 	keyPrefix []byte,
 	keyOffset int,
 	writeRangeTombstoneToLowestLevel bool,
 	writeBloomFilters bool,
 	forceTwoLevelIndex bool,
 ) (readers [][]*sstable.Reader, levelSlices []manifest.LevelSlice, keys [][]byte) {
+	b.Helper()
+
+	const blockSize = 32 << 10
+
 	mem := vfs.NewMem()
 	if writeRangeTombstoneToLowestLevel && levelCount != 1 {
 		panic("expect to write only 1 level")
 	}
 	files := make([][]vfs.File, levelCount)
 	for i := range files {
-		for j := 0; j < 2; j++ {
+		for j := range 2 {
 			f, err := mem.Create(fmt.Sprintf("bench%d_%d", i, j), vfs.WriteCategoryUnspecified)
 			if err != nil {
 				b.Fatal(err)
@@ -583,7 +598,7 @@ func buildLevelsForMergingIterSeqSeek(
 			}
 			if forceTwoLevelIndex {
 				if i == 0 && j == 0 {
-					// Ignoring compression, approximate number of blocks
+					// Ignoring compression, approximate number of blocks.
 					numDataBlocks := targetL6FirstFileSize / blockSize
 					if numDataBlocks < 4 {
 						b.Fatalf("cannot produce two level index")
@@ -629,7 +644,7 @@ func buildLevelsForMergingIterSeqSeek(
 	}
 	lastKey := makeKey(i)
 	keys = append(keys, lastKey)
-	for j := 0; j < len(files); j++ {
+	for j := range files {
 		lastIKey := base.MakeInternalKey(lastKey, base.SeqNum(j), InternalKeyKindSet)
 		require.NoError(b, writers[j][1].Add(lastIKey, nil, false /* forceObsolete */, base.KVMeta{}))
 	}
@@ -678,7 +693,9 @@ func buildLevelsForMergingIterSeqSeek(
 	for i := range readers {
 		meta := make([]*manifest.TableMetadata, len(readers[i]))
 		for j := range readers[i] {
-			iter, err := readers[i][j].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+			iter, err := readers[i][j].NewIter(
+				sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+			)
 			require.NoError(b, err)
 			smallest := iter.First()
 			meta[j] = &manifest.TableMetadata{}
@@ -701,16 +718,17 @@ func buildMergingIter(readers [][]*sstable.Reader, levelSlices []manifest.LevelS
 		levelIndex := i
 		level := len(readers) - 1 - i
 		newIters := func(
-			_ context.Context, file *manifest.TableMetadata, opts *IterOptions, iio internalIterOpts, _ iterKinds,
+			ctx context.Context, file *manifest.TableMetadata, opts *IterOptions, iio internalIterOpts, _ iterKinds,
 		) (iterSet, error) {
+			//nolint:contextcheck // The function under test takes no context.
 			iter, err := readers[levelIndex][file.TableNum].NewIter(
 				sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 			if err != nil {
 				return iterSet{}, err
 			}
-			rdIter, err := readers[levelIndex][file.TableNum].NewRawRangeDelIter(context.Background(), sstable.NoFragmentTransforms, iio.readEnv)
+			rdIter, err := readers[levelIndex][file.TableNum].NewRawRangeDelIter(ctx, sstable.NoFragmentTransforms, iio.readEnv)
 			if err != nil {
-				iter.Close()
+				_ = iter.Close()
 				return iterSet{}, err
 			}
 			return iterSet{point: iter, rangeDeletion: rdIter}, err
@@ -736,8 +754,6 @@ func buildMergingIter(readers [][]*sstable.Reader, levelSlices []manifest.LevelS
 // have good locality of access. This results in the successive bounds being
 // in the same file.
 func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
-	const blockSize = 32 << 10
-
 	c := NewCache(128 << 20 /* 128MB */)
 	defer c.Unref()
 	restartInterval := 16
@@ -747,11 +763,11 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 				ch := c.NewHandle()
 				defer ch.Close()
 				readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
+					b, ch, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
 				m := buildMergingIter(readers, levelSlices)
 				keyCount := len(keys)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					pos := i % (keyCount - 1)
 					m.SetBounds(keys[pos], keys[pos+1])
 					// SeekGE will return keys[pos].
@@ -760,18 +776,23 @@ func BenchmarkMergingIterSeqSeekGEWithBounds(b *testing.B) {
 						k = m.Next()
 					}
 				}
-				m.Close()
+				if err := m.Close(); err != nil {
+					b.Fatal(err)
+				}
 				for i := range readers {
 					for j := range readers[i] {
-						readers[i][j].Close()
+						if err := readers[i][j].Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})
 	}
 }
 
+// BenchmarkMergingIterSeqSeekPrefixGE measures the performance of SeekPrefixGE
+// to increasing keys on a merging iterator.
 func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	const levelCount = 5
 
@@ -780,7 +801,7 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 	ch := c.NewHandle()
 	defer ch.Close()
 	readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-		b, ch, blockSize, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
+		b, ch, restartInterval, levelCount, nil, 0 /* keyOffset */, false, false, false)
 
 	for _, skip := range []int{1, 2, 4, 8, 16} {
 		for _, useNext := range []bool{false, true} {
@@ -792,7 +813,7 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 
 					m.SeekPrefixGE(keys[pos], keys[pos], base.SeekGEFlagsNone)
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						pos += skip
 						var flags base.SeekGEFlags
 						if useNext {
@@ -806,21 +827,23 @@ func BenchmarkMergingIterSeqSeekPrefixGE(b *testing.B) {
 						m.SeekPrefixGE(keys[pos], keys[pos], flags)
 					}
 					b.StopTimer()
-					m.Close()
+					if err := m.Close(); err != nil {
+						b.Fatal(err)
+					}
 				})
 		}
 	}
 	for i := range readers {
 		for j := range readers[i] {
-			readers[i][j].Close()
+			if err := readers[i][j].Close(); err != nil {
+				b.Fatal(err)
+			}
 		}
 	}
 }
 
 // Benchmarks seeking and nexting when almost all the data is in L6.
 func BenchmarkMergingIterSeekAndNextWithDominantL6AndLongKey(b *testing.B) {
-	const blockSize = 32 << 10
-
 	c := NewCache(128 << 20 /* 128MB */)
 	defer c.Unref()
 	restartInterval := 16
@@ -832,19 +855,23 @@ func BenchmarkMergingIterSeekAndNextWithDominantL6AndLongKey(b *testing.B) {
 				defer ch.Close()
 				keyPrefix := bytes.Repeat([]byte{'a'}, keyPrefixLength)
 				readers, levelSlices, keys := buildLevelsForMergingIterSeqSeek(
-					b, ch, blockSize, restartInterval, levelCount, keyPrefix, 0 /* keyOffset */, false, false, false)
+					b, ch, restartInterval, levelCount, keyPrefix, 0 /* keyOffset */, false, false, false)
 				m := buildMergingIter(readers, levelSlices)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					k := m.SeekGE(keys[0], base.SeekGEFlagsNone)
 					for k != nil {
 						k = m.Next()
 					}
 				}
-				m.Close()
+				if err := m.Close(); err != nil {
+					b.Fatal(err)
+				}
 				for i := range readers {
 					for j := range readers[i] {
-						readers[i][j].Close()
+						if err := readers[i][j].Close(); err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})

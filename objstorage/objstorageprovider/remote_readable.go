@@ -9,10 +9,10 @@ import (
 	"io"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/sharedcache"
-	"github.com/cockroachdb/pebble/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/sharedcache"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 )
 
 // NewRemoteReadable creates an objstorage.Readable out of a remote.ObjectReader.
@@ -31,7 +31,7 @@ const remoteMaxReadaheadSize = 1024 * 1024 /* 1MB */
 // Number of concurrent compactions is bounded and significantly lower than
 // the number of concurrent queries, and compactions consume reads from a few
 // levels, so there is no risk of high memory usage due to a higher readahead
-// size. So set this higher than remoteMaxReadaheadSize
+// size. So set this higher than remoteMaxReadaheadSize.
 const remoteReadaheadSizeForCompaction = 8 * 1024 * 1024 /* 8MB */
 
 // remoteReadable is a very simple implementation of Readable on top of the
@@ -107,6 +107,7 @@ func (r *remoteReadable) Size() int64 {
 func (r *remoteReadable) NewReadHandle(
 	readBeforeSize objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
+	//nolint:forcetypeassert // remoteReadHandlePool only holds *remoteReadHandle values.
 	rh := remoteReadHandlePool.Get().(*remoteReadHandle)
 	*rh = remoteReadHandle{readable: r, readBeforeSize: readBeforeSize, buffered: rh.buffered}
 	rh.readAheadState = makeReadaheadState(remoteMaxReadaheadSize)
@@ -174,7 +175,7 @@ type remoteReadHandle struct {
 var _ objstorage.ReadHandle = (*remoteReadHandle)(nil)
 
 var remoteReadHandlePool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &remoteReadHandle{}
 	},
 }
@@ -239,11 +240,11 @@ func (r *remoteReadHandle) ReadAt(ctx context.Context, p []byte, offset int64) e
 	return r.readable.readInternal(ctx, p, offset, r.forCompaction)
 }
 
-func (r *remoteReadHandle) maybeReadahead(offset int64, len int) int {
+func (r *remoteReadHandle) maybeReadahead(offset int64, length int) int {
 	if r.forCompaction {
 		return remoteReadaheadSizeForCompaction
 	}
-	return int(r.readAheadState.maybeReadahead(offset, int64(len)))
+	return int(r.readAheadState.maybeReadahead(offset, int64(length)))
 }
 
 func (r *remoteReadHandle) readToBuffer(ctx context.Context, offset int64, length int) error {

@@ -11,6 +11,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestLSMViewURL runs data-driven tests of the URL that visualizes the LSM.
 func TestLSMViewURL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	datadriven.RunTest(t, "testdata/lsm_view",
@@ -21,7 +22,7 @@ func TestLSMViewURL(t *testing.T) {
 				if err != nil {
 					td.Fatalf(t, "error: %s", err)
 				}
-				defer d.Close()
+				defer func() { _ = d.Close() }()
 				return d.LSMViewURL()
 
 			default:

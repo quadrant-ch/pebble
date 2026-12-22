@@ -140,9 +140,10 @@ import (
 
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 // Version indicates the version of the columnar block format encoded. The
@@ -168,7 +169,7 @@ type Header struct {
 	Rows uint32
 }
 
-// String implements the fmt.Stringer interface, returning a human-readable
+// String implements the [fmt.Stringer] interface, returning a human-readable
 // representation of the block header.
 func (h Header) String() string {
 	return fmt.Sprintf("Version=%v; Columns=%d; Rows=%d", h.Version, h.Columns, h.Rows)
@@ -195,8 +196,8 @@ func HeaderSize(cols int, customHeaderSize uint32) uint32 {
 func DecodeHeader(data []byte) Header {
 	return Header{
 		Version: Version(data[0]),
-		Columns: uint16(binary.LittleEndian.Uint16(data[1:])),
-		Rows:    uint32(binary.LittleEndian.Uint32(data[1+align16:])),
+		Columns: binary.LittleEndian.Uint16(data[1:]),
+		Rows:    binary.LittleEndian.Uint32(data[1+align16:]),
 	}
 }
 
@@ -226,7 +227,7 @@ func (e *BlockEncoder) Init(size int, h Header, customHeaderSize uint32) {
 	} else {
 		e.buf = e.buf[:size]
 	}
-	e.headerOffset = uint32(customHeaderSize) + blockHeaderBaseSize
+	e.headerOffset = customHeaderSize + blockHeaderBaseSize
 	e.pageOffset = HeaderSize(int(h.Columns), customHeaderSize)
 	h.Encode(e.buf[customHeaderSize:])
 }
@@ -238,7 +239,7 @@ func (e *BlockEncoder) Data() []byte {
 
 // Encode encodes w's columns to the block.
 func (e *BlockEncoder) Encode(rows int, w ColumnWriter) {
-	for i := 0; i < w.NumColumns(); i++ {
+	for i := range w.NumColumns() {
 		e.buf[e.headerOffset] = byte(w.DataType(i))
 		binary.LittleEndian.PutUint32(e.buf[e.headerOffset+1:], e.pageOffset)
 		e.headerOffset += columnHeaderSize
@@ -250,10 +251,11 @@ func (e *BlockEncoder) Encode(rows int, w ColumnWriter) {
 // returned byte slice points to the encoder's buffer, so if the encoder is
 // reused the returned slice will be invalidated.
 func (e *BlockEncoder) Finish() []byte {
-	e.buf[e.pageOffset] = 0x00 // Padding byte
+	e.buf[e.pageOffset] = 0x00 // Padding byte.
 	e.pageOffset++
 	if e.pageOffset != uint32(len(e.buf)) {
-		panic(errors.AssertionFailedf("expected pageOffset=%d to equal size=%d", errors.Safe(e.pageOffset), errors.Safe(len(e.buf))))
+		panic(errors.AssertionFailedf("expected pageOffset=%d to equal size=%d",
+			errors.Safe(e.pageOffset), errors.Safe(len(e.buf))))
 	}
 	return e.buf
 }
@@ -295,7 +297,8 @@ func DecodeColumn[V any](
 	}
 	v, endOffset := decodeFunc(d.data, d.pageStart(col), rows)
 	if nextColumnOff := d.pageStart(col + 1); endOffset != nextColumnOff {
-		panic(errors.AssertionFailedf("column %d decoded to offset %d; expected %d", errors.Safe(col), errors.Safe(endOffset), errors.Safe(nextColumnOff)))
+		panic(errors.AssertionFailedf("column %d decoded to offset %d; expected %d",
+			errors.Safe(col), errors.Safe(endOffset), errors.Safe(nextColumnOff)))
 	}
 	return v
 }
@@ -379,7 +382,7 @@ func (d *BlockDecoder) Header() []byte {
 
 func (d *BlockDecoder) pageStart(col int) uint64 {
 	if uint16(col) >= d.header.Columns {
-		// -1 for the trailing version byte
+		// -1 for the trailing version byte.
 		return uint64(len(d.data) - 1)
 	}
 	return uint64(binary.LittleEndian.Uint32(
@@ -387,7 +390,7 @@ func (d *BlockDecoder) pageStart(col int) uint64 {
 }
 
 func (d *BlockDecoder) pointer(offset uint32) unsafe.Pointer {
-	return unsafe.Pointer(uintptr(unsafe.Pointer(&d.data[0])) + uintptr(offset))
+	return unsafe.Add(unsafe.Pointer(&d.data[0]), offset)
 }
 
 // FormattedString returns a formatted representation of the block's binary
@@ -397,7 +400,7 @@ func (d *BlockDecoder) FormattedString() string {
 	tp := treeprinter.New()
 	n := tp.Child("block")
 	d.HeaderToBinFormatter(f, n)
-	for i := 0; i < int(d.header.Columns); i++ {
+	for i := range int(d.header.Columns) {
 		d.ColumnToBinFormatter(f, n, i, int(d.header.Rows))
 	}
 	f.HexBytesln(1, "block trailer padding")
@@ -410,7 +413,7 @@ func (d *BlockDecoder) HeaderToBinFormatter(f *binfmt.Formatter, tp treeprinter.
 	f.HexBytesln(1, "version %v", Version(f.PeekUint(1)))
 	f.HexBytesln(2, "%d columns", d.header.Columns)
 	f.HexBytesln(4, "%d rows", d.header.Rows)
-	for i := 0; i < int(d.header.Columns); i++ {
+	for i := range int(d.header.Columns) {
 		f.Byte("col %d: %s", i, d.DataType(i))
 		f.HexBytesln(4, "col %d: page start %d", i, d.pageStart(i))
 	}
@@ -432,10 +435,12 @@ func (d *BlockDecoder) formatColumn(
 	// between the column's pageOffset and the next column's pageOffset.
 	switch v := endOff - f.Offset(); cmp.Compare[int](v, 0) {
 	case +1:
-		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too few bytes?", errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
+		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too few bytes?",
+			errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
 	case 0:
 	case -1:
-		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too many bytes?", errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
+		panic(errors.AssertionFailedf("expected f.Offset() = %d, but found %d; did column %s format too many bytes?",
+			errors.Safe(endOff), errors.Safe(f.Offset()), errors.Safe(dataType)))
 	}
 }
 
@@ -458,5 +463,4 @@ func (d *BlockDecoder) ColumnToBinFormatter(
 			panic(errors.AssertionFailedf("unimplemented"))
 		}
 	})
-
 }

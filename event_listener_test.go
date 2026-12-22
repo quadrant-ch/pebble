@@ -21,13 +21,14 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // Verify event listener actions, as well as expected filesystem operations.
@@ -39,9 +40,9 @@ func TestEventListener(t *testing.T) {
 	var d *DB
 	var memLog base.InMemLogger
 	mem := vfs.NewMem()
-	require.NoError(t, mem.MkdirAll("ext", 0755))
+	require.NoError(t, mem.MkdirAll("ext", 0o755))
 
-	datadriven.RunTest(t, "testdata/event_listener", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/event_listener", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "open":
 			memLog.Reset()
@@ -242,11 +243,13 @@ func TestEventListener(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestWriteStallEvents tests the events emitted for write stalls due to the
+// memtable count and the L0 file count.
 func TestWriteStallEvents(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const flushCount = 10
@@ -295,9 +298,9 @@ func TestWriteStallEvents(t *testing.T) {
 				L0StopWritesThreshold:       2,
 			})
 			require.NoError(t, err)
-			defer d.Close()
+			defer func() { _ = d.Close() }()
 
-			for i := 0; i < flushCount; i++ {
+			for range flushCount {
 				require.NoError(t, d.Set([]byte("a"), nil, NoSync))
 
 				ch, err := d.AsyncFlush()
@@ -333,20 +336,22 @@ type redactLogger struct {
 }
 
 // Infof implements the Logger.Infof interface.
-func (l redactLogger) Infof(format string, args ...interface{}) {
+func (l redactLogger) Infof(format string, args ...any) {
 	l.logger.Infof("%s", redact.Sprintf(format, args...).Redact())
 }
 
 // Errorf implements the Logger.Errorf interface.
-func (l redactLogger) Errorf(format string, args ...interface{}) {
+func (l redactLogger) Errorf(format string, args ...any) {
 	l.logger.Errorf("%s", redact.Sprintf(format, args...).Redact())
 }
 
 // Fatalf implements the Logger.Fatalf interface.
-func (l redactLogger) Fatalf(format string, args ...interface{}) {
+func (l redactLogger) Fatalf(format string, args ...any) {
 	l.logger.Fatalf("%s", redact.Sprintf(format, args...).Redact())
 }
 
+// TestEventListenerRedact tests that unsafe error details in events are marked
+// for redaction.
 func TestEventListenerRedact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// The vast majority of event listener fields logged are safe and do not
@@ -362,6 +367,8 @@ func TestEventListenerRedact(t *testing.T) {
 	require.Equal(t, "[JOB 5] WAL delete error: unredacted error: ‹×›\n", log.String())
 }
 
+// TestEventListenerEnsureDefaultsSetsAllCallbacks tests that EnsureDefaults
+// sets all callbacks.
 func TestEventListenerEnsureDefaultsSetsAllCallbacks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	e := EventListener{}
@@ -369,6 +376,8 @@ func TestEventListenerEnsureDefaultsSetsAllCallbacks(t *testing.T) {
 	testAllCallbacksSetInEventListener(t, e)
 }
 
+// TestMakeLoggingEventListenerSetsAllCallbacks tests that
+// MakeLoggingEventListener sets all callbacks.
 func TestMakeLoggingEventListenerSetsAllCallbacks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	e := MakeLoggingEventListener(nil)
@@ -376,44 +385,46 @@ func TestMakeLoggingEventListenerSetsAllCallbacks(t *testing.T) {
 }
 
 type mockLogger struct {
-	infoFunc  func(format string, args ...interface{})
-	errorFunc func(format string, args ...interface{})
-	fatalFunc func(format string, args ...interface{})
+	infoFunc  func(format string, args ...any)
+	errorFunc func(format string, args ...any)
+	fatalFunc func(format string, args ...any)
 }
 
-func (l *mockLogger) Infof(format string, args ...interface{}) {
+func (l *mockLogger) Infof(format string, args ...any) {
 	if l.infoFunc != nil {
 		l.infoFunc(format, args...)
 	}
 }
 
-func (l *mockLogger) Errorf(format string, args ...interface{}) {
+func (l *mockLogger) Errorf(format string, args ...any) {
 	if l.errorFunc != nil {
 		l.errorFunc(format, args...)
 	}
 }
 
-func (l *mockLogger) Fatalf(format string, args ...interface{}) {
+func (l *mockLogger) Fatalf(format string, args ...any) {
 	if l.fatalFunc != nil {
 		l.fatalFunc(format, args...)
 	}
 }
 
-func newCountingMockLogger(t *testing.T) (*mockLogger, *int, *int) {
+func newCountingMockLogger(t *testing.T) (logger *mockLogger, infoCalls, errorCalls *int) {
 	var infoCount, errorCount int
 	return &mockLogger{
-		infoFunc: func(format string, args ...interface{}) {
+		infoFunc: func(_ string, _ ...any) {
 			infoCount++
 		},
-		errorFunc: func(format string, args ...interface{}) {
+		errorFunc: func(_ string, _ ...any) {
 			errorCount++
 		},
-		fatalFunc: func(format string, args ...interface{}) {
+		fatalFunc: func(_ string, _ ...any) {
 			t.Fatal("Unexpected call to Fatalf")
 		},
 	}, &infoCount, &errorCount
 }
 
+// TestMakeLoggingEventListenerBackgroundErrorOtherError tests that the logging
+// event listener logs a background error as an error.
 func TestMakeLoggingEventListenerBackgroundErrorOtherError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mockLogger, infoCount, errorCount := newCountingMockLogger(t)
@@ -426,6 +437,8 @@ func TestMakeLoggingEventListenerBackgroundErrorOtherError(t *testing.T) {
 	testAllCallbacksSetInEventListener(t, e)
 }
 
+// TestTeeEventListenerSetsAllCallbacks tests that TeeEventListener sets all
+// callbacks.
 func TestTeeEventListenerSetsAllCallbacks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	e := TeeEventListener(EventListener{}, EventListener{})
@@ -435,7 +448,7 @@ func TestTeeEventListenerSetsAllCallbacks(t *testing.T) {
 func testAllCallbacksSetInEventListener(t *testing.T, e EventListener) {
 	t.Helper()
 	v := reflect.ValueOf(e)
-	for i := 0; i < v.NumField(); i++ {
+	for i := range v.NumField() {
 		fType := v.Type().Field(i)
 		fVal := v.Field(i)
 		require.Equal(t, reflect.Func, fType.Type.Kind(), "unexpected non-func field: %s", fType.Name)
@@ -443,6 +456,8 @@ func testAllCallbacksSetInEventListener(t *testing.T, e EventListener) {
 	}
 }
 
+// TestLowDiskReporter tests when the low disk space reporter reports, given the
+// available space and the time since earlier reports.
 func TestLowDiskReporter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const totalBytes = 1000
@@ -488,6 +503,8 @@ func TestLowDiskReporter(t *testing.T) {
 	}
 }
 
+// TestLowDiskSpaceEvent tests that a low disk space event is emitted when the
+// available space drops below a threshold.
 func TestLowDiskSpaceEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var lastInfo atomic.Value
@@ -513,7 +530,7 @@ func TestLowDiskSpaceEvent(t *testing.T) {
 
 	d, err := Open("db", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	require.NoError(t, d.Set([]byte("a"), []byte("avalue"), nil))
 	require.NoError(t, d.Flush())
@@ -537,16 +554,21 @@ func TestLowDiskSpaceEvent(t *testing.T) {
 type mockDiskUsageFS struct {
 	vfs.FS
 
-	usage atomic.Value // vfs.DiskUsage
+	usage atomic.Value // vfs.DiskUsage.
 }
 
-func (fs *mockDiskUsageFS) GetDiskUsage(path string) (vfs.DiskUsage, error) {
+func (fs *mockDiskUsageFS) GetDiskUsage(_ string) (vfs.DiskUsage, error) {
+	//nolint:forcetypeassert // usage only stores vfs.DiskUsage values.
 	return fs.usage.Load().(vfs.DiskUsage), nil
 }
 
+// TestSSTCorruptionEvent tests that a data corruption event is emitted for
+// missing and corrupt sstables.
 func TestSSTCorruptionEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	for _, test := range []string{"missing-file", "missing-before-open", "meta-block-corruption", "data-block-corruption"} {
+	for _, test := range []string{
+		"missing-file", "missing-before-open", "meta-block-corruption", "data-block-corruption",
+	} {
 		t.Run(test, func(t *testing.T) {
 			var mu sync.Mutex
 			var events []DataCorruptionInfo
@@ -571,8 +593,8 @@ func TestSSTCorruptionEvent(t *testing.T) {
 				return []byte(fmt.Sprintf("key-%05d", k))
 			}
 
-			for i := 0; i < 100; i++ {
-				d.Set(key(i), []byte(fmt.Sprintf("value-%05d", i)), nil)
+			for i := range 100 {
+				require.NoError(t, d.Set(key(i), []byte(fmt.Sprintf("value-%05d", i)), nil))
 			}
 			require.NoError(t, d.Flush())
 			require.NoError(t, d.Compact(
@@ -611,18 +633,20 @@ func TestSSTCorruptionEvent(t *testing.T) {
 			require.True(t, IsCorruptionError(err))
 			infoInError := ExtractDataCorruptionInfo(err)
 			require.NotNil(t, infoInError)
-			require.Greater(t, len(events), 0)
+			require.NotEmpty(t, events)
 			info := events[0]
 			require.Equal(t, info.Path, sstFileName)
 			require.False(t, info.IsRemote)
 			require.Equal(t, base.UserKeyBoundsInclusive(key(0), key(99)), info.Bounds)
 			require.Equal(t, info, *infoInError)
 
-			d.Close()
+			require.NoError(t, d.Close())
 		})
 	}
 }
 
+// TestBlobCorruptionEvent tests that a data corruption event is emitted for
+// missing blob files.
 func TestBlobCorruptionEvent(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, test := range []string{"missing-file"} {
@@ -658,13 +682,13 @@ func TestBlobCorruptionEvent(t *testing.T) {
 				return []byte(fmt.Sprintf("key-%05d", k))
 			}
 
-			// Create large values to ensure they get separated into blob files
-			largeValue := make([]byte, 1000) // 1KB values
+			// Create large values to ensure they get separated into blob files.
+			largeValue := make([]byte, 1000) // 1KB values.
 			for i := range largeValue {
 				largeValue[i] = byte('a' + (i % 26))
 			}
 
-			for i := 0; i < 10; i++ {
+			for i := range 10 {
 				require.NoError(t, d.Set(key(i), largeValue, nil))
 			}
 			require.NoError(t, d.Flush())
@@ -674,7 +698,7 @@ func TestBlobCorruptionEvent(t *testing.T) {
 			blobFiles := slices.DeleteFunc(files, func(name string) bool {
 				return !strings.HasSuffix(name, ".blob")
 			})
-			require.Greaterf(t, len(blobFiles), 0, "expected at least one blob file, got %v", files)
+			require.NotEmptyf(t, blobFiles, "expected at least one blob file, got %v", files)
 			for _, blobFileName := range blobFiles {
 				switch test {
 				case "missing-file":
@@ -684,20 +708,20 @@ func TestBlobCorruptionEvent(t *testing.T) {
 				}
 			}
 
-			// Try to read a value that should be in the blob file
+			// Try to read a value that should be in the blob file.
 			_, _, err = d.Get(key(5))
 			require.Error(t, err)
 			require.True(t, IsCorruptionError(err))
 			infoInError := ExtractDataCorruptionInfo(err)
 			require.NotNil(t, infoInError)
-			require.Greater(t, len(events), 0)
+			require.NotEmpty(t, events)
 			info := events[0]
 			require.False(t, info.IsRemote)
-			// Note: Blob files don't currently have user key bounds, so they're empty
+			// Note: Blob files don't currently have user key bounds, so they're empty.
 			require.Equal(t, base.UserKeyBounds{}, info.Bounds)
 			require.Equal(t, info, *infoInError)
 
-			d.Close()
+			require.NoError(t, d.Close())
 		})
 	}
 }

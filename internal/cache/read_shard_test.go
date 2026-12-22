@@ -17,13 +17,16 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 type testReader struct {
+	//nolint:containedctx // The context belongs to the reader that the struct describes.
 	ctx context.Context
 	key key
 	re  *readEntry
@@ -91,6 +94,7 @@ func (r *testReader) waitUntilFinishedWait() (*string, error) {
 		r.mu.cond.Wait()
 	}
 	if r.mu.waitedNeedToRead {
+		//nolint:nilnil // A nil value means that the caller must read.
 		return nil, nil
 	}
 	if r.mu.waitedErr != nil {
@@ -99,7 +103,7 @@ func (r *testReader) waitUntilFinishedWait() (*string, error) {
 	return &r.mu.waitedValue, nil
 }
 
-func (r *testReader) setReadValue(t *testing.T, v string) {
+func (r *testReader) setReadValue(v string) {
 	val := Alloc(len(v))
 	copy(val.RawBuffer(), v)
 	ReadHandle{entry: r.re}.SetReadValue(val)
@@ -110,6 +114,8 @@ func (r *testReader) setError(err error) {
 	ReadHandle{entry: r.re}.SetReadError(err)
 }
 
+// TestReadShard runs data-driven tests of coordinating concurrent reads of the
+// same block.
 func TestReadShard(t *testing.T) {
 	var c *shard
 	var readers map[string]*testReader
@@ -157,7 +163,7 @@ func TestReadShard(t *testing.T) {
 					r := newTestReader(ctx, handleID(id), base.DiskFileNum(fileNum), uint64(offset), &mu)
 					val := r.getAsync(c)
 					if val != nil {
-						return fmt.Sprintf("val: %s", *val)
+						return "val: " + *val
 					}
 					readers[name] = r
 					synctest.Wait()
@@ -183,7 +189,7 @@ func TestReadShard(t *testing.T) {
 					td.ScanArgs(t, "name", &name)
 					var val string
 					td.ScanArgs(t, "val", &val)
-					readers[name].setReadValue(t, val)
+					readers[name].setReadValue(val)
 					delete(readers, name)
 					synctest.Wait()
 					return fmt.Sprintf("map-len: %d", c.readShard.lenForTesting())
@@ -225,8 +231,7 @@ func TestReadShard(t *testing.T) {
 					}()
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
-
+					return "unknown command: " + td.Cmd
 				}
 			})
 	})
@@ -252,6 +257,7 @@ type testSyncReaders struct {
 	wg sync.WaitGroup
 }
 
+// TestReadShardConcurrent tests many concurrent readers of random blocks.
 func TestReadShardConcurrent(t *testing.T) {
 	cache := New(rand.Int63n(20 << 10))
 	defer cache.Unref()
@@ -268,12 +274,12 @@ func TestReadShardConcurrent(t *testing.T) {
 		}
 	}()
 
-	var differentReaders []*testSyncReaders
+	differentReaders := make([]*testSyncReaders, 0, 50)
 	// 50 blocks are read.
 	for range 50 {
 		valLen := rand.Intn(100) + 1
 		val := make([]byte, valLen)
-		crand.Read(val)
+		_, _ = crand.Read(val)
 		readers := &testSyncReaders{
 			handle:             handles[rand.Intn(len(handles))],
 			fileNum:            base.DiskFileNum(rand.Uint64()),
@@ -287,17 +293,19 @@ func TestReadShardConcurrent(t *testing.T) {
 		differentReaders = append(differentReaders, readers)
 	}
 	for _, r := range differentReaders {
-		for j := 0; j < r.numReaders; j++ {
+		for j := range r.numReaders {
 			go func(r *testSyncReaders, index int) {
-				v, rh, _, _, _, err := r.handle.GetWithReadHandle(context.Background(), r.fileNum, r.offset, base.MakeLevel(0), CategorySSTableData)
-				require.NoError(t, err)
+				v, rh, _, _, _, err := r.handle.GetWithReadHandle(
+					context.Background(), r.fileNum, r.offset, base.MakeLevel(0), CategorySSTableData)
+				assert.NoError(t, err)
 				if v != nil {
-					require.Equal(t, r.val, v.RawBuffer())
+					assert.Equal(t, r.val, v.RawBuffer())
 					v.Release()
 					r.wg.Done()
 					return
 				}
 				if r.sleepDuration > 0 {
+					//nolint:forbidigo // The sleep stands for a slow read; nothing waits on it.
 					time.Sleep(r.sleepDuration)
 				}
 				if r.readerWithErrIndex == index {

@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package table renders tuples of data as ASCII tables.
 package table
 
 import (
@@ -11,8 +12,9 @@ import (
 
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/ascii"
 	"golang.org/x/exp/constraints"
+
+	"github.com/quadrant-ch/pebble/v2/internal/ascii"
 )
 
 // Define defines a new table layout with the given fields.
@@ -77,6 +79,8 @@ type Layout[T any] struct {
 // The row indices apply after any filtering is performed (see Layout.FilterFn).
 type HorizontalDividers map[int]struct{}
 
+// MakeHorizontalDividers returns a HorizontalDividers containing the given row
+// indexes. Negative indexes count from the last row.
 func MakeHorizontalDividers(rowIdx ...int) HorizontalDividers {
 	hd := make(HorizontalDividers)
 	for _, i := range rowIdx {
@@ -85,7 +89,9 @@ func MakeHorizontalDividers(rowIdx ...int) HorizontalDividers {
 	return hd
 }
 
-func (hd HorizontalDividers) Contains(rowIdx int, numRows int) bool {
+// Contains returns true if there is a divider before the given row of a table
+// with numRows rows.
+func (hd HorizontalDividers) Contains(rowIdx, numRows int) bool {
 	if hd == nil {
 		// Special case the nil value.
 		return rowIdx == 0
@@ -145,6 +151,7 @@ func (d *Layout[T]) Render(start ascii.Cursor, opts RenderOptions, tuples ...T) 
 			cur = cur.Right(1)
 			continue
 		}
+		//nolint:forcetypeassert // Every element other than a divider is a Field[T].
 		f := c.(Field[T])
 		for rowIdx, tupleIdx := range rows {
 			vals[rowIdx] = f.renderValue(tupleIdx, tuples[tupleIdx])
@@ -213,6 +220,7 @@ var (
 func (d divider) width() int   { return 1 }
 func (d divider) align() Align { return AlignLeft }
 
+// Literal returns a field that renders the same string for every tuple.
 func Literal[T any](s string) Field[T] {
 	return literal[T](s)
 }
@@ -233,51 +241,60 @@ var (
 func (l literal[T]) header() string { return " " }
 func (l literal[T]) width() int     { return len(l) }
 func (l literal[T]) align() Align   { return AlignLeft }
-func (l literal[T]) renderValue(tupleIndex int, tuple T) string {
+func (l literal[T]) renderValue(_ int, _ T) string {
 	return string(l)
 }
 
 const (
+	// AlignLeft aligns the contents of a field to the left.
 	AlignLeft Align = iota
+	// AlignRight aligns the contents of a field to the right.
 	AlignRight
+	// AlignCenter centers the contents of a field.
 	AlignCenter
 )
 
+// Align specifies the alignment of the contents of a field.
 type Align uint8
 
 // pad writes the given string to the cursor, padding it to the given width
 // (according to the alignment).
-func pad(cur ascii.Cursor, toWidth int, align Align, s string) ascii.Cursor {
+func pad(cur ascii.Cursor, toWidth int, align Align, s string) {
 	// Use rune count for proper handling of multi-byte UTF-8 characters.
 	runeLen := len([]rune(s))
 	if runeLen >= toWidth {
-		return cur.WriteString(s)
+		cur.WriteString(s)
+		return
 	}
 	padding := 0
 	switch align {
+	case AlignLeft:
+		// The padding follows the string.
 	case AlignRight:
 		padding = toWidth - runeLen
 	case AlignCenter:
 		padding = (toWidth - runeLen) / 2
 	}
 	cur.Right(padding).WriteString(s)
-	return cur.Right(toWidth)
 }
 
+// String returns a field that renders the string returned by fn for each tuple.
 func String[T any](header string, width int, align Align, fn func(r T) string) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, r T) string {
+	return makeFuncField(header, width, align, func(_ int, r T) string {
 		return fn(r)
 	})
 }
 
+// Int returns a field that renders the int returned by fn for each tuple.
 func Int[T any](header string, width int, align Align, fn func(r T) int) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return strconv.Itoa(fn(tuple))
 	})
 }
 
+// Int64 returns a field that renders the int64 returned by fn for each tuple.
 func Int64[T any](header string, width int, align Align, fn func(r T) int64) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return strconv.FormatInt(fn(tuple), 10)
 	})
 }
@@ -292,30 +309,37 @@ func StringWithTupleIndex[T any](
 	})
 }
 
+// AutoIncrement returns a field that renders the index of each tuple.
 func AutoIncrement[T any](header string, width int, align Align) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(tupleIndex int, _ T) string {
 		return strconv.Itoa(tupleIndex)
 	})
 }
 
+// Count returns a field that renders the integer returned by fn for each tuple
+// as a humanized count.
 func Count[T any, N constraints.Integer](
 	header string, width int, align Align, fn func(r T) N,
 ) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return string(crhumanize.Count(fn(tuple), crhumanize.Compact, crhumanize.OmitI))
 	})
 }
 
+// Bytes returns a field that renders the integer returned by fn for each tuple
+// as a humanized byte size.
 func Bytes[T any, N constraints.Integer](
 	header string, width int, align Align, fn func(r T) N,
 ) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return string(crhumanize.Bytes(fn(tuple), crhumanize.Compact, crhumanize.OmitI))
 	})
 }
 
+// Float returns a field that renders the float returned by fn for each tuple,
+// using a precision that fits the field width.
 func Float[T any](header string, width int, align Align, fn func(r T) float64) Field[T] {
-	return makeFuncField(header, width, align, func(tupleIndex int, tuple T) string {
+	return makeFuncField(header, width, align, func(_ int, tuple T) string {
 		return humanizeFloat(fn(tuple), width)
 	})
 }

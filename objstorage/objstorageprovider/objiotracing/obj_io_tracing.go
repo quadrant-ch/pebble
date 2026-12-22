@@ -2,11 +2,13 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package objiotracing traces object IO operations. Tracing is only available
+// when built with a specific build tag.
 package objiotracing
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // OpType indicates the type of operation.

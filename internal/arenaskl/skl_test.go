@@ -30,10 +30,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
+	"github.com/stretchr/testify/assert"
+
+	"github.com/cockroachdb/errors"
+
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
 const arenaSize = 1 << 20
@@ -87,9 +92,10 @@ func lengthRev(s *Skiplist) int {
 // Go GC may observe the pointer (while a GC write barrier is in effect) and
 // complain that the uninitialized value is a bad pointer. See 273e2665.
 func TestNoPointers(t *testing.T) {
-	require.False(t, testutils.AnyPointers(reflect.TypeOf(node{})))
+	require.False(t, testutils.AnyPointers(reflect.TypeFor[node]()))
 }
 
+// TestEmpty tests iterators over an empty skiplist.
 func TestEmpty(t *testing.T) {
 	key := makeKey("aaa")
 	l := NewSkiplist(newArena(arenaSize), bytes.Compare)
@@ -99,13 +105,15 @@ func TestEmpty(t *testing.T) {
 	require.Nil(t, it.SeekGE(key, base.SeekGEFlagsNone))
 }
 
+// TestFull tests that adding to a skiplist with a full arena returns
+// ErrArenaFull.
 func TestFull(t *testing.T) {
 	l := NewSkiplist(newArena(1000), bytes.Compare)
 
 	foundArenaFull := false
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		err := l.Add(makeIntKey(i), makeValue(i))
-		if err == ErrArenaFull {
+		if errors.Is(err, ErrArenaFull) {
 			foundArenaFull = true
 			break
 		}
@@ -136,9 +144,9 @@ func TestBasic(t *testing.T) {
 			}
 
 			// Try adding values.
-			add(makeIkey("key1"), makeValue(1))
-			add(makeIkey("key3"), makeValue(3))
-			add(makeIkey("key2"), makeValue(2))
+			require.NoError(t, add(makeIkey("key1"), makeValue(1)))
+			require.NoError(t, add(makeIkey("key3"), makeValue(3)))
+			require.NoError(t, add(makeIkey("key2"), makeValue(2)))
 
 			kv := it.SeekGE(makeKey("key"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
@@ -147,23 +155,23 @@ func TestBasic(t *testing.T) {
 			kv = it.SeekGE(makeKey("key1"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "key1", kv.K.UserKey)
-			require.EqualValues(t, makeValue(1), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(1), mustGetValue(t, kv.V))
 
 			kv = it.SeekGE(makeKey("key2"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "key2", kv.K.UserKey)
-			require.EqualValues(t, makeValue(2), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(2), mustGetValue(t, kv.V))
 
 			kv = it.SeekGE(makeKey("key3"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "key3", kv.K.UserKey)
-			require.EqualValues(t, makeValue(3), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(3), mustGetValue(t, kv.V))
 
 			key := makeIkey("a")
 			key.SetSeqNum(1)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 			key.SetSeqNum(2)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 
 			kv = it.SeekGE(makeKey("a"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
@@ -177,9 +185,9 @@ func TestBasic(t *testing.T) {
 
 			key = makeIkey("b")
 			key.SetSeqNum(2)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 			key.SetSeqNum(1)
-			add(key, nil)
+			require.NoError(t, add(key, nil))
 
 			kv = it.SeekGE(makeKey("b"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
@@ -209,9 +217,13 @@ func TestConcurrentBasic(t *testing.T) {
 				wg.Go(func() {
 					if inserter {
 						var ins Inserter
-						ins.Add(l, makeIntKey(i), makeValue(i))
+						if err := ins.Add(l, makeIntKey(i), makeValue(i)); err != nil {
+							t.Error(err)
+						}
 					} else {
-						l.Add(makeIntKey(i), makeValue(i))
+						if err := l.Add(makeIntKey(i), makeValue(i)); err != nil {
+							t.Error(err)
+						}
 					}
 				})
 			}
@@ -256,11 +268,12 @@ func TestConcurrentOneKey(t *testing.T) {
 						}
 					}()
 
+					// All but one of the writers fail with ErrRecordExists.
 					if inserter {
 						var ins Inserter
-						ins.Add(l, ikey, makeValue(i))
+						_ = ins.Add(l, ikey, makeValue(i))
 					} else {
-						l.Add(ikey, makeValue(i))
+						_ = l.Add(ikey, makeValue(i))
 					}
 				})
 			}
@@ -288,6 +301,8 @@ func TestConcurrentOneKey(t *testing.T) {
 	}
 }
 
+// TestSkiplistAdd tests adding keys to a skiplist, with and without an
+// Inserter.
 func TestSkiplistAdd(t *testing.T) {
 	for _, inserter := range []bool{false, true} {
 		t.Run(fmt.Sprintf("inserter=%t", inserter), func(t *testing.T) {
@@ -301,11 +316,11 @@ func TestSkiplistAdd(t *testing.T) {
 
 			// Add nil key and value (treated same as empty).
 			err := add(base.InternalKey{}, nil)
-			require.Nil(t, err)
+			require.NoError(t, err)
 			kv := it.SeekGE([]byte{}, base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
-			require.EqualValues(t, []byte{}, kv.K.UserKey)
-			require.EqualValues(t, []byte{}, mustGetValue(t, kv.V))
+			require.Equal(t, []byte{}, kv.K.UserKey)
+			require.Equal(t, []byte{}, mustGetValue(t, kv.V))
 
 			l = NewSkiplist(newArena(arenaSize), bytes.Compare)
 			it = l.NewIter(base.DefaultSplit, nil, nil)
@@ -317,43 +332,43 @@ func TestSkiplistAdd(t *testing.T) {
 
 			// Add empty key and value (treated same as nil).
 			err = add(makeIkey(""), []byte{})
-			require.Nil(t, err)
+			require.NoError(t, err)
 			kv = it.SeekGE([]byte{}, base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
-			require.EqualValues(t, []byte{}, kv.K.UserKey)
-			require.EqualValues(t, []byte{}, mustGetValue(t, kv.V))
+			require.Equal(t, []byte{}, kv.K.UserKey)
+			require.Equal(t, []byte{}, mustGetValue(t, kv.V))
 
 			// Add to empty list.
 			err = add(makeIntKey(2), makeValue(2))
-			require.Nil(t, err)
+			require.NoError(t, err)
 			kv = it.SeekGE(makeKey("00002"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "00002", kv.K.UserKey)
-			require.EqualValues(t, makeValue(2), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(2), mustGetValue(t, kv.V))
 
 			// Add first element in non-empty list.
 			err = add(makeIntKey(1), makeValue(1))
-			require.Nil(t, err)
+			require.NoError(t, err)
 			kv = it.SeekGE(makeKey("00001"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "00001", kv.K.UserKey)
-			require.EqualValues(t, makeValue(1), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(1), mustGetValue(t, kv.V))
 
 			// Add last element in non-empty list.
 			err = add(makeIntKey(4), makeValue(4))
-			require.Nil(t, err)
+			require.NoError(t, err)
 			kv = it.SeekGE(makeKey("00004"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "00004", kv.K.UserKey)
-			require.EqualValues(t, makeValue(4), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(4), mustGetValue(t, kv.V))
 
 			// Add element in middle of list.
 			err = add(makeIntKey(3), makeValue(3))
-			require.Nil(t, err)
+			require.NoError(t, err)
 			kv = it.SeekGE(makeKey("00003"), base.SeekGEFlagsNone)
 			require.NotNil(t, kv)
 			require.EqualValues(t, "00003", kv.K.UserKey)
-			require.EqualValues(t, makeValue(3), mustGetValue(t, kv.V))
+			require.Equal(t, makeValue(3), mustGetValue(t, kv.V))
 
 			// Try to add element that already exists.
 			err = add(makeIntKey(2), nil)
@@ -378,35 +393,34 @@ func TestConcurrentAdd(t *testing.T) {
 			start := make([]sync.WaitGroup, n)
 			end := make([]sync.WaitGroup, n)
 
-			for i := 0; i < n; i++ {
+			for i := range n {
 				start[i].Add(1)
 				end[i].Add(2)
 			}
 
-			for f := 0; f < 2; f++ {
-				go func(f int) {
+			for range 2 {
+				go func() {
 					it := l.NewIter(base.DefaultSplit, nil, nil)
 					add := l.Add
 					if inserter {
 						add = makeInserterAdd(l)
 					}
 
-					for i := 0; i < n; i++ {
+					for i := range n {
 						start[i].Wait()
 
 						key := makeIntKey(i)
 						if add(key, nil) == nil {
 							kv := it.SeekGE(key.UserKey, base.SeekGEFlagsNone)
-							require.NotNil(t, kv)
-							require.EqualValues(t, key, kv.K)
+							_ = assert.NotNil(t, kv) && assert.Equal(t, key, kv.K)
 						}
 
 						end[i].Done()
 					}
-				}(f)
+				}()
 			}
 
-			for i := 0; i < n; i++ {
+			for i := range n {
 				start[i].Done()
 				end[i].Wait()
 			}
@@ -425,14 +439,14 @@ func TestIteratorNext(t *testing.T) {
 
 	require.Nil(t, it.First())
 	for i := n - 1; i >= 0; i-- {
-		l.Add(makeIntKey(i), makeValue(i))
+		require.NoError(t, l.Add(makeIntKey(i), makeValue(i)))
 	}
 
 	kv := it.First()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		require.NotNil(t, kv)
-		require.EqualValues(t, makeIntKey(i), kv.K)
-		require.EqualValues(t, makeValue(i), mustGetValue(t, kv.V))
+		require.Equal(t, makeIntKey(i), kv.K)
+		require.Equal(t, makeValue(i), mustGetValue(t, kv.V))
 		kv = it.Next()
 	}
 	require.Nil(t, kv)
@@ -446,15 +460,15 @@ func TestIteratorPrev(t *testing.T) {
 
 	require.Nil(t, it.Last())
 	var ins Inserter
-	for i := 0; i < n; i++ {
-		ins.Add(l, makeIntKey(i), makeValue(i))
+	for i := range n {
+		require.NoError(t, ins.Add(l, makeIntKey(i), makeValue(i)))
 	}
 
 	kv := it.Last()
 	for i := n - 1; i >= 0; i-- {
 		require.NotNil(t, kv)
-		require.EqualValues(t, makeIntKey(i), kv.K)
-		require.EqualValues(t, makeValue(i), mustGetValue(t, kv.V))
+		require.Equal(t, makeIntKey(i), kv.K)
+		require.Equal(t, makeValue(i), mustGetValue(t, kv.V))
 		kv = it.Prev()
 	}
 	require.Nil(t, kv)
@@ -463,9 +477,9 @@ func TestIteratorPrev(t *testing.T) {
 func mustSeekGEKV(t *testing.T, it *Iterator, seekKey []byte, flags base.SeekGEFlags, k, v string) {
 	kv := it.SeekGE(seekKey, flags)
 	require.NotNil(t, kv)
-	require.EqualValues(t, k, string(kv.K.UserKey))
+	require.Equal(t, k, string(kv.K.UserKey))
 	gotV := mustGetValue(t, kv.V)
-	require.EqualValues(t, v, string(gotV))
+	require.Equal(t, v, string(gotV))
 }
 
 func mustSeekPrefixGEKV(
@@ -473,11 +487,13 @@ func mustSeekPrefixGEKV(
 ) {
 	kv := it.SeekPrefixGE(seekKey, seekKey, flags)
 	require.NotNil(t, kv)
-	require.EqualValues(t, k, string(kv.K.UserKey))
+	require.Equal(t, k, string(kv.K.UserKey))
 	gotV := mustGetValue(t, kv.V)
-	require.EqualValues(t, v, string(gotV))
+	require.Equal(t, v, string(gotV))
 }
 
+// TestIteratorSeekGEAndSeekPrefixGE tests SeekGE and SeekPrefixGE on a skiplist
+// iterator.
 func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	const n = 100
 	l := NewSkiplist(newArena(arenaSize), bytes.Compare)
@@ -489,7 +505,7 @@ func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	var ins Inserter
 	for i := n - 1; i >= 0; i-- {
 		v := i*10 + 1000
-		ins.Add(l, makeIntKey(v), makeValue(v))
+		require.NoError(t, ins.Add(l, makeIntKey(v), makeValue(v)))
 	}
 
 	mustSeekGEKV(t, it, makeKey(""), base.SeekGEFlagsNone, "01000", "v01000")
@@ -499,56 +515,52 @@ func TestIteratorSeekGEAndSeekPrefixGE(t *testing.T) {
 	require.Nil(t, it.SeekGE(makeKey("99999"), base.SeekGEFlagsNone))
 
 	// Test SeekGE with trySeekUsingNext optimization.
-	{
-		mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
+	mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
 
-		// Seeking to the same key.
-		mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
+	// Seeking to the same key.
+	mustSeekGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
 
-		// Seeking to a nearby key that can be reached using Next.
-		mustSeekGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
+	// Seeking to a nearby key that can be reached using Next.
+	mustSeekGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
 
-		// Seeking to a key that cannot be reached using Next.
-		mustSeekGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
+	// Seeking to a key that cannot be reached using Next.
+	mustSeekGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
 
-		// Seeking to an earlier key, but the caller lies. Incorrect result.
-		mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
+	// Seeking to an earlier key, but the caller lies. Incorrect result.
+	mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
 
-		// Telling the truth works.
-		mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
-	}
+	// Telling the truth works.
+	mustSeekGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
 
 	// Test SeekPrefixGE with trySeekUsingNext optimization. With base.DefaultSplit
 	// the prefix is the whole key, so strict prefix iteration is equivalent to
 	// exact-match iteration.
-	{
-		mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
+	mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone, "01000", "v01000")
 
-		// Seeking to the same key.
-		mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
+	// Seeking to the same key.
+	mustSeekPrefixGEKV(t, it, makeKey("01000"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01000", "v01000")
 
-		// Seeking to a nearby key that can be reached using Next.
-		mustSeekPrefixGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
+	// Seeking to a nearby key that can be reached using Next.
+	mustSeekPrefixGEKV(t, it, makeKey("01020"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01020", "v01020")
 
-		// Seeking to a key that cannot be reached using Next.
-		mustSeekPrefixGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
+	// Seeking to a key that cannot be reached using Next.
+	mustSeekPrefixGEKV(t, it, makeKey("01200"), base.SeekGEFlagsNone.EnableTrySeekUsingNext(), "01200", "v01200")
 
-		// Seeking to an earlier key, but the caller lies. Under strict prefix
-		// iteration, the result key "01200" doesn't match the prefix "01100",
-		// so SeekPrefixGE returns nil.
-		require.Nil(t, it.SeekPrefixGE(makeKey("01100"), makeKey("01100"),
-			base.SeekGEFlagsNone.EnableTrySeekUsingNext()))
+	// Seeking to an earlier key, but the caller lies. Under strict prefix
+	// iteration, the result key "01200" doesn't match the prefix "01100",
+	// so SeekPrefixGE returns nil.
+	require.Nil(t, it.SeekPrefixGE(makeKey("01100"), makeKey("01100"),
+		base.SeekGEFlagsNone.EnableTrySeekUsingNext()))
 
-		// Telling the truth works.
-		mustSeekPrefixGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
+	// Telling the truth works.
+	mustSeekPrefixGEKV(t, it, makeKey("01100"), base.SeekGEFlagsNone, "01100", "v01100")
 
-		// After SeekPrefixGE("01100"), Next() returns nil because the next key
-		// "01110" has a different prefix under DefaultSplit.
-		require.Nil(t, it.Next())
-	}
+	// After SeekPrefixGE("01100"), Next() returns nil because the next key
+	// "01110" has a different prefix under DefaultSplit.
+	require.Nil(t, it.Next())
 
 	// Test seek for empty key.
-	ins.Add(l, base.InternalKey{}, nil)
+	require.NoError(t, ins.Add(l, base.InternalKey{}, nil))
 	mustSeekGEKV(t, it, makeKey(""), base.SeekGEFlagsNone, "", "")
 }
 
@@ -565,20 +577,20 @@ func TestIteratorStrictPrefix(t *testing.T) {
 	}
 
 	it := l.NewIter(testkeys.Comparer.Split, nil, nil)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 
 	// SeekPrefixGE("a", "a") returns the smallest key with prefix "a", which
 	// in testkeys order is a@3. Next steps through a@2, a@1, then nil because
 	// the next key (b@2) has a different prefix.
 	kv := it.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone)
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@3", string(kv.K.UserKey))
+	require.Equal(t, "a@3", string(kv.K.UserKey))
 	kv = it.Next()
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@2", string(kv.K.UserKey))
+	require.Equal(t, "a@2", string(kv.K.UserKey))
 	kv = it.Next()
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@1", string(kv.K.UserKey))
+	require.Equal(t, "a@1", string(kv.K.UserKey))
 	require.Nil(t, it.Next())
 
 	// SeekPrefixGE with no matching key after the seek key.
@@ -594,27 +606,27 @@ func TestIteratorStrictPrefix(t *testing.T) {
 	// regular iteration resumes.
 	kv = it.SeekGE([]byte("b@2"), base.SeekGEFlagsNone)
 	require.NotNil(t, kv)
-	require.EqualValues(t, "b@2", string(kv.K.UserKey))
+	require.Equal(t, "b@2", string(kv.K.UserKey))
 	kv = it.Next()
 	require.NotNil(t, kv)
-	require.EqualValues(t, "b@1", string(kv.K.UserKey))
+	require.Equal(t, "b@1", string(kv.K.UserKey))
 
 	// Switching prefixes via SeekPrefixGE with TrySeekUsingNext.
 	// Going forward to b@2 after a@... is the load-bearing case.
 	kv = it.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone)
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@3", string(kv.K.UserKey))
+	require.Equal(t, "a@3", string(kv.K.UserKey))
 	kv = it.SeekPrefixGE([]byte("b"), []byte("b@2"),
 		base.SeekGEFlagsNone.EnableTrySeekUsingNext())
 	require.NotNil(t, kv)
-	require.EqualValues(t, "b@2", string(kv.K.UserKey))
+	require.Equal(t, "b@2", string(kv.K.UserKey))
 
 	// Last clears prefix mode.
 	kv = it.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone)
 	require.NotNil(t, kv)
 	kv = it.Last()
 	require.NotNil(t, kv)
-	require.EqualValues(t, "b@1", string(kv.K.UserKey))
+	require.Equal(t, "b@1", string(kv.K.UserKey))
 }
 
 // TestIteratorPrefixExhaustedTrySeekUsingNext exercises the case where Next
@@ -632,21 +644,21 @@ func TestIteratorPrefixExhaustedTrySeekUsingNext(t *testing.T) {
 	}
 
 	it := l.NewIter(testkeys.Comparer.Split, nil, nil)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 
 	// Walk the "a" prefix to its end.
 	kv := it.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone)
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@3", string(kv.K.UserKey))
-	require.EqualValues(t, "va@3", string(kv.V.InPlaceValue()))
+	require.Equal(t, "a@3", string(kv.K.UserKey))
+	require.Equal(t, "va@3", string(kv.V.InPlaceValue()))
 	kv = it.Next()
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@2", string(kv.K.UserKey))
-	require.EqualValues(t, "va@2", string(kv.V.InPlaceValue()))
+	require.Equal(t, "a@2", string(kv.K.UserKey))
+	require.Equal(t, "va@2", string(kv.V.InPlaceValue()))
 	kv = it.Next()
 	require.NotNil(t, kv)
-	require.EqualValues(t, "a@1", string(kv.K.UserKey))
-	require.EqualValues(t, "va@1", string(kv.V.InPlaceValue()))
+	require.Equal(t, "a@1", string(kv.K.UserKey))
+	require.Equal(t, "va@1", string(kv.V.InPlaceValue()))
 
 	// This Next advances to "b@2" (different prefix) and returns nil. The
 	// iterator's underlying node is now positioned at "b@2".
@@ -658,10 +670,11 @@ func TestIteratorPrefixExhaustedTrySeekUsingNext(t *testing.T) {
 	kv = it.SeekPrefixGE([]byte("b"), []byte("b@2"),
 		base.SeekGEFlagsNone.EnableTrySeekUsingNext())
 	require.NotNil(t, kv)
-	require.EqualValues(t, "b@2", string(kv.K.UserKey))
-	require.EqualValues(t, "vb@2", string(kv.V.InPlaceValue()))
+	require.Equal(t, "b@2", string(kv.K.UserKey))
+	require.Equal(t, "vb@2", string(kv.V.InPlaceValue()))
 }
 
+// TestIteratorSeekLT tests SeekLT on a skiplist iterator.
 func TestIteratorSeekLT(t *testing.T) {
 	const n = 100
 	l := NewSkiplist(newArena(arenaSize), bytes.Compare)
@@ -672,7 +685,7 @@ func TestIteratorSeekLT(t *testing.T) {
 	var ins Inserter
 	for i := n - 1; i >= 0; i-- {
 		v := i*10 + 1000
-		ins.Add(l, makeIntKey(v), makeValue(v))
+		require.NoError(t, ins.Add(l, makeIntKey(v), makeValue(v)))
 	}
 
 	require.Nil(t, it.SeekLT(makeKey(""), base.SeekLTFlagsNone))
@@ -699,12 +712,12 @@ func TestIteratorSeekLT(t *testing.T) {
 	require.EqualValues(t, "v01990", mustGetValue(t, kv.V))
 
 	// Test seek for empty key.
-	ins.Add(l, base.InternalKey{}, nil)
+	require.NoError(t, ins.Add(l, base.InternalKey{}, nil))
 	require.Nil(t, it.SeekLT([]byte{}, base.SeekLTFlagsNone))
 
 	kv = it.SeekLT(makeKey("\x01"), base.SeekLTFlagsNone)
 	require.NotNil(t, kv)
-	require.EqualValues(t, "", kv.K.UserKey)
+	require.Empty(t, kv.K.UserKey)
 }
 
 // TODO(peter): test First and Last.
@@ -725,7 +738,7 @@ func TestIteratorBounds(t *testing.T) {
 		k := key(i)
 		kv := it.SeekGE(k, base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
-		require.EqualValues(t, string(k), string(kv.K.UserKey))
+		require.Equal(t, string(k), string(kv.K.UserKey))
 	}
 
 	// SeekGE before the lower bound still succeeds (only the upper bound is
@@ -734,7 +747,7 @@ func TestIteratorBounds(t *testing.T) {
 		k := key(i)
 		kv := it.SeekGE(k, base.SeekGEFlagsNone)
 		require.NotNil(t, kv)
-		require.EqualValues(t, string(k), string(kv.K.UserKey))
+		require.Equal(t, string(k), string(kv.K.UserKey))
 	}
 
 	// SeekGE beyond the upper bound fails.
@@ -751,7 +764,7 @@ func TestIteratorBounds(t *testing.T) {
 	for i := 4; i <= 7; i++ {
 		kv := it.SeekLT(key(i), base.SeekLTFlagsNone)
 		require.NotNil(t, kv)
-		require.EqualValues(t, string(key(i-1)), string(kv.K.UserKey))
+		require.Equal(t, string(key(i-1)), string(kv.K.UserKey))
 	}
 
 	// SeekLT beyond the upper bound still succeeds (only the lower bound is
@@ -759,7 +772,7 @@ func TestIteratorBounds(t *testing.T) {
 	for i := 8; i < 9; i++ {
 		kv := it.SeekLT(key(8), base.SeekLTFlagsNone)
 		require.NotNil(t, kv)
-		require.EqualValues(t, string(key(i-1)), string(kv.K.UserKey))
+		require.Equal(t, string(key(i-1)), string(kv.K.UserKey))
 	}
 
 	// SeekLT before the lower bound fails.
@@ -789,7 +802,7 @@ func randomKey(rng *rand.Rand, b []byte) base.InternalKey {
 // with n keys and a slice of 2n+1 sorted keys, alternating between keys not in
 // the skiplist and keys in the skiplist. The even-indexed keys can be used as
 // seek keys to test searches that do not find exact key matches.
-func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
+func randomTestkeysSkiplist(rng *rand.Rand, size int) (list *Skiplist, sortedKeys [][]byte) {
 	ks := testkeys.Alpha(5)
 	keys := make([][]byte, 2*size+1)
 	for i := range keys {
@@ -803,7 +816,7 @@ func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
 		value := testutils.RandBytes(rng, rng.IntN(90)+10)
 		k := base.MakeInternalKey(keys[n], base.SeqNum(n), base.InternalKeyKindSet)
 		err := l.Add(k, value)
-		if err == ErrArenaFull {
+		if errors.Is(err, ErrArenaFull) {
 			break
 		} else if err != nil {
 			panic(err)
@@ -812,13 +825,15 @@ func randomTestkeysSkiplist(rng *rand.Rand, size int) (*Skiplist, [][]byte) {
 	return l, keys[:n]
 }
 
+// TestSkiplistFindSplice tests finding the splice for keys in a random
+// skiplist.
 func TestSkiplistFindSplice(t *testing.T) {
-	seed := int64(time.Now().UnixNano())
+	seed := time.Now().UnixNano()
 	t.Logf("seed: %d", seed)
 	rng := rand.New(rand.NewPCG(0, uint64(seed)))
 	skl, keys := randomTestkeysSkiplist(rng, 4<<20)
 
-	// Build a slice of all the the nodes.
+	// Build a slice of all the nodes.
 	var nodes []*node
 	for n := skl.head; n != skl.tail; n = skl.getNext(n, 0) {
 		nodes = append(nodes, n)
@@ -850,7 +865,7 @@ func TestSkiplistFindSplice(t *testing.T) {
 
 		// At every height, ensure that the splice brackets the key and is
 		// tight.
-		for j := 0; j < int(ins.height); j++ {
+		for j := range int(ins.height) {
 			spl := &ins.spl[j]
 			if prevNext := skl.getNext(spl.prev, j); prevNext != spl.next {
 				t.Errorf("level %d; spl = (%q,%q); prevNext = %q", j,
@@ -880,7 +895,7 @@ func TestSkiplistFindSplice(t *testing.T) {
 // Standard test. Some fraction is read. Some fraction is write. Writes have
 // to go through mutex lock.
 func BenchmarkReadWrite(b *testing.B) {
-	for i := 0; i <= 10; i++ {
+	for i := range 11 {
 		readFrac := float32(i) / 10.0
 		b.Run(fmt.Sprintf("frac_%d", i*10), func(b *testing.B) {
 			l := NewSkiplist(newArena(uint32((b.N+2)*maxNodeSize)), bytes.Compare)
@@ -907,15 +922,17 @@ func BenchmarkReadWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkOrderedWrite measures the performance of adding keys in increasing
+// order.
 func BenchmarkOrderedWrite(b *testing.B) {
 	l := NewSkiplist(newArena(8<<20), bytes.Compare)
 	var ins Inserter
 	buf := make([]byte, 8)
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		binary.BigEndian.PutUint64(buf, uint64(i))
-		if err := ins.Add(l, base.InternalKey{UserKey: buf}, nil); err == ErrArenaFull {
+		if err := ins.Add(l, base.InternalKey{UserKey: buf}, nil); errors.Is(err, ErrArenaFull) {
 			b.StopTimer()
 			l = NewSkiplist(newArena(uint32((b.N+2)*maxNodeSize)), bytes.Compare)
 			ins = Inserter{}
@@ -924,19 +941,20 @@ func BenchmarkOrderedWrite(b *testing.B) {
 	}
 }
 
+// BenchmarkIterNext measures the performance of Next on a skiplist iterator.
 func BenchmarkIterNext(b *testing.B) {
 	l := NewSkiplist(newArena(64<<10), bytes.Compare)
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	buf := make([]byte, 8)
 	for {
-		if err := l.Add(randomKey(rng, buf), nil); err == ErrArenaFull {
+		if err := l.Add(randomKey(rng, buf), nil); errors.Is(err, ErrArenaFull) {
 			break
 		}
 	}
 
 	it := l.NewIter(base.DefaultSplit, nil, nil)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := it.Next()
 		if kv == nil {
 			kv = it.First()
@@ -945,12 +963,13 @@ func BenchmarkIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkIterPrev measures the performance of Prev on a skiplist iterator.
 func BenchmarkIterPrev(b *testing.B) {
 	l := NewSkiplist(newArena(64<<10), bytes.Compare)
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	buf := make([]byte, 8)
 	for {
-		if err := l.Add(randomKey(rng, buf), nil); err == ErrArenaFull {
+		if err := l.Add(randomKey(rng, buf), nil); errors.Is(err, ErrArenaFull) {
 			break
 		}
 	}
@@ -958,7 +977,7 @@ func BenchmarkIterPrev(b *testing.B) {
 	it := l.NewIter(base.DefaultSplit, nil, nil)
 	_ = it.Last()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := it.Prev()
 		if kv == nil {
 			kv = it.Last()
@@ -975,7 +994,7 @@ func BenchmarkSeekPrefixGE(b *testing.B) {
 	var count int
 	// count was measured to be 1279.
 	for count = 0; ; count++ {
-		if err := l.Add(makeIntKey(count), makeValue(count)); err == ErrArenaFull {
+		if err := l.Add(makeIntKey(count), makeValue(count)); errors.Is(err, ErrArenaFull) {
 			break
 		}
 	}
@@ -991,7 +1010,7 @@ func BenchmarkSeekPrefixGE(b *testing.B) {
 				makeKey()
 				it.SeekPrefixGE(k, k, base.SeekGEFlagsNone)
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					j += skip
 					var flags base.SeekGEFlags
 					if useNext {
@@ -1038,4 +1057,4 @@ func BenchmarkSeekPrefixGE(b *testing.B) {
 // 			})
 // 		})
 // 	}
-// }
+// }.

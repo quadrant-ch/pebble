@@ -16,11 +16,12 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // blockIterInternalIterator wraps an Iter as a base.InternalIterator
@@ -30,15 +31,17 @@ type blockIterInternalIterator struct {
 }
 
 func (d *blockIterInternalIterator) SeekPrefixGE(
-	prefix, key []byte, flags base.SeekGEFlags,
+	_, _ []byte, _ base.SeekGEFlags,
 ) *base.InternalKV {
 	panic("SeekPrefixGE not supported on data block iterators")
 }
 
-func (d *blockIterInternalIterator) SetBounds(lower, upper []byte) {}
-func (d *blockIterInternalIterator) SetContext(_ context.Context)  {}
-func (d *blockIterInternalIterator) String() string                { return "block-iter" }
+func (d *blockIterInternalIterator) SetBounds(_, _ []byte)        {}
+func (d *blockIterInternalIterator) SetContext(_ context.Context) {}
+func (d *blockIterInternalIterator) String() string               { return "block-iter" }
 
+// TestInvalidInternalKeyDecoding tests that decoding an internal key without a
+// trailer returns an invalid key.
 func TestInvalidInternalKeyDecoding(t *testing.T) {
 	// Invalid keys since they don't have an 8 byte trailer.
 	testCases := []string{
@@ -54,6 +57,8 @@ func TestInvalidInternalKeyDecoding(t *testing.T) {
 	}
 }
 
+// TestBlockIter tests iterating over and seeking in a small, hand-encoded
+// block.
 func TestBlockIter(t *testing.T) {
 	// k is a block that maps three keys "apple", "apricot", "banana" to empty strings.
 	k := []byte(
@@ -123,6 +128,8 @@ func TestBlockIter(t *testing.T) {
 	}
 }
 
+// TestBlockIter2 runs data-driven tests of block iterators with various restart
+// intervals.
 func TestBlockIter2(t *testing.T) {
 	makeIkey := func(s string) base.InternalKey {
 		j := strings.Index(s, ":")
@@ -156,13 +163,15 @@ func TestBlockIter2(t *testing.T) {
 					return itertest.RunInternalIterCmd(t, d, &blockIterInternalIterator{iter}, itertest.Condensed)
 
 				default:
-					return fmt.Sprintf("unknown command: %s", d.Cmd)
+					return "unknown command: " + d.Cmd
 				}
 			})
 		})
 	}
 }
 
+// TestBlockIterKeyStability tests that the returned keys point into the block
+// when every key is a restart point.
 func TestBlockIterKeyStability(t *testing.T) {
 	w := &Writer{RestartInterval: 1}
 	expected := [][]byte{
@@ -182,9 +191,9 @@ func TestBlockIterKeyStability(t *testing.T) {
 	check := func(v []byte) {
 		t.Helper()
 		begin := unsafe.Pointer(&v[0])
-		end := unsafe.Pointer(uintptr(begin) + uintptr(len(v)))
+		end := unsafe.Add(begin, len(v))
 		blockBegin := unsafe.Pointer(&blk[0])
-		blockEnd := unsafe.Pointer(uintptr(blockBegin) + uintptr(len(blk)))
+		blockEnd := unsafe.Add(blockBegin, len(blk))
 		if uintptr(begin) < uintptr(blockBegin) || uintptr(end) > uintptr(blockEnd) {
 			t.Fatalf("key %p-%p resides outside of block %p-%p", begin, end, blockBegin, blockEnd)
 		}
@@ -199,7 +208,7 @@ func TestBlockIterKeyStability(t *testing.T) {
 			check(kv.K.UserKey)
 			keys = append(keys, kv.K.UserKey)
 		}
-		require.EqualValues(t, expected[j:], keys)
+		require.Equal(t, expected[j:], keys)
 	}
 
 	for j := range expected {
@@ -211,7 +220,7 @@ func TestBlockIterKeyStability(t *testing.T) {
 		for i, j := 0, len(keys)-1; i < j; i, j = i+1, j-1 {
 			keys[i], keys[j] = keys[j], keys[i]
 		}
-		require.EqualValues(t, expected[:j], keys)
+		require.Equal(t, expected[:j], keys)
 	}
 }
 
@@ -233,7 +242,7 @@ func TestBlockIterReverseDirections(t *testing.T) {
 	}
 	blk := w.Finish()
 
-	for targetPos := 0; targetPos < w.RestartInterval; targetPos++ {
+	for targetPos := range w.RestartInterval {
 		t.Run("", func(t *testing.T) {
 			i, err := NewIter(bytes.Compare, nil, nil, blk, blockiter.NoTransforms)
 			require.NoError(t, err)
@@ -260,8 +269,9 @@ func TestBlockIterReverseDirections(t *testing.T) {
 // the same sequence of operations return the same result. To use correctly, pass
 // the iter call directly as an arg to check(), i.e.:
 //
-// c.check(expect.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))(got.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))
-// c.check(expect.Next())(got.Next())
+//	c.check(expect.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))(
+//		got.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))
+//	c.check(expect.Next())(got.Next())
 //
 // NB: the signature to check is not simply `check(eKey,eVal,gKey,gVal)` because
 // `check(expect.Next(),got.Next())` does not compile.
@@ -288,11 +298,12 @@ func (c *checker) check(eKV *base.InternalKV) func(*base.InternalKV) {
 	}
 }
 
+// TestBlockSyntheticPrefix tests that a block read with a synthetic prefix
+// matches a block that includes the prefix.
 func TestBlockSyntheticPrefix(t *testing.T) {
 	for _, prefix := range []string{"_", "", "~", "fruits/"} {
 		for _, restarts := range []int{1, 2, 3, 4, 10} {
 			t.Run(fmt.Sprintf("prefix=%s/restarts=%d", prefix, restarts), func(t *testing.T) {
-
 				elidedPrefixWriter, includedPrefixWriter := &Writer{RestartInterval: restarts}, &Writer{RestartInterval: restarts}
 				keys := []string{
 					"apple", "apricot", "banana",
@@ -326,17 +337,22 @@ func TestBlockSyntheticPrefix(t *testing.T) {
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Prev())(got.Prev())
 
-				c.check(expect.SeekGE([]byte(prefix+"or"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefix+"or"), base.SeekGEFlagsNone))
-				c.check(expect.SeekGE([]byte(prefix+"peach"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefix+"peach"), base.SeekGEFlagsNone))
+				c.check(expect.SeekGE([]byte(prefix+"or"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefix+"or"), base.SeekGEFlagsNone))
+				c.check(expect.SeekGE([]byte(prefix+"peach"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefix+"peach"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Next())(got.Next())
 
-				c.check(expect.SeekLT([]byte(prefix+"banana"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"banana"), base.SeekLTFlagsNone))
-				c.check(expect.SeekLT([]byte(prefix+"pomegranate"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"pomegranate"), base.SeekLTFlagsNone))
-				c.check(expect.SeekLT([]byte(prefix+"apple"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"apple"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefix+"banana"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefix+"banana"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefix+"pomegranate"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefix+"pomegranate"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefix+"apple"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefix+"apple"), base.SeekLTFlagsNone))
 
-				// Check Prefix-less seeks behave identically
+				// Check Prefix-less seeks behave identically.
 				c.check(expect.First())(got.First())
 				c.check(expect.SeekGE([]byte("peach"), base.SeekGEFlagsNone))(got.SeekGE([]byte("peach"), base.SeekGEFlagsNone))
 				c.check(expect.Prev())(got.Prev())
@@ -345,18 +361,22 @@ func TestBlockSyntheticPrefix(t *testing.T) {
 				c.check(expect.SeekLT([]byte("peach"), base.SeekLTFlagsNone))(got.SeekLT([]byte("peach"), base.SeekLTFlagsNone))
 				c.check(expect.Next())(got.Next())
 
-				// Iterate past last key and call prev
-				c.check(expect.SeekGE([]byte(prefix+"pomegranate"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefix+"pomegranate"), base.SeekGEFlagsNone))
+				// Iterate past last key and call prev.
+				c.check(expect.SeekGE([]byte(prefix+"pomegranate"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefix+"pomegranate"), base.SeekGEFlagsNone))
 				c.check(expect.Prev())(got.Prev())
 
-				// Iterate before first key and call next
-				c.check(expect.SeekLT([]byte(prefix+"ant"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefix+"ant"), base.SeekLTFlagsNone))
+				// Iterate before first key and call next.
+				c.check(expect.SeekLT([]byte(prefix+"ant"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefix+"ant"), base.SeekLTFlagsNone))
 				c.check(expect.Next())(got.Next())
 			})
 		}
 	}
 }
 
+// TestBlockSyntheticSuffix tests that a block read with a synthetic suffix
+// matches a block that includes the suffix.
 func TestBlockSyntheticSuffix(t *testing.T) {
 	expectedSuffix := "15"
 	synthSuffix := []byte("@" + expectedSuffix)
@@ -369,9 +389,7 @@ func TestBlockSyntheticSuffix(t *testing.T) {
 
 	for _, restarts := range []int{1, 2, 3, 4, 10} {
 		for _, replacePrefix := range []bool{false, true} {
-
 			t.Run(fmt.Sprintf("restarts=%d;replacePrefix=%t", restarts, replacePrefix), func(t *testing.T) {
-
 				suffixWriter, expectedSuffixWriter := &Writer{RestartInterval: restarts}, &Writer{RestartInterval: restarts}
 				keys := []string{
 					"apple@2", "apricot@2", "banana@13", "cantaloupe",
@@ -386,9 +404,9 @@ func TestBlockSyntheticSuffix(t *testing.T) {
 					synthPrefix = []byte(prefixStr)
 				}
 				for _, key := range keys {
-					suffixWriter.Add(ikey(key), nil)
+					require.NoError(t, suffixWriter.Add(ikey(key), nil))
 					replacedKey := strings.Split(key, "@")[0] + "@" + expectedSuffix
-					expectedSuffixWriter.Add(ikey(prefixStr+replacedKey), nil)
+					require.NoError(t, expectedSuffixWriter.Add(ikey(prefixStr+replacedKey), nil))
 				}
 
 				suffixReplacedBlock := suffixWriter.Finish()
@@ -412,71 +430,88 @@ func TestBlockSyntheticSuffix(t *testing.T) {
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Prev())(got.Prev())
 
-				// Try searching with a key that matches the target key before replacement
-				c.check(expect.SeekGE([]byte(prefixStr+"apricot@2"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"apricot@2"), base.SeekGEFlagsNone))
+				// Try searching with a key that matches the target key before replacement.
+				c.check(expect.SeekGE([]byte(prefixStr+"apricot@2"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"apricot@2"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 
-				// Try searching with a key that matches the target key after replacement
-				c.check(expect.SeekGE([]byte(prefixStr+"orange@15"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"orange@15"), base.SeekGEFlagsNone))
+				// Try searching with a key that matches the target key after replacement.
+				c.check(expect.SeekGE([]byte(prefixStr+"orange@15"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"orange@15"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Next())(got.Next())
 
-				// Try searching with a key that results in off by one handling
+				// Try searching with a key that results in off by one handling.
 				c.check(expect.First())(got.First())
-				c.check(expect.SeekGE([]byte(prefixStr+"grape@10"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"grape@10"), base.SeekGEFlagsNone))
+				c.check(expect.SeekGE([]byte(prefixStr+"grape@10"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"grape@10"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 				c.check(expect.Next())(got.Next())
 
-				// Try searching with a key with suffix greater than the replacement
-				c.check(expect.SeekGE([]byte(prefixStr+"orange@16"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"orange@16"), base.SeekGEFlagsNone))
+				// Try searching with a key with suffix greater than the replacement.
+				c.check(expect.SeekGE([]byte(prefixStr+"orange@16"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"orange@16"), base.SeekGEFlagsNone))
 				c.check(expect.Next())(got.Next())
 
-				// Exhaust the iterator via searching
-				c.check(expect.SeekGE([]byte(prefixStr+"persimmon@17"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"persimmon@17"), base.SeekGEFlagsNone))
+				// Exhaust the iterator via searching.
+				c.check(expect.SeekGE([]byte(prefixStr+"persimmon@17"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"persimmon@17"), base.SeekGEFlagsNone))
 
-				// Ensure off by one handling works at end of iterator
-				c.check(expect.SeekGE([]byte(prefixStr+"persimmon@10"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"persimmon@10"), base.SeekGEFlagsNone))
+				// Ensure off by one handling works at end of iterator.
+				c.check(expect.SeekGE([]byte(prefixStr+"persimmon@10"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"persimmon@10"), base.SeekGEFlagsNone))
 
-				// Try reverse search with a key that matches the target key before replacement
-				c.check(expect.SeekLT([]byte(prefixStr+"banana@13"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"banana@13"), base.SeekLTFlagsNone))
+				// Try reverse search with a key that matches the target key before replacement.
+				c.check(expect.SeekLT([]byte(prefixStr+"banana@13"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"banana@13"), base.SeekLTFlagsNone))
 				c.check(expect.Prev())(got.Prev())
 				c.check(expect.Next())(got.Next())
 
-				// Try reverse searching with a key that matches the target key after replacement
+				// Try reverse searching with a key that matches the target key after replacement.
 				c.check(expect.Last())(got.Last())
-				c.check(expect.SeekLT([]byte(prefixStr+"apricot@15"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"apricot@15"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefixStr+"apricot@15"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"apricot@15"), base.SeekLTFlagsNone))
 
-				// Try reverse searching with a key with suffix in between original and target replacement
+				// Try reverse searching with a key with suffix in between original and target replacement.
 				c.check(expect.Last())(got.Last())
-				c.check(expect.SeekLT([]byte(prefixStr+"peach@10"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"peach@10"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefixStr+"peach@10"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"peach@10"), base.SeekLTFlagsNone))
 				c.check(expect.Prev())(got.Prev())
 				c.check(expect.Next())(got.Next())
 
-				// Exhaust the iterator via reverse searching
-				c.check(expect.SeekLT([]byte(prefixStr+"apple@17"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"apple@17"), base.SeekLTFlagsNone))
+				// Exhaust the iterator via reverse searching.
+				c.check(expect.SeekLT([]byte(prefixStr+"apple@17"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"apple@17"), base.SeekLTFlagsNone))
 
-				// Ensure off by one handling works at end of iterator
+				// Ensure off by one handling works at end of iterator.
 				c.check(expect.Last())(got.Last())
-				c.check(expect.SeekLT([]byte(prefixStr+"apple@10"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"apple@10"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefixStr+"apple@10"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"apple@10"), base.SeekLTFlagsNone))
 
-				// Try searching on the suffixless key
+				// Try searching on the suffixless key.
 				c.check(expect.First())(got.First())
-				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"cantaloupe"), base.SeekGEFlagsNone))
+				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"cantaloupe"), base.SeekGEFlagsNone))
 
 				c.check(expect.First())(got.First())
-				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe@16"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"cantaloupe@16"), base.SeekGEFlagsNone))
+				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe@16"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"cantaloupe@16"), base.SeekGEFlagsNone))
 
 				c.check(expect.First())(got.First())
-				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe@14"), base.SeekGEFlagsNone))(got.SeekGE([]byte(prefixStr+"cantaloupe@14"), base.SeekGEFlagsNone))
+				c.check(expect.SeekGE([]byte(prefixStr+"cantaloupe@14"), base.SeekGEFlagsNone))(
+					got.SeekGE([]byte(prefixStr+"cantaloupe@14"), base.SeekGEFlagsNone))
 
 				c.check(expect.Last())(got.Last())
-				c.check(expect.SeekLT([]byte(prefixStr+"cantaloupe"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"cantaloupe"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefixStr+"cantaloupe"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"cantaloupe"), base.SeekLTFlagsNone))
 
 				c.check(expect.Last())(got.Last())
-				c.check(expect.SeekLT([]byte(prefixStr+"cantaloupe10"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"cantaloupe10"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefixStr+"cantaloupe10"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"cantaloupe10"), base.SeekLTFlagsNone))
 
 				c.check(expect.Last())(got.Last())
-				c.check(expect.SeekLT([]byte(prefixStr+"cantaloupe16"), base.SeekLTFlagsNone))(got.SeekLT([]byte(prefixStr+"cantaloupe16"), base.SeekLTFlagsNone))
+				c.check(expect.SeekLT([]byte(prefixStr+"cantaloupe16"), base.SeekLTFlagsNone))(
+					got.SeekLT([]byte(prefixStr+"cantaloupe16"), base.SeekLTFlagsNone))
 			})
 		}
 	}
@@ -486,6 +521,7 @@ func ikey(s string) base.InternalKey {
 	return base.InternalKey{UserKey: []byte(s)}
 }
 
+// TestIsLowerBoundRand tests Iter.IsLowerBound with random keys and transforms.
 func TestIsLowerBoundRand(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	suffixCmp := testkeys.Comparer.ComparePointSuffixes
@@ -501,7 +537,7 @@ func TestIsLowerBoundRand(t *testing.T) {
 		return prefixes[rng.IntN(len(prefixes))] + suffixes[rng.IntN(len(suffixes))]
 	}
 
-	for iter := 0; iter < 1000; iter++ {
+	for range 1000 {
 		// Construct a block with a random combination of prefixes and suffixes.
 		n := 1 + rng.IntN(20)
 		keySet := make(map[string]struct{}, n)
@@ -540,7 +576,7 @@ func TestIsLowerBoundRand(t *testing.T) {
 		// firstKey is the key after the transform.
 		firstKey := slices.Clone(kv.K.UserKey)
 
-		for probe := 0; probe < 50; probe++ {
+		for range 50 {
 			probeKey := []byte(randKey())
 			if rand.IntN(2) == 0 {
 				// The transformed block keys are random keys with synthPrefix

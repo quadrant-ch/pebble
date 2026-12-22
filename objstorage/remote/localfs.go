@@ -12,7 +12,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // NewLocalFS returns a vfs-backed implementation of the remote.Storage
@@ -43,7 +44,7 @@ func (s *localFSStore) Close() error {
 
 // ReadObject is part of the remote.Storage interface.
 func (s *localFSStore) ReadObject(
-	ctx context.Context, objName string,
+	_ context.Context, objName string,
 ) (_ ObjectReader, objSize int64, _ error) {
 	f, err := s.vfs.Open(path.Join(s.dirname, objName))
 	if err != nil {
@@ -68,9 +69,11 @@ var _ ObjectReader = (*localFSReader)(nil)
 func (r *localFSReader) ReadAt(_ context.Context, p []byte, offset int64) error {
 	n, err := r.file.ReadAt(p, offset)
 	// https://pkg.go.dev/io#ReaderAt
+	//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 	if err == io.EOF && n == len(p) {
 		return nil
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
@@ -78,11 +81,11 @@ func (r *localFSReader) ReadAt(_ context.Context, p []byte, offset int64) error 
 func (r *localFSReader) Close() error {
 	err := r.file.Close()
 	r.file = nil
-	return err
+	return errors.Wrap(err, "closing object file")
 }
 
-func (f *localFSStore) sync() error {
-	file, err := f.vfs.OpenDir(f.dirname)
+func (s *localFSStore) sync() error {
+	file, err := s.vfs.OpenDir(s.dirname)
 	if err != nil {
 		return err
 	}
@@ -98,7 +101,7 @@ func (w *objWriter) Close() error {
 	if w.File == nil {
 		return nil
 	}
-	err := w.File.Sync()
+	err := w.Sync()
 	err = errors.CombineErrors(err, w.File.Close())
 	err = errors.CombineErrors(err, w.store.sync())
 	*w = objWriter{}
@@ -149,7 +152,7 @@ func (s *localFSStore) Size(objName string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	stat, err := f.Stat()
 	if err != nil {
 		return 0, err

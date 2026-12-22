@@ -7,8 +7,8 @@ package sstable
 import (
 	"math"
 
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // FilterBlockSizeLimit is a size limit for bloom filter blocks - if a bloom

@@ -8,8 +8,8 @@ import (
 	"iter"
 	"math/rand"
 
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // Compressor is used to compress blocks. Typical usage:
@@ -47,12 +47,13 @@ func maybeAdaptiveCompressor(
 	profile *CompressionProfile, setting CompressionSetting,
 ) compression.Compressor {
 	if setting.AdaptiveReductionCutoffPercent != 0 && setting.Setting != profile.OtherBlocks {
+		//nolint:gosec // The seed only varies which blocks are sampled; it protects nothing.
 		params := compression.AdaptiveCompressorParams{
 			Slow:            setting.Setting,
 			Fast:            profile.OtherBlocks,
 			ReductionCutoff: float64(setting.AdaptiveReductionCutoffPercent) * 0.01,
 			SampleEvery:     10,
-			SampleHalfLife:  256 * 1024, // 256 KB
+			SampleHalfLife:  256 * 1024, // 256 KB.
 			SamplingSeed:    rand.Uint64(),
 		}
 		return compression.NewAdaptiveCompressor(params)
@@ -72,7 +73,7 @@ func (c *Compressor) Close() {
 // Compress a block, appending the compressed data to dst[:0].
 //
 // In addition to the buffer, returns the algorithm that was used.
-func (c *Compressor) Compress(dst, src []byte, kind Kind) (CompressionIndicator, []byte) {
+func (c *Compressor) Compress(dst, src []byte, kind Kind) (indicator CompressionIndicator, compressed []byte) {
 	c.inputBytes[kind] += uint64(len(src))
 
 	compressor := *c.compressors.ForKind(kind)
@@ -100,7 +101,7 @@ func (c *Compressor) Compress(dst, src []byte, kind Kind) (CompressionIndicator,
 // UncompressedBlock informs the compressor that a block of the given size and
 // kind was written uncompressed. This is used so that the final statistics are
 // complete.
-func (c *Compressor) UncompressedBlock(size int, kind Kind) {
+func (c *Compressor) UncompressedBlock(size int, _ Kind) {
 	c.stats.addOne(compression.NoCompression, CompressionStatsForSetting{
 		UncompressedBytes: uint64(size),
 		CompressedBytes:   uint64(size),
@@ -125,8 +126,11 @@ func (c *Compressor) InputBytes() iter.Seq2[Kind, uint64] {
 	}
 }
 
+// Decompressor decompresses blocks that use a specific compression algorithm.
 type Decompressor = compression.Decompressor
 
+// GetDecompressor returns a decompressor for the given indicator. It must be
+// closed after use.
 func GetDecompressor(c CompressionIndicator) Decompressor {
 	return compression.GetDecompressor(c.Algorithm())
 }

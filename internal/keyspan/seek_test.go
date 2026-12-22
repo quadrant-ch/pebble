@@ -12,9 +12,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestSeek runs data-driven tests of seeking to spans.
 func TestSeek(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	fmtKey := base.DefaultComparer.FormatKey
@@ -47,15 +49,16 @@ func TestSeek(t *testing.T) {
 			for line := range crstrings.LinesSeq(d.Input) {
 				parts := strings.Fields(line)
 				if len(parts) != 2 {
-					return fmt.Sprintf("malformed input: %s", line)
+					return "malformed input: " + line
 				}
 				seq := base.ParseSeqNum(parts[1])
 				span, err := seek(cmp, iter, []byte(parts[0]))
-				if err != nil {
+				switch {
+				case err != nil:
 					fmt.Fprintf(&buf, "<nil> <err=%q>\n", err)
-				} else if span == nil {
+				case span == nil:
 					fmt.Fprintln(&buf, "<nil>")
-				} else {
+				default:
 					visible := span.Visible(seq)
 					span = &visible
 					fmt.Fprintln(&buf, span)
@@ -63,7 +66,7 @@ func TestSeek(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

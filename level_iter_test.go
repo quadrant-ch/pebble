@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,27 +18,30 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 const (
 	level = 1
 )
 
+// TestLevelIter runs data-driven tests of the level iterator over fake file
+// iterators.
 func TestLevelIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var iterKVs [][]base.InternalKV
@@ -95,8 +99,11 @@ func TestLevelIter(t *testing.T) {
 				}
 			}
 
-			iter := newLevelIter(context.Background(), opts, testkeys.Comparer, newIters, files.Iter(), manifest.Level(level), internalIterOpts{})
-			defer iter.Close()
+			iter := newLevelIter(
+				context.Background(), opts, testkeys.Comparer, newIters, files.Iter(), manifest.Level(level),
+				internalIterOpts{},
+			)
+			defer func() { _ = iter.Close() }()
 			// Fake up the range deletion initialization.
 			iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
 				if rangeDelIter != nil {
@@ -110,7 +117,7 @@ func TestLevelIter(t *testing.T) {
 			// The "load" command allows testing the iterator options passed to load
 			// sstables.
 			//
-			// load <key> [lower=<key>] [upper=<key>]
+			// load <key> [lower=<key>] [upper=<key>].
 			var opts IterOptions
 			var key string
 			for _, arg := range d.CmdArgs {
@@ -140,13 +147,16 @@ func TestLevelIter(t *testing.T) {
 				return newIters(ctx, file, opts, internalOpts, kinds)
 			}
 
-			iter := newLevelIter(context.Background(), opts, testkeys.Comparer, newIters2, files.Iter(), manifest.Level(level), internalIterOpts{})
+			iter := newLevelIter(
+				context.Background(), opts, testkeys.Comparer, newIters2, files.Iter(), manifest.Level(level),
+				internalIterOpts{},
+			)
 			iter.SeekGE([]byte(key), base.SeekGEFlagsNone)
 			lower, upper := tableOpts.GetLowerBound(), tableOpts.GetUpperBound()
 			return fmt.Sprintf("[%s,%s]\n", lower, upper)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -206,7 +216,9 @@ func (lt *levelIterTest) newIters(
 		set.point = iter
 	}
 	if kinds.RangeDeletion() {
-		rangeDelIter, err := lt.readers[file.TableNum].NewRawRangeDelIter(ctx, file.FragmentIterTransforms(), sstable.NoReadEnv)
+		rangeDelIter, err := lt.readers[file.TableNum].NewRawRangeDelIter(
+			ctx, file.FragmentIterTransforms(), sstable.NoReadEnv,
+		)
 		if err != nil {
 			return iterSet{}, errors.CombineErrors(err, set.CloseAll())
 		}
@@ -218,7 +230,7 @@ func (lt *levelIterTest) newIters(
 func (lt *levelIterTest) runClear() string {
 	lt.mem = vfs.NewMem()
 	for _, r := range lt.readers {
-		r.Close()
+		_ = r.Close()
 	}
 	lt.readers = nil
 	lt.metas = nil
@@ -228,7 +240,7 @@ func (lt *levelIterTest) runClear() string {
 
 func (lt *levelIterTest) runBuild(d *datadriven.TestData) string {
 	tableNum := base.TableNum(len(lt.readers))
-	name := fmt.Sprint(tableNum)
+	name := tableNum.String()
 	f0, err := lt.mem.Create(name, vfs.WriteCategoryUnspecified)
 	if err != nil {
 		return err.Error()
@@ -325,6 +337,8 @@ func (lt *levelIterTest) runBuild(d *datadriven.TestData) string {
 	return buf.String()
 }
 
+// TestLevelIterBoundaries runs data-driven tests of how the level iterator
+// handles table boundaries.
 func TestLevelIterBoundaries(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	lt := newLevelIterTest()
@@ -362,7 +376,10 @@ func TestLevelIterBoundaries(t *testing.T) {
 			}
 			if iter == nil {
 				slice := manifest.NewLevelSliceKeySorted(lt.cmp.Compare, lt.metas)
-				iter = newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, lt.newIters, slice.Iter(), manifest.Level(level), internalIterOpts{})
+				iter = newLevelIter(
+					context.Background(), IterOptions{}, testkeys.Comparer, lt.newIters, slice.Iter(), manifest.Level(level),
+					internalIterOpts{},
+				)
 				// Fake up the range deletion initialization.
 				iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
 					if rangeDelIter != nil {
@@ -372,7 +389,7 @@ func TestLevelIterBoundaries(t *testing.T) {
 			}
 			if !save {
 				defer func() {
-					iter.Close()
+					require.NoError(t, iter.Close())
 					iter = nil
 				}()
 			}
@@ -392,13 +409,13 @@ func TestLevelIterBoundaries(t *testing.T) {
 			return fmt.Sprintf("file %s [not loaded]", iter.iterFile.TableNum)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
 // levelIterTestIter allows a datadriven test to use runInternalIterCmd and
-// perform parallel operations on both both a levelIter and rangeDelIter.
+// perform parallel operations on both a levelIter and rangeDelIter.
 type levelIterTestIter struct {
 	*levelIter
 	rangeDelIter keyspan.FragmentIterator
@@ -425,7 +442,7 @@ func (i *levelIterTestIter) rangeDelSeek(
 		var t *keyspan.Span
 		var err error
 		if dir < 0 {
-			t, err = keyspan.SeekLE(i.levelIter.comparer.Compare, i.rangeDelIter, key)
+			t, err = keyspan.SeekLE(i.comparer.Compare, i.rangeDelIter, key)
 		} else {
 			t, err = i.rangeDelIter.SeekGE(key)
 		}
@@ -480,6 +497,7 @@ func (i *levelIterTestIter) Prev() *base.InternalKV {
 	return i.levelIter.Prev()
 }
 
+// TestLevelIterSeek runs data-driven tests of seeks on the level iterator.
 func TestLevelIterSeek(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	lt := newLevelIterTest()
@@ -499,26 +517,33 @@ func TestLevelIterSeek(t *testing.T) {
 			iter := &levelIterTestIter{levelIter: &levelIter{}}
 			iter.init(context.Background(), IterOptions{}, testkeys.Comparer, lt.newIters, slice.Iter(),
 				manifest.Level(level), internalIterOpts{readEnv: sstable.ReadEnv{Block: block.ReadEnv{Stats: &stats}}})
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			iter.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
 				if iter.rangeDelIter != nil {
 					iter.rangeDelIter.Close()
 				}
 				iter.rangeDelIter = rangeDelIter
 			}))
-			return itertest.RunInternalIterCmd(t, d, iter, itertest.Verbose, itertest.WithSpan(iter.getRangeDel), itertest.WithStats(&stats))
+			return itertest.RunInternalIterCmd(
+				t, d, iter, itertest.Verbose, itertest.WithSpan(iter.getRangeDel), itertest.WithStats(&stats),
+			)
 
 		case "iters-created":
-			return fmt.Sprintf("%d", lt.itersCreated)
+			return strconv.Itoa(lt.itersCreated)
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildLevelIterTables(
-	b *testing.B, blockSize, restartInterval, count int,
+	b *testing.B, restartInterval, count int,
 ) ([]*sstable.Reader, manifest.LevelSlice, [][]byte, func()) {
+	b.Helper()
+
+	const blockSize = 32 << 10
+
 	mem := vfs.NewMem()
 	files := make([]vfs.File, count)
 	for i := range files {
@@ -595,31 +620,39 @@ func buildLevelIterTables(
 	return readers, slice, keys, cleanup
 }
 
+// BenchmarkLevelIterSeekGE measures the performance of SeekGE on a level
+// iterator.
 func BenchmarkLevelIterSeekGE(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
 				for _, count := range []int{5} {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
-							readers, metas, keys, cleanup := buildLevelIterTables(b, blockSize, restartInterval, count)
+							readers, metas, keys, cleanup := buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
-								iter, err := readers[file.TableNum].NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
+								//nolint:contextcheck // The function under test takes no context.
+								iter, err := readers[file.TableNum].NewIter(
+									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles,
+								)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 							rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								l.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -634,8 +667,6 @@ func BenchmarkLevelIterSeekGE(b *testing.B) {
 // have good locality of access. This results in the successive bounds being
 // in the same file.
 func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
@@ -643,18 +674,22 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
 							readers, metas, keys, cleanup :=
-								buildLevelIterTables(b, blockSize, restartInterval, count)
+								buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							// This newIters is cheaper than in practice since it does not do
 							// fileCacheShard.findNode.
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, opts *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(
 									sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 							// Fake up the range deletion initialization, to resemble the usage
 							// in a mergingIter.
 							l.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
@@ -664,7 +699,7 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 							}))
 							keyCount := len(keys)
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for i := range b.N {
 								pos := i % (keyCount - 1)
 								l.SetBounds(keys[pos], keys[pos+1])
 								// SeekGE will return keys[pos].
@@ -674,7 +709,9 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 									kv = l.Next()
 								}
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
@@ -686,16 +723,16 @@ func BenchmarkLevelIterSeqSeekGEWithBounds(b *testing.B) {
 // monotonically increasing manner. This resembles key-value lookups done by
 // CockroachDB when evaluating Put operations.
 func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
-	const blockSize = 32 << 10
 	const restartInterval = 16
 	readers, metas, keys, cleanup :=
-		buildLevelIterTables(b, blockSize, restartInterval, 5)
+		buildLevelIterTables(b, restartInterval, 5)
 	defer cleanup()
 	// This newIters is cheaper than in practice since it does not do
 	// fileCacheShard.findNode.
 	newIters := func(
 		_ context.Context, file *manifest.TableMetadata, opts *IterOptions, _ internalIterOpts, _ iterKinds,
 	) (iterSet, error) {
+		//nolint:contextcheck // The function under test takes no context.
 		iter, err := readers[file.TableNum].NewIter(
 			sstable.NoTransforms, opts.LowerBound, opts.UpperBound, sstable.AssertNoBlobHandles)
 		return iterSet{point: iter}, err
@@ -705,7 +742,10 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 		for _, useNext := range []bool{false, true} {
 			b.Run(fmt.Sprintf("skip=%d/use-next=%t", skip, useNext),
 				func(b *testing.B) {
-					l := newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+					l := newLevelIter(
+						context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level),
+						internalIterOpts{},
+					)
 					// Fake up the range deletion initialization, to resemble the usage
 					// in a mergingIter.
 					l.initRangeDel(rangeDelIterSetterFunc(func(rangeDelIter keyspan.FragmentIterator) {
@@ -717,7 +757,7 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 					pos := 0
 					l.SeekPrefixGE(keys[pos], keys[pos], base.SeekGEFlagsNone)
 					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
+					for range b.N {
 						pos += skip
 						var flags base.SeekGEFlags
 						if useNext {
@@ -731,76 +771,88 @@ func BenchmarkLevelIterSeqSeekPrefixGE(b *testing.B) {
 						l.SeekPrefixGE(keys[pos], keys[pos], flags)
 					}
 					b.StopTimer()
-					l.Close()
+					if err := l.Close(); err != nil {
+						b.Fatal(err)
+					}
 				})
 		}
 	}
 }
 
+// BenchmarkLevelIterNext measures the performance of Next on a level iterator.
 func BenchmarkLevelIterNext(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
 				for _, count := range []int{5} {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
-							readers, metas, _, cleanup := buildLevelIterTables(b, blockSize, restartInterval, count)
+							readers, metas, _, cleanup := buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(sstable.NoTransforms,
 									nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, testkeys.Comparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								kv := l.Next()
 								if kv == nil {
 									kv = l.First()
 								}
 								_ = kv
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})
 	}
 }
 
+// BenchmarkLevelIterPrev measures the performance of Prev on a level iterator.
 func BenchmarkLevelIterPrev(b *testing.B) {
-	const blockSize = 32 << 10
-
 	for _, restartInterval := range []int{16} {
 		b.Run(fmt.Sprintf("restart=%d", restartInterval),
 			func(b *testing.B) {
 				for _, count := range []int{5} {
 					b.Run(fmt.Sprintf("count=%d", count),
 						func(b *testing.B) {
-							readers, metas, _, cleanup := buildLevelIterTables(b, blockSize, restartInterval, count)
+							readers, metas, _, cleanup := buildLevelIterTables(b, restartInterval, count)
 							defer cleanup()
 							newIters := func(
 								_ context.Context, file *manifest.TableMetadata, _ *IterOptions, _ internalIterOpts, _ iterKinds,
 							) (iterSet, error) {
+								//nolint:contextcheck // The function under test takes no context.
 								iter, err := readers[file.TableNum].NewIter(
 									sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 								return iterSet{point: iter}, err
 							}
-							l := newLevelIter(context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level), internalIterOpts{})
+							l := newLevelIter(
+								context.Background(), IterOptions{}, DefaultComparer, newIters, metas.Iter(), manifest.Level(level),
+								internalIterOpts{},
+							)
 
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								kv := l.Prev()
 								if kv == nil {
 									kv = l.Last()
 								}
 								_ = kv
 							}
-							l.Close()
+							if err := l.Close(); err != nil {
+								b.Fatal(err)
+							}
 						})
 				}
 			})

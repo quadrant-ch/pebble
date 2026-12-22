@@ -8,9 +8,10 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // Writer writes a sequence of value blocks, and the value blocks index, for a
@@ -37,7 +38,7 @@ type bufferedValueBlock struct {
 }
 
 var valueBlockWriterPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &Writer{}
 	},
 }
@@ -49,6 +50,7 @@ func NewWriter(
 	// compressedSize should exclude the block trailer.
 	blockFinishedFunc func(compressedSize int),
 ) *Writer {
+	//nolint:forcetypeassert // valueBlockWriterPool only holds *Writer values.
 	w := valueBlockWriterPool.Get().(*Writer)
 	*w = Writer{
 		flush:             flushGovernor,

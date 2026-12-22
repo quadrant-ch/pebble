@@ -9,9 +9,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+
+	"github.com/cockroachdb/errors"
 )
 
-func prettyJSON(v interface{}) []byte {
+func prettyJSON(v any) []byte {
 	data, err := json.MarshalIndent(v, "", "\t")
 	if err != nil {
 		log.Fatal(err)
@@ -40,10 +42,10 @@ func walkDir(dir string, handleFn func(path, pathRel string, info os.FileInfo) e
 
 		rel, err := filepath.Rel(dir, path)
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "resolving path in %q", dir)
 		}
 
 		return handleFn(path, rel, info)
 	}
-	return filepath.Walk(dir, walkFn)
+	return errors.Wrapf(filepath.Walk(dir, walkFn), "walking %q", dir)
 }

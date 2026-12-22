@@ -5,17 +5,18 @@
 package keyspan
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestIter runs data-driven tests of Iter.
 func TestIter(t *testing.T) {
 	var spans []Span
-	datadriven.RunTest(t, "testdata/iter", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/iter", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			spans = nil
@@ -29,7 +30,7 @@ func TestIter(t *testing.T) {
 			defer iter.Close()
 			return RunFragmentIteratorCmd(iter, d.Input, nil)
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

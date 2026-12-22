@@ -9,10 +9,11 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TestSetCurrentFileCrash tests a crash that occurs during
@@ -90,31 +91,33 @@ type renameErrorFS struct {
 	err error
 }
 
-func (fs renameErrorFS) Rename(oldname string, newname string) error {
+func (fs renameErrorFS) Rename(_, _ string) error {
 	return fs.err
 }
 
 // noFatalLogger implements Logger, logging to the contained
-// *testing.T. Notably it does not panic on calls to Fatalf
+// [*testing.T]. Notably it does not panic on calls to Fatalf
 // to enable unit tests of fatal logic.
 type noFatalLogger struct {
 	t *testing.T
 }
 
-func (l noFatalLogger) Infof(format string, args ...interface{}) {
+func (l noFatalLogger) Infof(format string, args ...any) {
 	l.t.Logf(format, args...)
 }
 
-func (l noFatalLogger) Errorf(format string, args ...interface{}) {
+func (l noFatalLogger) Errorf(format string, args ...any) {
 	l.t.Logf(format, args...)
 }
 
-func (l noFatalLogger) Fatalf(format string, args ...interface{}) {
+func (l noFatalLogger) Fatalf(format string, args ...any) {
 	l.t.Logf(format, args...)
 }
 
+// BenchmarkMakeFilename measures the performance of constructing table and blob
+// file names.
 func BenchmarkMakeFilename(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		typ := base.FileTypeTable
 		if i%2 == 0 {
 			typ = base.FileTypeBlob

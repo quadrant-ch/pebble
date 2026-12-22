@@ -12,7 +12,8 @@ import (
 	"github.com/RaduBerinde/axisds/v3"
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/crlib/crtime"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // Set maintains a set of spans with expiration times and allows checking for
@@ -90,7 +91,7 @@ func (s *Set) Overlaps(bounds base.UserKeyBounds) bool {
 func (s *Set) Excise(bounds base.UserKeyBounds) {
 	s.now = s.nowFn()
 	start, end := boundsToEndpoints(bounds)
-	s.rt.Update(start, end, func(p expirationTime) expirationTime {
+	s.rt.Update(start, end, func(_ expirationTime) expirationTime {
 		return 0
 	})
 }

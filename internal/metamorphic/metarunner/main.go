@@ -13,8 +13,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/cockroachdb/pebble/internal/metamorphic/metaflags"
-	"github.com/cockroachdb/pebble/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/internal/metamorphic/metaflags"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 var runOnceFlags = metaflags.InitRunOnceFlags()
@@ -52,7 +52,7 @@ type mockT struct {
 
 var _ metamorphic.TestingT = (*mockT)(nil)
 
-func (t *mockT) Errorf(format string, args ...interface{}) {
+func (t *mockT) Errorf(format string, args ...any) {
 	t.failed = true
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 }

@@ -8,7 +8,8 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // ErrNotFound means that a get or delete call did not find the requested key.
@@ -33,7 +34,7 @@ func IsCorruptionError(err error) bool {
 
 // CorruptionErrorf formats according to a format specifier and returns
 // the string as an error value that is marked as a corruption error.
-func CorruptionErrorf(format string, args ...interface{}) error {
+func CorruptionErrorf(format string, args ...any) error {
 	return errors.Mark(errors.Newf(format, args...), ErrCorruption)
 }
 
@@ -42,12 +43,17 @@ func CorruptionErrorf(format string, args ...interface{}) error {
 // (Error() delegates to cause), does not implement SafeDetailer, and is not
 // registered with the error encoding system, ensuring the raw data does not
 // leak to Sentry or over the wire.
+//
+//nolint:errname // The name is part of the public API; renaming it would break callers.
 type CorruptBlockData struct {
 	cause error
 	Data  []byte
 }
 
+// Error implements the error interface.
 func (e *CorruptBlockData) Error() string { return e.cause.Error() }
+
+// Unwrap returns the underlying cause of the corruption.
 func (e *CorruptBlockData) Unwrap() error { return e.cause }
 
 // AttachCorruptBlockData wraps an error with a copy of the raw block data.
@@ -67,7 +73,7 @@ func ExtractCorruptBlockData(err error) []byte {
 
 // AssertionFailedf creates an assertion error and panics in invariants.Enabled
 // builds. It should only be used when it indicates a bug.
-func AssertionFailedf(format string, args ...interface{}) error {
+func AssertionFailedf(format string, args ...any) error {
 	err := errors.AssertionFailedf(format, args...)
 	if invariants.Enabled {
 		panic(err)

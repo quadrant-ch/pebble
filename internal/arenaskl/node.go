@@ -22,7 +22,8 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // MaxNodeSize returns the maximum space needed for a node with the specified
@@ -87,15 +88,15 @@ func newNode(
 
 	nd, err = newRawNode(arena, height, uint32(keySize), uint32(valueSize))
 	if err != nil {
-		return
+		return nd, err
 	}
 	nd.keyTrailer = key.Trailer
 	copy(nd.getKeyBytes(arena), key.UserKey)
 	copy(nd.getValue(arena), value)
-	return
+	return nd, err
 }
 
-func newRawNode(arena *Arena, height uint32, keySize, valueSize uint32) (nd *node, err error) {
+func newRawNode(arena *Arena, height, keySize, valueSize uint32) (nd *node, err error) {
 	// Compute the amount of the tower that will never be used, since the height
 	// is less than maxHeight.
 	unusedSize := uint32((maxHeight - int(height)) * linksSize)
@@ -103,14 +104,14 @@ func newRawNode(arena *Arena, height uint32, keySize, valueSize uint32) (nd *nod
 
 	nodeOffset, err := arena.alloc(nodeSize+keySize+valueSize, nodeAlignment, unusedSize)
 	if err != nil {
-		return
+		return nd, err
 	}
 
 	nd = (*node)(arena.getPointer(nodeOffset))
 	nd.keyOffset = nodeOffset + nodeSize
 	nd.keySize = keySize
 	nd.valueSize = valueSize
-	return
+	return nd, err
 }
 
 func (n *node) getKeyBytes(arena *Arena) []byte {
@@ -118,7 +119,7 @@ func (n *node) getKeyBytes(arena *Arena) []byte {
 }
 
 func (n *node) getValue(arena *Arena) []byte {
-	return arena.getBytes(n.keyOffset+n.keySize, uint32(n.valueSize))
+	return arena.getBytes(n.keyOffset+n.keySize, n.valueSize)
 }
 
 func (n *node) nextOffset(h int) uint32 {
@@ -133,6 +134,6 @@ func (n *node) casNextOffset(h int, old, val uint32) bool {
 	return n.tower[h].nextOffset.CompareAndSwap(old, val)
 }
 
-func (n *node) casPrevOffset(h int, old, val uint32) bool {
-	return n.tower[h].prevOffset.CompareAndSwap(old, val)
+func (n *node) casPrevOffset(h int, old, val uint32) {
+	n.tower[h].prevOffset.CompareAndSwap(old, val)
 }

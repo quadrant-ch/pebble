@@ -16,6 +16,7 @@ func (k InternalKey) encodedString() string {
 	return string(buf)
 }
 
+// TestInternalKey tests encoding an internal key and accessing its parts.
 func TestInternalKey(t *testing.T) {
 	k := MakeInternalKey([]byte("foo"), 0x08070605040302, 1)
 	if got, want := k.encodedString(), "foo\x01\x02\x03\x04\x05\x06\x07\x08"; got != want {
@@ -35,6 +36,8 @@ func TestInternalKey(t *testing.T) {
 	}
 }
 
+// TestInvalidInternalKey tests that decoding a malformed internal key returns
+// an invalid key.
 func TestInvalidInternalKey(t *testing.T) {
 	testCases := []string{
 		"",
@@ -55,6 +58,7 @@ func TestInvalidInternalKey(t *testing.T) {
 	}
 }
 
+// TestInternalKeyComparer tests the ordering of internal keys.
 func TestInternalKeyComparer(t *testing.T) {
 	// keys are some internal keys, in sorted order.
 	keys := []string{
@@ -97,10 +101,10 @@ func TestInternalKeyComparer(t *testing.T) {
 		"\xff\xff" + "\x00\x00\x00\x00\x00\x00\x00\x00",
 	}
 	c := DefaultComparer.Compare
-	for i := range keys {
-		for j := range keys {
-			ik := DecodeInternalKey([]byte(keys[i]))
-			jk := DecodeInternalKey([]byte(keys[j]))
+	for i, iKey := range keys {
+		for j, jKey := range keys {
+			ik := DecodeInternalKey([]byte(iKey))
+			jk := DecodeInternalKey([]byte(jKey))
 			got := InternalCompare(c, ik, jk)
 			want := 0
 			if i < j {
@@ -110,12 +114,14 @@ func TestInternalKeyComparer(t *testing.T) {
 			}
 			if got != want {
 				t.Errorf("i=%d, j=%d, keys[i]=%q, keys[j]=%q: got %d, want %d",
-					i, j, keys[i], keys[j], got, want)
+					i, j, iKey, jKey, got, want)
 			}
 		}
 	}
 }
 
+// TestKindsRoundtrip tests that parsing the string form of a key kind returns
+// the kind.
 func TestKindsRoundtrip(t *testing.T) {
 	for kindNum, prettied := range internalKeyKindNames {
 		if prettied == "" {
@@ -127,6 +133,7 @@ func TestKindsRoundtrip(t *testing.T) {
 	}
 }
 
+// TestInternalKeySeparator tests the separators between internal keys.
 func TestInternalKeySeparator(t *testing.T) {
 	testCases := []struct {
 		a        string
@@ -163,6 +170,7 @@ func TestInternalKeySeparator(t *testing.T) {
 	}
 }
 
+// TestIsExclusiveSentinel tests which internal keys are exclusive sentinels.
 func TestIsExclusiveSentinel(t *testing.T) {
 	userKey := []byte("foo")
 	testCases := []struct {

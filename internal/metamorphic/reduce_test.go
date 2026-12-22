@@ -17,8 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/metamorphic"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
 )
 
 // tryToReduce starts with a run that reproduces a "run once" failure of
@@ -102,6 +103,7 @@ func makeReducer(
 	reduceAttempts int,
 ) *reducer {
 	// All run dirs should have the same parent path.
+	//nolint:gosec // The path is a run directory of the metamorphic test.
 	opsData, err := os.ReadFile(filepath.Join(testRootDir, "ops"))
 	require.NoError(t, err)
 	ops := strings.Split(strings.TrimSpace(string(opsData)), "\n")
@@ -109,6 +111,7 @@ func makeReducer(
 	tc := make([]testConfig, len(runSubdirs))
 	for i := range runSubdirs {
 		// Load options file.
+		//nolint:gosec // The path is a run directory of the metamorphic test.
 		optionsData, err := os.ReadFile(filepath.Join(testRootDir, runSubdirs[i], "OPTIONS"))
 		require.NoError(t, err)
 		tc[i] = testConfig{
@@ -134,17 +137,18 @@ func makeReducer(
 func (r *reducer) setupRunDirs(
 	t *testing.T, ops []string,
 ) (testRootDir string, runSubdirs []string) {
+	//nolint:usetesting,forbidigo // A reduced failure must outlive the test.
 	testRootDir, err := os.MkdirTemp(r.testStateDir, "reduce-"+time.Now().Format("060102-150405.000"))
 	require.NoError(t, err)
 	// Write the ops file.
-	require.NoError(t, os.WriteFile(filepath.Join(testRootDir, "ops"), []byte(strings.Join(ops, "\n")), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(testRootDir, "ops"), []byte(strings.Join(ops, "\n")), 0o600))
 
 	for _, c := range r.configs {
 		runDir := filepath.Join(testRootDir, c.name)
-		require.NoError(t, os.MkdirAll(runDir, 0755))
+		require.NoError(t, os.MkdirAll(runDir, 0o750))
 
 		// Write the OPTIONS file.
-		require.NoError(t, os.WriteFile(filepath.Join(runDir, "OPTIONS"), c.optionsData, 0644))
+		require.NoError(t, os.WriteFile(filepath.Join(runDir, "OPTIONS"), c.optionsData, 0o600))
 		runSubdirs = append(runSubdirs, c.name)
 	}
 	return testRootDir, runSubdirs
@@ -160,7 +164,7 @@ func (r *reducer) getKeyFormat() metamorphic.KeyFormat {
 		return metamorphic.CockroachKeyFormat
 	}
 
-	// Default to TestkeysKeyFormat (pebble.internal.testkeys is the default)
+	// Default to TestkeysKeyFormat (pebble.internal.testkeys is the default).
 	return metamorphic.TestkeysKeyFormat
 }
 
@@ -187,6 +191,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	}
 
 	var output bytes.Buffer
+	//nolint:gosec // The reducer reruns this test binary with its own flags.
 	cmd := exec.CommandContext(context.Background(), os.Args[0], args...)
 	cmd.Stderr = &output
 	cmd.Stdout = &output
@@ -205,7 +210,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	}
 
 	logFile := filepath.Join(testRootDir, "log")
-	require.NoError(t, os.WriteFile(logFile, output.Bytes(), 0644))
+	require.NoError(t, os.WriteFile(logFile, output.Bytes(), 0o600))
 	t.Logf("Reduced to %d ops.", len(ops))
 	t.Logf("  Log: %v", logFile)
 
@@ -217,7 +222,7 @@ func (r *reducer) try(t *testing.T, ops []string) bool {
 	require.NoError(t, err)
 	if diagram != "" {
 		diagramPath := filepath.Join(testRootDir, "diagram")
-		require.NoError(t, os.WriteFile(diagramPath, []byte(diagram+"\n"), 0644))
+		require.NoError(t, os.WriteFile(diagramPath, []byte(diagram+"\n"), 0o600))
 		t.Logf("  Diagram: %s", diagramPath)
 	}
 
@@ -234,10 +239,10 @@ func (r *reducer) Run(t *testing.T) {
 	// We start with a high probability of removing elements, and once we can't
 	// find any reductions we decrease it. This works well even if the problem is
 	// not deterministic and isn't reproduced on every run.
-	for removeProbability := 0.1; removeProbability > 1e-5 && removeProbability > 0.1/float64(len(ops)); removeProbability *= 0.5 {
+	for removeProbability := 0.1; removeProbability > max(1e-5, 0.1/float64(len(ops))); removeProbability *= 0.5 {
 		t.Logf("removeProbability %.2f%%", removeProbability*100.0)
 		for i := 0; i < r.reduceAttempts; i++ {
-			// Only try to reduce if we have more than 1 op
+			// Only try to reduce if we have more than 1 op.
 			if len(ops) <= 1 {
 				break
 			}

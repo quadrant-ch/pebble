@@ -5,15 +5,17 @@
 package keyspan
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestFilteringIter runs data-driven tests of iterators that filter keys by
+// kind.
 func TestFilteringIter(t *testing.T) {
 	// makeFilter returns a FilterFunc that will filter out all keys in a Span
 	// that are not of the given kind. Empty spans are skipped.
@@ -32,7 +34,7 @@ func TestFilteringIter(t *testing.T) {
 
 	cmp := testkeys.Comparer.Compare
 	var spans []Span
-	datadriven.RunTest(t, "testdata/filtering_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/filtering_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch cmd := td.Cmd; cmd {
 		case "define":
 			spans = spans[:0]
@@ -58,11 +60,11 @@ func TestFilteringIter(t *testing.T) {
 						case "key-kind-del":
 							filter = makeFilter(base.InternalKeyKindRangeKeyDelete)
 						default:
-							return fmt.Sprintf("unknown filter: %s", s)
+							return "unknown filter: " + s
 						}
 					}
 				default:
-					return fmt.Sprintf("unknown command: %s", cmdArg.Key)
+					return "unknown command: " + cmdArg.Key
 				}
 			}
 			innerIter := NewIter(cmp, spans)
@@ -71,7 +73,7 @@ func TestFilteringIter(t *testing.T) {
 			return RunFragmentIteratorCmd(iter, td.Input, nil)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", cmd)
+			return "unknown command: " + cmd
 		}
 	})
 }

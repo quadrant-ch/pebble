@@ -12,9 +12,10 @@
 // implied. See the License for the specific language governing
 // permissions and limitations under the License.
 
+// Package bytealloc provides a chunked byte slice allocator.
 package bytealloc
 
-import "github.com/cockroachdb/pebble/internal/rawalloc"
+import "github.com/quadrant-ch/pebble/v2/internal/rawalloc"
 
 // An A provides chunk allocation of []byte, amortizing the overhead of each
 // allocation. Because the underlying storage for the slices is shared, they
@@ -23,10 +24,12 @@ import "github.com/cockroachdb/pebble/internal/rawalloc"
 // the total amount of memory and len() is the amount already allocated. The
 // size of the buffer to allocate from is grown exponentially when it runs out
 // of room up to a maximum size (chunkAllocMaxSize).
+//
+//nolint:recvcheck // Alloc and Copy return a new value; only Reset changes the receiver.
 type A []byte
 
 const chunkAllocMinSize = 512
-const chunkAllocMaxSize = 512 << 10 // 512 KB
+const chunkAllocMaxSize = 512 << 10 // 512 KB.
 
 func (a A) reserve(n int) A {
 	allocSize := cap(a) * 2
@@ -42,7 +45,7 @@ func (a A) reserve(n int) A {
 }
 
 // Alloc allocates a new chunk of memory with the specified length.
-func (a A) Alloc(n int) (A, []byte) {
+func (a A) Alloc(n int) (newAlloc A, buf []byte) {
 	if cap(a)-len(a) < n {
 		a = a.reserve(n)
 	}
@@ -53,7 +56,7 @@ func (a A) Alloc(n int) (A, []byte) {
 }
 
 // Copy allocates a new chunk of memory, initializing it from src.
-func (a A) Copy(src []byte) (A, []byte) {
+func (a A) Copy(src []byte) (newAlloc A, copied []byte) {
 	var alloc []byte
 	a, alloc = a.Alloc(len(src))
 	copy(alloc, src)

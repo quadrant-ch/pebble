@@ -8,8 +8,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // NumFilesAnnotator is an TableAnnotator which computes an annotation value
@@ -24,7 +25,7 @@ var NumFilesAnnotator = MakeTableAnnotator[uint64](0 /* idx */, TableAnnotatorFu
 // Creates a version with numFiles files in level 6.
 func makeTestVersion(numFiles int) (*Version, []*TableMetadata) {
 	files := make([]*TableMetadata, numFiles)
-	for i := 0; i < numFiles; i++ {
+	for i := range numFiles {
 		// Each file spans 10 keys, e.g. [0->9], [10->19], etc.
 		files[i] = (&TableMetadata{}).ExtendPointKeyBounds(
 			base.DefaultComparer.Compare, key(i*10), key(i*10+9),
@@ -40,30 +41,38 @@ func makeTestVersion(numFiles int) (*Version, []*TableMetadata) {
 	return v, files
 }
 
+// TestNumFilesAnnotator tests that the annotation for the number of files is
+// updated as files are added.
 func TestNumFilesAnnotator(t *testing.T) {
 	const count = 1000
 	v, _ := makeTestVersion(0)
 
 	for i := 1; i <= count; i++ {
-		v.Levels[6].tree.Insert(newItem(key(i)))
+		require.NoError(t, v.Levels[6].tree.Insert(newItem(key(i))))
 		numFiles := NumFilesAnnotator.LevelAnnotation(v.Levels[6])
 		require.EqualValues(t, i, numFiles)
 	}
 }
 
+// BenchmarkNumFilesAnnotator measures the performance of updating the
+// annotation for the number of files as files are added.
 func BenchmarkNumFilesAnnotator(b *testing.B) {
 	v, _ := makeTestVersion(0)
 	for i := 1; i <= b.N; i++ {
-		v.Levels[6].tree.Insert(newItem(key(i)))
+		if err := v.Levels[6].tree.Insert(newItem(key(i))); err != nil {
+			b.Fatal(err)
+		}
 		numFiles := NumFilesAnnotator.LevelAnnotation(v.Levels[6])
-		require.EqualValues(b, uint64(i), numFiles)
+		require.Equal(b, uint64(i), numFiles)
 	}
 }
 
+// TestPickFileAggregator tests that the pick-file annotator picks the expected
+// file as files are added.
 func TestPickFileAggregator(t *testing.T) {
 	const count = 1000
 	a := MakePickFileAnnotator(0 /* idx */, PickFileAnnotatorFuncs{
-		Filter: func(f *TableMetadata) (eligible bool, cacheOK bool) {
+		Filter: func(_ *TableMetadata) (eligible bool, cacheOK bool) {
 			return true, true
 		},
 		Compare: func(f1 *TableMetadata, f2 *TableMetadata) bool {
@@ -74,14 +83,14 @@ func TestPickFileAggregator(t *testing.T) {
 	v, files := makeTestVersion(1)
 
 	for i := 1; i <= count; i++ {
-		v.Levels[6].tree.Insert(newItem(key(i)))
+		require.NoError(t, v.Levels[6].tree.Insert(newItem(key(i))))
 		pickedFile := a.LevelAnnotation(v.Levels[6])
 		// The picked file should always be the one with the smallest key.
 		require.Same(t, files[0], pickedFile)
 	}
 }
 
-func bounds(i int, j int, exclusive bool) base.UserKeyBounds {
+func bounds(i, j int, exclusive bool) base.UserKeyBounds {
 	b := base.UserKeyBoundsEndExclusiveIf(key(i).UserKey, key(j).UserKey, exclusive)
 	return b
 }
@@ -99,12 +108,14 @@ func requireMatchOverlaps(t *testing.T, v *Version, bounds base.UserKeyBounds) {
 	require.EqualValues(t, overlaps.length, numFiles)
 }
 
+// TestNumFilesRangeAnnotationEmptyRanges tests range annotations over key
+// ranges that have no files.
 func TestNumFilesRangeAnnotationEmptyRanges(t *testing.T) {
 	const count = 5_000
 	v, files := makeTestVersion(count)
 
 	// Delete files containing key ranges [0, 999] and [24_000, 25_999].
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		v.Levels[6].tree.Delete(files[i], ignoreObsoleteFiles{})
 	}
 	for i := 2400; i < 2600; i++ {
@@ -132,6 +143,8 @@ func TestNumFilesRangeAnnotationEmptyRanges(t *testing.T) {
 	requireMatchOverlaps(t, v, bounds(23_000, 23_000, false))
 }
 
+// TestNumFilesRangeAnnotationRandomized tests range annotations over random key
+// ranges.
 func TestNumFilesRangeAnnotationRandomized(t *testing.T) {
 	const count = 10_000
 	const numIterations = 1_000
@@ -139,45 +152,50 @@ func TestNumFilesRangeAnnotationRandomized(t *testing.T) {
 	v, _ := makeTestVersion(count)
 
 	rng := rand.New(rand.NewPCG(0, 0))
-	for i := 0; i < numIterations; i++ {
+	for range numIterations {
 		requireMatchOverlaps(t, v, randomBounds(rng, count*11))
 	}
 }
 
+// BenchmarkNumFilesRangeAnnotation measures the performance of computing range
+// annotations over random key ranges.
 func BenchmarkNumFilesRangeAnnotation(b *testing.B) {
 	const count = 100_000
 	v, files := makeTestVersion(count)
 
 	rng := rand.New(rand.NewPCG(0, 0))
 	b.Run("annotator", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
-			b := randomBounds(rng, count*11)
+		for range b.N {
+			bounds := randomBounds(rng, count*11)
 			// Randomly delete and reinsert a file to verify that range
 			// annotations are still fast despite small mutations.
 			toDelete := rng.IntN(count)
 			v.Levels[6].tree.Delete(files[toDelete], ignoreObsoleteFiles{})
 
-			NumFilesAnnotator.LevelRangeAnnotation(v.cmp.Compare, v.Levels[6], b)
+			NumFilesAnnotator.LevelRangeAnnotation(v.cmp.Compare, v.Levels[6], bounds)
 
-			v.Levels[6].tree.Insert(files[toDelete])
+			if err := v.Levels[6].tree.Insert(files[toDelete]); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 
 	// Also benchmark an equivalent aggregation using version.Overlaps to show
 	// the difference in performance.
 	b.Run("overlaps", func(b *testing.B) {
-		for i := 0; i < b.N; i++ {
-			b := randomBounds(rng, count*11)
+		for range b.N {
+			bounds := randomBounds(rng, count*11)
 			toDelete := rng.IntN(count)
 			v.Levels[6].tree.Delete(files[toDelete], ignoreObsoleteFiles{})
 
 			numFiles := 0
-			for range v.Overlaps(6, b).All() {
+			for range v.Overlaps(6, bounds).All() {
 				numFiles++
 			}
 
-			v.Levels[6].tree.Insert(files[toDelete])
+			if err := v.Levels[6].tree.Insert(files[toDelete]); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
-
 }

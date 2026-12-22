@@ -38,7 +38,7 @@ func runMemFSDataDriven(t *testing.T, path string, fs *MemFS) {
 		case "open-read-write":
 			f, err = fs.OpenReadWrite(td.CmdArgs[0].String(), WriteCategoryUnspecified)
 		case "mkdirall":
-			err = fs.MkdirAll(td.CmdArgs[0].String(), 0755)
+			err = fs.MkdirAll(td.CmdArgs[0].String(), 0o755)
 		case "remove":
 			err = fs.Remove(td.CmdArgs[0].String())
 		case "rename":
@@ -119,18 +119,22 @@ func checkClonedIsEquivalent(t *testing.T, fs *MemFS, path string) {
 	require.Equal(t, fs.String(), clone.String())
 }
 
+// TestMemFSBasics runs data-driven tests of basic MemFS operations.
 func TestMemFSBasics(t *testing.T) {
 	runMemFSDataDriven(t, "testdata/memfs_basics", NewMem())
 }
 
+// TestMemFSList runs data-driven tests of listing directories of a MemFS.
 func TestMemFSList(t *testing.T) {
 	runMemFSDataDriven(t, "testdata/memfs_list", NewMem())
 }
 
+// TestMemFSCrashable runs data-driven tests of a crashable MemFS.
 func TestMemFSCrashable(t *testing.T) {
 	runMemFSDataDriven(t, "testdata/memfs_crashable", NewCrashableMem())
 }
 
+// TestMemFile tests reading a file created by NewMemFile.
 func TestMemFile(t *testing.T) {
 	want := "foo"
 	f := NewMemFile([]byte(want))
@@ -147,7 +151,7 @@ func TestMemFile(t *testing.T) {
 // against ReuseForWrite, Link, and Lock (all of which take read locks and call
 // other methods that also take read locks). Before the fix in this package,
 // these methods would recursively acquire cloneMu.RLock(), deadlocking when
-// CrashClone was waiting for the write lock (Go's sync.RWMutex is
+// CrashClone was waiting for the write lock (Go's [sync.RWMutex] is
 // writer-preferring, blocking new RLocks behind a pending Lock).
 func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	const workers = 4
@@ -155,8 +159,8 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 
 	fs := NewCrashableMem()
 	// Pre-create a directory and seed files for ReuseForWrite and Link.
-	require.NoError(t, fs.MkdirAll("/d", 0755))
-	for i := 0; i < workers; i++ {
+	require.NoError(t, fs.MkdirAll("/d", 0o755))
+	for i := range workers {
 		name := fmt.Sprintf("/d/src-%d", i)
 		f, err := fs.Create(name, WriteCategoryUnspecified)
 		require.NoError(t, err)
@@ -169,22 +173,18 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 	var g sync.WaitGroup
 
 	// CrashClone goroutines (writer lock).
-	for i := 0; i < workers; i++ {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+	for i := range workers {
+		g.Go(func() {
 			rng := rand.New(rand.NewPCG(0, uint64(i)))
 			for ctx.Err() == nil {
 				fs.CrashClone(CrashCloneCfg{UnsyncedDataPercent: 50, RNG: rng})
 			}
-		}()
+		})
 	}
 
 	// ReuseForWrite goroutines.
-	for i := 0; i < workers; i++ {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+	for i := range workers {
+		g.Go(func() {
 			a := fmt.Sprintf("/d/reuse-a-%d", i)
 			b := fmt.Sprintf("/d/reuse-b-%d", i)
 			// Seed initial file.
@@ -215,14 +215,12 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 				_ = f.Close()
 				useA = !useA
 			}
-		}()
+		})
 	}
 
 	// Link goroutines.
-	for i := 0; i < workers; i++ {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+	for i := range workers {
+		g.Go(func() {
 			src := fmt.Sprintf("/d/src-%d", i)
 			n := 0
 			for ctx.Err() == nil {
@@ -232,14 +230,12 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 				_ = fs.Remove(dst)
 				n++
 			}
-		}()
+		})
 	}
 
 	// Lock goroutines.
-	for i := 0; i < workers; i++ {
-		g.Add(1)
-		go func() {
-			defer g.Done()
+	for i := range workers {
+		g.Go(func() {
 			name := fmt.Sprintf("/d/lock-%d", i)
 			for ctx.Err() == nil {
 				closer, err := fs.Lock(name)
@@ -248,12 +244,13 @@ func TestMemFSCrashCloneConcurrency(t *testing.T) {
 				}
 				_ = closer.Close()
 			}
-		}()
+		})
 	}
 
 	g.Wait()
 }
 
+// TestMemFSLock runs data-driven tests of locking files in a MemFS.
 func TestMemFSLock(t *testing.T) {
 	filesystems := map[string]FS{}
 	fileLocks := map[string]io.Closer{}
@@ -266,7 +263,7 @@ func TestMemFSLock(t *testing.T) {
 			}
 			return "OK"
 
-		// lock fs=<filesystem-name> handle=<handle> path=<path>
+		// lock fs=<filesystem-name> handle=<handle> path=<path>.
 		case "lock":
 			var filesystemName string
 			var path string
@@ -285,7 +282,7 @@ func TestMemFSLock(t *testing.T) {
 			fileLocks[handle] = l
 			return "OK"
 
-		// mkdirall fs=<filesystem-name> path=<path>
+		// mkdirall fs=<filesystem-name> path=<path>.
 		case "mkdirall":
 			var filesystemName string
 			var path string
@@ -295,13 +292,13 @@ func TestMemFSLock(t *testing.T) {
 			if fs == nil {
 				return fmt.Sprintf("filesystem %q doesn't exist", filesystemName)
 			}
-			err := fs.MkdirAll(path, 0755)
+			err := fs.MkdirAll(path, 0o755)
 			if err != nil {
 				return err.Error()
 			}
 			return "OK"
 
-		// close handle=<handle>
+		// close handle=<handle>.
 		case "close":
 			var handle string
 			td.ScanArgs(t, "handle", &handle)

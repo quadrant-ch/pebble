@@ -24,6 +24,7 @@ func wrapOSFileImpl(f *os.File) File {
 }
 
 func (defaultFS) OpenDir(name string) (File, error) {
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.OpenFile(name, syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, errors.WithStack(err)
@@ -41,11 +42,11 @@ type linuxDir struct {
 	*os.File
 }
 
-func (d *linuxDir) Prefetch(offset int64, length int64) error      { return nil }
-func (d *linuxDir) Preallocate(offset, length int64) error         { return nil }
-func (d *linuxDir) Stat() (FileInfo, error)                        { return maybeWrapFileInfo(d.File.Stat()) }
-func (d *linuxDir) SyncData() error                                { return d.Sync() }
-func (d *linuxDir) SyncTo(offset int64) (fullSync bool, err error) { return false, nil }
+func (d *linuxDir) Prefetch(_, _ int64) error                 { return nil }
+func (d *linuxDir) Preallocate(_, _ int64) error              { return nil }
+func (d *linuxDir) Stat() (FileInfo, error)                   { return maybeWrapFileInfo(d.File.Stat()) }
+func (d *linuxDir) SyncData() error                           { return errors.WithStack(d.Sync()) }
+func (d *linuxDir) SyncTo(_ int64) (fullSync bool, err error) { return false, nil }
 
 type linuxFile struct {
 	*os.File
@@ -53,25 +54,27 @@ type linuxFile struct {
 	useSyncRange bool
 }
 
-func (f *linuxFile) Prefetch(offset int64, length int64) error {
-	_, _, err := unix.Syscall(unix.SYS_READAHEAD, uintptr(f.fd), uintptr(offset), uintptr(length))
+func (f *linuxFile) Prefetch(offset, length int64) error {
+	_, _, err := unix.Syscall(unix.SYS_READAHEAD, f.fd, uintptr(offset), uintptr(length))
+	//nolint:wrapcheck // The Errno converts to a non-nil error even on success, so wrapping would allocate on every call.
 	return err
 }
 
 func (f *linuxFile) Preallocate(offset, length int64) error {
-	return unix.Fallocate(int(f.fd), unix.FALLOC_FL_KEEP_SIZE, offset, length)
+	err := unix.Fallocate(int(f.fd), unix.FALLOC_FL_KEEP_SIZE, offset, length)
+	return errors.Wrap(err, "fallocate")
 }
 
 func (f *linuxFile) Stat() (FileInfo, error) {
 	fi, err := f.File.Stat()
 	if err != nil {
-		return nil, err
+		return nil, errors.WithStack(err)
 	}
 	return defaultFileInfo{fi}, nil
 }
 
 func (f *linuxFile) SyncData() error {
-	return unix.Fdatasync(int(f.fd))
+	return errors.Wrap(unix.Fdatasync(int(f.fd)), "fdatasync")
 }
 
 func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
@@ -88,8 +91,8 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 		// handled correctly. On the other hand, a change to the file size
 		// (st_size, as made by say ftruncate(2)), would require a metadata
 		// flush.
-		if err = unix.Fdatasync(int(f.fd)); err != nil {
-			return false, err
+		if err := unix.Fdatasync(int(f.fd)); err != nil {
+			return false, errors.Wrap(err, "fdatasync")
 		}
 		return true, nil
 	}
@@ -97,7 +100,7 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 	const (
 		waitBefore = 0x1
 		write      = 0x2
-		// waitAfter = 0x4
+		// waitAfter = 0x4.
 	)
 
 	// By specifying write|waitBefore for the flags, we're instructing
@@ -107,7 +110,8 @@ func (f *linuxFile) SyncTo(offset int64) (fullSync bool, err error) {
 	// use of `waitBefore` is to limit how much dirty data is allowed to
 	// accumulate. Linux sometimes behaves poorly when a large amount of dirty
 	// data accumulates, impacting other I/O operations.
-	return false, unix.SyncFileRange(int(f.fd), 0, offset, write|waitBefore)
+	err = unix.SyncFileRange(int(f.fd), 0, offset, write|waitBefore)
+	return false, errors.Wrap(err, "sync_file_range")
 }
 
 type syncFileRange func(fd int, off int64, n int64, flags int) (err error)
@@ -115,10 +119,10 @@ type syncFileRange func(fd int, off int64, n int64, flags int) (err error)
 // sync_file_range depends on both the filesystem, and the broader kernel
 // support. In particular, Windows Subsystem for Linux does not support
 // sync_file_range, even when used with ext{2,3,4}. syncRangeSmokeTest performs
-// a test of of sync_file_range, returning false on ENOSYS, and true otherwise.
+// a test of sync_file_range, returning false on ENOSYS, and true otherwise.
 func syncRangeSmokeTest(fd uintptr, syncFn syncFileRange) bool {
 	err := syncFn(int(fd), 0 /* offset */, 0 /* nbytes */, 0 /* flags */)
-	return err != unix.ENOSYS
+	return !errors.Is(err, unix.ENOSYS)
 }
 
 func isSyncRangeSupported(fd uintptr) bool {
@@ -140,9 +144,12 @@ func isSyncRangeSupported(fd uintptr) bool {
 }
 
 func deviceIDFromFileInfo(finfo fs.FileInfo) DeviceID {
+	//nolint:forcetypeassert // On Linux, the Sys value of an os file is a *syscall.Stat_t.
 	statInfo := finfo.Sys().(*syscall.Stat_t)
 	return DeviceID{
+		//nolint:unconvert // Stat_t.Dev is a uint32 on some architectures.
 		major: unix.Major(uint64(statInfo.Dev)),
+		//nolint:unconvert // Stat_t.Dev is a uint32 on some architectures.
 		minor: unix.Minor(uint64(statInfo.Dev)),
 	}
 }

@@ -2,11 +2,13 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package sstableinternal contains sstable options that can only be set from
+// within the pebble module.
 package sstableinternal
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
 )
 
 // CacheOptions contains the information needed to interact with the block

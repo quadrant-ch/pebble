@@ -51,7 +51,7 @@ Key differences:
 - Node storage grows to an arbitrary size.
 */
 
-package batchskl // import "github.com/cockroachdb/pebble/internal/batchskl"
+package batchskl
 
 import (
 	"bytes"
@@ -62,7 +62,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 const (
@@ -115,25 +116,24 @@ type Skiplist struct {
 	nodes          []byte
 	head           uint32
 	tail           uint32
-	height         uint32 // Current height: 1 <= height <= maxHeight
+	height         uint32 // Current height: 1 <= height <= maxHeight.
 	rand           rand.PCG
 }
 
-var (
-	probabilities [maxHeight]uint32
-)
+var probabilities = computeProbabilities()
 
-func init() {
+// computeProbabilities precomputes the skiplist probabilities so that only a
+// single random number needs to be generated and so that the optimal pvalue can
+// be used (inverse of Euler's number).
+func computeProbabilities() (probabilities [maxHeight]uint32) {
 	const pValue = 1 / math.E
 
-	// Precompute the skiplist probabilities so that only a single random number
-	// needs to be generated and so that the optimal pvalue can be used (inverse
-	// of Euler's number).
 	p := float64(1.0)
-	for i := 0; i < maxHeight; i++ {
+	for i := range maxHeight {
 		probabilities[i] = uint32(float64(math.MaxUint32) * p)
 		p *= pValue
 	}
+	return probabilities
 }
 
 // NewSkiplist constructs and initializes a new, empty skiplist.
@@ -149,7 +149,7 @@ func (s *Skiplist) Reset() {
 		nodes:  s.nodes[:0],
 		height: 1,
 	}
-	const batchMaxRetainedSize = 1 << 20 // 1 MB
+	const batchMaxRetainedSize = 1 << 20 // 1 MB.
 	if cap(s.nodes) > batchMaxRetainedSize {
 		s.nodes = nil
 	}
@@ -164,6 +164,7 @@ func (s *Skiplist) Init(storage *[]byte, cmp base.Compare, abbreviatedKey base.A
 		nodes:          s.nodes[:0],
 		height:         1,
 	}
+	//nolint:gosec // Tower heights need a fast generator, not an unpredictable one.
 	s.rand.Seed(0, rand.Uint64())
 
 	const initBufSize = 256
@@ -176,17 +177,17 @@ func (s *Skiplist) Init(storage *[]byte, cmp base.Compare, abbreviatedKey base.A
 	var err error
 	s.head, err = s.newNode(maxHeight, 0, 0, 0, 0)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: allocating skiplist sentinel node"))
 	}
 	s.tail, err = s.newNode(maxHeight, 0, 0, 0, 0)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: allocating skiplist sentinel node"))
 	}
 
 	// Link all head/tail levels together.
 	headNode := s.node(s.head)
 	tailNode := s.node(s.tail)
-	for i := uint32(0); i < maxHeight; i++ {
+	for i := range uint32(maxHeight) {
 		headNode.links[i].next = s.tail
 		tailNode.links[i].prev = s.head
 	}
@@ -221,7 +222,7 @@ func (s *Skiplist) Add(keyOffset uint32) error {
 		abbreviatedKey > prevNode.abbreviatedKey ||
 		(abbreviatedKey == prevNode.abbreviatedKey &&
 			s.cmp(key, (*s.storage)[prevNode.keyStart:prevNode.keyEnd]) > 0) {
-		for level := uint32(0); level < s.height; level++ {
+		for level := range s.height {
 			spl[level].prev = s.getPrev(s.tail, level)
 			spl[level].next = s.tail
 		}
@@ -244,7 +245,7 @@ func (s *Skiplist) Add(keyOffset uint32) error {
 		return err
 	}
 	newNode := s.node(nd)
-	for level := uint32(0); level < height; level++ {
+	for level := range height {
 		next := spl[level].next
 		prev := spl[level].prev
 		newNode.links[level].next = next
@@ -295,19 +296,16 @@ func (s *Skiplist) alloc(size uint32) (uint32, error) {
 	// to allocate a node whose tail points into unallocated memory.
 	minAllocSize := offset + maxNodeSize
 	if uint64(cap(s.nodes)) < minAllocSize {
-		allocSize := uint64(cap(s.nodes)) * 2
-		if allocSize < minAllocSize {
-			allocSize = minAllocSize
-		}
+		allocSize := max(uint64(cap(s.nodes))*2, minAllocSize)
 		// Cap the allocation at the max allowed size to avoid wasted capacity.
 		if allocSize > maxNodesSize {
 			// The new record may still not fit within the allocation, in which case
 			// we return early with an error. This avoids the panic below when we
 			// resize the slice. It also avoids the allocation and copy.
-			if uint64(offset)+uint64(size) > maxNodesSize {
+			if offset+uint64(size) > maxNodesSize {
 				return 0, errors.Wrapf(ErrTooManyRecords,
 					"alloc of new record (size=%d) would overflow uint32 (current size=%d)",
-					uint64(offset)+uint64(size), offset,
+					offset+uint64(size), offset,
 				)
 			}
 			allocSize = maxNodesSize
@@ -340,7 +338,7 @@ func (s *Skiplist) findSplice(key []byte, abbreviatedKey uint64, spl *[maxHeight
 
 	for level := s.height - 1; ; level-- {
 		// The code in this loop is the same as findSpliceForLevel(). For some
-		// reason, calling findSpliceForLevel() here is much much slower than the
+		// reason, calling findSpliceForLevel() here is much slower than the
 		// inlined code below. The excess time is also caught up in the final
 		// return statement which makes little sense. Revisit when in go1.14 or
 		// later if inlining improves.
@@ -400,7 +398,7 @@ func (s *Skiplist) findSpliceForLevel(
 		next = nextNode.links[level].next
 	}
 
-	return
+	return prev, next
 }
 
 func (s *Skiplist) getKey(nd uint32) base.InternalKey {
@@ -420,7 +418,7 @@ func (s *Skiplist) getPrev(nd, h uint32) uint32 {
 
 func (s *Skiplist) debug() string {
 	var buf bytes.Buffer
-	for level := uint32(0); level < s.height; level++ {
+	for level := range s.height {
 		var count int
 		for nd := s.head; nd != s.tail; nd = s.getNext(nd, level) {
 			count++

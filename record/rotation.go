@@ -77,6 +77,6 @@ func (rh *RotationHelper) Rotate(snapshotSize int64) {
 
 // DebugInfo returns the last snapshot size and size of the edits since the last
 // snapshot; used for testing and debugging.
-func (rh *RotationHelper) DebugInfo() (lastSnapshotSize int64, sizeSinceLastSnapshot int64) {
+func (rh *RotationHelper) DebugInfo() (lastSnapshotSize, sizeSinceLastSnapshot int64) {
 	return rh.lastSnapshotSize, rh.sizeSinceLastSnapshot
 }

@@ -8,11 +8,12 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var supportedFileTypes = []base.FileType{
@@ -20,6 +21,8 @@ var supportedFileTypes = []base.FileType{
 	base.FileTypeBlob,
 }
 
+// TestSharedObjectBacking tests encoding and decoding the backing of shared
+// objects.
 func TestSharedObjectBacking(t *testing.T) {
 	for _, cleanup := range []objstorage.SharedCleanupMethod{objstorage.SharedRefTracking, objstorage.SharedNoCleanup} {
 		name := "ref-tracking"
@@ -36,7 +39,7 @@ func TestSharedObjectBacking(t *testing.T) {
 					})
 					p, err := Open(st)
 					require.NoError(t, err)
-					defer p.Close()
+					defer func() { _ = p.Close() }()
 
 					const creatorID = objstorage.CreatorID(99)
 					require.NoError(t, p.SetCreatorID(creatorID))
@@ -106,6 +109,8 @@ func TestSharedObjectBacking(t *testing.T) {
 	}
 }
 
+// TestCreateSharedObjectBacking tests creating the backing for an existing
+// shared object.
 func TestCreateSharedObjectBacking(t *testing.T) {
 	for _, fileType := range supportedFileTypes {
 		t.Run(fileType.String(), func(t *testing.T) {
@@ -116,7 +121,7 @@ func TestCreateSharedObjectBacking(t *testing.T) {
 			})
 			p, err := Open(st)
 			require.NoError(t, err)
-			defer p.Close()
+			defer func() { _ = p.Close() }()
 
 			require.NoError(t, p.SetCreatorID(1))
 
@@ -133,6 +138,8 @@ func TestCreateSharedObjectBacking(t *testing.T) {
 	}
 }
 
+// TestAttachRemoteObjects tests attaching a shared object using a custom
+// backing.
 func TestAttachRemoteObjects(t *testing.T) {
 	for _, fileType := range supportedFileTypes {
 		t.Run(fileType.String(), func(t *testing.T) {
@@ -143,7 +150,7 @@ func TestAttachRemoteObjects(t *testing.T) {
 			})
 			p, err := Open(st)
 			require.NoError(t, err)
-			defer p.Close()
+			defer func(p objstorage.Provider) { _ = p.Close() }(p)
 			require.NoError(t, p.SetCreatorID(1))
 			backing, err := p.CreateExternalObjectBacking(remote.MakeLocator("foo"), "custom-obj-name")
 			require.NoError(t, err)
@@ -161,7 +168,7 @@ func TestAttachRemoteObjects(t *testing.T) {
 
 			p, err = Open(st)
 			require.NoError(t, err)
-			defer p.Close()
+			defer func() { _ = p.Close() }()
 			require.NoError(t, p.SetCreatorID(1))
 			objs := p.List()
 			require.Len(t, objs, 1)

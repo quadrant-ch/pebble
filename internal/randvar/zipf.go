@@ -27,19 +27,21 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
+//nolint:lll // The reference URL cannot be broken across lines.
 const (
 	// See https://github.com/brianfrankcooper/YCSB/blob/f886c1e7988f8f4965cb88a1fe2f6bad2c61b56d/core/src/main/java/com/yahoo/ycsb/generator/ScrambledZipfianGenerator.java#L33-L35
+
 	defaultMax   = 10000000000
 	defaultTheta = 0.99
 	defaultZetaN = 26.46902820178302
 )
 
 // Zipf is a random number generator that generates random numbers from a Zipf
-// distribution. Unlike rand.Zipf, this generator supports incrementing the max
+// distribution. Unlike [rand.Zipf], this generator supports incrementing the max
 // parameter without performing an expensive recomputation of the underlying
 // hidden parameters, which is a pattern used in [1] for efficiently generating
 // large volumes of Zipf-distributed records for synthetic data. Second,
-// rand.Zipf only supports theta > 1, while this generator supports any
+// [rand.Zipf] only supports theta > 1, while this generator supports any
 // theta > 0 except for theta == 1.
 type Zipf struct {
 	// Supplied constants.
@@ -64,43 +66,44 @@ func NewDefaultZipf() (*Zipf, error) {
 
 // NewZipf constructs a new Zipf generator with the given parameters.  Returns
 // an error if the parameters are outside the accepted range.
-func NewZipf(min, max uint64, theta float64) (*Zipf, error) {
-	if min > max {
-		return nil, errors.Errorf("min %d > max %d", errors.Safe(min), errors.Safe(max))
+func NewZipf(minValue, maxValue uint64, theta float64) (*Zipf, error) {
+	if minValue > maxValue {
+		return nil, errors.Errorf("min %d > max %d", errors.Safe(minValue), errors.Safe(maxValue))
 	}
 	if theta < 0.0 || theta == 1.0 {
 		return nil, errors.New("0 < theta, and theta != 1")
 	}
 
 	z := &Zipf{
-		min:   min,
+		min:   minValue,
 		theta: theta,
 	}
-	z.mu.max = max
+	z.mu.max = maxValue
 
 	// Compute hidden parameters.
 	z.zeta2 = computeZetaFromScratch(2, theta)
 	z.halfPowTheta = 1.0 + math.Pow(0.5, z.theta)
-	z.mu.zetaN = computeZetaFromScratch(max+1-min, theta)
+	z.mu.zetaN = computeZetaFromScratch(maxValue+1-minValue, theta)
 	z.alpha = 1.0 / (1.0 - theta)
 	z.mu.eta = (1 - math.Pow(2.0/float64(z.mu.max+1-z.min), 1.0-theta)) / (1.0 - z.zeta2/z.mu.zetaN)
 	return z, nil
 }
 
-// computeZetaIncrementally recomputes zeta(max, theta), assuming that sum =
-// zeta(oldMax, theta). Returns zeta(max, theta), computed incrementally.
-func computeZetaIncrementally(oldMax, max uint64, theta float64, sum float64) float64 {
-	if max < oldMax {
+// computeZetaIncrementally recomputes zeta(maxValue, theta), assuming
+// that sum = zeta(oldMax, theta). Returns zeta(maxValue, theta), computed
+// incrementally.
+func computeZetaIncrementally(oldMax, maxValue uint64, theta, sum float64) float64 {
+	if maxValue < oldMax {
 		panic(errors.AssertionFailedf("unable to decrement max!"))
 	}
-	for i := oldMax + 1; i <= max; i++ {
+	for i := oldMax + 1; i <= maxValue; i++ {
 		sum += 1.0 / math.Pow(float64(i), theta)
 	}
 	return sum
 }
 
 // The function zeta computes the value
-// zeta(n, theta) = (1/1)^theta + (1/2)^theta + (1/3)^theta + ... + (1/n)^theta
+// zeta(n, theta) = (1/1)^theta + (1/2)^theta + (1/3)^theta + ... + (1/n)^theta.
 func computeZetaFromScratch(n uint64, theta float64) float64 {
 	if n == defaultMax && theta == defaultTheta {
 		// Precomputed value, borrowed from ScrambledZipfianGenerator.java. This is
@@ -135,11 +138,12 @@ func (z *Zipf) Uint64(rng *rand.Rand) uint64 {
 	z.mu.RLock()
 	uz := u * z.mu.zetaN
 	var result uint64
-	if uz < 1.0 {
+	switch {
+	case uz < 1.0:
 		result = z.min
-	} else if uz < z.halfPowTheta {
+	case uz < z.halfPowTheta:
 		result = z.min + 1
-	} else {
+	default:
 		spread := float64(z.mu.max + 1 - z.min)
 		result = z.min + uint64(spread*math.Pow(z.mu.eta*u-z.mu.eta+1.0, z.alpha))
 	}

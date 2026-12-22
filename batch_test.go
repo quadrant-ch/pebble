@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,18 +22,21 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/batchskl"
-	"github.com/cockroachdb/pebble/internal/datadrivenutil"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/batchskl"
+	"github.com/quadrant-ch/pebble/v2/internal/datadrivenutil"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestBatch tests that a batch encodes each kind of operation, with and without
+// preallocated space.
 func TestBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testBatch(t, 0)
@@ -136,6 +140,8 @@ func testBatch(t *testing.T, size int) {
 			_ = b.RangeKeyDelete([]byte(tc.key), []byte(tc.value), nil)
 		case InternalKeyKindIngestSST:
 			b.ingestSST(decodeTableNum([]byte(tc.key)), nil /* blob file ids */)
+		default:
+			t.Fatalf("no batch operation for kind %s", tc.kind)
 		}
 	}
 	verifyTestCases(b, testCases, false /* indexedKindsOnly */)
@@ -151,31 +157,31 @@ func testBatch(t *testing.T, size int) {
 			d := b.SetDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindMerge:
 			d := b.MergeDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindDelete:
 			d := b.DeleteDeferred(len(key))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindDeleteSized:
 			d := b.DeleteSizedDeferred(len(tc.key), tc.valueInt)
 			copy(d.Key, key)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindSingleDelete:
 			d := b.SingleDeleteDeferred(len(key))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindRangeDelete:
 			d := b.DeleteRangeDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
 		case InternalKeyKindLogData:
 			_ = b.LogData([]byte(tc.key), nil)
 		case InternalKeyKindIngestSST:
@@ -184,7 +190,9 @@ func testBatch(t *testing.T, size int) {
 			d := b.RangeKeyDeleteDeferred(len(key), len(value))
 			copy(d.Key, key)
 			copy(d.Value, value)
-			d.Finish()
+			require.NoError(t, d.Finish())
+		default:
+			t.Fatalf("no batch operation for kind %s", tc.kind)
 		}
 	}
 	verifyTestCases(b, testCases, false /* indexedKindsOnly */)
@@ -199,11 +207,13 @@ func testBatch(t *testing.T, size int) {
 		}
 		key := []byte(tc.key)
 		value := []byte(tc.value)
-		b.AddInternalKey(&InternalKey{UserKey: key, Trailer: base.MakeTrailer(0, tc.kind)}, value, nil)
+		require.NoError(t, b.AddInternalKey(&InternalKey{UserKey: key, Trailer: base.MakeTrailer(0, tc.kind)}, value, nil))
 	}
 	verifyTestCases(b, testCases, true /* indexedKindsOnly */)
 }
 
+// TestBatchPreAlloc tests that the capacity of a batch honors the requested
+// preallocation size.
 func TestBatchPreAlloc(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var cases = []struct {
@@ -216,33 +226,37 @@ func TestBatchPreAlloc(t *testing.T) {
 	}
 	for _, c := range cases {
 		b := newBatchWithSize(nil, c.size)
-		b.Set([]byte{0x1}, []byte{0x2}, nil)
+		require.NoError(t, b.Set([]byte{0x1}, []byte{0x2}, nil))
 		if cap(b.data) < c.exp {
 			t.Errorf("Unexpected memory space, required: %d+, got: %d", c.exp, cap(b.data))
 		}
 	}
 }
 
+// TestBatchIngestSST tests the count, memtable size and contents of a batch
+// with ingested sstables.
 func TestBatchIngestSST(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that Batch.IngestSST has the correct batch count and memtable
 	// size.
 	var b Batch
 	b.ingestSST(1, nil /* blob file ids */)
-	require.Equal(t, int(b.Count()), 1)
+	require.Equal(t, 1, int(b.Count()))
 	b.ingestSST(2, nil /* blob file ids */)
-	require.Equal(t, int(b.Count()), 2)
-	require.Equal(t, int(b.memTableSize), 0)
-	require.Equal(t, b.ingestedSSTBatch, true)
+	require.Equal(t, 2, int(b.Count()))
+	require.Equal(t, 0, int(b.memTableSize))
+	require.True(t, b.ingestedSSTBatch)
 }
 
+// TestBatchIngestSSTWithBlobs tests the encoding of ingested sstables that
+// reference blob files.
 func TestBatchIngestSSTWithBlobs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Helper to decode blob file IDs from value.
 
 	type expectedEntry struct {
 		tableNum    base.TableNum
-		blobFileIDs []base.BlobFileID // nil means InternalKeyKindIngestSST
+		blobFileIDs []base.BlobFileID // nil means InternalKeyKindIngestSST.
 	}
 
 	t.Run("single entry", func(t *testing.T) {
@@ -260,7 +274,7 @@ func TestBatchIngestSSTWithBlobs(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, InternalKeyKindIngestSSTWithBlobs, kind)
 		tableNum, n := binary.Uvarint(key)
-		require.Greater(t, n, 0)
+		require.Positive(t, n)
 		require.Equal(t, uint64(1), tableNum)
 		blobIDs, ok := batchrepr.DecodeBlobFileIDs(value)
 		require.True(t, ok)
@@ -311,6 +325,9 @@ func TestBatchIngestSSTWithBlobs(t *testing.T) {
 	})
 }
 
+// TestBatchApplyPropagatesMinimumFormatMajorVersion tests that Batch.Apply
+// raises the minimum format major version of the destination batch to that of
+// the source.
 func TestBatchApplyPropagatesMinimumFormatMajorVersion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -342,13 +359,15 @@ func TestBatchApplyPropagatesMinimumFormatMajorVersion(t *testing.T) {
 	})
 }
 
+// TestBatchLen tests that Batch.Len matches the length of the batch's
+// representation as operations are added.
 func TestBatchLen(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
 
 	requireLenAndReprEq := func(size int) {
 		require.Equal(t, size, b.Len())
-		require.Equal(t, size, len(b.Repr()))
+		require.Len(t, b.Repr(), size)
 	}
 
 	requireLenAndReprEq(batchrepr.HeaderLen)
@@ -367,6 +386,8 @@ func TestBatchLen(t *testing.T) {
 	requireLenAndReprEq(43)
 }
 
+// TestBatchEmpty tests Batch.Empty for batches with various initial and
+// retained sizes.
 func TestBatchEmpty(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testBatchEmpty(t, 0)
@@ -409,14 +430,13 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 	require.True(t, b.Empty())
 	b.Reset()
 	require.True(t, b.Empty())
-	b = &Batch{}
 
 	d, err := Open("", &Options{
 		FS:     vfs.NewMem(),
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	ib := newIndexedBatch(d, DefaultComparer)
 	iter, _ := ib.NewIter(nil)
 	require.False(t, iter.First())
@@ -424,7 +444,7 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 	require.NoError(t, err)
 	require.NoError(t, iter.Close())
 	_, err = iter.Clone(CloneOptions{})
-	require.True(t, err != nil)
+	require.Error(t, err)
 	require.False(t, iter2.First())
 	require.NoError(t, iter2.Close())
 	iter3, err := ib.NewBatchOnlyIter(context.Background(), nil)
@@ -435,6 +455,8 @@ func testBatchEmpty(t *testing.T, size int, opts ...BatchOption) {
 	require.NoError(t, iter3.Close())
 }
 
+// TestBatchApplyNoSyncWait tests that a batch applied with ApplyNoSyncWait is
+// visible before it is synced.
 func TestBatchApplyNoSyncWait(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	db, err := Open("", &Options{
@@ -442,10 +464,10 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
-	var batches []*Batch
+	defer func() { _ = db.Close() }()
+	batches := make([]*Batch, 0, 10000)
 	options := &WriteOptions{Sync: true}
-	for i := 0; i < 10000; i++ {
+	for i := range 10000 {
 		b := db.NewBatch()
 		str := fmt.Sprintf("a%d", i)
 		require.NoError(t, b.Set([]byte(str), []byte(str), nil))
@@ -454,15 +476,16 @@ func TestBatchApplyNoSyncWait(t *testing.T) {
 		val, closer, err := db.Get([]byte(str))
 		require.NoError(t, err)
 		require.Equal(t, str, string(val))
-		closer.Close()
+		require.NoError(t, closer.Close())
 		batches = append(batches, b)
 	}
 	for _, b := range batches {
 		require.NoError(t, b.SyncWait())
-		b.Close()
+		require.NoError(t, b.Close())
 	}
 }
 
+// TestBatchReset tests that a batch is empty and can be reused after Reset.
 func TestBatchReset(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	db, err := Open("", &Options{
@@ -470,7 +493,7 @@ func TestBatchReset(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	key := "test-key"
 	value := "test-value"
 	b := db.NewBatch()
@@ -478,7 +501,7 @@ func TestBatchReset(t *testing.T) {
 	dd := b.DeleteRangeDeferred(len(key), len(value))
 	copy(dd.Key, key)
 	copy(dd.Value, value)
-	dd.Finish()
+	require.NoError(t, dd.Finish())
 
 	require.NoError(t, b.RangeKeySet([]byte(key), []byte(value), []byte(value), []byte(value), nil))
 
@@ -490,10 +513,10 @@ func TestBatchReset(t *testing.T) {
 	require.Equal(t, uint32(3), b.Count())
 	require.Equal(t, uint64(1), b.countRangeDels)
 	require.Equal(t, uint64(1), b.countRangeKeys)
-	require.True(t, len(b.data) > 0)
-	require.True(t, b.SeqNum() > 0)
-	require.True(t, b.memTableSize > 0)
-	require.NotEqual(t, b.deferredOp, DeferredBatchOp{})
+	require.NotEmpty(t, b.data)
+	require.Positive(t, b.SeqNum())
+	require.Positive(t, b.memTableSize)
+	require.NotEqual(t, DeferredBatchOp{}, b.deferredOp)
 	// At this point b.data has not been modified since the db.NewBatch() and is
 	// either nil or contains a byte slice of length batchHeaderLen, with a 0
 	// seqnum encoded in data[0:8] and an arbitrary count encoded in data[8:12].
@@ -508,16 +531,16 @@ func TestBatchReset(t *testing.T) {
 
 	b.Reset()
 	require.Equal(t, db, b.db)
-	require.Equal(t, false, b.applied.Load())
-	require.Nil(t, b.commitErr)
+	require.False(t, b.applied.Load())
+	require.NoError(t, b.commitErr)
 	require.Equal(t, uint32(0), b.Count())
 	require.Equal(t, uint64(0), b.countRangeDels)
 	require.Equal(t, uint64(0), b.countRangeKeys)
-	require.Equal(t, batchrepr.HeaderLen, len(b.data))
+	require.Len(t, b.data, batchrepr.HeaderLen)
 	require.Equal(t, base.SeqNumZero, b.SeqNum())
 	require.Equal(t, uint64(0), b.memTableSize)
 	require.Equal(t, FormatMajorVersion(0x00), b.minimumFormatMajorVersion)
-	require.Equal(t, b.deferredOp, DeferredBatchOp{})
+	require.Equal(t, DeferredBatchOp{}, b.deferredOp)
 	_ = b.Repr()
 
 	var expected Batch
@@ -528,14 +551,16 @@ func TestBatchReset(t *testing.T) {
 	require.Equal(t, &expected, b)
 
 	// Reset batch can be used to write and commit a new record.
-	b.Set([]byte(key), []byte(value), nil)
+	require.NoError(t, b.Set([]byte(key), []byte(value), nil))
 	require.NoError(t, db.Apply(b, nil))
 	v, closer, err := db.Get([]byte(key))
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	require.Equal(t, v, []byte(value))
 }
 
+// TestBatchReuse runs data-driven tests of batches that are reused after a
+// commit, reset or close.
 func TestBatchReuse(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	db, err := Open("", &Options{
@@ -543,11 +568,11 @@ func TestBatchReuse(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	var buf bytes.Buffer
 	batches := map[string]*Batch{}
-	datadriven.RunTest(t, "testdata/batch_reuse", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/batch_reuse", func(_ *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		switch td.Cmd {
 		case "run":
@@ -564,49 +589,49 @@ func TestBatchReuse(t *testing.T) {
 				case fields.Index(1) == "=":
 					switch {
 					case fields.Index(2).Str() == "db" && fields.Index(3).Str() == "NewBatch":
-						// Command of the form: b = db.NewBatch()
+						// Command of the form: b = db.NewBatch().
 						batches[fields.Index(0).Str()] = db.NewBatch()
 						fmt.Fprintln(&buf, l)
 					case fields.Index(2).Str() == "new" && fields.Index(3).Str() == "Batch":
-						// Command of the form: b = new(Batch)
+						// Command of the form: b = new(Batch).
 						batches[fields.Index(0).Str()] = new(Batch)
 						fmt.Fprintln(&buf, l)
 					default:
 						return fmt.Sprintf("unrecognized batch constructor: %s", l)
 					}
 				case fields.Index(1) == "Set":
-					// Command of the form: b1.Set("foo", "bar")
-					batches[fields.Index(0).Str()].Set(
+					// Command of the form: b1.Set("foo", "bar").
+					require.NoError(t, batches[fields.Index(0).Str()].Set(
 						fields.Index(2).Bytes(),
 						fields.Index(3).Bytes(),
 						nil,
-					)
+					))
 					fmt.Fprintln(&buf, l)
 				case fields.Index(1) == "lifecycle":
-					// Command of the form: b1.lifecycle
+					// Command of the form: b1.lifecycle.
 					v := batches[fields.Index(0).Str()].lifecycle.Load()
 					fmt.Fprintf(&buf, "%s = %b\n", l, v)
 				case fields.Index(1) == "refData":
-					// Command of the form: b1.refData()
+					// Command of the form: b1.refData().
 					batches[fields.Index(0).Str()].Ref()
 					fmt.Fprintf(&buf, "%s\n", l)
 				case fields.Index(1) == "unrefData":
-					// Command of the form: b1.unrefData()
+					// Command of the form: b1.unrefData().
 					batches[fields.Index(0).Str()].Unref()
 					fmt.Fprintf(&buf, "%s\n", l)
 				case fields.Index(1) == "Close":
-					// Command of the form: b1.Close()
+					// Command of the form: b1.Close().
 					err := batches[fields.Index(0).Str()].Close()
 					fmt.Fprintf(&buf, "%s = %v\n", l, err)
 				case fields.Index(1) == "Len":
-					// Command of the form: b1.Len()
+					// Command of the form: b1.Len().
 					fmt.Fprintf(&buf, "%s = %d\n", l, batches[fields.Index(0).Str()].Len())
 				case fields.Index(1) == "Reset":
-					// Command of the form: b1.Reset()
+					// Command of the form: b1.Reset().
 					batches[fields.Index(0).Str()].Reset()
 					fmt.Fprintf(&buf, "%s\n", l)
 				case fields.Index(0) == "cap" && fields.Index(2) == "data":
-					// Command of the form: cap(b1.data)
+					// Command of the form: cap(b1.data).
 					v := cap(batches[fields.Index(1).Str()].data)
 					fmt.Fprintf(&buf, "%s = %d\n", l, v)
 				default:
@@ -620,12 +645,13 @@ func TestBatchReuse(t *testing.T) {
 	})
 }
 
+// TestIndexedBatchReset tests that Reset clears the index of an indexed batch.
 func TestIndexedBatchReset(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	indexCount := func(sl *batchskl.Skiplist) int {
 		count := 0
 		iter := sl.NewIter(nil, nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		for k := iter.First(); k != nil; k = iter.Next() {
 			count++
 		}
@@ -636,14 +662,14 @@ func TestIndexedBatchReset(t *testing.T) {
 		Logger: testutils.Logger{T: t},
 	})
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	b := newIndexedBatch(db, DefaultComparer)
 	start := "start-key"
 	end := "end-key"
 	key := "test-key"
 	value := "test-value"
-	b.DeleteRange([]byte(start), []byte(end), nil)
-	b.Set([]byte(key), []byte(value), nil)
+	require.NoError(t, b.DeleteRange([]byte(start), []byte(end), nil))
+	require.NoError(t, b.Set([]byte(key), []byte(value), nil))
 	require.NoError(t, b.
 		RangeKeySet([]byte(start), []byte(end), []byte("suffix"), []byte(value), nil))
 	require.NotNil(t, b.rangeKeyIndex)
@@ -659,13 +685,13 @@ func TestIndexedBatchReset(t *testing.T) {
 
 	count := func(ib *Batch) int {
 		iter, _ := ib.NewIter(nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		iter2, err := iter.Clone(CloneOptions{})
 		require.NoError(t, err)
-		defer iter2.Close()
+		defer func() { _ = iter2.Close() }()
 		iter3, err := ib.NewBatchOnlyIter(context.Background(), nil)
 		require.NoError(t, err)
-		defer iter3.Close()
+		defer func() { _ = iter3.Close() }()
 		var count [3]int
 		for i, it := range []*Iterator{iter, iter2, iter3} {
 			for it.First(); it.Valid(); it.Next() {
@@ -678,13 +704,13 @@ func TestIndexedBatchReset(t *testing.T) {
 	}
 	contains := func(ib *Batch, key, value string) bool {
 		iter, _ := ib.NewIter(nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		iter2, err := iter.Clone(CloneOptions{})
 		require.NoError(t, err)
-		defer iter2.Close()
+		defer func() { _ = iter2.Close() }()
 		iter3, err := ib.NewBatchOnlyIter(context.Background(), nil)
 		require.NoError(t, err)
-		defer iter3.Close()
+		defer func() { _ = iter3.Close() }()
 		var found [3]bool
 		for i, it := range []*Iterator{iter, iter2, iter3} {
 			for it.First(); it.Valid(); it.Next() {
@@ -699,13 +725,13 @@ func TestIndexedBatchReset(t *testing.T) {
 		return found[0]
 	}
 	// Set a key and check whether the key-value pair is visible.
-	b.Set([]byte(key), []byte(value), nil)
+	require.NoError(t, b.Set([]byte(key), []byte(value), nil))
 	require.Equal(t, 1, indexCount(b.index))
 	require.Equal(t, 1, count(b))
 	require.True(t, contains(b, key, value))
 
 	// Use range delete to delete the above inserted key-value pair.
-	b.DeleteRange([]byte(key), []byte(value), nil)
+	require.NoError(t, b.DeleteRange([]byte(key), []byte(value), nil))
 	require.NotNil(t, b.rangeDelIndex)
 	require.Equal(t, 1, indexCount(b.rangeDelIndex))
 	require.Equal(t, 0, count(b))
@@ -724,7 +750,7 @@ func TestIndexedBatchMutation(t *testing.T) {
 	}
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer func() { d.Close() }()
+	defer func() { require.NoError(t, d.Close()) }()
 
 	b := newIndexedBatch(d, DefaultComparer)
 	iters := map[string]*Iterator{}
@@ -822,6 +848,8 @@ func TestIndexedBatchMutation(t *testing.T) {
 	})
 }
 
+// TestIndexedBatch_GlobalVisibility tests that an indexed batch iterator does
+// not observe database commits made after it was created.
 func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := &Options{
@@ -832,7 +860,7 @@ func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	}
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	require.NoError(t, d.Set([]byte("foo"), []byte("foo"), nil))
 
@@ -840,7 +868,7 @@ func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	b := newIndexedBatch(d, DefaultComparer)
 	iterOpts := IterOptions{KeyTypes: IterKeyTypePointsAndRanges}
 	iter, _ := b.NewIter(&iterOpts)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	// Mutate the database's committed state.
 	mut := newBatch(d)
@@ -881,6 +909,8 @@ func TestIndexedBatch_GlobalVisibility(t *testing.T) {
 	require.Equal(t, `foo: (foo,.)`, scanIter())
 }
 
+// TestFlushableBatchReset tests that Reset clears the flushable form of a
+// batch.
 func TestFlushableBatchReset(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
@@ -892,6 +922,8 @@ func TestFlushableBatchReset(t *testing.T) {
 	require.Nil(t, b.flushable)
 }
 
+// TestBatchIncrement tests that the count in the batch header is incremented
+// correctly, and that overflow is detected.
 func TestBatchIncrement(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []uint32{
@@ -926,7 +958,7 @@ func TestBatchIncrement(t *testing.T) {
 		var buf [batchrepr.HeaderLen]byte
 		binary.LittleEndian.PutUint32(buf[8:12], tc)
 		var b Batch
-		b.SetRepr(buf[:])
+		require.NoError(t, b.SetRepr(buf[:]))
 		b.count++
 		want := tc + 1
 		h, ok := batchrepr.ReadHeader(b.Repr())
@@ -947,16 +979,17 @@ func TestBatchIncrement(t *testing.T) {
 		var buf [batchrepr.HeaderLen]byte
 		binary.LittleEndian.PutUint32(buf[8:12], 0xffffffff)
 		var b Batch
-		b.SetRepr(buf[:])
+		require.NoError(t, b.SetRepr(buf[:]))
 		b.count++
 		b.Repr()
 		return nil
 	}()
-	if err != ErrInvalidBatch {
+	if !errors.Is(err, ErrInvalidBatch) {
 		t.Fatalf("expected %v, but found %v", ErrInvalidBatch, err)
 	}
 }
 
+// TestBatchOpDoesIncrement tests which operations increment the batch count.
 func TestBatchOpDoesIncrement(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
@@ -967,27 +1000,27 @@ func TestBatchOpDoesIncrement(t *testing.T) {
 		t.Fatalf("new batch has a nonzero count: %d", b.Count())
 	}
 
-	// Should increment count by 1
+	// Should increment count by 1.
 	_ = b.Set(key, value, nil)
 	if b.Count() != 1 {
 		t.Fatalf("expected count: %d, got %d", 1, b.Count())
 	}
 
 	var b2 Batch
-	// Should increment count by 1 each
+	// Should increment count by 1 each.
 	_ = b2.Set(key, value, nil)
 	_ = b2.Delete(key, nil)
 	if b2.Count() != 2 {
 		t.Fatalf("expected count: %d, got %d", 2, b2.Count())
 	}
 
-	// Should increment count by b2.count()
+	// Should increment count by b2.count().
 	_ = b.Apply(&b2, nil)
 	if b.Count() != 3 {
 		t.Fatalf("expected count: %d, got %d", 3, b.Count())
 	}
 
-	// Should increment count by 1
+	// Should increment count by 1.
 	_ = b.Merge(key, value, nil)
 	if b.Count() != 4 {
 		t.Fatalf("expected count: %d, got %d", 4, b.Count())
@@ -1000,6 +1033,8 @@ func TestBatchOpDoesIncrement(t *testing.T) {
 	}
 }
 
+// TestBatchGet tests Get on an indexed batch that is built directly or by
+// applying other batches.
 func TestBatchGet(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -1021,10 +1056,10 @@ func TestBatchGet(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
-			defer d.Close()
+			defer func() { _ = d.Close() }()
 			var b *Batch
 
-			datadriven.RunTest(t, "testdata/batch_get", func(t *testing.T, td *datadriven.TestData) string {
+			datadriven.RunTest(t, "testdata/batch_get", func(_ *testing.T, td *datadriven.TestData) string {
 				switch td.Cmd {
 				case "define":
 					switch c.method {
@@ -1038,10 +1073,9 @@ func TestBatchGet(t *testing.T) {
 						return err.Error()
 					}
 
-					switch c.method {
-					case "apply":
+					if c.method == "apply" {
 						tmp := d.NewIndexedBatch()
-						tmp.Apply(b, nil)
+						require.NoError(t, tmp.Apply(b, nil))
 						b = tmp
 					}
 					return ""
@@ -1055,23 +1089,24 @@ func TestBatchGet(t *testing.T) {
 
 				case "get":
 					if len(td.CmdArgs) != 1 {
-						return fmt.Sprintf("%s expects 1 argument", td.Cmd)
+						return td.Cmd + " expects 1 argument"
 					}
 					v, closer, err := b.Get([]byte(td.CmdArgs[0].String()))
 					if err != nil {
 						return err.Error()
 					}
-					defer closer.Close()
+					defer func() { _ = closer.Close() }()
 					return string(v)
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			})
 		})
 	}
 }
 
+// TestBatchIter runs data-driven tests of iterators over an indexed batch.
 func TestBatchIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *Batch
@@ -1095,8 +1130,7 @@ func TestBatchIter(t *testing.T) {
 							require.NoError(t, b.Set(kv.K.UserKey, kv.InPlaceValue(), nil))
 						}
 
-						switch method {
-						case "apply":
+						if method == "apply" {
 							tmp := newIndexedBatch(nil, DefaultComparer)
 							require.NoError(t, tmp.Apply(b, nil))
 							b = tmp
@@ -1109,26 +1143,24 @@ func TestBatchIter(t *testing.T) {
 							switch arg.Key {
 							case "lower":
 								if len(arg.Vals) != 1 {
-									return fmt.Sprintf(
-										"%s expects at most 1 value for lower", d.Cmd)
+									return d.Cmd + " expects at most 1 value for lower"
 								}
 								options.LowerBound = []byte(arg.Vals[0])
 							case "upper":
 								if len(arg.Vals) != 1 {
-									return fmt.Sprintf(
-										"%s expects at most 1 value for upper", d.Cmd)
+									return d.Cmd + " expects at most 1 value for upper"
 								}
 								options.UpperBound = []byte(arg.Vals[0])
 							default:
-								return fmt.Sprintf("unknown arg: %s", arg.Key)
+								return "unknown arg: " + arg.Key
 							}
 						}
 						iter := b.newInternalIter(&options)
-						defer iter.Close()
+						defer func() { _ = iter.Close() }()
 						return itertest.RunInternalIterCmd(t, d, iter)
 
 					default:
-						return fmt.Sprintf("unknown command: %s", d.Cmd)
+						return "unknown command: " + d.Cmd
 					}
 				})
 			})
@@ -1159,7 +1191,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Next stops at prefix boundary", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Next(), "a@2")
 		requireKey(t, iter.Next(), "a@1")
@@ -1168,20 +1200,20 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("no matching prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("c"), []byte("c"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("seek past matching suffixes", func(t *testing.T) {
 		// testkeys reverse-suffix ordering: the first key >= "a@0" is b@2.
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("SeekGE clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 		requireKey(t, iter.SeekGE([]byte("b@2"), base.SeekGEFlagsNone), "b@2")
 		requireKey(t, iter.Next(), "b@1")
@@ -1192,7 +1224,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 		// SeekGE saw a non-nil i.prefix during its TrySeekUsingNext path, an
 		// inner Next() could short-circuit on prefix mismatch.
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekPrefixGE([]byte("b"), []byte("b@2"),
 			base.SeekGEFlagsNone.EnableTrySeekUsingNext()), "b@2")
@@ -1200,7 +1232,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("First clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.First(), "a@3")
 		requireKey(t, iter.Next(), "a@2")
@@ -1212,21 +1244,21 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Last clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Last(), "b@1")
 	})
 
 	t.Run("SeekLT clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekLT([]byte("c"), base.SeekLTFlagsNone), "b@1")
 	})
 
 	t.Run("SetBounds clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		iter.SetBounds(nil, nil)
 		requireKey(t, iter.SeekGE([]byte("a"), base.SeekGEFlagsNone), "a@3")
@@ -1247,7 +1279,7 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 		require.NoError(t, b.Set([]byte("b@1"), []byte("v"), nil))
 
 		iter := b.newInternalIter(nil)
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		iter.snapshot = snap
 
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@2")
@@ -1257,11 +1289,13 @@ func TestBatchIterStrictPrefix(t *testing.T) {
 	})
 }
 
+// TestBatchRangeOps runs data-driven tests of range deletions and range keys in
+// an indexed batch.
 func TestBatchRangeOps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *Batch
 
-	datadriven.RunTest(t, "testdata/batch_range_ops", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/batch_range_ops", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "clear":
 			b = nil
@@ -1291,7 +1325,7 @@ func TestBatchRangeOps(t *testing.T) {
 
 		case "scan":
 			if len(td.CmdArgs) > 1 {
-				return fmt.Sprintf("%s expects at most 1 argument", td.Cmd)
+				return td.Cmd + " expects at most 1 argument"
 			}
 			var fragmentIter keyspan.FragmentIterator
 			var internalIter base.InternalIterator
@@ -1304,7 +1338,7 @@ func TestBatchRangeOps(t *testing.T) {
 				defer fragmentIter.Close()
 			default:
 				internalIter = b.newInternalIter(nil)
-				defer internalIter.Close()
+				defer func() { _ = internalIter.Close() }()
 			}
 
 			var buf bytes.Buffer
@@ -1331,15 +1365,17 @@ func TestBatchRangeOps(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestBatchTooLarge tests that growing a batch beyond the maximum size panics
+// with ErrBatchTooLarge.
 func TestBatchTooLarge(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b Batch
-	var result interface{}
+	var result any
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
@@ -1351,6 +1387,8 @@ func TestBatchTooLarge(t *testing.T) {
 	require.EqualValues(t, ErrBatchTooLarge, result)
 }
 
+// TestFlushableBatchIter runs data-driven tests of iterators over a flushable
+// batch.
 func TestFlushableBatchIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *flushableBatch
@@ -1371,11 +1409,11 @@ func TestFlushableBatchIter(t *testing.T) {
 
 		case "iter":
 			iter := b.newIter(nil)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -1403,7 +1441,7 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Next stops at prefix boundary", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Next(), "a@2")
 		requireKey(t, iter.Next(), "a@1")
@@ -1412,19 +1450,19 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("no matching prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("c"), []byte("c"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("seek past matching suffixes", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 	})
 
 	t.Run("SeekGE clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		require.Nil(t, iter.SeekPrefixGE([]byte("a"), []byte("a@0"), base.SeekGEFlagsNone))
 		requireKey(t, iter.SeekGE([]byte("b@2"), base.SeekGEFlagsNone), "b@2")
 		requireKey(t, iter.Next(), "b@1")
@@ -1432,7 +1470,7 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("SeekPrefixGE with TrySeekUsingNext crosses prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekPrefixGE([]byte("b"), []byte("b@2"),
 			base.SeekGEFlagsNone.EnableTrySeekUsingNext()), "b@2")
@@ -1440,7 +1478,7 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("First clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.First(), "a@3")
 		requireKey(t, iter.Next(), "a@2")
@@ -1452,21 +1490,21 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 
 	t.Run("Last clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.Last(), "b@1")
 	})
 
 	t.Run("SeekLT clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		requireKey(t, iter.SeekLT([]byte("c"), base.SeekLTFlagsNone), "b@1")
 	})
 
 	t.Run("SetBounds clears prefix", func(t *testing.T) {
 		iter := newIter()
-		defer iter.Close()
+		defer func() { _ = iter.Close() }()
 		requireKey(t, iter.SeekPrefixGE([]byte("a"), []byte("a"), base.SeekGEFlagsNone), "a@3")
 		iter.SetBounds(nil, nil)
 		requireKey(t, iter.SeekGE([]byte("a"), base.SeekGEFlagsNone), "a@3")
@@ -1476,6 +1514,8 @@ func TestFlushableBatchIterStrictPrefix(t *testing.T) {
 	})
 }
 
+// TestFlushableBatch runs data-driven tests of the contents of a flushable
+// batch.
 func TestFlushableBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var b *flushableBatch
@@ -1506,6 +1546,8 @@ func TestFlushableBatch(t *testing.T) {
 					require.NoError(t, batch.RangeKeySet(kv.K.UserKey, value, value, value, nil))
 				case InternalKeyKindRangeKeyUnset:
 					require.NoError(t, batch.RangeKeyUnset(kv.K.UserKey, value, value, nil))
+				default:
+					d.Fatalf(t, "unsupported key kind %s", kv.K.Kind())
 				}
 			}
 			var err error
@@ -1530,7 +1572,7 @@ func TestFlushableBatch(t *testing.T) {
 			}
 
 			iter := b.newIter(&opts)
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, iter)
 
 		case "dump":
@@ -1546,7 +1588,7 @@ func TestFlushableBatch(t *testing.T) {
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
 				fmt.Fprintf(&buf, "%s:%s\n", kv.K, kv.InPlaceValue())
 			}
-			iter.Close()
+			require.NoError(t, iter.Close())
 
 			if rangeDelIter := b.newRangeDelIter(nil); rangeDelIter != nil {
 				scanKeyspanIterator(&buf, rangeDelIter)
@@ -1559,11 +1601,13 @@ func TestFlushableBatch(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestFlushableBatchDeleteRange runs data-driven tests of range deletions in a
+// flushable batch.
 func TestFlushableBatchDeleteRange(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var fb *flushableBatch
@@ -1599,33 +1643,35 @@ func TestFlushableBatchDeleteRange(t *testing.T) {
 				scanKeyspanIterator(&buf, fi)
 			} else {
 				ii := fb.newIter(nil)
-				defer ii.Close()
+				defer func() { _ = ii.Close() }()
 				scanInternalIter(&buf, ii)
 			}
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
 func scanInternalIter(w io.Writer, ii internalIterator) {
 	for kv := ii.First(); kv != nil; kv = ii.Next() {
-		fmt.Fprintf(w, "%s:%s\n", kv.K, kv.InPlaceValue())
+		_, _ = fmt.Fprintf(w, "%s:%s\n", kv.K, kv.InPlaceValue())
 	}
 }
 
 func scanKeyspanIterator(w io.Writer, ki keyspan.FragmentIterator) {
 	s, err := ki.First()
 	for ; s != nil; s, err = ki.Next() {
-		fmt.Fprintln(w, s)
+		_, _ = fmt.Fprintln(w, s)
 	}
 	if err != nil {
-		fmt.Fprintf(w, "err=%q", err.Error())
+		_, _ = fmt.Fprintf(w, "err=%q", err.Error())
 	}
 }
 
+// TestEmptyFlushableBatch tests that a flushable batch can be created from an
+// empty batch.
 func TestEmptyFlushableBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that we can create a flushable batch on an empty batch.
@@ -1635,6 +1681,7 @@ func TestEmptyFlushableBatch(t *testing.T) {
 	require.Nil(t, it.First())
 }
 
+// TestBatchCommitStats tests the commit statistics that a batch reports.
 func TestBatchCommitStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testFunc := func() error {
@@ -1643,9 +1690,9 @@ func TestBatchCommitStats(t *testing.T) {
 			Logger: testutils.Logger{T: t},
 		})
 		require.NoError(t, err)
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 		b := db.NewBatch()
-		defer b.Close()
+		defer func() { _ = b.Close() }()
 		stats := b.CommitStats()
 		require.Equal(t, BatchCommitStats{}, stats)
 
@@ -1671,7 +1718,7 @@ func TestBatchCommitStats(t *testing.T) {
 				}
 			}
 			unstallCommitSemaphore = func() {
-				for i := 0; i < commitSemaphoreReserved; i++ {
+				for range commitSemaphoreReserved {
 					<-commitPipeline.commitQueueSem
 				}
 			}
@@ -1726,20 +1773,22 @@ func TestBatchCommitStats(t *testing.T) {
 		require.NoError(t, b.Set(make([]byte, initialMemTableSize), nil, nil))
 
 		var commitWG sync.WaitGroup
-		commitWG.Add(1)
-		go func() {
+		commitWG.Go(func() {
 			require.NoError(t, db.Apply(b, &WriteOptions{Sync: true}))
-			commitWG.Done()
-		}()
+		})
 		// Unstall things in the order that the stalls will happen.
-		sleepDuration := 10 * time.Millisecond
-		time.Sleep(sleepDuration)
+		const sleepDuration = 10 * time.Millisecond
+		holdStall := func() {
+			//nolint:forbidigo // The commit stats under test measure how long a stall really lasts.
+			time.Sleep(sleepDuration)
+		}
+		holdStall()
 		unstallCommitSemaphore()
-		time.Sleep(sleepDuration)
+		holdStall()
 		unstallMemtable()
-		time.Sleep(sleepDuration)
+		holdStall()
 		unstallL0ReadAmp()
-		time.Sleep(sleepDuration)
+		holdStall()
 		unstallCommitWait()
 
 		// Wait for Apply to return.
@@ -1770,7 +1819,7 @@ func TestBatchCommitStats(t *testing.T) {
 	}
 	// Try a few times, and succeed if one of them succeeds.
 	var err error
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		err = testFunc()
 		if err == nil {
 			break
@@ -1810,6 +1859,7 @@ func TestBatchLogDataMemtableSize(t *testing.T) {
 	})
 }
 
+// BenchmarkBatchSet measures the performance of Set on a batch.
 func BenchmarkBatchSet(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1822,14 +1872,13 @@ func BenchmarkBatchSet(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
-			batch.Set(key, value, nil)
+			if err := batch.Set(key, value, nil); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1837,6 +1886,7 @@ func BenchmarkBatchSet(b *testing.B) {
 	b.StopTimer()
 }
 
+// BenchmarkIndexedBatchSet measures the performance of Set on an indexed batch.
 func BenchmarkIndexedBatchSet(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1849,14 +1899,13 @@ func BenchmarkIndexedBatchSet(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
-			batch.Set(key, value, nil)
+			if err := batch.Set(key, value, nil); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1864,6 +1913,7 @@ func BenchmarkIndexedBatchSet(b *testing.B) {
 	b.StopTimer()
 }
 
+// BenchmarkBatchSetDeferred measures the performance of SetDeferred on a batch.
 func BenchmarkBatchSetDeferred(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1876,10 +1926,7 @@ func BenchmarkBatchSetDeferred(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
@@ -1888,7 +1935,9 @@ func BenchmarkBatchSetDeferred(b *testing.B) {
 			copy(deferredOp.Key, key)
 			copy(deferredOp.Value, value)
 
-			deferredOp.Finish()
+			if err := deferredOp.Finish(); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1896,6 +1945,8 @@ func BenchmarkBatchSetDeferred(b *testing.B) {
 	b.StopTimer()
 }
 
+// BenchmarkIndexedBatchSetDeferred measures the performance of SetDeferred on
+// an indexed batch.
 func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 	value := make([]byte, 10)
 	for i := range value {
@@ -1908,10 +1959,7 @@ func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 
 	const batchSize = 1000
 	for i := 0; i < b.N; i += batchSize {
-		end := i + batchSize
-		if end > b.N {
-			end = b.N
-		}
+		end := min(i+batchSize, b.N)
 
 		for j := i; j < end; j++ {
 			binary.BigEndian.PutUint64(key, uint64(j))
@@ -1920,7 +1968,9 @@ func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 			copy(deferredOp.Key, key)
 			copy(deferredOp.Value, value)
 
-			deferredOp.Finish()
+			if err := deferredOp.Finish(); err != nil {
+				b.Fatal(err)
+			}
 		}
 		batch.Reset()
 	}
@@ -1928,6 +1978,8 @@ func BenchmarkIndexedBatchSetDeferred(b *testing.B) {
 	b.StopTimer()
 }
 
+// TestBatchMemTableSizeOverflow tests that the memtable size of a batch can
+// exceed the range of a uint32.
 func TestBatchMemTableSizeOverflow(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -1942,7 +1994,7 @@ func TestBatchMemTableSizeOverflow(t *testing.T) {
 
 	// memTableSize can overflow as a uint32.
 	b.memTableSize = math.MaxUint32 - 50
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		k := fmt.Sprintf("key-%05d", i)
 		require.NoError(t, b.Set([]byte(k), bigValue, nil))
 	}
@@ -1963,11 +2015,11 @@ func TestBatchSpanCaching(t *testing.T) {
 	}
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	ks := testkeys.Alpha(1)
 	b := d.NewIndexedBatch()
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		k := testkeys.Key(ks, i)
 		require.NoError(t, b.Set(k, k, nil))
 	}
@@ -2025,7 +2077,7 @@ func TestBatchSpanCaching(t *testing.T) {
 		case p < .10: /* 10 % */
 			// Write a new range deletion and range key.
 			start := testkeys.Key(ks, nextWriteKey)
-			end := append(start, 0x00)
+			end := append(slices.Clone(start), 0x00)
 			require.NoError(t, b.DeleteRange(start, end, nil))
 			require.NoError(t, b.RangeKeySet(start, end, nil, []byte("foo"), nil))
 			nextWriteKey++
@@ -2051,6 +2103,7 @@ func TestBatchSpanCaching(t *testing.T) {
 	}
 }
 
+// TestBatchOption tests that batch options configure the batch.
 func TestBatchOption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, tc := range []struct {
@@ -2090,7 +2143,7 @@ func TestBatchOption(t *testing.T) {
 		},
 	} {
 		b := newBatch(nil, tc.opts...)
-		// newBatch returns batch from the pool so it is possible for len(data) to be > 0
+		// newBatch returns batch from the pool so it is possible for len(data) to be > 0.
 		b.data = nil
 		require.Equal(t, tc.expected, b)
 	}

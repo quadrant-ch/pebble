@@ -6,11 +6,14 @@ package metrics
 
 import (
 	"github.com/cockroachdb/crlib/crhumanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // CountAndSize tracks the count and total size of a set of items.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type CountAndSize struct {
 	// Count is the number of files.
 	Count uint64
@@ -43,6 +46,7 @@ func (cs *CountAndSize) Deduct(other CountAndSize) {
 	cs.Bytes = invariants.SafeSub(cs.Bytes, other.Bytes)
 }
 
+// IsZero returns true if both the count and the size are zero.
 func (cs CountAndSize) IsZero() bool {
 	return cs.Count == 0 && cs.Bytes == 0
 }
@@ -55,11 +59,13 @@ func (cs CountAndSize) Sum(other CountAndSize) CountAndSize {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (cs CountAndSize) String() string {
 	return redact.StringWithoutMarkers(cs)
 }
 
 // SafeFormat implements redact.SafeFormatter.
-func (cs CountAndSize) SafeFormat(w redact.SafePrinter, verb rune) {
-	w.Printf("%s (%s)", crhumanize.Count(cs.Count, crhumanize.Compact), crhumanize.Bytes(cs.Bytes, crhumanize.Compact, crhumanize.OmitI))
+func (cs CountAndSize) SafeFormat(w redact.SafePrinter, _ rune) {
+	w.Printf("%s (%s)",
+		crhumanize.Count(cs.Count, crhumanize.Compact), crhumanize.Bytes(cs.Bytes, crhumanize.Compact, crhumanize.OmitI))
 }

@@ -16,11 +16,13 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestBlobWriter runs data-driven tests of writing blob files.
 func TestBlobWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf bytes.Buffer
@@ -31,7 +33,7 @@ func TestBlobWriter(t *testing.T) {
 		case "build":
 			opts := scanFileWriterOptions(t, td)
 			obj = &objstorage.MemObj{}
-			w := NewFileWriter(000001, obj, opts)
+			w := NewFileWriter(1, obj, opts)
 			for l := range crstrings.LinesSeq(td.Input) {
 				h := w.AddValue([]byte(l), false /* isLikelyMVCCGarbage */)
 				fmt.Fprintf(&buf, "%-25s: %q\n", h, l)
@@ -46,13 +48,13 @@ func TestBlobWriter(t *testing.T) {
 			opts := scanFileWriterOptions(t, td)
 			opts.FlushGovernor = block.MakeFlushGovernor(math.MaxInt, 100, 0, nil)
 			obj = &objstorage.MemObj{}
-			w := NewFileWriter(000001, obj, opts)
+			w := NewFileWriter(1, obj, opts)
 			vBlockID := 0
 			for l := range crstrings.LinesSeq(td.Input) {
-				switch {
-				case l == "---flush---":
+				switch l {
+				case "---flush---":
 					w.flush()
-				case l == "---add-vblock---":
+				case "---add-vblock---":
 					w.beginNewVirtualBlock(BlockID(vBlockID))
 					vBlockID++
 				default:
@@ -67,7 +69,7 @@ func TestBlobWriter(t *testing.T) {
 		case "open":
 			r, err := NewFileReader(context.Background(), obj, FileReaderOptions{})
 			require.NoError(t, err)
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			fmt.Fprintf(&buf, "FileFormat: %s\n", r.footer.format)
 			fmt.Fprintf(&buf, "ChecksumType: %s\n", r.footer.checksumType)
 			fmt.Fprintf(&buf, "IndexHandle: %s\n", r.footer.indexHandle.String())
@@ -89,9 +91,9 @@ func TestBlobWriter(t *testing.T) {
 
 func scanFileWriterOptions(t *testing.T, td *datadriven.TestData) FileWriterOptions {
 	var (
-		targetBlockSize    int = 128
-		blockSizeThreshold int = 90
-		format                 = 0
+		targetBlockSize    = 128
+		blockSizeThreshold = 90
+		format             = 0
 	)
 	td.MaybeScanArgs(t, "target-block-size", &targetBlockSize)
 	td.MaybeScanArgs(t, "block-size-threshold", &blockSizeThreshold)
@@ -115,21 +117,23 @@ func scanFileWriterOptions(t *testing.T, td *datadriven.TestData) FileWriterOpti
 func printFileWriterStats(
 	w io.Writer, stats FileWriterStats, counters *block.ByKind[block.LogicalBytesCompressed],
 ) {
-	fmt.Fprintf(w, "Stats:\n")
-	fmt.Fprintf(w, "  BlockCount: %d\n", stats.BlockCount)
-	fmt.Fprintf(w, "  ValueCount: %d\n", stats.ValueCount)
-	fmt.Fprintf(w, "  UncompressedValueBytes: %s\n",
+	_, _ = fmt.Fprintf(w, "Stats:\n")
+	_, _ = fmt.Fprintf(w, "  BlockCount: %d\n", stats.BlockCount)
+	_, _ = fmt.Fprintf(w, "  ValueCount: %d\n", stats.ValueCount)
+	_, _ = fmt.Fprintf(w, "  UncompressedValueBytes: %s\n",
 		crhumanize.Bytes(stats.UncompressedValueBytes, crhumanize.Exact, crhumanize.Compact),
 	)
-	fmt.Fprintf(w, "  FileLen: %s\n", crhumanize.Bytes(stats.FileLen, crhumanize.Exact, crhumanize.Compact))
+	_, _ = fmt.Fprintf(w, "  FileLen: %s\n", crhumanize.Bytes(stats.FileLen, crhumanize.Exact, crhumanize.Compact))
 	if counters != nil {
-		fmt.Fprintf(w, "Compression counters: value: %s  other: %s\n",
+		_, _ = fmt.Fprintf(w, "Compression counters: value: %s  other: %s\n",
 			crhumanize.Bytes(counters.ValueBlocks.Load(), crhumanize.Exact, crhumanize.Compact),
 			crhumanize.Bytes(counters.OtherBlocks.Load(), crhumanize.Exact, crhumanize.Compact),
 		)
 	}
 }
 
+// TestHandleRoundtrip tests that decoding an encoded inline handle returns the
+// original.
 func TestHandleRoundtrip(t *testing.T) {
 	handles := []InlineHandle{
 		{

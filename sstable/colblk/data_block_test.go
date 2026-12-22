@@ -16,13 +16,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 var testKeysSchema = DefaultKeySchema(testkeys.Comparer, 16)
@@ -34,15 +35,16 @@ type dataBlockIterInternalIterator struct {
 }
 
 func (d *dataBlockIterInternalIterator) SeekPrefixGE(
-	prefix, key []byte, flags base.SeekGEFlags,
+	_, _ []byte, _ base.SeekGEFlags,
 ) *base.InternalKV {
 	panic("SeekPrefixGE not supported on data block iterators")
 }
 
-func (d *dataBlockIterInternalIterator) SetBounds(lower, upper []byte) {}
-func (d *dataBlockIterInternalIterator) SetContext(_ context.Context)  {}
-func (d *dataBlockIterInternalIterator) String() string                { return "data-block-iter" }
+func (d *dataBlockIterInternalIterator) SetBounds(_, _ []byte)        {}
+func (d *dataBlockIterInternalIterator) SetContext(_ context.Context) {}
+func (d *dataBlockIterInternalIterator) String() string               { return "data-block-iter" }
 
+// TestDataBlock runs data-driven tests of writing and reading data blocks.
 func TestDataBlock(t *testing.T) {
 	var buf bytes.Buffer
 	var w DataBlockEncoder
@@ -103,8 +105,8 @@ func TestDataBlock(t *testing.T) {
 					sizes = append(sizes, w.Size())
 				}
 				if td.Cmd == "write-block" {
-					block, _ := w.Finish(w.Rows(), w.Size())
-					bd = r.Init(&testKeysSchema, block)
+					data, _ := w.Finish(w.Rows(), w.Size())
+					bd = r.Init(&testKeysSchema, data)
 					return ""
 				}
 				fmt.Fprint(&buf, &w)
@@ -129,13 +131,13 @@ func TestDataBlock(t *testing.T) {
 			case "finish":
 				rows := w.Rows()
 				td.MaybeScanArgs(t, "rows", &rows)
-				block, lastKey := w.Finish(rows, sizes[rows-1])
-				bd = r.Init(&testKeysSchema, block)
+				data, lastKey := w.Finish(rows, sizes[rows-1])
+				bd = r.Init(&testKeysSchema, data)
 				f := binfmt.New(bd.Data()).LineWidth(20)
 				tp := treeprinter.New()
 				r.Describe(f, tp, bd)
 				fmt.Fprintf(&buf, "LastKey: %s\n%s", lastKey.Pretty(testkeys.Comparer.FormatKey), tp.String())
-				if err := v.Validate(block, testkeys.Comparer, &testKeysSchema); err != nil {
+				if err := v.Validate(data, testkeys.Comparer, &testKeysSchema); err != nil {
 					fmt.Fprintln(&buf, err)
 				}
 				return buf.String()
@@ -163,12 +165,13 @@ func TestDataBlock(t *testing.T) {
 				}
 				return itertest.RunInternalIterCmd(t, td, &dataBlockIterInternalIterator{&it}, o...)
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 	})
 }
 
+// BenchmarkDataBlockWriter measures the performance of writing data blocks.
 func BenchmarkDataBlockWriter(b *testing.B) {
 	for _, prefixSize := range []int{8, 32, 128} {
 		for _, valueSize := range []int{8, 128, 1024} {
@@ -180,6 +183,8 @@ func BenchmarkDataBlockWriter(b *testing.B) {
 }
 
 func benchmarkDataBlockWriter(b *testing.B, prefixSize, valueSize int) {
+	b.Helper()
+
 	const targetBlockSize = 32 << 10
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -189,7 +194,7 @@ func benchmarkDataBlockWriter(b *testing.B, prefixSize, valueSize int) {
 	w.Init(&testKeysSchema, NoTieringColumns())
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		w.Reset()
 		var j int
 		for w.Size() < targetBlockSize {
@@ -223,7 +228,7 @@ func randTestKey(rng *rand.Rand, buf []byte, prefixLen int) []byte {
 	suffix := rng.Int64N(100)
 	sl := testkeys.SuffixLen(suffix)
 	buf = buf[0 : prefixLen+sl]
-	for i := 0; i < prefixLen; i++ {
+	for i := range prefixLen {
 		buf[i] = byte(rng.IntN(26) + 'a')
 	}
 	testkeys.WriteSuffix(buf[prefixLen:], suffix)
@@ -303,7 +308,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 	// rowVisible reports whether row r is visible under transforms (i.e. not
 	// hidden via HideObsoletePoints).
 	rowVisible := func(r int, transforms blockiter.Transforms) bool {
-		return !(transforms.HideObsoletePoints && blockObsolete[r])
+		return !transforms.HideObsoletePoints || !blockObsolete[r]
 	}
 
 	// expectedSeekPrefixGE returns the expected (key, prefixDidNotMatch) for
@@ -317,7 +322,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 	) {
 		seekPrefixLen := split(seekKey)
 		seekPrefix := seekKey[:seekPrefixLen]
-		for r := 0; r < nRows; r++ {
+		for r := range nRows {
 			if !rowVisible(r, transforms) {
 				continue
 			}
@@ -377,7 +382,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 		var ss blockiter.SyntheticSuffix
 		switch rng.IntN(4) {
 		case 0:
-			// none
+			// none.
 		case 1:
 			sp = randSyntheticPrefix(rng)
 		case 2:
@@ -398,7 +403,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 
 	const numIters = 20
 	const numOps = 200
-	for iter := 0; iter < numIters; iter++ {
+	for iter := range numIters {
 		transforms := randomTransforms()
 		sp := transforms.SyntheticPrefixAndSuffix.Prefix()
 		t.Run(fmt.Sprintf("iter%d", iter), func(t *testing.T) {
@@ -414,11 +419,11 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 			if err := it.Init(&r, bd, transforms, NoTieringColumns()); err != nil {
 				t.Fatal(err)
 			}
-			defer it.Close()
+			defer func() { _ = it.Close() }()
 
 			// Each op picks a random seek key, calls SeekPrefixGE, then walks
 			// some NextWithSamePrefix calls.
-			for op := 0; op < numOps; op++ {
+			for range numOps {
 				seekKey := append([]byte(nil), keys[rng.IntN(len(keys))]...)
 				if sp.IsSet() {
 					seekKey = append(append([]byte(nil), sp...), seekKey...)
@@ -472,7 +477,7 @@ func TestDataBlockIterSeekPrefixGENextWithSamePrefix(t *testing.T) {
 					continue
 				}
 				curRow := expRow
-				for step := 0; step < 5; step++ {
+				for range 5 {
 					expKey2, expExhausted, expRow2 := expectedNextWithSamePrefix(curRow, transforms)
 					kv2, exhausted := it.NextWithSamePrefix()
 					if expRow2 == -1 && !expExhausted {
@@ -529,6 +534,8 @@ func randSyntheticPrefix(rng *rand.Rand) blockiter.SyntheticPrefix {
 	return blockiter.SyntheticPrefix(buf)
 }
 
+// BenchmarkDataBlockDecoderInit measures the performance of initializing a data
+// block decoder.
 func BenchmarkDataBlockDecoderInit(b *testing.B) {
 	const targetBlockSize = 32 << 10
 	seed := uint64(20250919)
@@ -549,6 +556,8 @@ func BenchmarkDataBlockDecoderInit(b *testing.B) {
 
 	b.ResetTimer()
 	for range b.N {
-		InitDataBlockMetadata(&testKeysSchema, &md, finished)
+		if err := InitDataBlockMetadata(&testKeysSchema, &md, finished); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package atomicfs implements atomic marker files.
 package atomicfs
 
 import (
@@ -11,7 +12,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // ReadMarker looks up the current state of a marker returning just the
@@ -22,7 +24,7 @@ func ReadMarker(fs vfs.FS, dir, markerName string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	state, err := scanForMarker(fs, ls, markerName)
+	state, err := scanForMarker(ls, markerName)
 	if err != nil {
 		return "", err
 	}
@@ -46,7 +48,7 @@ func LocateMarker(fs vfs.FS, dir, markerName string) (*Marker, string, error) {
 func LocateMarkerInListing(
 	fs vfs.FS, dir, markerName string, ls []string,
 ) (*Marker, string, error) {
-	state, err := scanForMarker(fs, ls, markerName)
+	state, err := scanForMarker(ls, markerName)
 	if err != nil {
 		return nil, "", err
 	}
@@ -74,7 +76,7 @@ type scannedState struct {
 	obsolete []string
 }
 
-func scanForMarker(fs vfs.FS, ls []string, markerName string) (scannedState, error) {
+func scanForMarker(ls []string, markerName string) (scannedState, error) {
 	var state scannedState
 	for _, filename := range ls {
 		if !strings.HasPrefix(filename, `marker.`) {
@@ -175,7 +177,7 @@ func parseMarkerFilename(s string) (name string, iter uint64, value string, err 
 
 // Close releases all resources in use by the marker.
 func (a *Marker) Close() error {
-	return a.dirFD.Close()
+	return errors.Wrap(a.dirFD.Close(), "closing marker directory")
 }
 
 // Move atomically moves the marker to a new value.
@@ -213,11 +215,10 @@ func (a *Marker) Move(newValue string) error {
 	// via directory sync. This prevents a race condition where the marker
 	// could become visible before its content is fully written to disk.
 	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
+		return errors.CombineErrors(err, f.Close())
 	}
 	if err := f.Close(); err != nil {
-		return err
+		return errors.Wrapf(err, "closing marker %q", dstPath)
 	}
 
 	// Remove the now defunct file. If an error is surfaced, we record
@@ -263,6 +264,8 @@ func (a *Marker) RemoveObsolete() error {
 // SyncDir syncs the directory to ensure that any file creations or removals
 // within the directory are durable. This can be used to ensure atomicity
 // when multiple files need to be created before updating the marker.
+//
+// If an error occurs while syncing the directory, SyncDir panics.
 func (a *Marker) SyncDir() error {
 	if err := a.dirFD.Sync(); err != nil {
 		// Fsync errors are unrecoverable.

@@ -8,11 +8,14 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // serializedInt is the list of types we can serialize. Note that more types of
 // integers are encoded on top of the serialized ints.
+//
+//nolint:iface // The constraint names the encoded integer types separately from Uint.
 type serializedUint interface {
 	~uint8 | ~uint16 | ~uint32 | ~uint64
 }
@@ -32,7 +35,8 @@ type uintsEncoder[T serializedUint] struct {
 func makeUintsEncoder[T serializedUint](targetBuf []byte, n int) uintsEncoder[T] {
 	ptr := unsafe.Pointer(unsafe.SliceData(targetBuf))
 	if align(uintptr(ptr), unsafe.Sizeof(T(0))) != uintptr(ptr) {
-		panic(errors.AssertionFailedf("slice pointer %p not %d-byte aligned", errors.Safe(ptr), errors.Safe(unsafe.Sizeof(T(0)))))
+		panic(errors.AssertionFailedf("slice pointer %p not %d-byte aligned",
+			errors.Safe(ptr), errors.Safe(unsafe.Sizeof(T(0)))))
 	}
 	if len(targetBuf) < n*int(unsafe.Sizeof(T(0))) {
 		panic(errors.AssertionFailedf("target buffer is too small"))

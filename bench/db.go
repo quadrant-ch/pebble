@@ -8,18 +8,18 @@ import (
 	"log"
 	"time"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // DB specifies the minimal interfaces that need to be implemented by the
 // storage layer used by the benchmarks.
 type DB interface {
-	NewIter(*pebble.IterOptions) Iterator
+	NewIter(opts *pebble.IterOptions) Iterator
 	NewBatch() Batch
 	Scan(iter Iterator, key []byte, count int64, reverse bool) error
 	Metrics() *pebble.Metrics
@@ -28,6 +28,8 @@ type DB interface {
 }
 
 // Iterator is the iterator interface used by the benchmarks.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Iterator interface {
 	SeekLT(key []byte) bool
 	SeekGE(key []byte) bool
@@ -69,12 +71,12 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 		KeySchemas:                  sstable.MakeKeySchemas(&cockroachkvs.KeySchema),
 		L0CompactionThreshold:       2,
 		L0StopWritesThreshold:       1000,
-		LBaseMaxBytes:               64 << 20, // 64 MB
+		LBaseMaxBytes:               64 << 20, // 64 MB.
 		MaxOpenFiles:                16384,
 		MemTableSize:                64 << 20,
 		MemTableStopWritesThreshold: 4,
 		Merger: &pebble.Merger{
-			Name: "cockroach_merge_operator",
+			Name: cockroachMergerName,
 		},
 		CompactionConcurrencyRange: func() (int, int) {
 			return 1, 3
@@ -92,8 +94,8 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 			MinimumMVCCGarbageSize:   32,
 			MaxBlobReferenceDepth:    10,
 			RewriteMinimumAge:        5 * time.Minute,
-			GarbageRatioLowPriority:  0.10, // 10% garbage
-			GarbageRatioHighPriority: 0.30, // 30% garbage
+			GarbageRatioLowPriority:  0.10, // 10% garbage.
+			GarbageRatioHighPriority: 0.30, // 30% garbage.
 		}
 	}
 
@@ -101,10 +103,10 @@ func NewPebbleDB(dir string, cfg *CommonConfig) DB {
 	opts.CompactionGarbageFractionForMaxConcurrency = func() float64 {
 		return -1.0
 	}
-	for i := 0; i < len(opts.Levels); i++ {
+	for i := range len(opts.Levels) {
 		l := &opts.Levels[i]
-		l.BlockSize = 32 << 10       // 32 KB
-		l.IndexBlockSize = 256 << 10 // 256 KB
+		l.BlockSize = 32 << 10       // 32 KB.
+		l.IndexBlockSize = 256 << 10 // 256 KB.
 	}
 	opts.ApplyTableFilterPolicy(func() pebble.DBTableFilterPolicy { return pebble.DBTableFilterPolicyProgressive })
 	opts.FlushSplitBytes = opts.TargetFileSizes[0]

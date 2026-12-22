@@ -4,7 +4,7 @@
 
 package metrics
 
-import "github.com/cockroachdb/pebble/internal/bytesprofile"
+import "github.com/quadrant-ch/pebble/v2/internal/bytesprofile"
 
 // ValueRetrievalProfile is a profile of separated value retrievals.
 type ValueRetrievalProfile = bytesprofile.Profile

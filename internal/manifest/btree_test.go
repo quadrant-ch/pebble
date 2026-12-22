@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 )
 
 func newItem(k InternalKey) *TableMetadata {
@@ -36,11 +36,11 @@ func cmpKey(a, b InternalKey) int {
 	return base.InternalCompare(base.DefaultComparer.Compare, a, b)
 }
 
-//////////////////////////////////////////
-//        Invariant verification        //
-//////////////////////////////////////////
+// Invariant verification.
 
 // Verify asserts that the tree's structural invariants all hold.
+//
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) Verify(tt *testing.T) {
 	if t.Count() == 0 {
 		require.Nil(tt, t.root)
@@ -52,6 +52,7 @@ func (t *btree[M]) Verify(tt *testing.T) {
 	t.root.verifyInvariants()
 }
 
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) verifyLeafSameDepth(tt *testing.T) {
 	h := t.height()
 	t.root.verifyDepthEqualToHeight(tt, 1, h)
@@ -66,6 +67,7 @@ func (n *node[M]) verifyDepthEqualToHeight(t *testing.T, depth, height int) {
 	})
 }
 
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) verifyCountAllowed(tt *testing.T) {
 	t.root.verifyCountAllowed(tt, true)
 }
@@ -86,8 +88,10 @@ func (t *btree[M]) height() int {
 
 func (n *node[M]) verifyCountAllowed(t *testing.T, root bool) {
 	if !root {
-		require.GreaterOrEqual(t, n.count, int16(minItems), "item count %d must be in range [%d,%d]", n.count, minItems, maxItems)
-		require.LessOrEqual(t, n.count, int16(maxItems), "item count %d must be in range [%d,%d]", n.count, minItems, maxItems)
+		require.GreaterOrEqual(t, n.count, int16(minItems),
+			"item count %d must be in range [%d,%d]", n.count, minItems, maxItems)
+		require.LessOrEqual(t, n.count, int16(maxItems),
+			"item count %d must be in range [%d,%d]", n.count, minItems, maxItems)
 	}
 	for i, item := range n.items {
 		if i < int(n.count) {
@@ -110,6 +114,7 @@ func (n *node[M]) verifyCountAllowed(t *testing.T, root bool) {
 	})
 }
 
+//nolint:thelper // The receiver is already named t, as in btree.go.
 func (t *btree[M]) isSorted(tt *testing.T) {
 	t.root.isSorted(tt, t.bcmp)
 }
@@ -119,7 +124,7 @@ func (n *node[M]) isSorted(t *testing.T, cmp func(M, M) int) {
 		require.LessOrEqual(t, cmp(n.items[i-1], n.items[i]), 0)
 	}
 	if !n.isLeaf() {
-		for i := int16(0); i < n.count; i++ {
+		for i := range n.count {
 			prev := n.child(i)
 			next := n.child(i + 1)
 
@@ -140,9 +145,7 @@ func (n *node[M]) recurse(f func(child *node[M], pos int16)) {
 	}
 }
 
-//////////////////////////////////////////
-//              Unit Tests              //
-//////////////////////////////////////////
+// Unit tests.
 
 func key(i int) InternalKey {
 	if i < 0 || i > 9999999 {
@@ -229,7 +232,7 @@ func TestBTree(t *testing.T) {
 	shouldVerify := func(i int) bool { return i%16 == 0 || i == count-1 }
 
 	// Add keys in sorted order.
-	for i := 0; i < count; i++ {
+	for i := range count {
 		require.NoError(t, tr.Insert(items[i]))
 		if e := i + 1; e != tr.Count() {
 			t.Fatalf("expected length %d, but found %d", e, tr.Count())
@@ -241,7 +244,7 @@ func TestBTree(t *testing.T) {
 	}
 
 	// delete keys in sorted order.
-	for i := 0; i < count; i++ {
+	for i := range count {
 		var obsolete ObsoleteFiles
 		tr.Delete(items[i], &obsolete)
 		if len(obsolete.TableBackings) == 0 {
@@ -285,6 +288,8 @@ func TestBTree(t *testing.T) {
 	}
 }
 
+// TestIterClone tests that a cloned iterator is independent and has the same
+// position.
 func TestIterClone(t *testing.T) {
 	const count = 8192
 
@@ -292,7 +297,7 @@ func TestIterClone(t *testing.T) {
 	tr.bcmp = cmp
 	keyMemo := make(map[int]InternalKey)
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		require.NoError(t, tr.Insert(newItem(key(i))))
 	}
 
@@ -313,6 +318,8 @@ func TestIterClone(t *testing.T) {
 	}
 }
 
+// TestIterCmpEdgeCases tests comparing iterators over an empty tree and
+// iterators that are exhausted.
 func TestIterCmpEdgeCases(t *testing.T) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
@@ -345,13 +352,14 @@ func TestIterCmpEdgeCases(t *testing.T) {
 	})
 }
 
+// TestIterCmpRand tests comparing iterators at random positions.
 func TestIterCmpRand(t *testing.T) {
 	const itemCount = 8192
 	const iterCount = 200
 
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
-	for i := 0; i < itemCount; i++ {
+	for i := range itemCount {
 		require.NoError(t, tr.Insert(newItem(key(i))))
 	}
 
@@ -359,7 +367,7 @@ func TestIterCmpRand(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, seed))
 	iters1 := make([]*LevelIterator, iterCount)
 	iters2 := make([]*LevelIterator, iterCount)
-	for i := 0; i < iterCount; i++ {
+	for i := range iterCount {
 		k := rng.IntN(itemCount)
 		iter := LevelIterator{iter: tableMetadataIter(&tr)}
 		iter.SeekGE(base.DefaultComparer.Compare, key(k).UserKey)
@@ -371,7 +379,7 @@ func TestIterCmpRand(t *testing.T) {
 	// iterator comparisons should equal identical orderings.
 	slices.SortStableFunc(iters1, func(a, b *LevelIterator) int { return cmpIter(a.iter, b.iter) })
 	slices.SortStableFunc(iters2, func(a, b *LevelIterator) int { return cmp(a.iter.cur(), b.iter.cur()) })
-	for i := 0; i < iterCount; i++ {
+	for i := range iterCount {
 		if iters1[i] != iters2[i] {
 			t.Fatalf("seed %d: iters out of order at index %d:\n%s\n\n%s",
 				seed, i, iters1[i], iters2[i])
@@ -386,12 +394,12 @@ func TestBTreeSeek(t *testing.T) {
 
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
-	for i := 0; i < count; i++ {
+	for i := range count {
 		require.NoError(t, tr.Insert(newItem(key(i*2))))
 	}
 
 	it := LevelIterator{iter: tableMetadataIter(&tr)}
-	for i := 0; i < 2*count-1; i++ {
+	for i := range 2*count - 1 {
 		item := it.SeekGE(base.DefaultComparer.Compare, key(i).UserKey)
 		if item == nil {
 			t.Fatalf("%d: expected valid iterator", i)
@@ -422,15 +430,15 @@ func TestBTreeSeek(t *testing.T) {
 	}
 }
 
+// TestBTreeInsertDuplicateError tests that inserting a duplicate item returns
+// an error.
 func TestBTreeInsertDuplicateError(t *testing.T) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
 	require.NoError(t, tr.Insert(newItem(key(1))))
 	require.NoError(t, tr.Insert(newItem(key(2))))
 	require.NoError(t, tr.Insert(newItem(key(3))))
-	wantErr := errors.Errorf("files %s and %s collided on sort keys",
-		errors.Safe(base.FileNum(000000)), errors.Safe(base.FileNum(000000)))
-	require.Error(t, wantErr, tr.Insert(newItem(key(2))))
+	require.ErrorContains(t, tr.Insert(newItem(key(2))), "collided on sort keys")
 }
 
 // TestBTreeCloneConcurrentOperations tests that cloning a btree returns a new
@@ -484,7 +492,7 @@ func TestBTreeCloneConcurrentOperations(t *testing.T) {
 
 	t.Log("Removing half of items from first half")
 	toRemove := want[cloneTestSize/2:]
-	for i := 0; i < len(trees)/2; i++ {
+	for i := range len(trees) / 2 {
 		tree := trees[i]
 		wg.Go(func() {
 			for _, item := range toRemove {
@@ -525,6 +533,7 @@ func TestIterStack(t *testing.T) {
 	var is iterStack[*TableMetadata]
 	for i := 1; i <= 2*len(iterStackArr[*TableMetadata]{}); i++ {
 		var j int
+		//nolint:intrange // The loop variable must equal the bound after the loop.
 		for j = 0; j < i; j++ {
 			is.push(f(j))
 		}
@@ -536,6 +545,8 @@ func TestIterStack(t *testing.T) {
 	}
 }
 
+// TestIterEndSentinel tests that Prev moves an iterator back from the end
+// sentinel.
 func TestIterEndSentinel(t *testing.T) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
@@ -574,7 +585,7 @@ func TestRandomizedBTree(t *testing.T) {
 	}
 
 	var metadataAlloc [maxFileNum]TableMetadata
-	for i := 0; i < len(metadataAlloc); i++ {
+	for i := range metadataAlloc {
 		metadataAlloc[i].TableNum = base.FileNum(i)
 		metadataAlloc[i].InitPhysicalBacking()
 	}
@@ -594,7 +605,7 @@ func TestRandomizedBTree(t *testing.T) {
 	ref := map[base.FileNum]bool{}
 	ops := []opDecl{
 		{
-			// Insert
+			// Insert.
 			fn: func() {
 				f := &metadataAlloc[rng.IntN(maxFileNum)]
 				err := tree.Insert(f)
@@ -608,7 +619,7 @@ func TestRandomizedBTree(t *testing.T) {
 			weight: 20,
 		},
 		{
-			// Delete
+			// Delete.
 			fn: func() {
 				f := &metadataAlloc[rng.IntN(maxFileNum)]
 				tree.Delete(f, ignoreObsoleteFiles{})
@@ -617,7 +628,7 @@ func TestRandomizedBTree(t *testing.T) {
 			weight: 10,
 		},
 		{
-			// Iterate
+			// Iterate.
 			fn: func() {
 				iter := tableMetadataIter(&tree)
 				count := 0
@@ -630,7 +641,7 @@ func TestRandomizedBTree(t *testing.T) {
 					}
 					count++
 				}
-				require.Equal(t, count, len(ref))
+				require.Len(t, ref, count)
 			},
 			weight: 1,
 		},
@@ -640,7 +651,7 @@ func TestRandomizedBTree(t *testing.T) {
 		weightSum += ops[i].weight
 	}
 
-	for i := 0; i < numOps; i++ {
+	for range numOps {
 		w := rng.IntN(weightSum)
 		for j := range ops {
 			w -= ops[j].weight
@@ -652,9 +663,7 @@ func TestRandomizedBTree(t *testing.T) {
 	}
 }
 
-//////////////////////////////////////////
-//              Benchmarks              //
-//////////////////////////////////////////
+// Benchmarks.
 
 // perm returns a random permutation of items with keys in the range [0, n).
 func perm(n int) (out []*TableMetadata) {
@@ -681,6 +690,8 @@ func strReprs(items []*TableMetadata) []string {
 }
 
 func forBenchmarkSizes(b *testing.B, f func(b *testing.B, count int)) {
+	b.Helper()
+
 	for _, count := range []int{16, 128, 1024, 8192, 65536} {
 		b.Run(fmt.Sprintf("count=%d", count), func(b *testing.B) {
 			f(b, count)
@@ -691,6 +702,8 @@ func forBenchmarkSizes(b *testing.B, f func(b *testing.B, count int)) {
 // BenchmarkBTreeInsert measures btree insertion performance.
 func BenchmarkBTreeInsert(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP := perm(count)
 		b.ResetTimer()
 		for i := 0; i < b.N; {
@@ -712,6 +725,8 @@ func BenchmarkBTreeInsert(b *testing.B) {
 // BenchmarkBTreeDelete measures btree deletion performance.
 func BenchmarkBTreeDelete(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP, removeP := perm(count), perm(count)
 		b.ResetTimer()
 		for i := 0; i < b.N; {
@@ -741,6 +756,8 @@ func BenchmarkBTreeDelete(b *testing.B) {
 // BenchmarkBTreeDeleteInsert measures btree deletion and insertion performance.
 func BenchmarkBTreeDeleteInsert(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP := perm(count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
@@ -750,7 +767,7 @@ func BenchmarkBTreeDeleteInsert(b *testing.B) {
 			}
 		}
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			item := insertP[i%count]
 			tr.Delete(item, ignoreObsoleteFiles{})
 			if err := tr.Insert(item); err != nil {
@@ -764,6 +781,8 @@ func BenchmarkBTreeDeleteInsert(b *testing.B) {
 // performance after the tree has been copy-on-write cloned once.
 func BenchmarkBTreeDeleteInsertCloneOnce(b *testing.B) {
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
+		b.Helper()
+
 		insertP := perm(count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
@@ -774,7 +793,7 @@ func BenchmarkBTreeDeleteInsertCloneOnce(b *testing.B) {
 		}
 		tr = tr.Clone()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			item := insertP[i%count]
 			tr.Delete(item, ignoreObsoleteFiles{})
 			if err := tr.Insert(item); err != nil {
@@ -790,6 +809,8 @@ func BenchmarkBTreeDeleteInsertCloneEachTime(b *testing.B) {
 	for _, release := range []bool{false, true} {
 		b.Run(fmt.Sprintf("release=%t", release), func(b *testing.B) {
 			forBenchmarkSizes(b, func(b *testing.B, count int) {
+				b.Helper()
+
 				insertP := perm(count)
 				var tr, trRelease btree[*TableMetadata]
 				tr.bcmp = cmp
@@ -800,7 +821,7 @@ func BenchmarkBTreeDeleteInsertCloneEachTime(b *testing.B) {
 					}
 				}
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					item := insertP[i%count]
 					if release {
 						trRelease.Release(ignoreObsoleteFiles{})
@@ -821,7 +842,7 @@ func BenchmarkBTreeDeleteInsertCloneEachTime(b *testing.B) {
 func BenchmarkBTreeIter(b *testing.B) {
 	var tr btree[*TableMetadata]
 	tr.bcmp = cmp
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		it := tableMetadataIter(&tr)
 		it.first()
 	}
@@ -832,11 +853,13 @@ func BenchmarkBTreeIter(b *testing.B) {
 func BenchmarkBTreeIterSeekGE(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, rand.Uint64()))
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
-		var keys []InternalKey
+		b.Helper()
+
+		keys := make([]InternalKey, 0, count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
 
-		for i := 0; i < count; i++ {
+		for i := range count {
 			s := key(i)
 			keys = append(keys, s)
 			if err := tr.Insert(newItem(s)); err != nil {
@@ -845,7 +868,7 @@ func BenchmarkBTreeIterSeekGE(b *testing.B) {
 		}
 
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			k := keys[rng.IntN(len(keys))]
 			it := LevelIterator{iter: tableMetadataIter(&tr)}
 			f := it.SeekGE(base.DefaultComparer.Compare, k.UserKey)
@@ -866,11 +889,13 @@ func BenchmarkBTreeIterSeekGE(b *testing.B) {
 func BenchmarkBTreeIterSeekLT(b *testing.B) {
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	forBenchmarkSizes(b, func(b *testing.B, count int) {
-		var keys []InternalKey
+		b.Helper()
+
+		keys := make([]InternalKey, 0, count)
 		var tr btree[*TableMetadata]
 		tr.bcmp = cmp
 
-		for i := 0; i < count; i++ {
+		for i := range count {
 			k := key(i)
 			keys = append(keys, k)
 			if err := tr.Insert(newItem(k)); err != nil {
@@ -879,7 +904,7 @@ func BenchmarkBTreeIterSeekLT(b *testing.B) {
 		}
 
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			j := rng.IntN(len(keys))
 			k := keys[j]
 			it := LevelIterator{iter: tableMetadataIter(&tr)}
@@ -910,7 +935,7 @@ func BenchmarkBTreeIterNext(b *testing.B) {
 	tr.bcmp = cmp
 
 	const count = 8 << 10
-	for i := 0; i < count; i++ {
+	for i := range count {
 		item := newItem(key(i))
 		if err := tr.Insert(item); err != nil {
 			b.Fatal(err)
@@ -919,7 +944,7 @@ func BenchmarkBTreeIterNext(b *testing.B) {
 
 	it := tableMetadataIter(&tr)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if !it.valid() {
 			it.first()
 		}
@@ -934,7 +959,7 @@ func BenchmarkBTreeIterPrev(b *testing.B) {
 	tr.bcmp = cmp
 
 	const count = 8 << 10
-	for i := 0; i < count; i++ {
+	for i := range count {
 		item := newItem(key(i))
 		if err := tr.Insert(item); err != nil {
 			b.Fatal(err)
@@ -943,7 +968,7 @@ func BenchmarkBTreeIterPrev(b *testing.B) {
 
 	it := tableMetadataIter(&tr)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		if !it.valid() {
 			it.first()
 		}

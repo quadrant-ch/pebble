@@ -10,11 +10,14 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestAssertBoundsIter runs data-driven tests of the iterator that asserts that
+// spans are within bounds.
 func TestAssertBoundsIter(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var spans []Span
@@ -30,7 +33,7 @@ func TestAssertBoundsIter(t *testing.T) {
 
 		case "assert-bounds", "assert-userkey-bounds":
 			lines := strings.Split(td.Input, "\n")
-			require.Equal(t, 2, len(lines))
+			require.Len(t, lines, 2)
 			upper := []byte(lines[1])
 			innerIter := NewIter(cmp, spans)
 			var iter FragmentIterator
@@ -51,14 +54,16 @@ func TestAssertBoundsIter(t *testing.T) {
 				}()
 				var span *Span
 				var err error
-				for span, err = iter.First(); span != nil; span, err = iter.Next() {
+				span, err = iter.First()
+				for span != nil {
+					span, err = iter.Next()
 				}
 				require.NoError(t, err)
 				return "OK"
 			}()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", cmd)
+			return "unknown command: " + cmd
 		}
 	})
 }

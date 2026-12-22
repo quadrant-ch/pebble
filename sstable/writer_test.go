@@ -17,24 +17,27 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/sstable/valblk"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 type tableFormatFile struct {
@@ -42,6 +45,8 @@ type tableFormatFile struct {
 	File        string
 }
 
+// TestWriter runs data-driven tests of writing sstables, for various table
+// formats.
 func TestWriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	formatFiles := []tableFormatFile{
@@ -59,6 +64,8 @@ func TestWriter(t *testing.T) {
 	}
 }
 
+// TestRewriter runs data-driven tests of rewriting sstables, for various table
+// formats.
 func TestRewriter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	formatFiles := []tableFormatFile{
@@ -79,8 +86,7 @@ func TestRewriter(t *testing.T) {
 func formatWriterMetadata(td *datadriven.TestData, m *WriterMetadata) string {
 	var requestedProps []string
 	for _, cmdArg := range td.CmdArgs {
-		switch cmdArg.Key {
-		case "props":
+		if cmdArg.Key == "props" {
 			requestedProps = cmdArg.Vals
 		}
 	}
@@ -127,7 +133,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 	}
 	defer closeReaderAndWriter()
 
-	datadriven.RunTest(t, file, func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, file, func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "build":
 			closeReaderAndWriter()
@@ -204,7 +210,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 
 			var buf bytes.Buffer
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
@@ -217,12 +223,13 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			return buf.String()
 
 		case "scan-compaction":
-			iter, err := r.NewCompactionIter(context.Background(), NoTransforms, NoReadEnv, MakeTrivialReaderProvider(r), AssertNoBlobHandles)
+			iter, err := r.NewCompactionIter(context.Background(), NoTransforms, NoReadEnv,
+				MakeTrivialReaderProvider(r), AssertNoBlobHandles)
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
-			iterWithMeta := iter.(base.InternalIteratorWithKVMeta)
+			defer func() { _ = iter.Close() }()
+			iterWithMeta := testutils.CheckedCast[base.InternalIteratorWithKVMeta](t, iter)
 
 			var buf bytes.Buffer
 			for kv, kvMeta := iterWithMeta.FirstWithMeta(); kv != nil; kv, kvMeta = iterWithMeta.NextWithMeta() {
@@ -319,7 +326,7 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 		case "rewrite":
 			var meta *WriterMetadata
 			var err error
-			sst := r.blockReader.Readable().(*memReader).b
+			sst := testutils.CheckedCast[*memReader](t, r.blockReader.Readable()).b
 			meta, r, err = runRewriteCmd(td, r, sst, WriterOptions{
 				TableFormat: tableFormat,
 			})
@@ -351,11 +358,13 @@ func runDataDriven(t *testing.T, file string, tableFormat TableFormat) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestWriterWithValueBlocks runs data-driven tests of writing sstables with
+// value blocks.
 func TestWriterWithValueBlocks(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -370,15 +379,13 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			m.Properties.ValueBlocksSize)
 	}
 
-	parallelism := false
-	if rand.IntN(2) == 0 {
-		parallelism = true
-	}
+	parallelism := rand.IntN(2) == 0
+
 	t.Logf("writer parallelism %t", parallelism)
 	attributeExtractor := func(
 		key []byte, keyPrefixLen int, value []byte) (base.ShortAttribute, error) {
 		require.NotNil(t, key)
-		require.Less(t, 0, keyPrefixLen)
+		require.Positive(t, keyPrefixLen)
 		attribute := base.ShortAttribute(len(value) & '\x07')
 		return attribute, nil
 	}
@@ -443,7 +450,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			default:
 				return fmt.Sprintf("unknown iterator type: %T", i)
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 
 			var buf bytes.Buffer
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
@@ -451,14 +458,15 @@ func TestWriterWithValueBlocks(t *testing.T) {
 				if kv.K.Kind() == InternalKeyKindSet {
 					prefix := block.ValuePrefix(lv.ValueOrHandle[0])
 					setWithSamePrefix := prefix.SetHasSamePrefix()
-					if prefix.IsInPlaceValue() {
+					switch {
+					case prefix.IsInPlaceValue():
 						fmt.Fprintf(&buf, "%s:in-place %s, same-pre %t\n", kv.K, lv.ValueOrHandle[1:], setWithSamePrefix)
-					} else if prefix.IsValueBlockHandle() {
+					case prefix.IsValueBlockHandle():
 						attribute := prefix.ShortAttribute()
 						vh := valblk.DecodeHandle(lv.ValueOrHandle[1:])
 						fmt.Fprintf(&buf, "%s:value-handle len %d block %d offset %d, att %d, same-pre %t\n",
 							kv.K, vh.ValueLen, vh.BlockNum, vh.OffsetInBlock, attribute, setWithSamePrefix)
-					} else {
+					default:
 						t.Fatalf("unknown value prefix: %d", lv.ValueOrHandle[0])
 					}
 				} else {
@@ -472,7 +480,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var buf bytes.Buffer
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
 				v, _, err := kv.Value(nil)
@@ -505,7 +513,7 @@ func TestWriterWithValueBlocks(t *testing.T) {
 				values = append(values, lvClone)
 			}
 			require.NoError(t, iter.Error())
-			iter.Close()
+			require.NoError(t, iter.Close())
 			var buf bytes.Buffer
 			for i := range values {
 				fmt.Fprintf(&buf, "%d", i)
@@ -519,7 +527,6 @@ func TestWriterWithValueBlocks(t *testing.T) {
 					require.NoError(t, err)
 					require.True(t, callerOwned)
 					require.Equal(t, &v[0], &v2[0])
-
 				} else {
 					require.False(t, callerOwned)
 					if values[i].Len() > 0 {
@@ -532,11 +539,13 @@ func TestWriterWithValueBlocks(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestWriterWithBlobValueHandles runs data-driven tests of writing sstables
+// with blob value handles.
 func TestWriterWithBlobValueHandles(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -553,7 +562,7 @@ func TestWriterWithBlobValueHandles(t *testing.T) {
 	attributeExtractor := func(
 		key []byte, keyPrefixLen int, value []byte) (base.ShortAttribute, error) {
 		require.NotNil(t, key)
-		require.Less(t, 0, keyPrefixLen)
+		require.Positive(t, keyPrefixLen)
 		attribute := base.ShortAttribute(len(value) & '\x07')
 		return attribute, nil
 	}
@@ -593,11 +602,13 @@ func TestWriterWithBlobValueHandles(t *testing.T) {
 			})
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestWriterWithTieringHistogram runs data-driven tests of writing sstables
+// with tiering histograms.
 func TestWriterWithTieringHistogram(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -652,7 +663,7 @@ func TestWriterWithTieringHistogram(t *testing.T) {
 				return 0
 			}
 
-			tieringAttributeExtractor := func(key []byte, keyPrefixLen int, value []byte) (base.TieringAttribute, error) {
+			tieringAttributeExtractor := func(_ []byte, _ int, _ []byte) (base.TieringAttribute, error) {
 				// Values with tiering info are provided via KVMeta.TieringSpanID instead.
 				return 0, nil
 			}
@@ -698,7 +709,7 @@ func TestWriterWithTieringHistogram(t *testing.T) {
 			})
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
@@ -718,6 +729,7 @@ func testBlockBufClear(t *testing.T, b1, b2 *blockBuf) {
 	require.Equal(t, b1.tmp, b2.tmp)
 }
 
+// TestBlockBufClear tests clearing a block buffer.
 func TestBlockBufClear(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	b1 := &blockBuf{}
@@ -727,6 +739,7 @@ func TestBlockBufClear(t *testing.T) {
 	testBlockBufClear(t, b1, &blockBuf{})
 }
 
+// TestClearIndexBlockBuf tests clearing an index block buffer.
 func TestClearIndexBlockBuf(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	i := newIndexBlockBuf()
@@ -735,7 +748,7 @@ func TestClearIndexBlockBuf(t *testing.T) {
 	i.clear()
 
 	require.Equal(
-		t, i.size.estimate, sizeEstimate{emptySize: rowblk.EmptySize},
+		t, sizeEstimate{emptySize: rowblk.EmptySize}, i.size.estimate,
 	)
 	indexBlockBufPool.Put(i)
 }
@@ -744,8 +757,10 @@ func ikey(s string) base.InternalKey {
 	return base.InternalKey{UserKey: []byte(s)}
 }
 
+// TestClearWriteTask tests clearing a write task.
 func TestClearWriteTask(t *testing.T) {
 	defer leaktest.AfterTest(t)()
+	//nolint:forcetypeassert // writeTaskPool only holds *writeTask values.
 	w := writeTaskPool.Get().(*writeTask)
 	ch := make(chan bool, 1)
 	w.compressionDone = ch
@@ -760,18 +775,20 @@ func TestClearWriteTask(t *testing.T) {
 
 	var nilDataBlockBuf *dataBlockBuf
 	var nilIndexBlockBuf *indexBlockBuf
-	// Channels should be the same(no new channel should be allocated)
+	// Channels should be the same(no new channel should be allocated).
 	require.Equal(t, w.compressionDone, ch)
 	require.Equal(t, w.buf, nilDataBlockBuf)
 	require.Equal(t, w.flushableIndexBlock, nilIndexBlockBuf)
 	require.Equal(t, w.currIndexBlock, nilIndexBlockBuf)
 	require.Equal(t, w.indexEntrySep, base.InvalidInternalKey)
-	require.Equal(t, w.indexInflightSize, 0)
+	require.Equal(t, 0, w.indexInflightSize)
 	require.Equal(t, w.finishedIndexProps, []byte(nil))
 
 	writeTaskPool.Put(w)
 }
 
+// TestDoubleClose tests that closing a writer twice returns an error the second
+// time and does not panic.
 func TestDoubleClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -785,8 +802,8 @@ func TestDoubleClose(t *testing.T) {
 				BlockSize:   1,
 				TableFormat: format,
 			})
-			w.Set(ikey("a").UserKey, nil)
-			w.Set(ikey("b").UserKey, nil)
+			require.NoError(t, w.Set(ikey("a").UserKey, nil))
+			require.NoError(t, w.Set(ikey("b").UserKey, nil))
 			err := w.Close()
 			require.NoError(t, err)
 			err = w.Close()
@@ -795,6 +812,8 @@ func TestDoubleClose(t *testing.T) {
 	}
 }
 
+// TestParallelWriterErrorProp tests that errors from the write queue are
+// returned by the writer.
 func TestParallelWriterErrorProp(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -807,18 +826,19 @@ func TestParallelWriterErrorProp(t *testing.T) {
 	w := NewWriter(objstorageprovider.NewFileWritable(f), opts)
 	// Directly testing this, because it's difficult to get the Writer to
 	// encounter an error, precisely when the writeQueue is doing block writes.
-	w.rw.(*RawRowWriter).coordination.writeQueue.err = errors.New("write queue write error")
-	w.Set(ikey("a").UserKey, nil)
-	w.Set(ikey("b").UserKey, nil)
+	testutils.CheckedCast[*RawRowWriter](t, w.rw).coordination.writeQueue.err = errors.New("write queue write error")
+	_ = w.Set(ikey("a").UserKey, nil)
+	_ = w.Set(ikey("b").UserKey, nil)
 	err = w.Close()
-	require.Equal(t, err.Error(), "write queue write error")
+	require.Equal(t, "write queue write error", err.Error())
 }
 
+// TestSizeEstimate runs data-driven tests of the block size estimate.
 func TestSizeEstimate(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var sizeEstimate sizeEstimate
 	datadriven.RunTest(t, "testdata/size_estimate",
-		func(t *testing.T, td *datadriven.TestData) string {
+		func(_ *testing.T, td *datadriven.TestData) string {
 			switch td.Cmd {
 			case "init":
 				if len(td.CmdArgs) != 1 {
@@ -832,9 +852,9 @@ func TestSizeEstimate(t *testing.T) {
 				return "success"
 			case "clear":
 				sizeEstimate.clear()
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "size":
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "add_inflight":
 				if len(td.CmdArgs) != 1 {
 					return "add_inflight <inflight size estimate>"
@@ -844,7 +864,7 @@ func TestSizeEstimate(t *testing.T) {
 					return "invalid inflight size"
 				}
 				sizeEstimate.addInflight(inflightSize)
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "entry_written":
 				if len(td.CmdArgs) != 2 {
 					return "entry_written <new_total_size> <prev_inflight_size>"
@@ -858,19 +878,21 @@ func TestSizeEstimate(t *testing.T) {
 					return "invalid inflight size"
 				}
 				sizeEstimate.writtenWithTotal(uint64(newTotalSize), inflightSize)
-				return fmt.Sprintf("%d", sizeEstimate.size())
+				return strconv.FormatUint(sizeEstimate.size(), 10)
 			case "num_written_entries":
-				return fmt.Sprintf("%d", sizeEstimate.numWrittenEntries)
+				return strconv.FormatUint(sizeEstimate.numWrittenEntries, 10)
 			case "num_inflight_entries":
-				return fmt.Sprintf("%d", sizeEstimate.numInflightEntries)
+				return strconv.FormatUint(sizeEstimate.numInflightEntries, 10)
 			case "num_entries":
-				return fmt.Sprintf("%d", sizeEstimate.numWrittenEntries+sizeEstimate.numInflightEntries)
+				return strconv.FormatUint(sizeEstimate.numWrittenEntries+sizeEstimate.numInflightEntries, 10)
 			default:
-				return fmt.Sprintf("unknown command: %s", td.Cmd)
+				return "unknown command: " + td.Cmd
 			}
 		})
 }
 
+// TestWriterClearCache tests that the writer evicts stale blocks from the block
+// cache at the locations that it writes.
 func TestWriterClearCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that Writer clears the cache of blocks that it writes.
@@ -1050,7 +1072,7 @@ func (c *testBlockPropCollector) FinishTable(_ []byte) ([]byte, error) {
 }
 
 func (c *testBlockPropCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	_ []byte, _, _ []byte,
 ) error {
 	return errors.Errorf("not implemented")
 }
@@ -1059,6 +1081,8 @@ func (c *testBlockPropCollector) SupportsSuffixReplacement() bool {
 	return false
 }
 
+// TestWriterBlockPropertiesErrors tests that errors from block property
+// collectors are returned by the writer.
 func TestWriterBlockPropertiesErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	blockPropErr := errors.Newf("block property collector failed")
@@ -1127,6 +1151,8 @@ func TestWriterBlockPropertiesErrors(t *testing.T) {
 				require.Error(t, err)
 				require.Equal(t, blockPropErr, err)
 				return
+			case errSiteFinishTable, errSiteNone:
+				// Only Close can fail; it is checked below.
 			}
 
 			err = w.Close()
@@ -1141,6 +1167,8 @@ func TestWriterBlockPropertiesErrors(t *testing.T) {
 	}
 }
 
+// TestWriter_TableFormatCompatibility tests that features require a minimum
+// table format.
 func TestWriter_TableFormatCompatibility(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -1209,7 +1237,7 @@ func TestWriterRace(t *testing.T) {
 	ks := testkeys.Alpha(5)
 	ks = testkeys.EveryN(ks, ks.Count()/1_000)
 	keys := make([][]byte, ks.Count())
-	for ki := 0; ki < len(keys); ki++ {
+	for ki := range keys {
 		keys[ki] = testkeys.Key(ks, uint64(ki))
 	}
 	readerOpts := ReaderOptions{
@@ -1228,7 +1256,7 @@ func TestWriterRace(t *testing.T) {
 			}
 			f := &objstorage.MemObj{}
 			w := newRowWriter(f, opts)
-			for ki := 0; ki < len(keys); ki++ {
+			for ki := range keys {
 				require.NoError(t, w.Add(
 					base.MakeInternalKey(keys[ki], base.SeqNum(ki), InternalKeyKindSet), val,
 					false /* forceObsolete */, base.KVMeta{}))
@@ -1240,10 +1268,10 @@ func TestWriterRace(t *testing.T) {
 			require.Equal(t, w.meta.LargestPoint.UserKey, keys[len(keys)-1])
 			r, err := NewMemReader(f.Data(), readerOpts)
 			require.NoError(t, err)
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			it, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 			require.NoError(t, err)
-			defer it.Close()
+			defer func() { _ = it.Close() }()
 			ki := 0
 			for kv := it.First(); kv != nil; kv = it.Next() {
 				require.Equal(t, kv.K.UserKey, keys[ki])
@@ -1257,6 +1285,8 @@ func TestWriterRace(t *testing.T) {
 	wg.Wait()
 }
 
+// TestObsoleteBlockPropertyCollectorFilter tests the block property collector
+// and filter for obsolete points.
 func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var c obsoleteKeyBlockPropertyCollector
@@ -1271,10 +1301,10 @@ func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 		require.NoError(t, err)
 		expectedLength := 1
 		if expectedIntersects {
-			// The common case is encoded in 0 bytes
+			// The common case is encoded in 0 bytes.
 			expectedLength = 0
 		}
-		require.Equal(t, expectedLength, len(prop))
+		require.Len(t, prop, expectedLength)
 		// Confirm that the collector used the slice.
 		require.Equal(t, unsafe.Pointer(&buf[0]), unsafe.Pointer(&prop[:1][0]))
 		intersects, err := f.Intersects(prop)
@@ -1322,24 +1352,29 @@ func TestObsoleteBlockPropertyCollectorFilter(t *testing.T) {
 	finishAndCheck(c.FinishTable, false)
 }
 
+// BenchmarkWriter measures the performance of writing sstables.
 func BenchmarkWriter(b *testing.B) {
 	keys := make([][]byte, 1e6)
 	const keyLen = 24
 	keySlab := make([]byte, keyLen*len(keys))
 	for i := range keys {
 		key := keySlab[i*keyLen : i*keyLen+keyLen]
-		binary.BigEndian.PutUint64(key[:8], 123) // 16-byte shared prefix
+		binary.BigEndian.PutUint64(key[:8], 123) // 16-byte shared prefix.
 		binary.BigEndian.PutUint64(key[8:16], 456)
 		binary.BigEndian.PutUint64(key[16:], uint64(i))
 		keys[i] = key
 	}
-	for _, format := range []TableFormat{TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6} {
-		b.Run(fmt.Sprintf("format=%s", format.String()), func(b *testing.B) {
+	for _, format := range []TableFormat{
+		TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6,
+	} {
+		b.Run("format="+format.String(), func(b *testing.B) {
 			runWriterBench(b, keys, nil, format)
 		})
 	}
 }
 
+// BenchmarkWriterWithVersions measures the performance of writing sstables with
+// multiple versions of each key.
 func BenchmarkWriterWithVersions(b *testing.B) {
 	for _, valsPerKey := range []int{1, 10, 10000} {
 		keys := make([][]byte, 1e6)
@@ -1360,7 +1395,9 @@ func BenchmarkWriterWithVersions(b *testing.B) {
 		// TableFormatPebblev2, since testkeys.Compare is expensive (mainly due to
 		// split) and with v3 we have to call it twice for 50% of the Set calls,
 		// since they have the same prefix as the preceding key.
-		for _, format := range []TableFormat{TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6} {
+		for _, format := range []TableFormat{
+			TableFormatPebblev2, TableFormatPebblev3, TableFormatPebblev5, TableFormatPebblev6,
+		} {
 			b.Run(fmt.Sprintf("vals-per-key=%d/format=%s", valsPerKey, format.String()), func(b *testing.B) {
 				runWriterBench(b, keys, testkeys.Comparer, format)
 			})
@@ -1369,6 +1406,8 @@ func BenchmarkWriterWithVersions(b *testing.B) {
 }
 
 func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format TableFormat) {
+	b.Helper()
+
 	compressions := []*block.CompressionProfile{
 		block.NoCompression,
 		block.SnappyCompression,
@@ -1380,7 +1419,7 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 			for _, filter := range []bool{true, false} {
 				b.Run(fmt.Sprintf("filter=%t", filter), func(b *testing.B) {
 					for _, comp := range compressions {
-						b.Run(fmt.Sprintf("compression=%s", comp.Name), func(b *testing.B) {
+						b.Run("compression="+comp.Name, func(b *testing.B) {
 							opts := WriterOptions{
 								BlockRestartInterval: 16,
 								BlockSize:            bs,
@@ -1393,7 +1432,7 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 							}
 							f := &discardFile{}
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								f.wrote = 0
 								w := NewWriter(f, opts)
 
@@ -1407,11 +1446,11 @@ func runWriterBench(b *testing.B, keys [][]byte, comparer *base.Comparer, format
 										b.Fatal(err)
 									}
 								}
-								fmt.Fprint(io.Discard, sum)
+								_, _ = fmt.Fprint(io.Discard, sum)
 								if err := w.Close(); err != nil {
 									b.Fatal(err)
 								}
-								b.SetBytes(int64(f.wrote))
+								b.SetBytes(f.wrote)
 							}
 						})
 					}

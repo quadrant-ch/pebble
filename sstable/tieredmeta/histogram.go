@@ -2,14 +2,17 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package tieredmeta tracks histograms of tiering attributes for sstables and
+// blob files.
 package tieredmeta
 
 import (
 	"encoding/binary"
 
 	"github.com/RaduBerinde/tdigest"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/pkg/errors"
+	"github.com/cockroachdb/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // digestDelta is the compression argument for t-digest, used to specify the
@@ -138,7 +141,7 @@ func DecodeStatsHistogram(buf []byte) (StatsHistogram, error) {
 		var digest tdigest.TDigest
 		_, err := tdigest.Deserialize(&digest, buf[:digestSize])
 		if err != nil {
-			return StatsHistogram{}, err
+			return StatsHistogram{}, errors.Wrap(err, "decoding the histogram digest")
 		}
 		h.digest = digest
 	}

@@ -8,14 +8,15 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // remoteObjectName returns the name of an object on remote storage.
 //
 // For sstables, the format is: <hash>-<creator-id>-<file-num>.sst
-// For example: 1a3f-2-000001.sst
+// For example: 1a3f-2-000001.sst.
 func remoteObjectName(meta objstorage.ObjectMetadata) string {
 	if meta.Remote.CustomObjectName != "" {
 		return meta.Remote.CustomObjectName
@@ -31,15 +32,16 @@ func remoteObjectName(meta objstorage.ObjectMetadata) string {
 			"%04x-%d-%06d.blob",
 			objHash(meta), meta.Remote.CreatorID, meta.Remote.CreatorFileNum,
 		)
+	default:
+		panic(errors.AssertionFailedf("unknown FileType"))
 	}
-	panic(errors.AssertionFailedf("unknown FileType"))
 }
 
 // sharedObjectRefName returns the name of the object's ref marker associated
 // with a given referencing provider. This name is the object's name concatenated with
 // ".ref.<ref-creator-id>.<local-file-num>".
 //
-// For example: 1a3f-2-000001.sst.ref.5.000008
+// For example: 1a3f-2-000001.sst.ref.5.000008.
 func sharedObjectRefName(
 	meta objstorage.ObjectMetadata, refCreatorID objstorage.CreatorID, refFileNum base.DiskFileNum,
 ) string {
@@ -62,8 +64,9 @@ func sharedObjectRefName(
 			"%04x-%d-%06d.blob.ref.%d.%06d",
 			objHash(meta), meta.Remote.CreatorID, meta.Remote.CreatorFileNum, refCreatorID, refFileNum,
 		)
+	default:
+		panic(errors.AssertionFailedf("unknown FileType"))
 	}
-	panic(errors.AssertionFailedf("unknown FileType"))
 }
 
 func sharedObjectRefPrefix(meta objstorage.ObjectMetadata) string {
@@ -81,15 +84,16 @@ func sharedObjectRefPrefix(meta objstorage.ObjectMetadata) string {
 			"%04x-%d-%06d.blob.ref.",
 			objHash(meta), meta.Remote.CreatorID, meta.Remote.CreatorFileNum,
 		)
+	default:
+		panic(errors.AssertionFailedf("unknown FileType"))
 	}
-	panic(errors.AssertionFailedf("unknown FileType"))
 }
 
 // sharedObjectRefName returns the name of the object's ref marker associated
 // with this provider. This name is the object's name concatenated with
 // ".ref.<creator-id>.<local-file-num>".
 //
-// For example: 1a3f-2-000001.sst.ref.5.000008
+// For example: 1a3f-2-000001.sst.ref.5.000008.
 func (p *provider) sharedObjectRefName(meta objstorage.ObjectMetadata) string {
 	if meta.Remote.CleanupMethod != objstorage.SharedRefTracking {
 		panic(errors.AssertionFailedf("ref object used when ref tracking disabled"))

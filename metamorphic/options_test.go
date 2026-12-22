@@ -17,15 +17,17 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestSetupInitialState tests setting up a test from an existing database.
 func TestSetupInitialState(t *testing.T) {
 	// Construct a small database in the test's TempDir.
 	initialStatePath := t.TempDir()
@@ -36,7 +38,7 @@ func TestSetupInitialState(t *testing.T) {
 		const maxKeyLen = 2
 		ks := testkeys.Alpha(maxKeyLen)
 		var key [maxKeyLen]byte
-		for i := uint64(0); i < ks.Count(); i++ {
+		for i := range ks.Count() {
 			n := testkeys.WriteKey(key[:], ks, i)
 			require.NoError(t, d.Set(key[:n], key[:n], pebble.NoSync))
 			if i%100 == 0 {
@@ -61,17 +63,19 @@ func TestSetupInitialState(t *testing.T) {
 	require.ElementsMatch(t, ls, copied)
 }
 
+// TestOptionsRoundtrip tests that parsing serialized test options returns the
+// original options.
 func TestOptionsRoundtrip(t *testing.T) {
 	// Some fields must be ignored to avoid spurious diffs.
 	ignorePrefixes := []string{
-		// Pointers
+		// Pointers.
 		"Cache:",
 		"Cache.",
 		"FS:",
 		"KeySchemas[",
 		"FileCache:",
 		"CompactionScheduler",
-		// Function pointers
+		// Function pointers.
 		"BlockPropertyCollectors:",
 		"EventListener:",
 		"CompactionConcurrencyRange:",
@@ -103,7 +107,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 		"Levels[6].Compression:",
 		"Levels[6].TableFilterPolicy:",
 		"WALFailover.FailoverOptions.UnhealthyOperationLatencyThreshold:",
-		// Floating points
+		// Floating points.
 		"PointTombstoneWeight:",
 		"MultiLevelCompactionHeuristic.AddPropensity",
 		"MultiLevelCompactionHeuristic",
@@ -124,7 +128,9 @@ func TestOptionsRoundtrip(t *testing.T) {
 		expectEqualFn(t, o.Opts.EnableValueBlocks, parsed.Opts.EnableValueBlocks)
 		expectEqualFn(t, o.Opts.DisableIngestAsFlushable, parsed.Opts.DisableIngestAsFlushable)
 		expectEqualFn(t, o.Opts.IngestSplit, parsed.Opts.IngestSplit)
-		expectEqualFn(t, o.Opts.CompactionGarbageFractionForMaxConcurrency, parsed.Opts.CompactionGarbageFractionForMaxConcurrency)
+		expectEqualFn(t,
+			o.Opts.CompactionGarbageFractionForMaxConcurrency,
+			parsed.Opts.CompactionGarbageFractionForMaxConcurrency)
 		expectEqualFn(t, o.Opts.TombstoneDenseCompactionThreshold, parsed.Opts.TombstoneDenseCompactionThreshold)
 		expectEqualFn(t, o.Opts.ValueSeparationPolicy, parsed.Opts.ValueSeparationPolicy)
 		expectEqualFn(t, o.Opts.DeletionPacing.BaselineRate, parsed.Opts.DeletionPacing.BaselineRate)
@@ -140,7 +146,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 		require.Equal(t, expUpper, parsedUpper)
 
 		require.Equal(t, o.Opts.MaxConcurrentDownloads(), parsed.Opts.MaxConcurrentDownloads())
-		require.Equal(t, len(o.Opts.BlockPropertyCollectors), len(parsed.Opts.BlockPropertyCollectors))
+		require.Len(t, parsed.Opts.BlockPropertyCollectors, len(o.Opts.BlockPropertyCollectors))
 
 		diff := pretty.Diff(o.Opts, parsed.Opts)
 		cleaned := diff[:0]
@@ -166,7 +172,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 		})
 	}
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		t.Run(fmt.Sprintf("random-%03d", i), func(t *testing.T) {
 			o := RandomOptions(rng, TestkeysKeyFormat, RandomOptionsCfg{})
 			checkOptions(t, o)
@@ -176,7 +182,7 @@ func TestOptionsRoundtrip(t *testing.T) {
 
 // expectEqualFn verifies that both expected and actual are nil, or they are
 // both non-nil and return equal values.
-func expectEqualFn[T any](t *testing.T, expected func() T, actual func() T) {
+func expectEqualFn[T any](t *testing.T, expected, actual func() T) {
 	t.Helper()
 	if expected == nil {
 		require.Nil(t, actual)
@@ -187,7 +193,7 @@ func expectEqualFn[T any](t *testing.T, expected func() T, actual func() T) {
 	}
 }
 
-func expectEqualValue(t *testing.T, expected any, actual any) {
+func expectEqualValue(t *testing.T, expected, actual any) {
 	t.Helper()
 	typ := reflect.TypeOf(expected)
 	switch typ.Kind() {
@@ -219,21 +225,21 @@ func TestBlockPropertiesParse(t *testing.T) {
 	ops := g.generate(numOps)
 	opsPath := filepath.Join(metaDir, "ops")
 	formattedOps := formatOps(km.kf, ops)
-	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0644))
+	require.NoError(t, os.WriteFile(opsPath, []byte(formattedOps), 0o600))
 
 	runDir := filepath.Join(metaDir, "run")
-	require.NoError(t, os.MkdirAll(runDir, os.ModePerm))
+	require.NoError(t, os.MkdirAll(runDir, 0o750))
 	optionsPath := filepath.Join(runDir, "OPTIONS")
 	opts := defaultTestOptions(TestkeysKeyFormat)
 	opts.Opts.EnsureDefaults()
 	opts.Opts.Cleaner = pebble.ArchiveCleaner{}
 	optionsStr := optionsToString(opts)
-	require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0644))
+	require.NoError(t, os.WriteFile(optionsPath, []byte(optionsStr), 0o600))
 
 	RunOnce(t, runDir, fixedSeed, filepath.Join(runDir, "history"), TestkeysKeyFormat, KeepData{})
 	var foundTableBlockProperty bool
 	require.NoError(t, filepath.Walk(filepath.Join(runDir, "data"),
-		func(path string, info fs.FileInfo, err error) error {
+		func(path string, _ fs.FileInfo, err error) error {
 			if err != nil {
 				return err
 			}
@@ -259,6 +265,7 @@ func TestBlockPropertiesParse(t *testing.T) {
 	require.True(t, foundTableBlockProperty)
 }
 
+// TestCustomOptionParser tests serializing and parsing custom options.
 func TestCustomOptionParser(t *testing.T) {
 	customOptionParsers := map[string]func(string) (CustomOption, bool){
 		"foo": func(value string) (CustomOption, bool) {
@@ -276,7 +283,7 @@ func TestCustomOptionParser(t *testing.T) {
 	require.NoError(t, parseOptions(o2, optionsToString(o1), customOptionParsers))
 
 	for _, o := range []*TestOptions{o1, o2} {
-		require.Equal(t, 1, len(o.CustomOpts))
+		require.Len(t, o.CustomOpts, 1)
 		require.Equal(t, "foo", o.CustomOpts[0].Name())
 		require.Equal(t, "bar", o.CustomOpts[0].Value())
 	}

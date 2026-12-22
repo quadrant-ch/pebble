@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/humanize"
+
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
 )
 
 // TombstoneConfig configures the mixed-workload point tombstone benchmark.
@@ -58,6 +59,7 @@ func RunTombstone(dir string, common *CommonConfig, cfg *TombstoneConfig) error 
 	var pdb pebbleDB
 	RunTest(dir, common, Test{
 		Init: func(d DB) {
+			//nolint:forcetypeassert // RunTest always opens a pebbleDB.
 			pdb = d.(pebbleDB)
 			y.init(d)
 			q.Init(d)

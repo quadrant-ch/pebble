@@ -18,18 +18,19 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func iterateWithMeta(
@@ -48,6 +49,7 @@ func iterateWithMeta(
 	}
 }
 
+// TestScanStatistics runs data-driven tests of ScanStatistics.
 func TestScanStatistics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -97,7 +99,7 @@ func TestScanStatistics(t *testing.T) {
 		}
 		return err
 	}
-	defer cleanup()
+	defer func() { require.NoError(t, cleanup()) }()
 
 	datadriven.RunTest(t, "testdata/scan_statistics", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -107,6 +109,7 @@ func TestScanStatistics(t *testing.T) {
 				return err.Error()
 			}
 			var err error
+			//nolint:contextcheck // The function under test takes no context.
 			d, err = Open("", getOpts())
 			require.NoError(t, err)
 			require.NoError(t, d.SetCreatorID(1))
@@ -128,7 +131,7 @@ func TestScanStatistics(t *testing.T) {
 				func() {
 					defer func() {
 						if r := recover(); r != nil {
-							err = errors.New(r.(string))
+							err = errors.New(testutils.CheckedCast[string](t, r))
 						}
 					}()
 					err = b.Commit(nil)
@@ -145,11 +148,13 @@ func TestScanStatistics(t *testing.T) {
 			}
 			return fmt.Sprintf("wrote %d keys to batch %q\n", count, name)
 		case "compact":
+			//nolint:contextcheck // The function under test takes no context.
 			if err := runCompactCmd(t, td, d); err != nil {
 				return err.Error()
 			}
 			return runLSMCmd(td, d)
 		case "flush":
+			//nolint:contextcheck // The function under test takes no context.
 			err := d.Flush()
 			if err != nil {
 				return err.Error()
@@ -158,7 +163,7 @@ func TestScanStatistics(t *testing.T) {
 		case "commit":
 			name := pluckStringCmdArg(td, "batch")
 			b := batches[name]
-			defer b.Close()
+			defer func() { _ = b.Close() }()
 			count := b.Count()
 			require.NoError(t, d.Apply(b, nil))
 			delete(batches, name)
@@ -196,7 +201,7 @@ func TestScanStatistics(t *testing.T) {
 			for _, level := range showLevels {
 				lvl, err := strconv.Atoi(level)
 				if err != nil || lvl >= numLevels {
-					return fmt.Sprintf("invalid level %s", level)
+					return "invalid level " + level
 				}
 
 				fmt.Fprintf(&b, "Level %d:\n", lvl)
@@ -228,11 +233,12 @@ func TestScanStatistics(t *testing.T) {
 	})
 }
 
+// TestScanInternal runs data-driven tests of ScanInternal.
 func TestScanInternal(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
 	type scanInternalReader interface {
-		ScanInternal(context.Context, ScanInternalOptions) error
+		ScanInternal(ctx context.Context, opts ScanInternalOptions) error
 	}
 	batches := map[string]*Batch{}
 	snaps := map[string]*Snapshot{}
@@ -338,7 +344,7 @@ func TestScanInternal(t *testing.T) {
 		}
 		return err
 	}
-	defer cleanup()
+	defer func() { require.NoError(t, cleanup()) }()
 
 	datadriven.RunTest(t, "testdata/scan_internal", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
@@ -431,7 +437,7 @@ func TestScanInternal(t *testing.T) {
 				{
 					span, err := rangeKeys.First()
 					for ; span != nil; span, err = rangeKeys.Next() {
-						keys := []keyspan.Key{}
+						keys := make([]keyspan.Key, 0, len(span.Keys))
 						for i := range span.Keys {
 							keys = append(keys, span.Keys[i])
 							keys[i].Trailer = base.MakeTrailer(0, keys[i].Kind())
@@ -455,27 +461,28 @@ func TestScanInternal(t *testing.T) {
 					require.NoError(t, w.Raw().Add(kv.K, value, false /* forceObsolete */, meta))
 					return true
 				})
-				points.Close()
+				require.NoError(t, points.Close())
 				require.NoError(t, w.Close())
 			}
 
 			var err error
-			if commit {
+			switch {
+			case commit:
 				func() {
 					defer func() {
 						if r := recover(); r != nil {
-							err = errors.New(r.(string))
+							err = errors.New(testutils.CheckedCast[string](t, r))
 						}
 					}()
 					err = b.Commit(nil)
 				}()
-			} else if ingest {
+			case ingest:
 				points, rangeDels, rangeKeys := batchSort(b)
 				file, err := d.opts.FS.Create("temp0.sst", vfs.WriteCategoryUnspecified)
 				require.NoError(t, err)
 				writeSST(points, rangeDels, rangeKeys, objstorageprovider.NewFileWritable(file))
 				require.NoError(t, d.Ingest(context.Background(), []string{"temp0.sst"}))
-			} else if ingestExternal {
+			case ingestExternal:
 				points, rangeDels, rangeKeys := batchSort(b)
 				largestUnsafe := points.Last()
 				largest := largestUnsafe.K.Clone()
@@ -499,7 +506,7 @@ func TestScanInternal(t *testing.T) {
 				}
 				_, err = d.IngestExternalFiles(context.Background(), []ExternalFile{ef})
 				require.NoError(t, err)
-			} else if name != "" {
+			case name != "":
 				batches[name] = b
 			}
 			if err != nil {
@@ -526,7 +533,7 @@ func TestScanInternal(t *testing.T) {
 		case "commit":
 			name := pluckStringCmdArg(td, "batch")
 			b := batches[name]
-			defer b.Close()
+			defer func() { _ = b.Close() }()
 			count := b.Count()
 			require.NoError(t, d.Apply(b, nil))
 			delete(batches, name)
@@ -547,19 +554,23 @@ func TestScanInternal(t *testing.T) {
 					name := arg.Vals[0]
 					snap, ok := snaps[name]
 					if !ok {
-						return fmt.Sprintf("no snapshot found for name %s", name)
+						return "no snapshot found for name " + name
 					}
 					reader = snap
 				case "file-only-snapshot":
 					name := arg.Vals[0]
 					efos, ok := efos[name]
 					if !ok {
-						return fmt.Sprintf("no snapshot found for name %s", name)
+						return "no snapshot found for name " + name
 					}
 					reader = efos
 				case "skip-shared":
 					sharedFileVisitor = func(sst *SharedSSTMeta) error {
-						fmt.Fprintf(&b, "shared file: %s [%s-%s] [point=%s-%s] [range=%s-%s]\n", sst.tableNum, sst.Smallest.String(), sst.Largest.String(), sst.SmallestPointKey.String(), sst.LargestPointKey.String(), sst.SmallestRangeKey.String(), sst.LargestRangeKey.String())
+						fmt.Fprintf(
+							&b, "shared file: %s [%s-%s] [point=%s-%s] [range=%s-%s]\n", sst.tableNum, sst.Smallest.String(),
+							sst.Largest.String(), sst.SmallestPointKey.String(), sst.LargestPointKey.String(),
+							sst.SmallestRangeKey.String(), sst.LargestRangeKey.String(),
+						)
 						return nil
 					}
 				case "skip-external":
@@ -609,6 +620,8 @@ func TestScanInternal(t *testing.T) {
 	})
 }
 
+// TestPointCollapsingIter runs data-driven tests of the point collapsing
+// iterator.
 func TestPointCollapsingIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var def string
@@ -647,11 +660,11 @@ func TestPointCollapsingIter(t *testing.T) {
 				seqNum:   math.MaxUint64,
 			}
 			pcIter.iter.Init(base.DefaultComparer, f, ksIter, keyspan.InterleavingIterOpts{})
-			defer pcIter.Close()
+			defer func() { _ = pcIter.Close() }()
 			return itertest.RunInternalIterCmd(t, d, pcIter, itertest.Verbose)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

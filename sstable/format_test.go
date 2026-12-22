@@ -9,10 +9,13 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestTableFormat_RoundTrip tests that parsing the magic number and version of
+// a table format returns the format.
 func TestTableFormat_RoundTrip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	tcs := []struct {

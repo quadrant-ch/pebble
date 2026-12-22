@@ -9,10 +9,11 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // Simple sanity tests for the flushable interface implementation for ingested
@@ -32,7 +33,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{
 			FS:                    mem,
 			L0CompactionThreshold: 100,
@@ -56,7 +57,10 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 
 		// We can reuse the ingestLoad function for this test even if we're
 		// not actually ingesting a file.
-		lr, err := ingestLoad(context.Background(), d.opts, d.FormatMajorVersion(), paths, nil, nil, d.cacheHandle, &d.compressionCounters, d.mu.versions.getNextDiskFileNum)
+		lr, err := ingestLoad(
+			context.Background(), d.opts, d.FormatMajorVersion(), paths, nil, nil, d.cacheHandle,
+			&d.compressionCounters, d.mu.versions.getNextDiskFileNum,
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +110,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 	}
 
 	var seqNum uint64
-	datadriven.RunTest(t, "testdata/ingested_flushable_api", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/ingested_flushable_api", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "reset":
 			reset()
@@ -126,7 +130,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 				case "excise":
 					parts := strings.Split(arg.Vals[0], "-")
 					if len(parts) != 2 {
-						return fmt.Sprintf("invalid excise range: %s", arg.Vals[0])
+						return "invalid excise range: " + arg.Vals[0]
 					}
 					exciseSpan.Start = []byte(parts[0])
 					exciseSpan.End = []byte(parts[1])
@@ -143,7 +147,9 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 			}
 			paths := LocalSSTables(localSSTs)
 			meta := loadFileMeta(paths, exciseSpan, startSeqNum)
-			flushable = newIngestedFlushable(meta, d.opts.Comparer, d.newIters, d.tableNewRangeKeyIter, exciseSpan, base.SeqNum(startSeqNum), nil /* blobFiles */)
+			flushable = newIngestedFlushable(
+				meta, d.opts.Comparer, d.newIters, d.tableNewRangeKeyIter, exciseSpan, startSeqNum, nil, /* blobFiles */
+			)
 			return ""
 		case "iter":
 			iter := flushable.newIter(nil)
@@ -152,7 +158,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 				buf.WriteString(x.K.String())
 				buf.WriteString("\n")
 			}
-			iter.Close()
+			require.NoError(t, iter.Close())
 			return buf.String()
 		case "rangekeyIter":
 			iter := flushable.newRangeKeyIter(nil)
@@ -195,7 +201,7 @@ func TestIngestedSSTFlushableAPI(t *testing.T) {
 			}
 			return "false"
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

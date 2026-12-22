@@ -14,12 +14,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/testkeys"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestLevelIterator runs data-driven tests of LevelIterator.
 func TestLevelIterator(t *testing.T) {
 	var level LevelSlice
 	datadriven.RunTest(t, "testdata/level_iterator",
@@ -59,7 +61,7 @@ func TestLevelIterator(t *testing.T) {
 				}
 				level = NewLevelSliceKeySorted(base.DefaultComparer.Compare, files)
 				level = level.Reslice(func(start, end *LevelIterator) {
-					for i := 0; i < startReslice; i++ {
+					for range startReslice {
 						start.Next()
 					}
 					for i := len(files); i > endReslice; i-- {
@@ -77,6 +79,8 @@ func TestLevelIterator(t *testing.T) {
 		})
 }
 
+// TestLevelIteratorFiltered runs data-driven tests of LevelIterator filtered to
+// tables with point or range keys.
 func TestLevelIteratorFiltered(t *testing.T) {
 	var level LevelSlice
 	datadriven.RunTest(t, "testdata/level_iterator_filtered",
@@ -98,7 +102,7 @@ func TestLevelIteratorFiltered(t *testing.T) {
 				iter := level.Iter()
 				switch keyType {
 				case "both":
-					// noop
+					// noop.
 				case "points":
 					iter = iter.Filter(KeyTypePoint)
 				case "ranges":
@@ -181,7 +185,7 @@ func makeTestTableMetadata() (tables []*TableMetadata, keys [][]byte) {
 	// The smallest and largest boundary keys of synthesized TableMetadata are
 	// identical, using the odd-indexed key as the user key and the index itself
 	// as the sequence number.
-	for i := uint64(0); i < countTables; i++ {
+	for i := range uint64(countTables) {
 		var userKey []byte
 		var n int
 		// Generate a key. The first key is appended to `keys`, but doesn't
@@ -257,6 +261,7 @@ func TestLevelIteratorSeek(t *testing.T) {
 	})
 }
 
+// TestLevelIteratorFind tests finding tables in a level.
 func TestLevelIteratorFind(t *testing.T) {
 	tables, _ := makeTestTableMetadata()
 	for _, level := range []int{0, 1, 6} {

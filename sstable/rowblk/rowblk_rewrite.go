@@ -8,10 +8,11 @@ import (
 	"bytes"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // NewRewriter constructs a new rewriter.
@@ -41,7 +42,9 @@ type Rewriter struct {
 func (r *Rewriter) RewriteSuffixes(
 	input []byte, from []byte, to []byte,
 ) (start, end base.InternalKey, rewritten []byte, err error) {
-	if err := r.iter.Init(r.comparer.Compare, r.comparer.ComparePointSuffixes, r.comparer.Split, input, blockiter.NoTransforms); err != nil {
+	if err := r.iter.Init(
+		r.comparer.Compare, r.comparer.ComparePointSuffixes, r.comparer.Split, input, blockiter.NoTransforms,
+	); err != nil {
 		return base.InternalKey{}, base.InternalKey{}, nil, err
 	}
 	if cap(r.writer.restarts) < int(r.iter.restarts) {
@@ -95,6 +98,6 @@ func (r *Rewriter) RewriteSuffixes(
 	end.Trailer = r.scratchKey.Trailer
 	r.keyAlloc, end.UserKey = r.keyAlloc.Copy(r.scratchKey.UserKey)
 
-	_ = r.iter.Close() // infallible
+	_ = r.iter.Close() // infallible.
 	return start, end, r.writer.Finish(), nil
 }

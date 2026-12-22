@@ -10,16 +10,17 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/private"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/valsep"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/private"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/valsep"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // writeSSTForIngestion writes an SST that is to be ingested, either directly or
@@ -105,7 +106,7 @@ func writeSSTForIngestion(
 		}
 	}
 	if err := pointIterCloser.Close(); err != nil {
-		return nil, err
+		return nil, errors.Wrap(err, "closing point iterator")
 	}
 
 	if syntheticSuffix.IsSet() && rangeDelIter != nil {
@@ -170,7 +171,7 @@ func buildForIngest(
 // and metadata.
 func buildForIngestWithBlobs(
 	t *Test, dbID objID, b *pebble.Batch, sstIndex int, path string, f vfs.File, db *pebble.DB,
-) (string, []string, *sstable.WriterMetadata, error) {
+) (sstPath string, blobFilePaths []string, writerMeta *sstable.WriterMetadata, err error) {
 	var blobPaths []string
 	blobFileCount := 0
 
@@ -257,10 +258,13 @@ func buildForIngestWithBlobs(
 			if err := writer.SSTWriter.Merge(kv.K.UserKey, valBytes); err != nil {
 				return "", nil, nil, err
 			}
+		default:
+			// The sorted batch yields no other point keys. Range deletions and
+			// range keys are written below.
 		}
 	}
 	if err := iterCloser.Close(); err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, errors.Wrap(err, "closing point iterator")
 	}
 
 	// Write range deletions using the underlying SST writer.
@@ -282,7 +286,7 @@ func buildForIngestWithBlobs(
 	}
 
 	if err := writerCloser.Close(); err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, errors.Wrap(err, "closing sstable writer")
 	}
 
 	meta, err := writer.SSTWriter.Raw().Metadata()

@@ -8,11 +8,14 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
+// TestCompressor tests that blocks are compressed with the setting for their
+// kind.
 func TestCompressor(t *testing.T) {
 	settings := []compression.Setting{
 		compression.NoCompression,
@@ -23,7 +26,7 @@ func TestCompressor(t *testing.T) {
 
 	src := make([]byte, 1024)
 	dst := make([]byte, 0, 1024)
-	for runs := 0; runs < 100; runs++ {
+	for range 100 {
 		profile := &CompressionProfile{
 			DataBlocks:          SimpleCompressionSetting(settings[rand.IntN(len(settings))]),
 			ValueBlocks:         SimpleCompressionSetting(settings[rand.IntN(len(settings))]),

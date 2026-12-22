@@ -14,23 +14,24 @@ import (
 )
 
 func writeBufferPool(w io.Writer, bp *BufferPool) {
-	for i := 0; i < cap(bp.pool); i++ {
+	for i := range cap(bp.pool) {
 		if i > 0 {
-			fmt.Fprint(w, " ")
+			_, _ = fmt.Fprint(w, " ")
 		}
 		if i >= len(bp.pool) {
-			fmt.Fprint(w, "[    ]")
+			_, _ = fmt.Fprint(w, "[    ]")
 			continue
 		}
 		sz := len(bp.pool[i].v.RawBuffer())
 		if bp.pool[i].b == nil {
-			fmt.Fprintf(w, "[%4d]", sz)
+			_, _ = fmt.Fprintf(w, "[%4d]", sz)
 		} else {
-			fmt.Fprintf(w, "<%4d>", sz)
+			_, _ = fmt.Fprintf(w, "<%4d>", sz)
 		}
 	}
 }
 
+// TestBufferPool runs data-driven tests of BufferPool.
 func TestBufferPool(t *testing.T) {
 	var bp BufferPool
 	var buf bytes.Buffer

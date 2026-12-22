@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,10 +17,11 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 func checkRoundTrip(e0 VersionEdit) error {
@@ -199,7 +199,7 @@ func TestVERoundTripBackingValueSizeEqualValueSize(t *testing.T) {
 	require.NoError(t, bve.Accumulate(&ve2))
 
 	// Verify BackingValueSize is preserved after round-trip.
-	require.Equal(t, len(ve1.NewTables), len(ve2.NewTables))
+	require.Len(t, ve2.NewTables, len(ve1.NewTables))
 	for i, nt := range ve2.NewTables {
 		for j, ref := range nt.Meta.BlobReferences {
 			orig := ve1.NewTables[i].Meta.BlobReferences[j]
@@ -209,6 +209,8 @@ func TestVERoundTripBackingValueSizeEqualValueSize(t *testing.T) {
 	}
 }
 
+// TestVersionEditRoundTrip tests that encoding and decoding a version edit
+// returns the original.
 func TestVersionEditRoundTrip(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 	m1 := (&TableMetadata{
@@ -428,6 +430,8 @@ func TestVersionEditRoundTrip(t *testing.T) {
 	}
 }
 
+// TestVersionEditRoundTripRangeKeysWithoutCustomFields tests encoding and
+// decoding tables with range keys that have no custom fields.
 func TestVersionEditRoundTripRangeKeysWithoutCustomFields(t *testing.T) {
 	makeRangeKeyTable := func(fileNum base.FileNum, creationTime int64) *TableMetadata {
 		m := (&TableMetadata{
@@ -502,6 +506,7 @@ func TestVersionEditRoundTripRangeKeysWithoutCustomFields(t *testing.T) {
 	}
 }
 
+// TestVersionEditDecode runs data-driven tests of decoding version edits.
 func TestVersionEditDecode(t *testing.T) {
 	var inputBuf, outputBuf bytes.Buffer
 	datadriven.RunTest(t, "testdata/version_edit_decode",
@@ -538,7 +543,7 @@ func TestVersionEditDecode(t *testing.T) {
 					if strings.HasPrefix(s, "\"") {
 						unquoted, err := strconv.Unquote(s)
 						require.NoError(t, err)
-						io.WriteString(&inputBuf, unquoted)
+						inputBuf.WriteString(unquoted)
 					} else {
 						b, err := hex.DecodeString(s)
 						require.NoError(t, err)
@@ -556,7 +561,6 @@ func TestVersionEditDecode(t *testing.T) {
 					var bve BulkVersionEdit
 					// Init backing tables for virtual ssts.
 					require.NoError(t, bve.Accumulate(&ve))
-
 				} else {
 					// Ensure the version edit roundtrips.
 					// This is skipped for version edits with virtual sstables
@@ -582,6 +586,8 @@ func TestVersionEditDecode(t *testing.T) {
 		})
 }
 
+// TestVersionEditEncodeLastSeqNum tests when the last sequence number is
+// included in an encoded version edit.
 func TestVersionEditEncodeLastSeqNum(t *testing.T) {
 	testCases := []struct {
 		edit    VersionEdit
@@ -636,6 +642,8 @@ func TestVersionEditEncodeLastSeqNum(t *testing.T) {
 	}
 }
 
+// TestVersionEditApply runs data-driven tests of applying version edits to
+// versions.
 func TestVersionEditApply(t *testing.T) {
 	const flushSplitBytes = 10 * 1024 * 1024
 	const readCompactionRate = 32000
@@ -719,11 +727,13 @@ func TestVersionEditApply(t *testing.T) {
 				return newv.DebugString()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestParseVersionEditDebugRoundTrip tests that the debug string of a parsed
+// version edit matches the input.
 func TestParseVersionEditDebugRoundTrip(t *testing.T) {
 	testCases := []struct {
 		input  string
@@ -769,10 +779,9 @@ func TestParseVersionEditDebugRoundTrip(t *testing.T) {
 			}, "\n"),
 		},
 		{
-			input: strings.Join([]string{
-				`  add-table:     L1 000001:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:1`,
-				`  add-table:     L2 000002:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:2 blobrefs:[(B002431: 3008533), (B002432: 10534); depth:2]`,
-			}, "\n"),
+			input: "  add-table:     L1 000001:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:1\n" +
+				"  add-table:     L2 000002:[a#0,SET-z#0,DEL] seqnums:[#0-#0] points:[a#0,SET-z#0,DEL] size:2 " +
+				"blobrefs:[(B002431: 3008533), (B002432: 10534); depth:2]",
 		},
 		{
 			input: `  mark-for-compaction: L1 000001`,

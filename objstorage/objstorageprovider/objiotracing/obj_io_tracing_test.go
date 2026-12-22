@@ -11,18 +11,24 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/objiotracing"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/cockroachdb/errors"
+
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/objiotracing"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// Event is an alias for objiotracing.Event.
 type Event = objiotracing.Event
 
 const eventSize = int(unsafe.Sizeof(Event{}))
 
+// TestTracing tests that database operations are traced with the expected
+// metadata.
 func TestTracing(t *testing.T) {
 	if !objiotracing.Enabled {
 		t.Skipf("test can only be run under pebble_obj_io_tracing build tag")
@@ -54,22 +60,23 @@ func TestTracing(t *testing.T) {
 
 		var events []Event
 		for _, f := range list {
-			if strings.HasPrefix(f, "IOTRACES-") {
-				file, err := fs.Open(f)
-				require.NoError(t, err)
-				data, err := io.ReadAll(file)
-				file.Close()
-				require.NoError(t, err)
-				// Remove the file so we don't read these events again later.
-				fs.Remove(f)
-				if len(data) == 0 {
-					continue
-				}
-				require.Equal(t, len(data)%eventSize, 0)
-				p := unsafe.Pointer(&data[0])
-				asEvents := unsafe.Slice((*Event)(p), len(data)/eventSize)
-				events = append(events, asEvents...)
+			if !strings.HasPrefix(f, "IOTRACES-") {
+				continue
 			}
+			file, err := fs.Open(f)
+			require.NoError(t, err)
+			data, err := io.ReadAll(file)
+			require.NoError(t, file.Close())
+			require.NoError(t, err)
+			// Remove the file so we don't read these events again later.
+			require.NoError(t, fs.Remove(f))
+			if len(data) == 0 {
+				continue
+			}
+			require.Equal(t, 0, len(data)%eventSize)
+			p := unsafe.Pointer(&data[0])
+			asEvents := unsafe.Slice((*Event)(p), len(data)/eventSize)
+			events = append(events, asEvents...)
 		}
 		if testing.Verbose() {
 			t.Logf("collected events:")
@@ -84,7 +91,7 @@ func TestTracing(t *testing.T) {
 		res := 0
 		for _, e := range events {
 			if check(e) {
-				res += 1
+				res++
 			}
 		}
 		return res
@@ -95,22 +102,22 @@ func TestTracing(t *testing.T) {
 	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp }), 5)
 
 	// We should see writes at L0 and L7.
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 1 }), 0)
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 7 }), 0)
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 1 }))
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.LevelPlusOne == 7 }))
 
 	// Check that we saw writes for flushing and for compaction.
-	require.Greater(t, num(func(e Event) bool { return e.Reason == objiotracing.ForFlush }), 0)
-	require.Greater(t, num(func(e Event) bool { return e.Reason == objiotracing.ForCompaction }), 0)
+	require.Positive(t, num(func(e Event) bool { return e.Reason == objiotracing.ForFlush }))
+	require.Positive(t, num(func(e Event) bool { return e.Reason == objiotracing.ForCompaction }))
 
 	// Check that offset is set on reads & writes as expected.
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.ReadOp && e.Offset > 0 }), 0)
-	require.Greater(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.Offset > 0 }), 0)
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.ReadOp && e.Offset > 0 }))
+	require.Positive(t, num(func(e Event) bool { return e.Op == objiotracing.WriteOp && e.Offset > 0 }))
 
 	// Check that the FileNums are set and that we see at least two different files.
 	fileNums := make(map[base.DiskFileNum]int)
 	for _, e := range events {
 		require.NotZero(t, e.FileNum)
-		fileNums[e.FileNum] += 1
+		fileNums[e.FileNum]++
 	}
 	require.GreaterOrEqual(t, len(fileNums), 2)
 
@@ -119,16 +126,16 @@ func TestTracing(t *testing.T) {
 	require.NoError(t, err)
 	for _, k := range []string{"0", "a", "d", "ccc", "b"} {
 		_, closer, err := d.Get([]byte(k))
-		if err == pebble.ErrNotFound {
+		if errors.Is(err, pebble.ErrNotFound) {
 			continue
 		}
 		require.NoError(t, err)
-		closer.Close()
+		require.NoError(t, closer.Close())
 	}
 	require.NoError(t, d.Close())
 	events = collectEvents()
 	// Expect L6 data block reads.
-	require.Greater(t, num(func(e Event) bool {
+	require.Positive(t, num(func(e Event) bool {
 		return e.Op == objiotracing.ReadOp && e.BlockKind == blockkind.SSTableData && e.LevelPlusOne == 7
-	}), 0)
+	}))
 }

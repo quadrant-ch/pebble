@@ -22,27 +22,30 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crhumanize"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/sstable/valblk"
-	"github.com/cockroachdb/pebble/sstable/virtual"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/virtual"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // get is a testing helper that simulates a read and helps verify bloom filters
@@ -98,13 +101,14 @@ func (r *Reader) get(key []byte) (value []byte, err error) {
 	return newValue, nil
 }
 
+// TestVirtualReader runs data-driven tests of reading virtual sstables.
 func TestVirtualReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	t.Run("props", func(t *testing.T) {
 		runVirtualReaderTest(t, "testdata/virtual_reader_props", 0 /* blockSize */, 0 /* indexBlockSize */)
 	})
 	t.Run("iter", func(t *testing.T) {
-		for run := 0; run < 100; run++ {
+		for run := range 100 {
 			var blockSize, indexBlockSize int
 			if run > 0 {
 				blockSize = rand.IntN(200)
@@ -116,9 +120,9 @@ func TestVirtualReader(t *testing.T) {
 	})
 }
 
-func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize int) {
+func runVirtualReaderTest(t *testing.T, testdataPath string, blockSize, indexBlockSize int) {
 	// A faux filenum used to create fake filemetadata for testing.
-	var fileNum int = 1
+	var fileNum = 1
 	nextFileNum := func() base.FileNum {
 		fileNum++
 		return base.FileNum(fileNum - 1)
@@ -140,7 +144,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 		}
 	}()
 
-	formatVirtualReader := func(r *Reader, showSize bool, env ReadEnv, backingSize, tableSize uint64) string {
+	formatVirtualReader := func(showSize bool, env ReadEnv, backingSize, tableSize uint64) string {
 		var b bytes.Buffer
 		fmt.Fprintf(&b, "bounds:  [%s-%s]\n", env.Virtual.Lower, env.Virtual.Upper)
 		if showSize {
@@ -149,7 +153,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 		return b.String()
 	}
 
-	datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, testdataPath, func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "build":
 			if r != nil {
@@ -220,7 +224,7 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 			if err != nil {
 				return err.Error()
 			}
-			return formatVirtualReader(r, showSize, env, wMeta.Size, tableSize)
+			return formatVirtualReader(showSize, env, wMeta.Size, tableSize)
 
 		case "compaction-iter":
 			// Creates a compaction iterator from the virtual reader, and then
@@ -376,11 +380,13 @@ func runVirtualReaderTest(t *testing.T, path string, blockSize, indexBlockSize i
 			return runIterCmd(td, iter, true, runIterCmdOpts...)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestReader runs data-driven tests of reading sstables that are written with
+// various options.
 func TestReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	writerOpts := map[string]WriterOptions{
@@ -442,6 +448,8 @@ func TestReader(t *testing.T) {
 	}
 }
 
+// TestReaderHideObsolete runs data-driven tests of iterators that hide obsolete
+// points.
 func TestReaderHideObsolete(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	blockSizes := map[string]int{
@@ -458,7 +466,7 @@ func TestReaderHideObsolete(t *testing.T) {
 			IndexBlockSize: blockSize,
 			Comparer:       testkeys.Comparer,
 		}
-		t.Run(fmt.Sprintf("blockSize=%s", dName), func(t *testing.T) {
+		t.Run("blockSize="+dName, func(t *testing.T) {
 			runTestReader(
 				t, opts, "testdata/reader_hide_obsolete",
 				nil /* Reader */, true)
@@ -469,7 +477,7 @@ func TestReaderHideObsolete(t *testing.T) {
 			IndexBlockSize: 1 << 30, // Force a single-level index block.
 			Comparer:       testkeys.Comparer,
 		}
-		t.Run(fmt.Sprintf("singleLevel/blockSize=%s", dName), func(t *testing.T) {
+		t.Run("singleLevel/blockSize="+dName, func(t *testing.T) {
 			runTestReader(
 				t, opts, "testdata/reader_hide_obsolete",
 				nil /* Reader */, true)
@@ -477,6 +485,7 @@ func TestReaderHideObsolete(t *testing.T) {
 	}
 }
 
+// TestHamletReader runs data-driven tests of reading the sstable fixtures.
 func TestHamletReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fixture := range TestFixtures {
@@ -487,7 +496,7 @@ func TestHamletReader(t *testing.T) {
 		require.NoError(t, err)
 
 		t.Run(
-			fmt.Sprintf("sst=%s", fixture.Filename),
+			"sst="+fixture.Filename,
 			func(t *testing.T) {
 				runTestReader(t, WriterOptions{}, "testdata/hamletreader", r, false)
 			},
@@ -506,6 +515,8 @@ func forEveryTableFormat[I any](
 	}
 }
 
+// TestReaderStats runs data-driven tests of iterator statistics for each table
+// format.
 func TestReaderStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	forEveryTableFormat[string](t,
@@ -531,6 +542,8 @@ func TestReaderStats(t *testing.T) {
 		})
 }
 
+// TestReaderWithBlockPropertyFilter runs data-driven tests of reading sstables
+// with a block property filter.
 func TestReaderWithBlockPropertyFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Some of these tests examine internal iterator state, so they require
@@ -543,10 +556,10 @@ func TestReaderWithBlockPropertyFilter(t *testing.T) {
 
 	forEveryTableFormat[string](t,
 		[NumTableFormats]string{
-			TableFormatUnspecified: "", // Block properties unsupported
-			TableFormatLevelDB:     "", // Block properties unsupported
-			TableFormatRocksDBv2:   "", // Block properties unsupported
-			TableFormatPebblev1:    "", // Block properties unsupported
+			TableFormatUnspecified: "", // Block properties unsupported.
+			TableFormatLevelDB:     "", // Block properties unsupported.
+			TableFormatRocksDBv2:   "", // Block properties unsupported.
+			TableFormatPebblev1:    "", // Block properties unsupported.
 			TableFormatPebblev2:    "testdata/reader_bpf/Pebblev2",
 			TableFormatPebblev3:    "testdata/reader_bpf/Pebblev3",
 			TableFormatPebblev4:    "testdata/reader_bpf/Pebblev3",
@@ -563,6 +576,7 @@ func TestReaderWithBlockPropertyFilter(t *testing.T) {
 		})
 }
 
+// TestReaderAttributes runs data-driven tests of the attributes of sstables.
 func TestReaderAttributes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := WriterOptions{
@@ -580,6 +594,8 @@ func TestReaderAttributes(t *testing.T) {
 	}
 }
 
+// TestInjectedErrors tests that errors injected at any read operation are
+// returned.
 func TestInjectedErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fixture := range TestFixtures {
@@ -612,7 +628,7 @@ func TestInjectedErrors(t *testing.T) {
 					break
 				}
 			}
-			if err = iter.Error(); err != nil {
+			if err := iter.Error(); err != nil {
 				return err
 			}
 			return nil
@@ -633,6 +649,8 @@ func TestInjectedErrors(t *testing.T) {
 	}
 }
 
+// TestInvalidReader tests that creating a reader for an invalid file returns an
+// error.
 func TestInvalidReader(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	invalid, err := objstorage.NewSimpleReadable(vfs.NewMemFile([]byte("invalid sst bytes")))
@@ -677,18 +695,15 @@ func indexLayoutString(t *testing.T, r *Reader) string {
 		if twoLevelIndex {
 			b, err := r.readIndexBlock(context.Background(), block.NoReadEnv, noReadHandle, bh.Handle)
 			require.NoError(t, err)
-			defer b.Release()
 			iter2 := r.tableFormat.newIndexIter()
 			require.NoError(t, iter2.Init(r.Comparer, b.BlockData(), NoTransforms))
-			defer func() {
-				require.NoError(t, iter2.Close())
-			}()
-			require.NoError(t, err)
 			for valid := iter2.First(); valid; valid = iter2.Next() {
 				bh, err := iter2.BlockHandleWithProperties()
 				require.NoError(t, err)
 				fmt.Fprintf(&buf, "   %s: size %d\n", string(iter2.Separator()), bh.Length)
 			}
+			require.NoError(t, iter2.Close())
+			b.Release()
 		}
 	}
 	return buf.String()
@@ -710,7 +725,7 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 		}
 		defer func() {
 			if r != nil {
-				r.Close()
+				require.NoError(t, r.Close())
 				r = nil
 			}
 			closeCache()
@@ -720,7 +735,7 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 			switch d.Cmd {
 			case "build":
 				if r != nil {
-					r.Close()
+					require.NoError(t, r.Close())
 					r = nil
 				}
 				var cacheSize int
@@ -816,12 +831,14 @@ func runTestReader(t *testing.T, o WriterOptions, dir string, r *Reader, printVa
 				}
 				return b.String()
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 	})
 }
 
+// TestReaderCheckComparerMerger tests that a reader must know the comparer and
+// merger of the sstable.
 func TestReaderCheckComparerMerger(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const testTable = "test"
@@ -925,19 +942,22 @@ func checkValidPrefix(prefix, key []byte) bool {
 	return prefix == nil || bytes.HasPrefix(key, prefix)
 }
 
+// TestCompactionIteratorSetupForCompaction tests that compaction iterators set
+// up their read handles for compactions.
 func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	tmpDir := path.Join(t.TempDir())
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(vfs.Default, tmpDir))
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	blockSizes := []int{10, 100, 1000, 4096, math.MaxInt32}
 	for _, blockSize := range blockSizes {
 		for _, indexBlockSize := range blockSizes {
 			for _, numEntries := range []uint64{0, 1, 1e5} {
 				c := cache.New(128 << 20)
 				ch := c.NewHandle()
-				r := buildTestTableWithProvider(t, provider, numEntries, blockSize, indexBlockSize, block.DefaultCompression, nil, ch)
+				r := buildTestTableWithProvider(t, provider, numEntries, blockSize, indexBlockSize,
+					block.DefaultCompression, nil, ch)
 				var pool block.BufferPool
 				pool.Init(5, block.ForCompaction)
 				citer, err := r.NewCompactionIter(context.Background(),
@@ -956,7 +976,7 @@ func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 					// sstable version.
 					require.Nil(t, i.secondLevel.vbRH)
 				default:
-					require.Failf(t, fmt.Sprintf("unknown compaction iterator type: %T", citer), "")
+					require.Fail(t, fmt.Sprintf("unknown compaction iterator type: %T", citer))
 				}
 				require.NoError(t, citer.Close())
 				require.NoError(t, r.Close())
@@ -968,13 +988,16 @@ func TestCompactionIteratorSetupForCompaction(t *testing.T) {
 	}
 }
 
+// TestReadaheadSetupForV3TablesWithMultipleVersions tests the setup of
+// readahead for compaction and regular iterators over tables with value blocks.
 func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	tmpDir := path.Join(t.TempDir())
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(vfs.Default, tmpDir))
 	require.NoError(t, err)
-	defer provider.Close()
-	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
+	defer func() { _ = provider.Close() }()
+	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.CreateOptions{})
 	require.NoError(t, err)
 
 	w := NewWriter(f0, WriterOptions{
@@ -984,19 +1007,20 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 	keys := testkeys.Alpha(1)
 	keyBuf := make([]byte, 1+testkeys.MaxSuffixLen)
 	// Write a few keys with multiple timestamps (MVCC versions).
-	for i := uint64(0); i < 2; i++ {
+	for i := range uint64(2) {
 		for j := int64(2); j >= 1; j-- {
-			n := testkeys.WriteKeyAt(keyBuf[:], keys, i, j)
+			n := testkeys.WriteKeyAt(keyBuf, keys, i, j)
 			key := keyBuf[:n]
 			require.NoError(t, w.Set(key, key))
 		}
 	}
 	require.NoError(t, w.Close())
-	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.OpenOptions{})
+	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.OpenOptions{})
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), f1, ReaderOptions{Comparer: testkeys.Comparer})
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	{
 		var pool block.BufferPool
 		pool.Init(5, block.ForCompaction)
@@ -1005,16 +1029,16 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 			NoTransforms, ReadEnv{Block: block.ReadEnv{BufferPool: &pool}},
 			MakeTrivialReaderProvider(r), AssertNoBlobHandles)
 		require.NoError(t, err)
-		defer citer.Close()
-		i := citer.(*singleLevelIteratorRowBlocks)
+		defer func() { _ = citer.Close() }()
+		i := testutils.CheckedCast[*singleLevelIteratorRowBlocks](t, citer)
 		require.True(t, objstorageprovider.TestingCheckMaxReadahead(i.dataRH))
 		require.True(t, objstorageprovider.TestingCheckMaxReadahead(i.vbRH))
 	}
 	{
 		iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 		require.NoError(t, err)
-		defer iter.Close()
-		i := iter.(*singleLevelIteratorRowBlocks)
+		defer func() { _ = iter.Close() }()
+		i := testutils.CheckedCast[*singleLevelIteratorRowBlocks](t, iter)
 		require.False(t, objstorageprovider.TestingCheckMaxReadahead(i.dataRH))
 		require.False(t, objstorageprovider.TestingCheckMaxReadahead(i.vbRH))
 	}
@@ -1023,12 +1047,19 @@ func TestReadaheadSetupForV3TablesWithMultipleVersions(t *testing.T) {
 type readCallType int
 
 const (
+	// SeekGE is a call to SeekGE.
 	SeekGE readCallType = iota
+	// SeekPrefixGE is a call to SeekPrefixGE.
 	SeekPrefixGE
+	// Next is a call to Next.
 	Next
+	// Prev is a call to Prev.
 	Prev
+	// SeekLT is a call to SeekLT.
 	SeekLT
+	// First is a call to First.
 	First
+	// Last is a call to Last.
 	Last
 )
 
@@ -1125,19 +1156,18 @@ func (rw *readerWorkload) setCallAfterInvalid() {
 	if rw.rng.Int32N(10) == 0 {
 		// Occasioinally seek without a prefix, even if there is one, which may not
 		// land the iterator back in valid key space. This further checks that both
-		// iterators behave the same in in invalid key space.
+		// iterators behave the same in invalid key space.
 		rw.seekKeyAfterInvalid = append(rw.seekKeyAfterInvalid[:0], key...)
 	}
 
 	rw.t.Logf("Handle Invalid: Seek with %s", rw.seekKeyAfterInvalid)
-
 }
 
 func (rw *readerWorkload) handleInvalid(callType readCallType, iter Iterator) *base.InternalKV {
 	switch callType {
 	case SeekGE, Next, Last:
 		if len(rw.seekKeyAfterInvalid) == 0 {
-			// Ensure iterator is positioned before calling Prev()
+			// Ensure iterator is positioned before calling Prev().
 			iter.Last()
 			return iter.Prev()
 		}
@@ -1149,13 +1179,13 @@ func (rw *readerWorkload) handleInvalid(callType readCallType, iter Iterator) *b
 		return iter.SeekLT(rw.seekKeyAfterInvalid, base.SeekLTFlagsNone)
 	case SeekLT, Prev, First:
 		if len(rw.seekKeyAfterInvalid) == 0 {
-			// Ensure iterator is positioned before calling Next()
+			// Ensure iterator is positioned before calling Next().
 			iter.First()
 			return iter.Next()
 		}
 		return iter.SeekGE(rw.seekKeyAfterInvalid, base.SeekGEFlagsNone)
 	default:
-		rw.t.Fatalf("unkown call")
+		rw.t.Fatalf("unknown call")
 		return nil
 	}
 }
@@ -1186,7 +1216,7 @@ func (rw *readerWorkload) read(call readCall, iter Iterator) *base.InternalKV {
 	case Last:
 		return iter.Last()
 	default:
-		rw.t.Fatalf("unkown call")
+		rw.t.Fatalf("unknown call")
 		return nil
 	}
 }
@@ -1202,10 +1232,10 @@ func (rw *readerWorkload) repeatRead(call readCall, iter Iterator) *base.Interna
 	default:
 		rw.t.Fatalf("unknown repeat read call")
 	}
-	for i := 0; i < call.repeatCount; i++ {
+	for range call.repeatCount {
 		kv := repeatCall()
 		if kv == nil {
-			return kv
+			return nil
 		}
 	}
 	return repeatCall()
@@ -1216,7 +1246,7 @@ func createReadWorkload(
 ) readerWorkload {
 	calls := make([]readCall, 0, callCount)
 
-	for i := 0; i < callCount; i++ {
+	for range callCount {
 		var seekKey []byte
 
 		callType := readCallType(rng.IntN(int(Last + 1)))
@@ -1287,13 +1317,16 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 	if rng.IntN(10) < 9 {
 		randKey := testkeys.Key(ks, rng.Uint64N(ks.Count()))
 		// Choose from 3 prefix candidates: "_" sorts before all keys, randKey sorts
-		// somewhere between all keys, and "~" sorts after all keys
+		// somewhere between all keys, and "~" sorts after all keys.
 		prefixCandidates := []string{"~", string(randKey) + "_", "_"}
 		syntheticPrefix = []byte(prefixCandidates[rng.IntN(len(prefixCandidates))])
 	}
-	t.Logf("Configured Block Size %d, Restart Interval %d, Seed %d, Prefix %s, Filter policy %v", blockSize, restartInterval, seed, string(syntheticPrefix), filterPolicy)
+	t.Logf("Configured Block Size %d, Restart Interval %d, Seed %d, Prefix %s, Filter policy %v",
+		blockSize, restartInterval, seed, string(syntheticPrefix), filterPolicy)
 
-	createIter := func(fileName string, syntheticSuffix SyntheticSuffix, syntheticPrefix SyntheticPrefix) (Iterator, func()) {
+	createIter := func(
+		fileName string, syntheticSuffix SyntheticSuffix, syntheticPrefix SyntheticPrefix,
+	) (Iterator, func()) {
 		f, err := mem.Open(fileName)
 		require.NoError(t, err)
 		opts := ReaderOptions{Comparer: testkeys.Comparer}
@@ -1324,7 +1357,6 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 	}
 
 	for _, twoLevelIndex := range []bool{false, true} {
-
 		testCaseName := "single-level"
 		if twoLevelIndex == true {
 			testCaseName = "two-level"
@@ -1343,7 +1375,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 				if !randSuffix {
 					name = "fixedTS"
 				}
-				name = name + testCaseName
+				name += testCaseName
 				f, err := mem.Create(name, vfs.WriteCategoryUnspecified)
 				require.NoError(t, err)
 
@@ -1376,7 +1408,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 					} else {
 						keyToWrite = key
 					}
-					require.NoError(t, w.Set(keyToWrite, []byte(fmt.Sprint(keyIdx))))
+					require.NoError(t, w.Set(keyToWrite, []byte(strconv.FormatUint(keyIdx, 10))))
 					skipIdx := localRng.Uint64N(5) + 1
 					keyIdx += skipIdx
 				}
@@ -1392,7 +1424,7 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 			iter, cleanup := createIter(fileName, syntheticSuffix, syntheticPrefix)
 			defer cleanup()
 
-			// Position both iterators to ensure index blocks are loaded
+			// Position both iterators to ensure index blocks are loaded.
 			eIter.First()
 			iter.First()
 
@@ -1400,8 +1432,8 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 			workloadChecker := checker{
 				t: t,
 				alsoCheck: func() {
-					require.Nil(t, eIter.Error())
-					require.Nil(t, iter.Error())
+					require.NoError(t, eIter.Error())
+					require.NoError(t, iter.Error())
 				},
 			}
 			for _, call := range w.calls {
@@ -1413,9 +1445,10 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 					if workloadChecker.notValid {
 						// Try correcting using the opposite call if the iterator is still
 						// invalid. This may occur if the Seek key exhausted the iterator.
-						workloadChecker.check(w.handleInvalid(call.callType.Opposite(), eIter))(w.handleInvalid(call.callType.Opposite(), iter))
+						workloadChecker.check(w.handleInvalid(call.callType.Opposite(), eIter))(
+							w.handleInvalid(call.callType.Opposite(), iter))
 					}
-					require.Equal(t, false, workloadChecker.notValid)
+					require.False(t, workloadChecker.notValid)
 				}
 			}
 		})
@@ -1426,8 +1459,9 @@ func TestRandomizedPrefixSuffixRewriter(t *testing.T) {
 // the same sequence of operations return the same result. To use correctly, pass
 // the iter call directly as an arg to check(), i.e.:
 //
-// c.check(expect.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))(got.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))
-// c.check(expect.Next())(got.Next())
+//	c.check(expect.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))(
+//		got.SeekGE([]byte("apricot@2"), base.SeekGEFlagsNone))
+//	c.check(expect.Next())(got.Next())
 //
 // NB: the signature to check is not simply `check(eKey,eVal,gKey,gVal)` because
 // `check(expect.Next(),got.Next())` does not compile.
@@ -1454,6 +1488,8 @@ func (c *checker) check(eKV *base.InternalKV) func(*base.InternalKV) {
 	}
 }
 
+// TestReaderChecksumErrors tests that iterators return an error when any block
+// has an invalid checksum.
 func TestReaderChecksumErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, checksumType := range []block.ChecksumType{block.ChecksumTypeCRC32c, block.ChecksumTypeXXHash64} {
@@ -1461,7 +1497,7 @@ func TestReaderChecksumErrors(t *testing.T) {
 			for _, twoLevelIndex := range []bool{false, true} {
 				t.Run(fmt.Sprintf("two-level-index=%t", twoLevelIndex), func(t *testing.T) {
 					for _, corruptionType := range []string{"first-byte", "random-bit"} {
-						t.Run(fmt.Sprintf("corruption-type=%s", corruptionType), func(t *testing.T) {
+						t.Run("corruption-type="+corruptionType, func(t *testing.T) {
 							mem := vfs.NewMem()
 
 							{
@@ -1496,12 +1532,11 @@ func TestReaderChecksumErrors(t *testing.T) {
 								require.NoError(t, err)
 								layout, err = r.Layout()
 								require.NoError(t, err)
-								require.EqualValues(t, len(layout.Data), 3)
+								require.Len(t, layout.Data, 3)
 								require.NoError(t, r.Close())
 							}
 
 							for _, bh := range layout.Data {
-
 								// Read the sstable and corrupt the first byte or a random bit in
 								// the target data block.
 								orig, err := mem.Open("test")
@@ -1537,14 +1572,18 @@ func TestReaderChecksumErrors(t *testing.T) {
 									require.NoError(t, err)
 									iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 									require.NoError(t, err)
-									for kv := iter.First(); kv != nil; kv = iter.Next() {
+									kv := iter.First()
+									for kv != nil {
+										kv = iter.Next()
 									}
 									require.Regexp(t, `checksum mismatch`, iter.Error())
 									require.Regexp(t, `checksum mismatch`, iter.Close())
 
 									iter, err = r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 									require.NoError(t, err)
-									for kv := iter.Last(); kv != nil; kv = iter.Prev() {
+									kv = iter.Last()
+									for kv != nil {
+										kv = iter.Prev()
 									}
 									require.Regexp(t, `checksum mismatch`, iter.Error())
 									require.Regexp(t, `checksum mismatch`, iter.Close())
@@ -1555,12 +1594,11 @@ func TestReaderChecksumErrors(t *testing.T) {
 									checkBitFlipErr := func(err error) bool {
 										if err != nil {
 											details := errors.GetAllSafeDetails(err)
-											re := regexp.MustCompile(`bit flip found.+byte index \d+\. got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
+											re := regexp.MustCompile(`bit flip found.+byte index \d+\. ` +
+												`got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
 											for _, d := range details {
-												for _, s := range d.SafeDetails {
-													if re.MatchString(s) {
-														return true
-													}
+												if slices.ContainsFunc(d.SafeDetails, re.MatchString) {
+													return true
 												}
 											}
 											require.Fail(t, "expected at least one detail to match bit flip pattern", err)
@@ -1574,18 +1612,18 @@ func TestReaderChecksumErrors(t *testing.T) {
 									if checkBitFlipErr(err) {
 										break
 									}
+									//nolint:revive // The loop only drives the iterator over the table.
 									for kv := iter.First(); kv != nil; kv = iter.Next() {
 									}
-									if checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close()) {
-									}
+									_ = checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close())
 									iter, err = r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 									if checkBitFlipErr(err) {
 										break
 									}
+									//nolint:revive // The loop only drives the iterator over the table.
 									for kv := iter.Last(); kv != nil; kv = iter.Prev() {
 									}
-									if checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close()) {
-									}
+									_ = checkBitFlipErr(iter.Error()) && checkBitFlipErr(iter.Close())
 									require.NoError(t, r.Close())
 								}
 							}
@@ -1597,13 +1635,15 @@ func TestReaderChecksumErrors(t *testing.T) {
 	}
 }
 
+// TestValidateBlockChecksums tests that validating the checksums of an sstable
+// detects corrupt blocks.
 func TestValidateBlockChecksums(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
 	t.Logf("using seed = %d", seed)
 
-	var allFiles []string
+	allFiles := make([]string, 0, len(TestFixtures))
 	for _, fixture := range TestFixtures {
 		allFiles = append(allFiles, fixture.Filename)
 	}
@@ -1692,13 +1732,13 @@ func TestValidateBlockChecksums(t *testing.T) {
 
 	testFn := func(t *testing.T, file string, corruptionLocations []corruptionLocation) {
 		// Create a copy of the SSTable that we can freely corrupt.
-		f, err := os.Open(filepath.Join("testdata", file))
+		f, err := os.OpenInRoot("testdata", file)
 		require.NoError(t, err)
 
 		pathCopy := path.Join(t.TempDir(), path.Base(file))
 		fCopy, err := vfs.Default.OpenReadWrite(pathCopy, vfs.WriteCategoryUnspecified)
 		require.NoError(t, err)
-		defer fCopy.Close()
+		defer func() { _ = fCopy.Close() }()
 
 		_, err = io.Copy(fCopy, f)
 		require.NoError(t, err)
@@ -1787,6 +1827,8 @@ func TestValidateBlockChecksums(t *testing.T) {
 	}
 }
 
+// TestReader_TableFormat tests that the reader returns the format that the
+// table was written with.
 func TestReader_TableFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	test := func(t *testing.T, want TableFormat) {
@@ -1810,7 +1852,7 @@ func TestReader_TableFormat(t *testing.T) {
 			KeySchemas: MakeKeySchemas(opts.KeySchema),
 		})
 		require.NoError(t, err)
-		defer r.Close()
+		defer func() { _ = r.Close() }()
 
 		got, err := r.TableFormat()
 		require.NoError(t, err)
@@ -1833,7 +1875,8 @@ func buildTestTableWithProvider(
 	prefix []byte,
 	ch *cache.Handle,
 ) *Reader {
-	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
+	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.CreateOptions{})
 	require.NoError(t, err)
 
 	w := NewRawWriter(f0, WriterOptions{
@@ -1844,7 +1887,7 @@ func buildTestTableWithProvider(
 	})
 
 	var ikey InternalKey
-	for i := uint64(0); i < numEntries; i++ {
+	for i := range numEntries {
 		key := make([]byte, len(prefix), uint64(len(prefix))+8+i%3)
 		copy(key, prefix)
 		value := make([]byte, i%100)
@@ -1856,7 +1899,8 @@ func buildTestTableWithProvider(
 	require.NoError(t, w.Close())
 
 	// Re-open that Filename for reading.
-	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.OpenOptions{})
+	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.OpenOptions{})
 	require.NoError(t, err)
 
 	r, err := NewReader(context.Background(), f1, ReaderOptions{
@@ -1870,9 +1914,12 @@ func buildTestTableWithProvider(
 	return r
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildBenchmarkTable(
 	b *testing.B, options WriterOptions, confirmTwoLevelIndex bool, offset int, ch *cache.Handle,
 ) (*Reader, [][]byte) {
+	b.Helper()
+
 	mem := vfs.NewMem()
 	f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 	if err != nil {
@@ -1881,9 +1928,9 @@ func buildBenchmarkTable(
 
 	w := NewRawWriter(objstorageprovider.NewFileWritable(f0), options)
 
-	var keys [][]byte
+	keys := make([][]byte, 0, 1e6)
 	var ikey InternalKey
-	for i := uint64(0); i < 1e6; i++ {
+	for i := range uint64(1e6) {
 		key := make([]byte, 8)
 		binary.BigEndian.PutUint64(key, i+uint64(offset))
 		keys = append(keys, key)
@@ -1942,136 +1989,119 @@ var basicBenchmarks = []struct {
 	},
 }
 
+// runTableIterBenchmarks calls run with an iterator over a new table and the keys
+// of that table, once for each of the basic benchmark configurations. The setup
+// and cleanup are not part of the measured time.
+func runTableIterBenchmarks(b *testing.B, run func(b *testing.B, it Iterator, keys [][]byte)) {
+	b.Helper()
+	for _, bm := range basicBenchmarks {
+		b.Run(bm.name,
+			func(b *testing.B) {
+				c := cache.New(128 << 20)
+				ch := c.NewHandle()
+				r, keys := buildBenchmarkTable(b, bm.options, false, 0, ch)
+				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
+				require.NoError(b, err)
+
+				b.ResetTimer()
+				run(b, it, keys)
+				b.StopTimer()
+
+				if err := it.Close(); err != nil {
+					b.Fatal(err)
+				}
+				if err := r.Close(); err != nil {
+					b.Fatal(err)
+				}
+				ch.Close()
+				c.Unref()
+			})
+	}
+}
+
+// BenchmarkTableIterSeekGE measures the performance of SeekGE on an sstable
+// iterator.
 func BenchmarkTableIterSeekGE(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, keys := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
-					it.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
-				}
-
-				b.StopTimer()
-				it.Close()
-				r.Close()
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, keys [][]byte) {
+		b.Helper()
+		rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
+		for range b.N {
+			it.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
+		}
+	})
 }
 
+// BenchmarkTableIterSeekLT measures the performance of SeekLT on an sstable
+// iterator.
 func BenchmarkTableIterSeekLT(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, keys := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-				rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
-
-				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
-					it.SeekLT(keys[rng.IntN(len(keys))], base.SeekLTFlagsNone)
-				}
-
-				b.StopTimer()
-				it.Close()
-				r.Close()
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, keys [][]byte) {
+		b.Helper()
+		rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
+		for range b.N {
+			it.SeekLT(keys[rng.IntN(len(keys))], base.SeekLTFlagsNone)
+		}
+	})
 }
 
+// BenchmarkTableIterNext measures the performance of Next on an sstable
+// iterator.
 func BenchmarkTableIterNext(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, _ := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-
-				b.ResetTimer()
-				var sum int64
-				var kv *base.InternalKV
-				for i := 0; i < b.N; i++ {
-					if kv == nil {
-						kv = it.First()
-					}
-					sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
-					kv = it.Next()
-				}
-				if testing.Verbose() {
-					fmt.Fprint(io.Discard, sum)
-				}
-
-				b.StopTimer()
-				it.Close()
-				r.Close()
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, _ [][]byte) {
+		b.Helper()
+		var sum int64
+		var kv *base.InternalKV
+		for range b.N {
+			if kv == nil {
+				kv = it.First()
+			}
+			sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
+			kv = it.Next()
+		}
+		if testing.Verbose() {
+			_, _ = fmt.Fprint(io.Discard, sum)
+		}
+	})
 }
 
+// BenchmarkTableIterPrev measures the performance of Prev on an sstable
+// iterator.
 func BenchmarkTableIterPrev(b *testing.B) {
-	for _, bm := range basicBenchmarks {
-		b.Run(bm.name,
-			func(b *testing.B) {
-				c := cache.New(128 << 20)
-				ch := c.NewHandle()
-				r, _ := buildBenchmarkTable(b, bm.options, false, 0, ch)
-				it, err := r.NewIter(NoTransforms, nil /* lower */, nil /* upper */, AssertNoBlobHandles)
-				require.NoError(b, err)
-
-				b.ResetTimer()
-				var sum int64
-				var kv *base.InternalKV
-				for i := 0; i < b.N; i++ {
-					if kv == nil {
-						kv = it.Last()
-					}
-					sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
-					kv = it.Prev()
-				}
-				if testing.Verbose() {
-					fmt.Fprint(io.Discard, sum)
-				}
-
-				b.StopTimer()
-				it.Close()
-				r.Close()
-				ch.Close()
-				c.Unref()
-			})
-	}
+	runTableIterBenchmarks(b, func(b *testing.B, it Iterator, _ [][]byte) {
+		b.Helper()
+		var sum int64
+		var kv *base.InternalKV
+		for range b.N {
+			if kv == nil {
+				kv = it.Last()
+			}
+			sum += int64(binary.BigEndian.Uint64(kv.K.UserKey))
+			kv = it.Prev()
+		}
+		if testing.Verbose() {
+			_, _ = fmt.Fprint(io.Discard, sum)
+		}
+	})
 }
 
+// BenchmarkLayout measures the performance of reading the layout of an sstable.
 func BenchmarkLayout(b *testing.B) {
 	c := cache.New(128 << 20)
 	ch := c.NewHandle()
 	r, _ := buildBenchmarkTable(b, WriterOptions{}, false, 0, ch)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		r.Layout()
+	for range b.N {
+		if _, err := r.Layout(); err != nil {
+			b.Fatal(err)
+		}
 	}
 	b.StopTimer()
-	r.Close()
+	require.NoError(b, r.Close())
 	ch.Close()
 	c.Unref()
 }
 
+// BenchmarkSeqSeekGEExhausted measures the performance of seeks to increasing
+// keys past the end of the sstable or the bounds.
 func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 	// Snappy with no bloom filter.
 	options := basicBenchmarks[0].options
@@ -2087,14 +2117,14 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 		c := cache.New(128 << 20)
 		ch := c.NewHandle()
 		reader, keys := buildBenchmarkTable(b, options, twoLevelIndex, offsetCount, ch)
-		var preKeys [][]byte
-		for i := 0; i < offsetCount; i++ {
+		preKeys := make([][]byte, 0, offsetCount)
+		for i := range offsetCount {
 			key := make([]byte, 8)
 			binary.BigEndian.PutUint64(key, uint64(i))
 			preKeys = append(preKeys, key)
 		}
-		var postKeys [][]byte
-		for i := 0; i < offsetCount; i++ {
+		postKeys := make([][]byte, 0, offsetCount)
+		for i := range offsetCount {
 			key := make([]byte, 8)
 			binary.BigEndian.PutUint64(key, uint64(i+offsetCount+len(keys)))
 			postKeys = append(postKeys, key)
@@ -2125,7 +2155,7 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 						b.ResetTimer()
 						pos := 0
 						var seekGEFlags base.SeekGEFlags
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							seekKey := seekKeys[0]
 							var kv *base.InternalKV
 							if prefixSeek {
@@ -2148,16 +2178,22 @@ func BenchmarkSeqSeekGEExhausted(b *testing.B) {
 							}
 						}
 						b.StopTimer()
-						it.Close()
+						if err := it.Close(); err != nil {
+							b.Fatal(err)
+						}
 					})
 			}
 		}
-		reader.Close()
+		if err := reader.Close(); err != nil {
+			b.Fatal(err)
+		}
 		ch.Close()
 		c.Unref()
 	}
 }
 
+// BenchmarkIteratorScanManyVersions measures the performance of scanning an
+// sstable that has many versions of each key.
 func BenchmarkIteratorScanManyVersions(b *testing.B) {
 	options := WriterOptions{
 		BlockSize:            32 << 10,
@@ -2183,12 +2219,14 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 		b.Fatalf("expected %d keys, found %d", keyCount, keys.Count())
 	}
 	keyBuf := make([]byte, sharedPrefixLen+unsharedPrefixLen+testkeys.MaxSuffixLen)
-	for i := 0; i < sharedPrefixLen; i++ {
+	for i := range sharedPrefixLen {
 		keyBuf[i] = 'A' + byte(i)
 	}
 	// v2 sstable is 115,178,070 bytes. v3 sstable is 107,181,105 bytes with
 	// 99,049,269 bytes in value blocks.
 	setupBench := func(b *testing.B, tableFormat TableFormat, ch *cache.Handle) *Reader {
+		b.Helper()
+
 		mem := vfs.NewMem()
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
@@ -2196,8 +2234,8 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 		w := NewWriter(objstorageprovider.NewFileWritable(f0), options)
 		val := make([]byte, 100)
 		rng := rand.New(rand.NewPCG(0, 100))
-		for i := uint64(0); i < keys.Count(); i++ {
-			for v := 0; v < versionCount; v++ {
+		for i := range keys.Count() {
+			for v := range versionCount {
 				n := testkeys.WriteKeyAt(keyBuf[sharedPrefixLen:], keys, i, int64(versionCount-v+1))
 				key := keyBuf[:n+sharedPrefixLen]
 				for j := range val {
@@ -2243,7 +2281,7 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 			}
 
 			b.Run("NewIter", func(b *testing.B) {
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
 					require.NoError(b, err)
 					require.NoError(b, iter.Close())
@@ -2255,14 +2293,14 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 			defer func() { require.NoError(b, iter.Close()) }()
 
 			b.Run("SeekGE", func(b *testing.B) {
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					key := prefixes[i%numPrefixes]
 					iter.SeekGE(key, base.SeekGEFlagsNone)
 				}
 			})
 
 			b.Run("SeekPrefixGE", func(b *testing.B) {
-				for i := 0; i < b.N; i++ {
+				for i := range b.N {
 					key := prefixes[i%numPrefixes]
 					iter.SeekPrefixGE(key, key, base.SeekGEFlagsNone)
 				}
@@ -2319,6 +2357,8 @@ func BenchmarkIteratorScanManyVersions(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanNextPrefix measures the performance of scanning an
+// sstable with NextPrefix.
 func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	options := WriterOptions{
 		BlockSize:            32 << 10,
@@ -2346,16 +2386,18 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 		b.Fatalf("expected %d keys, found %d", keyCount, keys.Count())
 	}
 	keyBuf := make([]byte, sharedPrefixLen+unsharedPrefixLen+testkeys.MaxSuffixLen)
-	for i := 0; i < sharedPrefixLen; i++ {
+	for i := range sharedPrefixLen {
 		keyBuf[i] = 'A' + byte(i)
 	}
 	setupBench := func(b *testing.B, ch *cache.Handle, versCount int) (r *Reader, succKeys [][]byte) {
+		b.Helper()
+
 		mem := vfs.NewMem()
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
 		w := NewWriter(objstorageprovider.NewFileWritable(f0), options)
-		for i := uint64(0); i < keys.Count(); i++ {
-			for v := 0; v < versCount; v++ {
+		for i := range keys.Count() {
+			for v := range versCount {
 				n := testkeys.WriteKeyAt(keyBuf[sharedPrefixLen:], keys, i, int64(versCount-v+1))
 				key := keyBuf[:n+sharedPrefixLen]
 				require.NoError(b, w.Set(key, val))
@@ -2409,7 +2451,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	// With 100 versions we more often cross from one data block to the next, so
 	// the difference in cost declines.
 	//
-	// Some sample results with TableFormatPebblev3:
+	// Some sample results with TableFormatPebblev3:.
 
 	// versions=1/method=seek-ge-10         	18702609	        53.90 ns/op
 	// versions=1/method=next-prefix-10     	77440167	        15.41 ns/op
@@ -2438,7 +2480,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 				c.Unref()
 			}()
 			for _, method := range []string{"seek-ge", "next-prefix"} {
-				b.Run(fmt.Sprintf("method=%s", method), func(b *testing.B) {
+				b.Run("method="+method, func(b *testing.B) {
 					for _, readValue := range []bool{false, true} {
 						b.Run(fmt.Sprintf("read-value=%t", readValue), func(b *testing.B) {
 							iter, err := r.NewIter(NoTransforms, nil, nil, AssertNoBlobHandles)
@@ -2462,7 +2504,7 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 							var kv *base.InternalKV
 							var valBuf [100]byte
 							b.ResetTimer()
-							for i := 0; i < b.N; i++ {
+							for range b.N {
 								if kv == nil {
 									if j != n {
 										b.Fatalf("unexpected %d != %d", j, n)
@@ -2479,7 +2521,6 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 											b.Fatalf("unexpected callerOwned: %t", callerOwned)
 										}
 									}
-
 								}
 								if kv != nil {
 									j++
@@ -2493,6 +2534,8 @@ func BenchmarkIteratorScanNextPrefix(b *testing.B) {
 	}
 }
 
+// BenchmarkIteratorScanObsolete measures the performance of scanning an sstable
+// in which all or most points are obsolete.
 func BenchmarkIteratorScanObsolete(b *testing.B) {
 	options := WriterOptions{
 		BlockSize:            32 << 10,
@@ -2515,6 +2558,8 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 	expectedKeyCount := keys.Count()
 	keyBuf := make([]byte, keyLen)
 	setupBench := func(b *testing.B, tableFormat TableFormat, ch *cache.Handle) *Reader {
+		b.Helper()
+
 		mem := vfs.NewMem()
 		f0, err := mem.Create("bench", vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
@@ -2522,7 +2567,7 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 		w := NewRawWriter(objstorageprovider.NewFileWritable(f0), options)
 		val := make([]byte, 100)
 		rng := rand.New(rand.NewPCG(0, 100))
-		for i := uint64(0); i < keys.Count(); i++ {
+		for i := range keys.Count() {
 			n := testkeys.WriteKey(keyBuf, keys, i)
 			key := keyBuf[:n]
 			for j := range val {
@@ -2551,7 +2596,7 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 		return r
 	}
 	for _, format := range []TableFormat{TableFormatPebblev3, TableFormatPebblev4} {
-		b.Run(fmt.Sprintf("format=%s", format.String()), func(b *testing.B) {
+		b.Run("format="+format.String(), func(b *testing.B) {
 			// 150MiB results in a high cache hit rate for both formats.
 			for _, cacheSize := range []int64{1, 150 << 20} {
 				b.Run(fmt.Sprintf("cache-size=%s", humanize.Bytes.Int64(cacheSize)),
@@ -2588,7 +2633,7 @@ func BenchmarkIteratorScanObsolete(b *testing.B) {
 								})
 								require.NoError(b, err)
 								b.ResetTimer()
-								for i := 0; i < b.N; i++ {
+								for range b.N {
 									count := uint64(0)
 									kv := iter.First()
 									for kv != nil {
@@ -2640,7 +2685,7 @@ func TestReaderReportsCorruption(t *testing.T) {
 	settings.Remote.CreateOnShared = remote.CreateOnSharedAll
 	provider, err := objstorageprovider.Open(settings)
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	require.NoError(t, provider.SetCreatorID(1))
 
 	writable, objMeta, err := provider.Create(ctx, base.FileTypeTable, 1, objstorage.CreateOptions{
@@ -2660,11 +2705,11 @@ func TestReaderReportsCorruption(t *testing.T) {
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), readable, ReaderOptions{})
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var lastReportedCorruption error
 	env := ReadEnv{Block: block.ReadEnv{
-		ReportCorruptionFn: func(info base.ObjectInfo, err error) error {
+		ReportCorruptionFn: func(_ base.ObjectInfo, err error) error {
 			t.Logf("ReportCorruptionFn: %v", err)
 			lastReportedCorruption = err
 			return errors.Wrap(err, "error passed through ReportCorruptionFn")
@@ -2675,7 +2720,7 @@ func TestReaderReportsCorruption(t *testing.T) {
 		Env:        env,
 	})
 	require.NoError(t, err)
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 	kv := iter.First()
 	require.NotNil(t, kv)
 
@@ -2685,10 +2730,12 @@ func TestReaderReportsCorruption(t *testing.T) {
 	for _, o := range objects {
 		require.NoError(t, remoteStorage.Delete(o))
 	}
-	for ; kv != nil; kv = iter.Next() {
+	for kv != nil {
+		kv = iter.Next()
 	}
 	iterErr := iter.Error()
-	require.ErrorContains(t, iterErr, "error passed through ReportCorruptionFn: in-mem remote storage object does not exist")
+	require.ErrorContains(t, iterErr,
+		"error passed through ReportCorruptionFn: in-mem remote storage object does not exist")
 	require.True(t, base.IsCorruptionError(iterErr))
 	require.ErrorContains(t, lastReportedCorruption, "in-mem remote storage object does not exist")
 	require.True(t, base.IsCorruptionError(lastReportedCorruption))

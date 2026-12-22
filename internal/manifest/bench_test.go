@@ -9,11 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// BenchmarkLevelIteratorSeekGE measures the performance of SeekGE on a level
+// iterator with many tables.
 func BenchmarkLevelIteratorSeekGE(b *testing.B) {
 	const countTables = 10_000
 	fileAlloc := make([]manifest.TableMetadata, countTables)
@@ -29,7 +31,7 @@ func BenchmarkLevelIteratorSeekGE(b *testing.B) {
 		PercentEmptySuffix: 0,
 		PercentLockSuffix:  0,
 	}, 0)
-	for i := 0; i < countTables; i++ {
+	for i := range countTables {
 		fileAlloc[i] = manifest.TableMetadata{
 			TableNum: base.FileNum(i),
 		}
@@ -43,7 +45,7 @@ func BenchmarkLevelIteratorSeekGE(b *testing.B) {
 	lm := manifest.MakeLevelMetadata(cockroachkvs.Compare, 0, files)
 	iter := lm.Iter()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		_ = iter.SeekGE(cockroachkvs.Compare, keys[i%len(keys)])
 	}
 }

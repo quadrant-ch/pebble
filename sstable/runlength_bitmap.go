@@ -8,7 +8,7 @@ import (
 	"encoding/binary"
 	"iter"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // BitmapRunLengthEncoder encodes a bitmap. It uses a run-length encoding for
@@ -55,7 +55,7 @@ func (bb *BitmapRunLengthEncoder) Init() {
 // in increasing order.
 func (bb *BitmapRunLengthEncoder) Set(i int) {
 	// bi is the index of the byte that would contain the i'th bit in a
-	// fully-materialized bitmap
+	// fully-materialized bitmap.
 	bi := i / 8
 
 	// If the i'th bit falls into the same byte as the previous call to set,
@@ -154,7 +154,7 @@ func (bb *BitmapRunLengthEncoder) Size() int {
 			return len(bb.buf) + 1 + varintSize + 1
 		}
 		// For mixed byte case without pending all-set run: just 1 byte for
-		// current byte
+		// current byte.
 		return len(bb.buf) + 1
 	}
 }

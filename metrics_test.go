@@ -20,22 +20,23 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/metrics"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/cockroachdb/redact"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/metrics"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 func exampleMetrics() Metrics {
@@ -104,32 +105,32 @@ func exampleMetrics() Metrics {
 
 	for i := range m.Levels {
 		l := &m.Levels[i]
-		base := uint64((i + 1) * 100)
+		offset := uint64((i + 1) * 100)
 		l.Sublevels = int32(i + 1)
-		l.Tables = cs(uint64(base) + 1)
-		l.VirtualTables = cs(uint64(base) + 2)
-		l.EstimatedReferencesSize = base + 14
+		l.Tables = cs(offset + 1)
+		l.VirtualTables = cs(offset + 2)
+		l.EstimatedReferencesSize = offset + 14
 		if i < numLevels-1 {
 			l.Score = 1.0 + float64(i+1)*0.1
 		}
 		l.FillFactor = 2.0 + float64(i+1)*0.1
 		l.CompensatedFillFactor = 3.0 * +float64(i+1) * 0.1
-		l.TableBytesIn = base + 4
-		l.TablesIngested = cs(base + 5)
-		l.TablesMoved = cs(base + 6)
-		l.TableBytesRead = base + 7
-		l.TablesCompacted = cs(base + 8)
-		l.TablesFlushed = cs(base + 9)
-		l.Additional.ValueBlocksSize = base + 10
-		l.BlobBytesCompacted = base + 11
-		l.BlobBytesFlushed = base + 12
-		l.BlobBytesRead = base + 13
-		l.Additional.ValueBlocksSize = base + 14
-		l.Additional.BytesWrittenDataBlocks = base + 15
-		l.Additional.BytesWrittenValueBlocks = base + 16
-		l.MultiLevel.TableBytesInTop = base + 16
-		l.MultiLevel.TableBytesIn = base + 17
-		l.MultiLevel.TableBytesRead = base + 18
+		l.TableBytesIn = offset + 4
+		l.TablesIngested = cs(offset + 5)
+		l.TablesMoved = cs(offset + 6)
+		l.TableBytesRead = offset + 7
+		l.TablesCompacted = cs(offset + 8)
+		l.TablesFlushed = cs(offset + 9)
+		l.Additional.ValueBlocksSize = offset + 10
+		l.BlobBytesCompacted = offset + 11
+		l.BlobBytesFlushed = offset + 12
+		l.BlobBytesRead = offset + 13
+		l.Additional.ValueBlocksSize = offset + 14
+		l.Additional.BytesWrittenDataBlocks = offset + 15
+		l.Additional.BytesWrittenValueBlocks = offset + 16
+		l.MultiLevel.TableBytesInTop = offset + 16
+		l.MultiLevel.TableBytesIn = offset + 17
+		l.MultiLevel.TableBytesRead = offset + 18
 	}
 
 	m.MemTable.Size = 2 * GB
@@ -225,6 +226,7 @@ func exampleMetrics() Metrics {
 	return m
 }
 
+//nolint:gochecknoinits // Categories must be registered before any test uses them.
 func init() {
 	// Register some categories for the purposes of the test.
 	block.RegisterCategory("a", block.NonLatencySensitiveQoSLevel)
@@ -232,6 +234,7 @@ func init() {
 	block.RegisterCategory("c", block.NonLatencySensitiveQoSLevel)
 }
 
+// TestMetrics runs data-driven tests of the database metrics.
 func TestMetrics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if runtime.GOARCH == "386" {
@@ -358,7 +361,7 @@ func TestMetrics(t *testing.T) {
 			if err := runBatchDefineCmd(td, b); err != nil {
 				return err.Error()
 			}
-			b.Commit(nil)
+			require.NoError(t, b.Commit(nil))
 			return ""
 
 		case "build":
@@ -429,7 +432,7 @@ func TestMetrics(t *testing.T) {
 				}
 				delete(iters, name)
 			} else {
-				return fmt.Sprintf("%s: not found", name)
+				return name + ": not found"
 			}
 
 			// The deletion of obsolete files happens asynchronously when an iterator
@@ -507,12 +510,13 @@ func TestMetrics(t *testing.T) {
 			var buf bytes.Buffer
 			for i := range lines {
 				line := lines[i]
-				if line == "virtual-size" {
-					buf.WriteString(fmt.Sprintf("%s\n", humanize.Bytes.Uint64(m.VirtualSize())))
-				} else if strings.HasPrefix(line, "num-virtual") {
+				switch {
+				case line == "virtual-size":
+					fmt.Fprintf(&buf, "%s\n", humanize.Bytes.Uint64(m.VirtualSize()))
+				case strings.HasPrefix(line, "num-virtual"):
 					splits := strings.Split(line, " ")
 					if len(splits) == 1 {
-						buf.WriteString(fmt.Sprintf("%d\n", m.NumVirtual()))
+						fmt.Fprintf(&buf, "%d\n", m.NumVirtual())
 						continue
 					}
 					// Level is specified.
@@ -523,14 +527,14 @@ func TestMetrics(t *testing.T) {
 					if l >= numLevels {
 						t.Fatalf("invalid level %d", l)
 					}
-					buf.WriteString(fmt.Sprintf("%d\n", m.Levels[l].VirtualTables.Count))
-				} else if line == "remote-count" {
+					fmt.Fprintf(&buf, "%d\n", m.Levels[l].VirtualTables.Count)
+				case line == "remote-count":
 					cs := m.RemoteTablesTotal()
-					buf.WriteString(fmt.Sprintf("%d\n", cs.Count))
-				} else if line == "remote-size" {
+					fmt.Fprintf(&buf, "%d\n", cs.Count)
+				case line == "remote-size":
 					cs := m.RemoteTablesTotal()
-					buf.WriteString(fmt.Sprintf("%s\n", humanize.Bytes.Uint64(cs.Bytes)))
-				} else {
+					fmt.Fprintf(&buf, "%s\n", humanize.Bytes.Uint64(cs.Bytes))
+				default:
 					t.Fatalf("invalid field: %s", line)
 				}
 			}
@@ -573,10 +577,9 @@ func TestMetrics(t *testing.T) {
 			return ""
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
-
 }
 
 // TestRemoteTablesTotalWithVirtualSSTables is a regression test for a bug
@@ -628,7 +631,7 @@ func TestRemoteTablesTotalWithVirtualSSTables(t *testing.T) {
 	// Verify virtual tables were created (the excise should have split the
 	// original sstable).
 	m := d.Metrics()
-	require.Greater(t, m.NumVirtual(), uint64(0), "expected virtual sstables after excise")
+	require.Positive(t, m.NumVirtual(), "expected virtual sstables after excise")
 
 	// Remote tables should be zero on a local-only DB, regardless of virtual
 	// sstables.
@@ -637,15 +640,17 @@ func TestRemoteTablesTotalWithVirtualSSTables(t *testing.T) {
 	require.Equal(t, uint64(0), cs.Bytes, "expected zero remote table bytes")
 }
 
+// TestMetricsWAmpDisableWAL tests that the write amplification is sensible when
+// the WAL is disabled.
 func TestMetricsWAmpDisableWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	d, err := Open("", &Options{FS: vfs.NewMem(), DisableWAL: true, Logger: testutils.Logger{T: t}})
 	require.NoError(t, err)
 	ks := testkeys.Alpha(2)
 	wo := WriteOptions{Sync: false}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		v := []byte(strconv.Itoa(i))
-		for j := uint64(0); j < ks.Count(); j++ {
+		for j := range ks.Count() {
 			require.NoError(t, d.Set(testkeys.Key(ks, j), v, &wo))
 		}
 		require.NoError(t, d.Flush())
@@ -674,7 +679,7 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 		MemTableSize: 1 << 20, /* 20 KiB */
 	})
 	require.NoError(t, err)
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 
 	stopCh := make(chan struct{})
 
@@ -683,7 +688,7 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 	const concurrentWriters = 5
 	for range concurrentWriters {
 		wg.Go(func() {
-			data := make([]byte, 1<<10) // 1 KiB
+			data := make([]byte, 1<<10) // 1 KiB.
 			rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 			for i := range data {
 				data[i] = byte(rng.Uint32())
@@ -704,11 +709,12 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 
 	func() {
 		defer func() { close(stopCh) }()
-		abort := time.After(200 * time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		defer cancel()
 		var prevWALBytesWritten uint64
 		for {
 			select {
-			case <-abort:
+			case <-ctx.Done():
 				return
 			default:
 			}
@@ -723,6 +729,8 @@ func TestMetricsWALBytesWrittenMonotonicity(t *testing.T) {
 	wg.Wait()
 }
 
+// TestCumulativeFlushableMemBytes tests the metric for the cumulative bytes of
+// flushables, with and without the WAL.
 func TestCumulativeFlushableMemBytes(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -751,7 +759,7 @@ func TestCumulativeFlushableMemBytes(t *testing.T) {
 		// Write some data and check metrics before flush.
 		writeData("a", "b", "c")
 		m := d.Metrics()
-		require.Greater(t, m.MemTable.CumulativeFlushableMemBytes, uint64(0))
+		require.Positive(t, m.MemTable.CumulativeFlushableMemBytes)
 		require.Equal(t, uint64(0), m.Flush.FlushableMemBytesIn)
 		cumBytesBeforeFlush := m.MemTable.CumulativeFlushableMemBytes
 

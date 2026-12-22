@@ -63,7 +63,7 @@ func (s UnsafeOffsets) At(i int) uint32 {
 // At2 returns the `i`-th and `i+1`-th offsets.
 //
 //gcassert:inline
-func (s UnsafeOffsets) At2(i int) (uint32, uint32) {
+func (s UnsafeOffsets) At2(i int) (first, second uint32) {
 	// We expect offsets to be encoded as 16-bit integers in most cases.
 	if s.width == 2 {
 		v := *(*uint32)(unsafe.Add(s.ptr, uintptr(i)<<align16Shift))

@@ -12,14 +12,15 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // fragmentIter wraps an Iter, implementing the keyspan.FragmentIterator
@@ -64,7 +65,7 @@ type fragmentIter struct {
 var _ keyspan.FragmentIterator = (*fragmentIter)(nil)
 
 var fragmentBlockIterPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		i := &fragmentIter{}
 		if invariants.UseFinalizers {
 			invariants.SetFinalizer(i, checkFragmentBlockIterator)
@@ -81,6 +82,7 @@ func NewFragmentIter(
 	blockHandle block.BufferHandle,
 	transforms blockiter.FragmentTransforms,
 ) (keyspan.FragmentIterator, error) {
+	//nolint:forcetypeassert // fragmentBlockIterPool only holds *fragmentIter values.
 	i := fragmentBlockIterPool.Get().(*fragmentIter)
 
 	i.suffixCmp = comparer.CompareRangeSuffixes
@@ -203,6 +205,7 @@ func (i *fragmentIter) applySpanTransforms() error {
 func (i *fragmentIter) gatherForward(kv *base.InternalKV) (*keyspan.Span, error) {
 	i.span = keyspan.Span{}
 	if kv == nil || !i.blockIter.Valid() {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 	// Use the i.keyBuf array to back the Keys slice to prevent an allocation
@@ -247,6 +250,7 @@ func (i *fragmentIter) gatherForward(kv *base.InternalKV) (*keyspan.Span, error)
 func (i *fragmentIter) gatherBackward(kv *base.InternalKV) (*keyspan.Span, error) {
 	i.span = keyspan.Span{}
 	if kv == nil || !i.blockIter.Valid() {
+		//nolint:nilnil // A nil span reports that the iterator is exhausted.
 		return nil, nil
 	}
 
@@ -279,7 +283,7 @@ func (i *fragmentIter) gatherBackward(kv *base.InternalKV) (*keyspan.Span, error
 }
 
 // SetContext is part of the FragmentIterator interface.
-func (i *fragmentIter) SetContext(ctx context.Context) {}
+func (i *fragmentIter) SetContext(_ context.Context) {}
 
 // Close implements (keyspan.FragmentIterator).Close.
 func (i *fragmentIter) Close() {
@@ -301,7 +305,7 @@ func (i *fragmentIter) Close() {
 	fragmentBlockIterPool.Put(i)
 }
 
-// First implements (keyspan.FragmentIterator).First
+// First implements (keyspan.FragmentIterator).First.
 func (i *fragmentIter) First() (*keyspan.Span, error) {
 	i.dir = +1
 	return i.gatherForward(i.blockIter.First())
@@ -404,13 +408,13 @@ func (i *fragmentIter) SeekLT(k []byte) (*keyspan.Span, error) {
 	return i.gatherBackward(i.blockIter.SeekLT(k, base.SeekLTFlagsNone))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *fragmentIter) String() string {
 	return "fragment-block-iter"
 }
 
 // WrapChildren implements FragmentIterator.
-func (i *fragmentIter) WrapChildren(wrap keyspan.WrapFn) {}
+func (i *fragmentIter) WrapChildren(_ keyspan.WrapFn) {}
 
 // TreeStepsNode is part of the FragmentIterator interface.
 func (i *fragmentIter) TreeStepsNode() treesteps.NodeInfo {
@@ -419,7 +423,8 @@ func (i *fragmentIter) TreeStepsNode() treesteps.NodeInfo {
 	return ni
 }
 
-func checkFragmentBlockIterator(obj interface{}) {
+func checkFragmentBlockIterator(obj any) {
+	//nolint:forcetypeassert // The finalizer is set on a *fragmentIter.
 	i := obj.(*fragmentIter)
 	if h := i.blockIter.Handle(); h.Valid() {
 		fmt.Fprintf(os.Stderr, "fragmentBlockIter.blockIter.handle is not nil: %#v\n", h)

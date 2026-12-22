@@ -7,7 +7,6 @@ package tool
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"io"
 	"math"
 	"math/rand/v2"
@@ -17,24 +16,27 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/compressionanalyzer"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/tokenbucket"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/compressionanalyzer"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // Minimum samples required per analyzer bucket to report the bucket at all.
 const minSamples = 10
 
 func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
-	stdout, stderr := cmd.OutOrStdout(), cmd.OutOrStderr()
-	isTTY := isTTY(stdout)
+	stdout, stderr := errprint.New(cmd.OutOrStdout()), errprint.New(cmd.OutOrStderr())
+	defer reportWriteError(stdout, stderr)
+	isTTY := isTTY(cmd.OutOrStdout())
 
 	dir := args[0]
 
@@ -42,12 +44,12 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 	var isRemote bool
 	if strings.Contains(dir, "://") {
 		if d.remoteStorageFn == nil {
-			fmt.Fprintf(stderr, "path looks like remote storage, but remote storage not configuered.\n")
+			stderr.Printf("path looks like remote storage, but remote storage not configuered.\n")
 			return
 		}
 		remoteStorageImpl, err := d.remoteStorageFn(dir)
 		if err != nil {
-			fmt.Fprintf(stderr, "error initializing remote storage: %s\n", err)
+			stderr.Printf("error initializing remote storage: %s\n", err)
 			return
 		}
 		dbStorage = newRemoteStorage(remoteStorageImpl)
@@ -55,18 +57,19 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 	} else {
 		dbStorage = newVFSStorage(d.opts.FS, dir)
 	}
+	//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	if isTTY {
-		fmt.Fprintf(stdout, "Listing files and sizes...\n")
+		stdout.Printf("Listing files and sizes...\n")
 	}
 	files, err := makeFileSet(dbStorage, rng)
 	if err != nil {
-		fmt.Fprintf(stderr, "error loading file list: %s\n", err)
+		stderr.Printf("error loading file list: %s\n", err)
 		return
 	}
 	numFiles, totalSize := files.Remaining()
 	if numFiles == 0 {
-		fmt.Fprintf(stderr, "no sstables found\n")
+		stderr.Printf("no sstables found\n")
 		return
 	}
 	var readLimiter *tokenbucket.TokenBucket
@@ -79,23 +82,23 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 	if isTTY {
 		if isRemote {
 			// We don't obtain the sizes of the remote objects.
-			fmt.Fprintf(stdout, "Found %d objects.\n", numFiles)
+			stdout.Printf("Found %d objects.\n", numFiles)
 		} else {
-			fmt.Fprintf(stdout, "Found %d files, total size %s.\n", numFiles, humanize.Bytes.Int64(totalSize))
+			stdout.Printf("Found %d files, total size %s.\n", numFiles, humanize.Bytes.Int64(totalSize))
 		}
 		if d.analyzeData.readMBPerSec > 0 {
-			fmt.Fprintf(stdout, "Limiting read bandwidth to %s/s.\n", humanize.Bytes.Int64(int64(d.analyzeData.readMBPerSec)<<20))
+			stdout.Printf("Limiting read bandwidth to %s/s.\n", humanize.Bytes.Int64(int64(d.analyzeData.readMBPerSec)<<20))
 		} else {
-			fmt.Fprintf(stdout, "No read bandwidth limiting.\n")
+			stdout.Printf("No read bandwidth limiting.\n")
 		}
 		if d.analyzeData.samplePercent > 0 && d.analyzeData.samplePercent < 100 {
-			fmt.Fprintf(stdout, "Stopping after sampling %d%% of the data", d.analyzeData.samplePercent)
+			stdout.Printf("Stopping after sampling %d%% of the data", d.analyzeData.samplePercent)
 			if d.analyzeData.timeout > 0 {
-				fmt.Fprintf(stdout, " or after %s", d.analyzeData.timeout)
+				stdout.Printf(" or after %s", d.analyzeData.timeout)
 			}
-			fmt.Fprintf(stdout, ".\n")
+			stdout.Printf(".\n")
 		} else if d.analyzeData.timeout > 0 {
-			fmt.Fprintf(stdout, "Stopping after %s.", d.analyzeData.timeout)
+			stdout.Printf("Stopping after %s.", d.analyzeData.timeout)
 		}
 	}
 
@@ -114,13 +117,14 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 	for {
 		remainingFiles, remainingBytes := files.Remaining()
 		var percentage float64
-		if remainingFiles == 0 {
+		switch {
+		case remainingFiles == 0:
 			percentage = 100
-		} else if isRemote {
+		case isRemote:
 			// We don't obtain the sizes of all remote objects, so we use the number
 			// of files.
 			percentage = float64(sampledFiles) * 100 / float64(sampledFiles+remainingFiles)
-		} else {
+		default:
 			percentage = float64(sampledBytes) * 100 / float64(sampledBytes+remainingBytes)
 		}
 		shouldStop := percentage >= float64(d.analyzeData.samplePercent) ||
@@ -136,12 +140,12 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 			}
 			if isTTY || shouldStop {
 				partialResults := analyzer.Buckets().String(minSamples)
-				fmt.Fprintf(stdout, "\n%s\n", partialResults)
-				fmt.Fprintf(stdout, "Sampled %s files, %s (%.2f%%)\n",
+				stdout.Printf("\n%s\n", partialResults)
+				stdout.Printf("Sampled %s files, %s (%.2f%%)\n",
 					humanize.Count.Int64(int64(sampledFiles)), humanize.Bytes.Int64(sampledBytes), percentage)
 			}
 			if err := analyzeSaveCSVFile(analyzer, d.analyzeData.outputCSVFile); err != nil {
-				fmt.Fprintf(stderr, "error writing CSV file: %s\n", err)
+				stderr.Printf("error writing CSV file: %s\n", err)
 				return
 			}
 			if shouldStop {
@@ -149,7 +153,7 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 			}
 			if !isRemote {
 				if err := files.Refresh(); err != nil {
-					fmt.Fprintf(stderr, "error loading file list: %s\n", err)
+					stderr.Printf("error loading file list: %s\n", err)
 					return
 				}
 			}
@@ -163,7 +167,7 @@ func (d *dbT) runAnalyzeData(cmd *cobra.Command, args []string) {
 			if !errors.Is(err, os.ErrNotExist) {
 				// Note that errors can happen if the sstable file wasn't completed;
 				// they should not stop the process.
-				fmt.Fprintf(stderr, "error reading file %s: %s\n", filename, err)
+				stderr.Printf("error reading file %s: %s\n", filename, err)
 			}
 			continue
 		}
@@ -185,7 +189,11 @@ func (d *dbT) analyzeSSTable(
 
 func analyzeSaveCSVFile(a *compressionanalyzer.FileAnalyzer, path string) error {
 	csv := a.Buckets().ToCSV(minSamples)
-	return os.WriteFile(path, []byte(csv), 0o666)
+	//nolint:gosec // G306: like any command output file, the report gets the permissions the user's umask allows.
+	if err := os.WriteFile(path, []byte(csv), 0o666); err != nil {
+		return errors.Wrap(err, "writing compression report")
+	}
+	return nil
 }
 
 type vfsStorage struct {
@@ -247,7 +255,7 @@ func (r *remoteStorage) List() ([]string, error) {
 	return r.storage.List("", "")
 }
 
-func (r *remoteStorage) Size(name string) int64 {
+func (r *remoteStorage) Size(_ string) int64 {
 	// Retrieving the size for each file from cloud storage would take too long,
 	// just make up a fixed value.
 	return 1024 * 1024
@@ -299,7 +307,8 @@ func makeFileSet(dbStorage dbStorage, rng *rand.Rand) (fileSet, error) {
 		dbStorage: dbStorage,
 		rng:       rng,
 	}
-	return s, s.Refresh()
+	err := s.Refresh()
+	return s, err
 }
 
 // generateSamplingKey generates a key for a file of a given size. When sorted
@@ -393,7 +402,7 @@ func isTTY(out io.Writer) bool {
 		return false
 	}
 
-	// 2. Stat the file and check ModeCharDevice
+	// 2. Stat the file and check ModeCharDevice.
 	fi, err := f.Stat()
 	if err != nil {
 		return false
@@ -402,6 +411,6 @@ func isTTY(out io.Writer) bool {
 	return fi.Mode()&os.ModeCharDevice != 0
 }
 
-func clearScreen(stdout io.Writer) {
-	fmt.Fprint(stdout, "\033[2J\033[H")
+func clearScreen(stdout *errprint.Printer) {
+	stdout.Print("\033[2J\033[H")
 }

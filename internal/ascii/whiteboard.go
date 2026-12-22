@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package ascii provides a two-dimensional board for composing ASCII output.
 package ascii
 
 import (
@@ -53,7 +54,7 @@ func (b *Board) String() string {
 // indent.
 func (b *Board) Render(indent string) string {
 	var buf bytes.Buffer
-	for r := 0; r < b.lines(); r++ {
+	for r := range b.lines() {
 		if r > 0 {
 			buf.WriteByte('\n')
 		}
@@ -83,12 +84,12 @@ func (b *Board) write(r, c int, s string) {
 	}
 }
 
-func (b *Board) repeat(r, c int, n int, ch rune) {
+func (b *Board) repeat(r, c, n int, ch rune) {
 	if c+n > b.width {
 		b.growWidth(c + n)
 	}
 	row := b.row(r)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		row[c+i] = ch
 	}
 }
@@ -178,7 +179,7 @@ func (c Cursor) SetColumn(col int) Cursor {
 
 // Printf writes the formatted string to cursor, returning a cursor where the
 // written text ends.
-func (c Cursor) Printf(format string, args ...interface{}) Cursor {
+func (c Cursor) Printf(format string, args ...any) Cursor {
 	return c.WriteString(fmt.Sprintf(format, args...))
 }
 
@@ -186,7 +187,7 @@ func (c Cursor) Printf(format string, args ...interface{}) Cursor {
 // cursor where the written text ends. Newlines in the string break to the next
 // row, with the column reset to the cursor's carriage return column.
 func (c Cursor) WriteString(s string) Cursor {
-	for len(s) > 0 {
+	for s != "" {
 		i := strings.IndexByte(s, '\n')
 		if i >= 0 {
 			c.b.write(c.r, c.c, s[:i])
@@ -213,7 +214,7 @@ func (c Cursor) Repeat(n int, ch rune) Cursor {
 // NewlineReturn returns a cursor at the next line, with the column set to the
 // cursor's carriage return column.
 func (c Cursor) NewlineReturn() Cursor {
-	c.r += 1
+	c.r++
 	c.c = c.carriageReturnCol
 	return c
 }

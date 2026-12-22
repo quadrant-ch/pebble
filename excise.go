@@ -9,10 +9,11 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // Excise atomically deletes all data overlapping with the provided span. All
@@ -155,6 +156,7 @@ func (d *DB) exciseTable(
 
 		if leftTable.HasRangeKeys || leftTable.HasPointKeys {
 			leftTable.AttachVirtualBacking(m.TableBacking)
+			//nolint:contextcheck // The size estimate takes no context.
 			if looseBounds {
 				// We don't want to access the object; make up a size.
 				leftTable.Size = (m.Size + 1) / 2
@@ -194,6 +196,7 @@ func (d *DB) exciseTable(
 		}
 		if rightTable.HasRangeKeys || rightTable.HasPointKeys {
 			rightTable.AttachVirtualBacking(m.TableBacking)
+			//nolint:contextcheck // The size estimate takes no context.
 			if looseBounds {
 				// We don't want to access the object; make up a size.
 				rightTable.Size = (m.Size + 1) / 2
@@ -245,7 +248,7 @@ func exciseOverlapBounds(
 			}
 			// Our excise conflicts with this EFOS. We need to add its protected
 			// ranges to our extended overlap bounds. Grow extended in one
-			// allocation if necesary.
+			// allocation if necessary.
 			extended = slices.Grow(extended, len(s.efos.protectedRanges))
 			for i := range s.efos.protectedRanges {
 				extended = append(extended, &s.efos.protectedRanges[i])
@@ -277,7 +280,9 @@ func looseLeftTableBounds(
 		if largestRangeKey.IsUpperBoundFor(cmp, exciseSpanStart) {
 			largestRangeKey = base.MakeExclusiveSentinelKey(InternalKeyKindRangeKeyMin, exciseSpanStart)
 		}
-		leftTable.ExtendRangeKeyBounds(cmp, originalTable.RangeKeyKinds, originalTable.RangeKeyBounds.Smallest(), largestRangeKey)
+		leftTable.ExtendRangeKeyBounds(
+			cmp, originalTable.RangeKeyKinds, originalTable.RangeKeyBounds.Smallest(), largestRangeKey,
+		)
 	}
 }
 
@@ -305,7 +310,9 @@ func looseRightTableBounds(
 		if !smallestRangeKey.IsUpperBoundFor(cmp, exciseSpanEnd) {
 			smallestRangeKey = base.MakeInternalKey(exciseSpanEnd, 0, base.InternalKeyKindRangeKeyMax)
 		}
-		rightTable.ExtendRangeKeyBounds(cmp, originalTable.RangeKeyKinds, smallestRangeKey, originalTable.RangeKeyBounds.Largest())
+		rightTable.ExtendRangeKeyBounds(
+			cmp, originalTable.RangeKeyKinds, smallestRangeKey, originalTable.RangeKeyBounds.Largest(),
+		)
 	}
 }
 
@@ -325,6 +332,10 @@ func determineLeftTableBounds(
 		// This file will probably contain point keys.
 		if kv := iters.Point().SeekLT(exciseSpanStart, base.SeekLTFlagsNone); kv != nil {
 			leftTable.ExtendPointKeyBounds(cmp, originalTable.PointKeyBounds.Smallest(), kv.K.Clone())
+		} else if err := iters.Point().Error(); err != nil {
+			// The seek failed rather than finding no key; without the error, the
+			// left table would leave out the point keys before the excise span.
+			return errors.Wrap(err, "pebble: finding the last point key before an excise span")
 		}
 		rdel, err := iters.RangeDeletion().SeekLT(exciseSpanStart)
 		if err != nil {
@@ -377,12 +388,17 @@ func determineRightTableBounds(
 	exciseSpanEnd base.UserKeyBoundary,
 	iters iterSet,
 ) error {
-	if originalTable.HasPointKeys && !exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.PointKeyBounds.Largest()) {
+	if originalTable.HasPointKeys &&
+		!exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.PointKeyBounds.Largest()) {
 		if kv := iters.Point().SeekGE(exciseSpanEnd.Key, base.SeekGEFlagsNone); kv != nil {
 			if exciseSpanEnd.Kind == base.Inclusive && cmp(exciseSpanEnd.Key, kv.K.UserKey) == 0 {
 				return base.AssertionFailedf("cannot excise with an inclusive end key and data overlap at end key")
 			}
 			rightTable.ExtendPointKeyBounds(cmp, kv.K.Clone(), originalTable.PointKeyBounds.Largest())
+		} else if err := iters.Point().Error(); err != nil {
+			// The seek failed rather than finding no key; without the error, the
+			// right table would leave out the point keys after the excise span.
+			return errors.Wrap(err, "pebble: finding the first point key after an excise span")
 		}
 		rdel, err := iters.RangeDeletion().SeekGE(exciseSpanEnd.Key)
 		if err != nil {
@@ -403,7 +419,8 @@ func determineRightTableBounds(
 			}, originalTable.PointKeyBounds.Largest())
 		}
 	}
-	if originalTable.HasRangeKeys && !exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.RangeKeyBounds.Largest()) {
+	if originalTable.HasRangeKeys &&
+		!exciseSpanEnd.IsUpperBoundForInternalKey(cmp, originalTable.RangeKeyBounds.Largest()) {
 		rkey, err := iters.RangeKey().SeekGE(exciseSpanEnd.Key)
 		if err != nil {
 			return err
@@ -480,7 +497,7 @@ func applyExciseToVersionEdit(
 		FileNum: originalTable.TableNum,
 	}] = originalTable
 	if leftTable == nil && rightTable == nil {
-		return
+		return newFiles
 	}
 	if !originalTable.Virtual {
 		// If the original table was virtual, then its file backing is already known

@@ -14,6 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestMaybeReadahead runs data-driven tests of deciding when to read ahead, and
+// how much.
 func TestMaybeReadahead(t *testing.T) {
 	rs := makeReadaheadState(256 * 1024)
 	datadriven.RunTest(t, "testdata/readahead", func(t *testing.T, d *datadriven.TestData) string {
@@ -51,7 +53,7 @@ func TestMaybeReadahead(t *testing.T) {
 			fmt.Fprintf(&buf, "limit:      %d", rs.limit)
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

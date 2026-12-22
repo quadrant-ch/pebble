@@ -29,7 +29,7 @@ func CheckErr[V any](v V, err error) V {
 // we can use:
 //
 //	v, w := testutils.CheckErr2(someFunc())
-func CheckErr2[V any, W any](v V, w W, err error) (V, W) {
+func CheckErr2[V any, W any](v V, w W, err error) (first V, second W) {
 	if err != nil {
 		panic(err)
 	}

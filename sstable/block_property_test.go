@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"math"
@@ -19,17 +20,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestIntervalEncodeDecode tests encoding and decoding block intervals.
 func TestIntervalEncodeDecode(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -77,7 +82,7 @@ func TestIntervalEncodeDecode(t *testing.T) {
 			b2 := encodeBlockInterval(i1, buf[:0])
 			require.True(t, bytes.Equal(b1, b2), "%x != %x", b1, b2)
 			expectedInterval := i1
-			require.Equal(t, tc.len, len(b1))
+			require.Len(t, b1, tc.len)
 			if expectedInterval.Lower >= expectedInterval.Upper {
 				expectedInterval = BlockInterval{}
 			}
@@ -93,6 +98,8 @@ func decodeAndCheck(t *testing.T, buf []byte, expected BlockInterval) {
 	require.Equal(t, expected, i2)
 }
 
+// TestIntervalUnionIntersects tests the union and intersection of block
+// intervals.
 func TestIntervalUnionIntersects(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -177,7 +184,7 @@ func TestIntervalUnionIntersects(t *testing.T) {
 type testIntervalMapper struct{}
 
 // MapPointKey is part of the IntervalMapper interface.
-func (testIntervalMapper) MapPointKey(key InternalKey, value []byte) (BlockInterval, error) {
+func (testIntervalMapper) MapPointKey(key InternalKey, _ []byte) (BlockInterval, error) {
 	return stringToInterval(key.UserKey), nil
 }
 
@@ -203,7 +210,7 @@ func stringToInterval(str []byte) BlockInterval {
 
 func addTestPointKeys(t *testing.T, bic BlockPropertyCollector, suffixes ...int) {
 	for _, suffix := range suffixes {
-		k := base.MakeInternalKey([]byte(fmt.Sprint(suffix)), 0, InternalKeyKindSet)
+		k := base.MakeInternalKey([]byte(strconv.Itoa(suffix)), 0, InternalKeyKindSet)
 		require.NoError(t, bic.AddPointKey(k, nil))
 	}
 }
@@ -215,13 +222,15 @@ func addTestRangeKeys(t *testing.T, bic BlockPropertyCollector, suffixes ...int)
 	for _, suffix := range suffixes {
 		s.Keys = append(s.Keys, keyspan.Key{
 			Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeKeySet),
-			Suffix:  []byte(fmt.Sprint(suffix)),
+			Suffix:  []byte(strconv.Itoa(suffix)),
 			Value:   []byte("foo"),
 		})
 	}
 	require.NoError(t, bic.AddRangeKeys(s))
 }
 
+// TestBlockIntervalCollector tests the intervals that are collected for data
+// blocks, index blocks and the table.
 func TestBlockIntervalCollector(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	bic := NewBlockIntervalCollector("foo", testIntervalMapper{}, nil /* suffixReplacer */)
@@ -276,6 +285,7 @@ func TestBlockIntervalCollector(t *testing.T) {
 	decodeAndCheck(t, encodedTable, BlockInterval{5, 150})
 }
 
+// TestBlockIntervalFilter tests whether filters intersect with block intervals.
 func TestBlockIntervalFilter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
@@ -309,7 +319,7 @@ func TestBlockIntervalFilter(t *testing.T) {
 			// The mapper here won't actually be used.
 			bic := NewBlockIntervalCollector(name, &testIntervalMapper{}, nil)
 			bif := NewBlockIntervalFilter(name, tc.filter.Lower, tc.filter.Upper, nil)
-			bic.(*BlockIntervalCollector).blockInterval = tc.prop
+			testutils.CheckedCast[*BlockIntervalCollector](t, bic).blockInterval = tc.prop
 			prop, _ := bic.FinishDataBlock(nil)
 			intersects, err := bif.Intersects(prop)
 			require.NoError(t, err)
@@ -318,6 +328,8 @@ func TestBlockIntervalFilter(t *testing.T) {
 	}
 }
 
+// TestBlockPropertiesEncoderDecoder tests encoding and decoding block
+// properties.
 func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var encoder blockPropertiesEncoder
@@ -338,7 +350,7 @@ func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 		id, prop, err := decoder.Next()
 		require.NoError(t, err)
 		require.Equal(t, expectedID, id)
-		require.Equal(t, string(prop), expectedVal)
+		require.Equal(t, expectedVal, string(prop))
 	}
 
 	decodeProps1 := func() {
@@ -363,9 +375,9 @@ func TestBlockPropertiesEncoderDecoder(t *testing.T) {
 	require.True(t, bytes.Equal(props2, unsafeProps), "%x != %x", props2, unsafeProps)
 	// Safe props should still decode.
 	decodeProps1()
-	// Decode props2
+	// Decode props2.
 	decoder := makeBlockPropertiesDecoder(11, props2)
-	for i := shortID(0); i < 10; i++ {
+	for i := range shortID(10) {
 		expect(&decoder, i, "")
 	}
 	expect(&decoder, 10, "bar")
@@ -387,11 +399,13 @@ func (b filterWithTrueForEmptyProp) Intersects(prop []byte) (bool, error) {
 }
 
 func (b filterWithTrueForEmptyProp) SyntheticSuffixIntersects(
-	prop []byte, suffix []byte,
+	_ []byte, _ []byte,
 ) (bool, error) {
 	panic("unimplemented")
 }
 
+// TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit tests filtering
+// tables using their user properties.
 func TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// props with id=0, interval [10, 20); id=10, interval [110, 120).
@@ -422,7 +436,7 @@ func TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit(t *testing.T) 
 		userProps map[string]string
 		filters   []filter
 
-		// Expected results
+		// Expected results.
 		intersects            bool
 		shortIDToFiltersIndex []int
 	}{
@@ -536,6 +550,8 @@ func TestBlockPropertiesFilterer_IntersectsUserPropsAndFinishInit(t *testing.T) 
 	}
 }
 
+// TestBlockPropertiesFilterer_Intersects tests filtering blocks using their
+// encoded properties.
 func TestBlockPropertiesFilterer_Intersects(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Setup two different properties values to filter against.
@@ -827,10 +843,12 @@ func (c *valueCharIntervalMapper) MapPointKey(_ InternalKey, value []byte) (Bloc
 	return BlockInterval{Lower: uval, Upper: uval + 1}, nil
 }
 
-func (c *valueCharIntervalMapper) MapRangeKeys(span Span) (BlockInterval, error) {
+func (c *valueCharIntervalMapper) MapRangeKeys(_ Span) (BlockInterval, error) {
 	return BlockInterval{}, nil
 }
 
+// TestBlockProperties runs data-driven tests of collecting and filtering block
+// properties.
 func TestBlockProperties(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -854,10 +872,10 @@ func TestBlockProperties(t *testing.T) {
 			return output
 
 		case "collectors":
-			return runCollectorsCmd(r, td)
+			return runCollectorsCmd(r)
 
 		case "table-props":
-			return runTablePropsCmd(r, td)
+			return runTablePropsCmd(r)
 
 		case "block-props":
 			return runBlockPropsCmd(r)
@@ -882,7 +900,7 @@ func TestBlockProperties(t *testing.T) {
 				case "range-filter":
 					ranges = append(ranges, filter)
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			}
 
@@ -1002,11 +1020,13 @@ func TestBlockProperties(t *testing.T) {
 			return runIterCmd(td, iter, false)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestBlockProperties_BoundLimited runs data-driven tests of bound-limited
+// block property filters.
 func TestBlockProperties_BoundLimited(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -1028,9 +1048,9 @@ func TestBlockProperties_BoundLimited(t *testing.T) {
 			r, output = runBlockPropertiesBuildCmd(td)
 			return output
 		case "collectors":
-			return runCollectorsCmd(r, td)
+			return runCollectorsCmd(r)
 		case "table-props":
-			return runTablePropsCmd(r, td)
+			return runTablePropsCmd(r)
 		case "block-props":
 			return runBlockPropsCmd(r)
 		case "iter":
@@ -1093,7 +1113,8 @@ func TestBlockProperties_BoundLimited(t *testing.T) {
 				// Copy the bound-limited-wrapper's accumulated output to the
 				// iterator's writer. This interleaves its output with the
 				// iterator output.
-				io.Copy(w, &buf)
+				_, err := io.Copy(w, &buf)
+				require.NoError(t, err)
 				buf.Reset()
 			}))
 		default:
@@ -1113,7 +1134,7 @@ type boundLimitedWrapper struct {
 func (bl *boundLimitedWrapper) Name() string { return bl.inner.Name() }
 
 func (bl *boundLimitedWrapper) Intersects(prop []byte) (bool, error) {
-	propString := fmt.Sprintf("%x", prop)
+	propString := hex.EncodeToString(prop)
 	i, err := DecodeBlockInterval(prop)
 	if err == nil {
 		// If it decodes as an interval, pretty print it as an interval.
@@ -1122,13 +1143,13 @@ func (bl *boundLimitedWrapper) Intersects(prop []byte) (bool, error) {
 
 	v, err := bl.inner.Intersects(prop)
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.Intersects(%s) = (%t, %v)\n", propString, v, err)
+		_, _ = fmt.Fprintf(bl.w, "    filter.Intersects(%s) = (%t, %v)\n", propString, v, err)
 	}
 	return v, err
 }
 
-func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
-	propString := fmt.Sprintf("%x", prop)
+func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
+	propString := hex.EncodeToString(prop)
 	i, err := DecodeBlockInterval(prop)
 	if err == nil {
 		// If it decodes as an interval, pretty print it as an interval.
@@ -1137,7 +1158,7 @@ func (bl *boundLimitedWrapper) SyntheticSuffixIntersects(prop []byte, suffix []b
 
 	v, err := bl.inner.SyntheticSuffixIntersects(prop, suffix)
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.SyntheticSuffixIntersects(%s) = (%t, %v)\n", propString, v, err)
+		_, _ = fmt.Fprintf(bl.w, "    filter.SyntheticSuffixIntersects(%s) = (%t, %v)\n", propString, v, err)
 	}
 	return v, err
 }
@@ -1149,7 +1170,7 @@ func (bl *boundLimitedWrapper) KeyIsWithinLowerBound(key []byte) (ret bool) {
 		ret = bl.cmp(key, bl.lower.UserKey) >= 0
 	}
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.KeyIsWithinLowerBound(%s) = %t\n", key, ret)
+		_, _ = fmt.Fprintf(bl.w, "    filter.KeyIsWithinLowerBound(%s) = %t\n", key, ret)
 	}
 	return ret
 }
@@ -1161,7 +1182,7 @@ func (bl *boundLimitedWrapper) KeyIsWithinUpperBound(key []byte) (ret bool) {
 		ret = bl.cmp(key, bl.upper.UserKey) <= 0
 	}
 	if bl.w != nil {
-		fmt.Fprintf(bl.w, "    filter.KeyIsWithinUpperBound(%s) = %t\n", key, ret)
+		_, _ = fmt.Fprintf(bl.w, "    filter.KeyIsWithinUpperBound(%s) = %t\n", key, ret)
 	}
 	return ret
 }
@@ -1171,7 +1192,7 @@ var _ BlockIntervalSuffixReplacer = testingBlockIntervalSuffixReplacer{}
 type testingBlockIntervalSuffixReplacer struct{}
 
 func (sr testingBlockIntervalSuffixReplacer) ApplySuffixReplacement(
-	interval BlockInterval, newSuffix []byte,
+	_ BlockInterval, newSuffix []byte,
 ) (BlockInterval, error) {
 	synthDecoded, _ := binary.Uvarint(newSuffix)
 	return BlockInterval{Lower: synthDecoded, Upper: synthDecoded + 1}, nil
@@ -1180,19 +1201,19 @@ func (sr testingBlockIntervalSuffixReplacer) ApplySuffixReplacement(
 func parseIntervalFilter(cmd datadriven.CmdArg) (BlockPropertyFilter, error) {
 	name := cmd.Vals[0]
 	minS, maxS := cmd.Vals[1], cmd.Vals[2]
-	min, err := strconv.ParseUint(minS, 10, 64)
+	minValue, err := strconv.ParseUint(minS, 10, 64)
 	if err != nil {
 		return nil, err
 	}
-	max, err := strconv.ParseUint(maxS, 10, 64)
+	maxValue, err := strconv.ParseUint(maxS, 10, 64)
 	if err != nil {
 		return nil, err
 	}
-	return NewBlockIntervalFilter(name, min, max, testingBlockIntervalSuffixReplacer{}), nil
+	return NewBlockIntervalFilter(name, minValue, maxValue, testingBlockIntervalSuffixReplacer{}), nil
 }
 
-func runCollectorsCmd(r *Reader, td *datadriven.TestData) string {
-	var lines []string
+func runCollectorsCmd(r *Reader) string {
+	lines := make([]string, 0, len(r.UserProperties))
 	for k, v := range r.UserProperties {
 		lines = append(lines, fmt.Sprintf("%d: %s", v[0], k))
 	}
@@ -1201,7 +1222,7 @@ func runCollectorsCmd(r *Reader, td *datadriven.TestData) string {
 	return strings.Join(lines, "\n")
 }
 
-func runTablePropsCmd(r *Reader, td *datadriven.TestData) string {
+func runTablePropsCmd(r *Reader) string {
 	var lines []string
 	for _, val := range r.UserProperties {
 		id := shortID(val[0])
@@ -1250,7 +1271,7 @@ func runBlockPropertiesBuildCmd(td *datadriven.TestData) (r *Reader, out string)
 				case "nil-points-and-ranges":
 					mapper = nil
 				default:
-					return r, fmt.Sprintf("unknown collector: %s", c)
+					return r, "unknown collector: " + c
 				}
 				name := c
 				opts.BlockPropertyCollectors = append(
@@ -1321,7 +1342,7 @@ func runBlockPropsCmd(r *Reader) string {
 	}
 
 	for valid := i.First(); valid; valid = i.Next() {
-		sb.WriteString(fmt.Sprintf("%s:\n", i.Separator()))
+		fmt.Fprintf(&sb, "%s:\n", i.Separator())
 		bhp, err := i.BlockHandleWithProperties()
 		if err != nil {
 			return err.Error()
@@ -1344,7 +1365,7 @@ func runBlockPropsCmd(r *Reader) string {
 					return err
 				}
 				for valid := subiter.First(); valid; valid = subiter.Next() {
-					sb.WriteString(fmt.Sprintf("  %s:\n", subiter.Separator()))
+					fmt.Fprintf(&sb, "  %s:\n", subiter.Separator())
 					dataBH, err := subiter.BlockHandleWithProperties()
 					if err != nil {
 						return err
@@ -1422,20 +1443,20 @@ func keyCountCollectorFn(name string) func() BlockPropertyCollector {
 
 func (p *keyCountCollector) Name() string { return p.name }
 
-func (p *keyCountCollector) AddPointKey(k InternalKey, _ []byte) error {
+func (p *keyCountCollector) AddPointKey(_ InternalKey, _ []byte) error {
 	p.block++
 	return nil
 }
 
 func (p *keyCountCollector) AddRangeKeys(span Span) error {
-	return rangekey.Encode(span, func(k base.InternalKey, v []byte) error {
+	return rangekey.Encode(span, func(_ base.InternalKey, _ []byte) error {
 		p.table++
 		return nil
 	})
 }
 
 func (p *keyCountCollector) FinishDataBlock(buf []byte) ([]byte, error) {
-	buf = append(buf, []byte(strconv.Itoa(int(p.block)))...)
+	buf = append(buf, []byte(strconv.Itoa(p.block))...)
 	p.table += p.block
 	return buf, nil
 }
@@ -1446,19 +1467,19 @@ func (p *keyCountCollector) AddPrevDataBlockToIndexBlock() {
 }
 
 func (p *keyCountCollector) FinishIndexBlock(buf []byte) ([]byte, error) {
-	buf = append(buf, []byte(strconv.Itoa(int(p.index)))...)
+	buf = append(buf, []byte(strconv.Itoa(p.index))...)
 	p.index = 0
 	return buf, nil
 }
 
 func (p *keyCountCollector) FinishTable(buf []byte) ([]byte, error) {
-	buf = append(buf, []byte(strconv.Itoa(int(p.table)))...)
+	buf = append(buf, []byte(strconv.Itoa(p.table))...)
 	p.table = 0
 	return buf, nil
 }
 
 func (p *keyCountCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	oldProp []byte, _, _ []byte,
 ) error {
 	n, err := strconv.Atoi(string(oldProp))
 	if err != nil {
@@ -1481,7 +1502,7 @@ var _ BlockIntervalSuffixReplacer = (*testkeySuffixIntervalMapper)(nil)
 
 // MapPointKey is part of the IntervalMapper interface.
 func (i *testkeySuffixIntervalMapper) MapPointKey(
-	key InternalKey, value []byte,
+	key InternalKey, _ []byte,
 ) (BlockInterval, error) {
 	j := testkeys.Comparer.Split(key.UserKey)
 	if len(key.UserKey) == j {
@@ -1496,13 +1517,13 @@ func (i *testkeySuffixIntervalMapper) MapPointKey(
 }
 
 // MapRangeKeys is part of the IntervalMapper interface.
-func (i *testkeySuffixIntervalMapper) MapRangeKeys(span Span) (BlockInterval, error) {
+func (i *testkeySuffixIntervalMapper) MapRangeKeys(_ Span) (BlockInterval, error) {
 	return BlockInterval{}, nil
 }
 
 // ApplySuffixReplacement is part of the BlockIntervalSuffixReplacer interface.
 func (i *testkeySuffixIntervalMapper) ApplySuffixReplacement(
-	interval BlockInterval, newSuffix []byte,
+	_ BlockInterval, newSuffix []byte,
 ) (BlockInterval, error) {
 	if len(newSuffix) == 0 {
 		return BlockInterval{}, nil

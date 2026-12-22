@@ -3,8 +3,8 @@ package sstable
 import (
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 type writeTask struct {
@@ -65,7 +65,7 @@ func (w *writeQueue) performWrite(task *writeTask) error {
 		return err
 	}
 	bhp := block.HandleWithProperties{Handle: handle, Props: task.buf.dataBlockProps}
-	if err = w.writer.addIndexEntry(
+	if err := w.writer.addIndexEntry(
 		task.indexEntrySep, bhp, task.buf.tmp[:], task.flushableIndexBlock, task.currIndexBlock,
 		task.indexInflightSize, task.finishedIndexProps); err != nil {
 		return err

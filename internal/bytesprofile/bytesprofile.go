@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package bytesprofile provides a profile of byte counts by call stack.
 package bytesprofile
 
 import (
@@ -14,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cockroachdb/pebble/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
 )
 
 // Profile is a profile mapping stack traces to a cumulative count and byte sum.

@@ -15,14 +15,15 @@ import (
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
 	errorsjoin "github.com/cockroachdb/errors/join"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TableNum is an identifier for a table within a database.
@@ -69,6 +70,7 @@ type DataCorruptionInfo struct {
 	CorruptedBlockData []byte
 }
 
+// String implements [fmt.Stringer].
 func (i DataCorruptionInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -90,7 +92,7 @@ func (i DataCorruptionInfo) FormatBlockDataAsHex() string {
 	if len(data) == 0 {
 		return ""
 	}
-	const maxSize = 256 << 10 // 256 KiB
+	const maxSize = 256 << 10 // 256 KiB.
 	truncated := len(data) > maxSize
 	if truncated {
 		data = data[:maxSize]
@@ -123,6 +125,7 @@ type LevelInfo struct {
 	Score  float64
 }
 
+// String implements [fmt.Stringer].
 func (i LevelInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -156,6 +159,7 @@ type BlobFileCreateInfo struct {
 	FileNum base.DiskFileNum
 }
 
+// String implements [fmt.Stringer].
 func (i BlobFileCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -174,6 +178,7 @@ type BlobFileDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i BlobFileDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -211,6 +216,7 @@ type BlobFileRewriteInfo struct {
 	Err error
 }
 
+// String implements [fmt.Stringer].
 func (i BlobFileRewriteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -269,8 +275,8 @@ func formatBlobFileNums(blobs []BlobFileInfo) string {
 		}
 		buf.WriteString(blob.DiskFileNum.String())
 		if blob.MVCCGarbageSize > 0 {
-			buf.WriteString(fmt.Sprintf(" (MVCCGarbage: %s)",
-				redact.Safe(crhumanize.Percent(blob.MVCCGarbageSize, blob.ValueSize))))
+			fmt.Fprintf(&buf, " (MVCCGarbage: %s)",
+				redact.Safe(crhumanize.Percent(blob.MVCCGarbageSize, blob.ValueSize)))
 		}
 	}
 	return buf.String()
@@ -303,7 +309,7 @@ type CompactionInfo struct {
 	SingleLevelOverlappingRatio float64
 	MultiLevelOverlappingRatio  float64
 
-	// Annotations specifies additional info to appear in a compaction's event log line
+	// Annotations specifies additional info to appear in a compaction's event log line.
 	Annotations compactionAnnotations
 }
 
@@ -322,6 +328,7 @@ func (ca compactionAnnotations) SafeFormat(w redact.SafePrinter, _ rune) {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (i CompactionInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -408,6 +415,7 @@ type FlushInfo struct {
 	Err          error
 }
 
+// String implements [fmt.Stringer].
 func (i FlushInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -498,6 +506,7 @@ type DownloadInfo struct {
 	Err          error
 }
 
+// String implements [fmt.Stringer].
 func (i DownloadInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -533,6 +542,7 @@ type ManifestCreateInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i ManifestCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -555,6 +565,7 @@ type ManifestDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i ManifestDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -578,6 +589,7 @@ type TableCreateInfo struct {
 	FileNum base.DiskFileNum
 }
 
+// String implements [fmt.Stringer].
 func (i TableCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -596,6 +608,7 @@ type TableDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i TableDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -640,6 +653,7 @@ type TableIngestInfo struct {
 	BlockReadBytes uint64
 }
 
+// String implements [fmt.Stringer].
 func (i TableIngestInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -686,6 +700,7 @@ type TableStatsInfo struct {
 	JobID int
 }
 
+// String implements [fmt.Stringer].
 func (i TableStatsInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -702,6 +717,7 @@ type TableValidatedInfo struct {
 	Meta  *manifest.TableMetadata
 }
 
+// String implements [fmt.Stringer].
 func (i TableValidatedInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -724,6 +740,7 @@ type WALCreateInfo struct {
 	Err             error
 }
 
+// String implements [fmt.Stringer].
 func (i WALCreateInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -756,6 +773,7 @@ type WALDeleteInfo struct {
 	Err     error
 }
 
+// String implements [fmt.Stringer].
 func (i WALDeleteInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -774,6 +792,7 @@ type WriteStallBeginInfo struct {
 	Reason string
 }
 
+// String implements [fmt.Stringer].
 func (i WriteStallBeginInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -796,6 +815,7 @@ type LowDiskSpaceInfo struct {
 	PercentThreshold int
 }
 
+// String implements [fmt.Stringer].
 func (i LowDiskSpaceInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -827,6 +847,7 @@ type PossibleAPIMisuseInfo struct {
 	ExtraInfo redact.RedactableString
 }
 
+// String implements [fmt.Stringer].
 func (i PossibleAPIMisuseInfo) String() string {
 	return redact.StringWithoutMarkers(i)
 }
@@ -942,6 +963,7 @@ const (
 	InvalidValue
 )
 
+// String implements [fmt.Stringer].
 func (k APIMisuseKind) String() string {
 	switch k {
 	case IneffectualSingleDelete:
@@ -953,6 +975,7 @@ func (k APIMisuseKind) String() string {
 	case InvalidValue:
 		return "invalid value"
 	default:
+		//nolint:goconst // The other uses of this string are unrelated.
 		return "unknown"
 	}
 }
@@ -1079,16 +1102,16 @@ func (l *EventListener) EnsureDefaults(logger Logger) {
 		}
 	}
 	if l.BlobFileCreated == nil {
-		l.BlobFileCreated = func(info BlobFileCreateInfo) {}
+		l.BlobFileCreated = func(_ BlobFileCreateInfo) {}
 	}
 	if l.BlobFileDeleted == nil {
-		l.BlobFileDeleted = func(info BlobFileDeleteInfo) {}
+		l.BlobFileDeleted = func(_ BlobFileDeleteInfo) {}
 	}
 	if l.BlobFileRewriteBegin == nil {
-		l.BlobFileRewriteBegin = func(info BlobFileRewriteInfo) {}
+		l.BlobFileRewriteBegin = func(_ BlobFileRewriteInfo) {}
 	}
 	if l.BlobFileRewriteEnd == nil {
-		l.BlobFileRewriteEnd = func(info BlobFileRewriteInfo) {}
+		l.BlobFileRewriteEnd = func(_ BlobFileRewriteInfo) {}
 	}
 	if l.DataCorruption == nil {
 		if logger != nil {
@@ -1096,71 +1119,71 @@ func (l *EventListener) EnsureDefaults(logger Logger) {
 				logger.Fatalf("%s", info)
 			}
 		} else {
-			l.DataCorruption = func(info DataCorruptionInfo) {}
+			l.DataCorruption = func(_ DataCorruptionInfo) {}
 		}
 	}
 	if l.CompactionBegin == nil {
-		l.CompactionBegin = func(info CompactionInfo) {}
+		l.CompactionBegin = func(_ CompactionInfo) {}
 	}
 	if l.CompactionEnd == nil {
-		l.CompactionEnd = func(info CompactionInfo) {}
+		l.CompactionEnd = func(_ CompactionInfo) {}
 	}
 	if l.DiskSlow == nil {
-		l.DiskSlow = func(info DiskSlowInfo) {}
+		l.DiskSlow = func(_ DiskSlowInfo) {}
 	}
 	if l.FlushBegin == nil {
-		l.FlushBegin = func(info FlushInfo) {}
+		l.FlushBegin = func(_ FlushInfo) {}
 	}
 	if l.FlushEnd == nil {
-		l.FlushEnd = func(info FlushInfo) {}
+		l.FlushEnd = func(_ FlushInfo) {}
 	}
 	if l.DownloadBegin == nil {
-		l.DownloadBegin = func(info DownloadInfo) {}
+		l.DownloadBegin = func(_ DownloadInfo) {}
 	}
 	if l.DownloadEnd == nil {
-		l.DownloadEnd = func(info DownloadInfo) {}
+		l.DownloadEnd = func(_ DownloadInfo) {}
 	}
 	if l.FormatUpgrade == nil {
-		l.FormatUpgrade = func(v FormatMajorVersion) {}
+		l.FormatUpgrade = func(_ FormatMajorVersion) {}
 	}
 	if l.ManifestCreated == nil {
-		l.ManifestCreated = func(info ManifestCreateInfo) {}
+		l.ManifestCreated = func(_ ManifestCreateInfo) {}
 	}
 	if l.ManifestDeleted == nil {
-		l.ManifestDeleted = func(info ManifestDeleteInfo) {}
+		l.ManifestDeleted = func(_ ManifestDeleteInfo) {}
 	}
 	if l.TableCreated == nil {
-		l.TableCreated = func(info TableCreateInfo) {}
+		l.TableCreated = func(_ TableCreateInfo) {}
 	}
 	if l.TableDeleted == nil {
-		l.TableDeleted = func(info TableDeleteInfo) {}
+		l.TableDeleted = func(_ TableDeleteInfo) {}
 	}
 	if l.TableIngested == nil {
-		l.TableIngested = func(info TableIngestInfo) {}
+		l.TableIngested = func(_ TableIngestInfo) {}
 	}
 	if l.TableStatsLoaded == nil {
-		l.TableStatsLoaded = func(info TableStatsInfo) {}
+		l.TableStatsLoaded = func(_ TableStatsInfo) {}
 	}
 	if l.TableValidated == nil {
-		l.TableValidated = func(validated TableValidatedInfo) {}
+		l.TableValidated = func(_ TableValidatedInfo) {}
 	}
 	if l.WALCreated == nil {
-		l.WALCreated = func(info WALCreateInfo) {}
+		l.WALCreated = func(_ WALCreateInfo) {}
 	}
 	if l.WALDeleted == nil {
-		l.WALDeleted = func(info WALDeleteInfo) {}
+		l.WALDeleted = func(_ WALDeleteInfo) {}
 	}
 	if l.WriteStallBegin == nil {
-		l.WriteStallBegin = func(info WriteStallBeginInfo) {}
+		l.WriteStallBegin = func(_ WriteStallBeginInfo) {}
 	}
 	if l.WriteStallEnd == nil {
 		l.WriteStallEnd = func() {}
 	}
 	if l.LowDiskSpace == nil {
-		l.LowDiskSpace = func(info LowDiskSpaceInfo) {}
+		l.LowDiskSpace = func(_ LowDiskSpaceInfo) {}
 	}
 	if l.PossibleAPIMisuse == nil {
-		l.PossibleAPIMisuse = func(info PossibleAPIMisuseInfo) {}
+		l.PossibleAPIMisuse = func(_ PossibleAPIMisuseInfo) {}
 	}
 }
 

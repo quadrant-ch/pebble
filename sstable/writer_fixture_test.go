@@ -22,10 +22,11 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/compression"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/compression"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func runTestFixtureOutput(fixture TestFixtureInfo) error {
@@ -44,7 +45,7 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	stat, err := f.Stat()
 	if err != nil {
 		return err
@@ -60,20 +61,25 @@ func runTestFixtureOutput(fixture TestFixtureInfo) error {
 		rewrite = rewrite || arg == "--rewrite"
 	}
 	if rewrite {
-		return os.WriteFile(filepath.Join("testdata", fixture.Filename), got, 0644)
+		//nolint:gosec // The file names come from the TestFixtures table.
+		return os.WriteFile(filepath.Join("testdata", fixture.Filename), got, 0o600)
 	}
 
 	if !bytes.Equal(got, want) {
 		i := 0
-		for ; i < len(got) && i < len(want) && got[i] == want[i]; i++ {
+		for i < len(got) && i < len(want) && got[i] == want[i] {
+			i++
 		}
-		os.WriteFile("fail.txt", got, 0644)
-		return errors.Errorf("built table testdata/%s does not match pre-made table. From byte %d onwards,\ngot:\n% x\nwant:\n% x",
+		//nolint:gosec // The path is constant.
+		_ = os.WriteFile("fail.txt", got, 0o600)
+		return errors.Errorf("built table testdata/%s does not match pre-made table. From byte %d onwards,\n"+
+			"got:\n% x\nwant:\n% x",
 			fixture.Filename, i, got[i:], want[i:])
 	}
 	return nil
 }
 
+// TestFixtureOutput tests that the writer reproduces the sstable fixtures.
 func TestFixtureOutput(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fixture := range TestFixtures {

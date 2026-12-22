@@ -5,17 +5,20 @@
 package metamorphic
 
 import (
-	"fmt"
 	"testing"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/randvar"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
 )
 
+// TestParser runs data-driven tests of parsing operations.
 func TestParser(t *testing.T) {
 	kf := TestkeysKeyFormat
-	datadriven.RunTest(t, "testdata/parser", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/parser", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "parse":
 			ops, err := parse([]byte(d.Input), parserOpts{
@@ -27,15 +30,17 @@ func TestParser(t *testing.T) {
 			}
 			return formatOps(kf, ops)
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestParserRandom tests that randomly generated operations can be formatted
+// and parsed.
 func TestParserRandom(t *testing.T) {
 	cfgs := []string{"default", "multiInstance"}
 	for i := range cfgs {
-		t.Run(fmt.Sprintf("config=%s", cfgs[i]), func(t *testing.T) {
+		t.Run("config="+cfgs[i], func(t *testing.T) {
 			cfg := DefaultOpConfig()
 			if cfgs[i] == "multiInstance" {
 				cfg = multiInstanceConfig()
@@ -55,6 +60,8 @@ func TestParserRandom(t *testing.T) {
 	}
 }
 
+// TestParserNilBounds tests that nil iterator bounds are preserved when
+// formatting and parsing.
 func TestParserNilBounds(t *testing.T) {
 	kf := TestkeysKeyFormat
 	formatted := formatOps(kf, []op{
@@ -69,8 +76,8 @@ func TestParserNilBounds(t *testing.T) {
 		parseFormattedUserKeySuffix: kf.ParseFormattedKeySuffix,
 	})
 	require.NoError(t, err)
-	require.Equal(t, 1, len(parsedOps))
-	v := parsedOps[0].(*newIterOp)
+	require.Len(t, parsedOps, 1)
+	v := testutils.CheckedCast[*newIterOp](t, parsedOps[0])
 	require.Nil(t, v.lower)
 	require.Nil(t, v.upper)
 }

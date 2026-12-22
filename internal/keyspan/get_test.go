@@ -12,14 +12,16 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestGet runs data-driven tests of Get.
 func TestGet(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var buf bytes.Buffer
 	var spans []Span
-	datadriven.RunTest(t, "testdata/get", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/get", func(_ *testing.T, td *datadriven.TestData) string {
 		buf.Reset()
 		switch td.Cmd {
 		case "define":

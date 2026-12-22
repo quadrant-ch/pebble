@@ -6,6 +6,7 @@ package tool
 
 import "testing"
 
+// TestSSTable runs data-driven tests of the sstable commands.
 func TestSSTable(t *testing.T) {
 	runTests(t, "testdata/sstable_*")
 }

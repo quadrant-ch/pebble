@@ -2,7 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
-package keyspan // import "github.com/cockroachdb/pebble/internal/keyspan"
+package keyspan
 
 import (
 	"bytes"
@@ -13,7 +13,8 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // Span represents a set of keys over a span of user key space. All of the keys
@@ -34,6 +35,8 @@ import (
 // Note that at the user level, range key span start and end keys never have
 // suffixes. Internally, range key spans get fragmented along sstable
 // boundaries; however, this is transparent to the user.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type Span struct {
 	// Start and End encode the user key range of all the contained items, with
 	// an inclusive start key and exclusive end key. Both Start and End must be
@@ -67,6 +70,8 @@ const (
 // Key represents a single key applied over a span of user keys. A Key is
 // contained by a Span which specifies the span of user keys over which the Key
 // is applied.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type Key struct {
 	// Trailer contains the key kind and sequence number.
 	Trailer base.InternalKeyTrailer
@@ -135,6 +140,7 @@ func (k Key) Clone() Key {
 	return res
 }
 
+// String implements [fmt.Stringer].
 func (k Key) String() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "(#%d,%s", k.SeqNum(), k.Kind())
@@ -280,26 +286,26 @@ func (s Span) Visible(snapshot base.SeqNum) Span {
 	case lastNonVisibleIdx == -1:
 		// All keys are visible.
 		//
-		// [b b b], [v v v] and [b b b v v v]
+		// [b b b], [v v v] and [b b b v v v].
 		ret.Keys = s.Keys
 	case lastBatchIdx == -1:
 		// There are no batch keys, so we can return the continuous subslice
 		// starting after the last non-visible Key.
 		//
-		// h h h [v v v]
+		// h h h [v v v].
 		ret.Keys = s.Keys[lastNonVisibleIdx+1:]
 	case lastNonVisibleIdx == len(s.Keys)-1:
 		// While we have a batch key and non-visible keys, there are no
 		// committed visible keys. The 'sandwich' is missing the bottom layer,
 		// so we can return the continuous sublice at the beginning.
 		//
-		// [b b b] h h h
+		// [b b b] h h h.
 		ret.Keys = s.Keys[0 : lastBatchIdx+1]
 	default:
 		// This is the problematic sandwich case. Allocate a new slice, copying
 		// the batch keys and the visible keys into it.
 		//
-		// [b b b] h h h [v v v]
+		// [b b b] h h h [v v v].
 		ret.Keys = make([]Key, (lastBatchIdx+1)+(len(s.Keys)-lastNonVisibleIdx-1))
 		copy(ret.Keys, s.Keys[:lastBatchIdx+1])
 		copy(ret.Keys[lastBatchIdx+1:], s.Keys[lastNonVisibleIdx+1:])
@@ -323,14 +329,13 @@ func (s *Span) VisibleAt(snapshot base.SeqNum) bool {
 		// Only visible batch keys are included when an Iterator's batch spans
 		// are fragmented. They must always be visible.
 		return true
-	} else {
-		// Otherwise we check the last key. Since keys are ordered decreasing in
-		// sequence number, the last key has the lowest sequence number of any
-		// of the span's keys. If any of the keys are visible, the last key must
-		// be visible. Or put differently: if the last key is not visible, then
-		// no key is visible.
-		return s.Keys[len(s.Keys)-1].SeqNum() < snapshot
 	}
+	// Otherwise we check the last key. Since keys are ordered decreasing in
+	// sequence number, the last key has the lowest sequence number of any
+	// of the span's keys. If any of the keys are visible, the last key must
+	// be visible. Or put differently: if the last key is not visible, then
+	// no key is visible.
+	return s.Keys[len(s.Keys)-1].SeqNum() < snapshot
 }
 
 // Clone clones the span, creating copies of all contained slices. Clone is
@@ -349,8 +354,8 @@ func (s *Span) Clone() Span {
 }
 
 // Contains returns true if the specified key resides within the span's bounds.
-func (s *Span) Contains(cmp base.Compare, key []byte) bool {
-	return cmp(s.Start, key) <= 0 && cmp(key, s.End) < 0
+func (s *Span) Contains(compare base.Compare, key []byte) bool {
+	return compare(s.Start, key) <= 0 && compare(key, s.End) < 0
 }
 
 // Covers returns true if the span covers keys at seqNum.
@@ -420,6 +425,7 @@ func (s *Span) CopyFrom(other *Span) {
 
 // String returns a string representation of the span.
 func (s Span) String() string {
+	//nolint:gocritic // redundantSprint: the promoted String method would recurse.
 	return fmt.Sprint(prettySpan{Span: s, formatKey: base.DefaultFormatter})
 }
 
@@ -434,7 +440,7 @@ type prettySpan struct {
 	formatKey base.FormatKey
 }
 
-func (s prettySpan) Format(fs fmt.State, c rune) {
+func (s prettySpan) Format(fs fmt.State, _ rune) {
 	if s.Start == nil && s.End == nil {
 		fmt.Fprintf(fs, "<invalid>")
 		return
@@ -480,16 +486,16 @@ func SortKeysByTrailerAndSuffix(suffixCmp base.CompareRangeSuffixes, keys []Key)
 // This is the ordering required by the Fragmenter. Usually spans are naturally
 // sorted by their start key, but that isn't true for range deletion tombstones
 // in the legacy range-del-v1 block format.
-func SortSpansByStartKey(cmp base.Compare, spans []Span) {
+func SortSpansByStartKey(compare base.Compare, spans []Span) {
 	slices.SortFunc(spans, func(a, b Span) int {
-		return cmp(a.Start, b.Start)
+		return compare(a.Start, b.Start)
 	})
 }
 
 // SortSpansByEndKey sorts the spans by the end key.
-func SortSpansByEndKey(cmp base.Compare, spans []Span) {
+func SortSpansByEndKey(compare base.Compare, spans []Span) {
 	slices.SortFunc(spans, func(a, b Span) int {
-		return cmp(a.End, b.End)
+		return compare(a.End, b.End)
 	})
 }
 

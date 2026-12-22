@@ -13,12 +13,13 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/remoteobjcat"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/sharedcache"
-	"github.com/cockroachdb/pebble/objstorage/remote"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/remoteobjcat"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/sharedcache"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 )
 
 // remoteSubsystem contains the provider fields related to remote storage.
@@ -145,7 +146,8 @@ func (p *provider) remoteInit() error {
 		}
 
 		p.remote.cache, err = sharedcache.Open(
-			p.st.Local.FS, p.st.Logger, p.st.Local.FSDirName, blockSize, shardingBlockSize, p.st.Remote.CacheSizeBytes, numShards)
+			p.st.Local.FS, p.st.Logger, p.st.Local.FSDirName, blockSize, shardingBlockSize,
+			p.st.Remote.CacheSizeBytes, numShards)
 		if err != nil {
 			return errors.Wrapf(err, "pebble: could not open remote object cache")
 		}

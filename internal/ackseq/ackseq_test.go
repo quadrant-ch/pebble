@@ -9,9 +9,10 @@ import (
 	"testing"
 )
 
+// TestAckInOrder tests acknowledging sequence numbers in order.
 func TestAckInOrder(t *testing.T) {
 	s := New(0)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		seq := s.Next()
 		count, err := s.Ack(seq)
 		if err != nil {
@@ -23,6 +24,8 @@ func TestAckInOrder(t *testing.T) {
 	}
 }
 
+// TestAckOutOfOrder tests that the base advances only past consecutive
+// acknowledged sequence numbers.
 func TestAckOutOfOrder(t *testing.T) {
 	s := New(0)
 	seqs := make([]uint64, 5)
@@ -48,6 +51,8 @@ func TestAckOutOfOrder(t *testing.T) {
 	}
 }
 
+// TestAckDoubleAckAfterBaseAdvance tests that acknowledging a sequence number
+// again after the base advanced returns an error.
 func TestAckDoubleAckAfterBaseAdvance(t *testing.T) {
 	s := New(0)
 	seq := s.Next()
@@ -68,11 +73,13 @@ func TestAckDoubleAckAfterBaseAdvance(t *testing.T) {
 	}
 }
 
+// TestAckDoubleAckBeforeBaseAdvance tests that acknowledging a sequence number
+// again before the base advances returns an error.
 func TestAckDoubleAckBeforeBaseAdvance(t *testing.T) {
 	s := New(0)
 	// Get two sequence numbers, ack the second one first.
-	s.Next()         // seq 0
-	seq1 := s.Next() // seq 1
+	s.Next()         // seq 0.
+	seq1 := s.Next() // seq 1.
 	if _, err := s.Ack(seq1); err != nil {
 		t.Fatal(err)
 	}
@@ -86,9 +93,11 @@ func TestAckDoubleAckBeforeBaseAdvance(t *testing.T) {
 	}
 }
 
+// TestAckBelowBase tests that acknowledging a sequence number below the base
+// returns an error.
 func TestAckBelowBase(t *testing.T) {
 	s := New(5)
-	seq := s.Next() // returns 5
+	seq := s.Next() // returns 5.
 	if _, err := s.Ack(seq); err != nil {
 		t.Fatal(err)
 	}
@@ -102,6 +111,8 @@ func TestAckBelowBase(t *testing.T) {
 	}
 }
 
+// TestAckBeyondWindow tests that acknowledging a sequence number beyond the
+// window returns an error.
 func TestAckBeyondWindow(t *testing.T) {
 	s := New(0)
 	// Don't call Next() enough times; just try to ack a huge seqNum.

@@ -12,10 +12,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // recordQueueEntry is an entry in recordQueue.
@@ -162,7 +163,7 @@ func (q *recordQueue) push(
 	n := int(h - t)
 	m := len(q.buffer)
 	if m == n {
-		// Full
+		// Full.
 		m = 2 * n
 		newBuffer := make([]recordQueueEntry, m)
 		for i := int(t); i < int(h); i++ {
@@ -207,7 +208,7 @@ func (q *recordQueue) length() int {
 }
 
 // Pops all entries. Must be called only after the last push returns.
-func (q *recordQueue) popAll(err error) (numRecords int, numSyncsPopped int) {
+func (q *recordQueue) popAll(err error) (numRecords, numSyncsPopped int) {
 	ht := q.headTail.Load()
 	h, t := unpackHeadTail(ht)
 	n := int(h - t)
@@ -250,7 +251,7 @@ func (q *recordQueue) pop(index uint32, err error) (numSyncsPopped int) {
 	}
 	q.mu.RLock()
 	n := len(q.buffer)
-	for i := 0; i < numEntriesToPop; i++ {
+	for i := range numEntriesToPop {
 		// Grab the popped entries before incrementing tail, since that will
 		// release those buffer slots to the producer.
 		idx := (i + int(tail)) % n
@@ -266,7 +267,7 @@ func (q *recordQueue) pop(index uint32, err error) (numSyncsPopped int) {
 	q.consumerMu.Unlock()
 	addLatencySample := false
 	var maxLatency time.Duration
-	for i := 0; i < numEntriesToPop; i++ {
+	for i := range numEntriesToPop {
 		// Now that we've synced the entry, we can unref it to signal that we
 		// will not read the written byte slice again.
 		if b[i].refCount != nil {
@@ -374,7 +375,7 @@ type failoverWriter struct {
 		//
 		// The latest *LogWriter is (will be) at nextWriterIndex-1.
 		//
-		// INVARIANT: nextWriterIndex <= len(writers)
+		// INVARIANT: nextWriterIndex <= len(writers).
 		nextWriterIndex LogNameIndex
 		closed          bool
 		closeErr        error
@@ -456,7 +457,7 @@ type failoverWriterOpts struct {
 	// Options for record.LogWriter.
 	minSyncInterval func() time.Duration
 
-	// WAL file operation latency histograms
+	// WAL file operation latency histograms.
 	primaryDir               Dir
 	secondaryDir             Dir
 	primaryFileOpHistogram   record.WALFileOpHistogram
@@ -493,7 +494,7 @@ type failoverWriterOpts struct {
 }
 
 func simpleLogCreator(
-	dir Dir, wn NumWAL, li LogNameIndex, r *latencyAndErrorRecorder, jobID int,
+	dir Dir, wn NumWAL, li LogNameIndex, r *latencyAndErrorRecorder, _ int,
 ) (f vfs.File, initialFileSize uint64, err error) {
 	filename := dir.FS.PathJoin(dir.Dirname, makeLogFilename(wn, li))
 	// Create file.
@@ -509,7 +510,7 @@ type logCreator func(
 
 func newFailoverWriter(
 	opts failoverWriterOpts, initialDir dirAndFileHandle,
-) (*failoverWriter, error) {
+) *failoverWriter {
 	ww := &failoverWriter{
 		opts: opts,
 	}
@@ -520,9 +521,9 @@ func newFailoverWriter(
 	err := ww.switchToNewDir(initialDir)
 	if err != nil {
 		// Switching limit cannot be exceeded when creating.
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "creating the first log writer"))
 	}
-	return ww, nil
+	return ww
 }
 
 // WriteRecord implements Writer.
@@ -618,7 +619,7 @@ func (ww *failoverWriter) switchToNewDir(dir dirAndFileHandle) error {
 		// cases below.
 		handleErrFunc := func(err error) {
 			if file != nil {
-				file.Close()
+				err = errors.CombineErrors(err, file.Close())
 			}
 			ww.mu.Lock()
 			defer ww.mu.Unlock()
@@ -663,7 +664,7 @@ func (ww *failoverWriter) switchToNewDir(dir dirAndFileHandle) error {
 		} else {
 			if dir.Dir != ww.opts.secondaryDir {
 				panic(errors.AssertionFailedf(
-					"dir %q matches neither primary nor secondary", dir.Dir.Dirname))
+					"dir %q matches neither primary nor secondary", dir.Dirname))
 			}
 			histogram = ww.opts.secondaryFileOpHistogram
 		}
@@ -729,7 +730,7 @@ func (ww *failoverWriter) switchToNewDir(dir dirAndFileHandle) error {
 					segments: []segmentWithSizeEtc{
 						{
 							segment: segment{
-								logNameIndex: LogNameIndex(writerIndex),
+								logNameIndex: writerIndex,
 								dir:          dir.Dir,
 							},
 							approxFileSize:      initialFileSize,
@@ -763,7 +764,7 @@ func (ww *failoverWriter) doneSyncCallback(doneSync record.PendingSyncIndex, err
 	// NB: harmless after Close returns since numSyncsPopped will be 0.
 	numSyncsPopped := ww.q.pop(uint32(doneSync.Index), err)
 	if ww.opts.queueSemChan != nil {
-		for i := 0; i < numSyncsPopped; i++ {
+		for range numSyncsPopped {
 			<-ww.opts.queueSemChan
 		}
 	}
@@ -861,7 +862,8 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 				// Is the current index the last writer. If yes, this is also the last
 				// loop iteration.
 				isLastWriter := i == lastWriter.index
-				if w != nil {
+				switch {
+				case w != nil:
 					// Can close it, so extend closeCalledCount.
 					closeCalledCount = i + 1
 					size := uint64(w.Size())
@@ -897,7 +899,7 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 							_ = w.CloseWithLastQueuedRecord(record.PendingSyncIndex{Index: record.NoSyncIndex})
 						})
 					}
-				} else if cErr != nil {
+				case cErr != nil:
 					// Have processed it, so extend closeCalledCount.
 					closeCalledCount = i + 1
 					if isLastWriter {
@@ -906,12 +908,10 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 						lastWriter.metrics = record.LogWriterMetrics{}
 					}
 					// Else, ignore.
-				} else {
-					if !isLastWriter {
-						// Not last writer, so will close itself.
-						closeCalledCount = i + 1
-					}
-					// Else, last writer, so we may have to close it.
+				case !isLastWriter:
+					// Not last writer, so will close itself. We may have to close the
+					// last writer.
+					closeCalledCount = i + 1
 				}
 			}
 		}
@@ -1076,10 +1076,7 @@ func (r *latencyAndErrorRecorder) ongoingLatencyOrError() (time.Duration, error)
 	startTime := r.ongoingOperationStart.Load()
 	var latency time.Duration
 	if startTime != 0 {
-		l := r.ts.now().UnixNano() - startTime
-		if l < 0 {
-			l = 0
-		}
+		l := max(r.ts.now().UnixNano()-startTime, 0)
 		latency = time.Duration(l)
 	}
 	errPtr := r.error.Load()
@@ -1098,10 +1095,11 @@ func (r *latencyAndErrorRecorder) Sync() error {
 	return err
 }
 
-// Write implements io.Writer.
+// Write implements [io.Writer].
 func (r *latencyAndErrorRecorder) Write(p []byte) (n int, err error) {
 	r.writeStart()
 	n, err = r.writerSyncerCloser.Write(p)
 	r.writeEnd(err)
+	//nolint:wrapcheck // The recorder returns exactly what the wrapped writer returns.
 	return n, err
 }

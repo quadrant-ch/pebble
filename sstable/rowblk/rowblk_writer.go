@@ -10,8 +10,9 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 const (
@@ -38,7 +39,8 @@ const (
 	TrailerObsoleteBit = base.InternalKeyTrailer(base.InternalKeyKindSSTableInternalObsoleteBit)
 	// TrailerObsoleteMask defines a mask for the obsolete bit in the internal
 	// key trailer.
-	TrailerObsoleteMask = (base.InternalKeyTrailer(base.SeqNumMax) << 8) | base.InternalKeyTrailer(base.InternalKeyKindSSTableInternalObsoleteMask)
+	TrailerObsoleteMask = (base.InternalKeyTrailer(base.SeqNumMax) << 8) |
+		base.InternalKeyTrailer(base.InternalKeyKindSSTableInternalObsoleteMask)
 )
 
 // ErrBlockTooBig is surfaced when a block exceeds the maximum size.
@@ -106,7 +108,7 @@ func (w *Writer) EntryCount() int {
 // CurKey returns the most recently written key.
 func (w *Writer) CurKey() base.InternalKey {
 	k := base.DecodeInternalKey(w.curKey)
-	k.Trailer = k.Trailer & TrailerObsoleteMask
+	k.Trailer &= TrailerObsoleteMask
 	return k
 }
 
@@ -148,7 +150,7 @@ func (w *Writer) storeWithOptionalValuePrefix(
 		w.nextRestart = w.nEntries + w.RestartInterval
 		restart := uint32(len(w.buf))
 		if w.setHasSameKeyPrefixSinceLastRestart {
-			restart = restart | setHasSameKeyPrefixRestartMask
+			restart |= setHasSameKeyPrefixRestartMask
 		}
 		w.setHasSameKeyPrefixSinceLastRestart = true
 		w.restarts = append(w.restarts, restart)
@@ -157,10 +159,7 @@ func (w *Writer) storeWithOptionalValuePrefix(
 		// is 3% faster on BenchmarkWriter on go1.16. Remove if future versions
 		// show this to not be a performance win. For now, functions that use of
 		// unsafe cannot be inlined.
-		n := maxSharedKeyLen
-		if n > len(w.prevKey) {
-			n = len(w.prevKey)
-		}
+		n := min(maxSharedKeyLen, len(w.prevKey))
 		asUint64 := func(b []byte, i int) uint64 {
 			return binary.LittleEndian.Uint64(b[i:])
 		}
@@ -277,7 +276,7 @@ func (w *Writer) AddWithOptionalValuePrefix(
 	}
 	w.curKey = w.curKey[:size]
 	if isObsolete {
-		key.Trailer = key.Trailer | TrailerObsoleteBit
+		key.Trailer |= TrailerObsoleteBit
 	}
 	key.Encode(w.curKey)
 

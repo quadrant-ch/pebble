@@ -10,12 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func expect(t *testing.T, cs CountAndSize, expCount uint64, expBytes uint64) {
+func expect(t *testing.T, cs CountAndSize, expCount, expBytes uint64) {
 	t.Helper()
 	require.Equal(t, expCount, cs.Count)
 	require.Equal(t, expBytes, cs.Bytes)
 }
 
+// TestCountAndSize_Inc tests CountAndSize.Inc.
 func TestCountAndSize_Inc(t *testing.T) {
 	var cs CountAndSize
 
@@ -26,6 +27,7 @@ func TestCountAndSize_Inc(t *testing.T) {
 	expect(t, cs, 2, 3000)
 }
 
+// TestCountAndSize_Dec tests CountAndSize.Dec.
 func TestCountAndSize_Dec(t *testing.T) {
 	cs := CountAndSize{Count: 5, Bytes: 5000}
 
@@ -36,6 +38,7 @@ func TestCountAndSize_Dec(t *testing.T) {
 	expect(t, cs, 3, 2000)
 }
 
+// TestCountAndSize_Accumulate tests CountAndSize.Accumulate.
 func TestCountAndSize_Accumulate(t *testing.T) {
 	cs1 := CountAndSize{Count: 10, Bytes: 1000}
 	cs2 := CountAndSize{Count: 5, Bytes: 500}
@@ -44,6 +47,7 @@ func TestCountAndSize_Accumulate(t *testing.T) {
 	expect(t, cs1, 15, 1500)
 }
 
+// TestCountAndSize_Deduct tests CountAndSize.Deduct.
 func TestCountAndSize_Deduct(t *testing.T) {
 	cs1 := CountAndSize{Count: 10, Bytes: 1000}
 	cs2 := CountAndSize{Count: 3, Bytes: 300}
@@ -52,6 +56,7 @@ func TestCountAndSize_Deduct(t *testing.T) {
 	expect(t, cs1, 7, 700)
 }
 
+// TestCountAndSize_Sum tests CountAndSize.Sum.
 func TestCountAndSize_Sum(t *testing.T) {
 	cs1 := CountAndSize{Count: 10, Bytes: 1000}
 	cs2 := CountAndSize{Count: 5, Bytes: 500}
@@ -59,11 +64,12 @@ func TestCountAndSize_Sum(t *testing.T) {
 	result := cs1.Sum(cs2)
 	expect(t, result, 15, 1500)
 
-	// Original should be unchanged
+	// Original should be unchanged.
 	expect(t, cs1, 10, 1000)
 	expect(t, cs2, 5, 500)
 }
 
+// TestCountAndSize_IsZero tests CountAndSize.IsZero.
 func TestCountAndSize_IsZero(t *testing.T) {
 	var cs CountAndSize
 	require.True(t, cs.IsZero())

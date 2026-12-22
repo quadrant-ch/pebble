@@ -12,13 +12,15 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestWriter_RangeKeys runs data-driven tests of writing range keys.
 func TestWriter_RangeKeys(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var r *Reader
@@ -53,7 +55,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 			// Format. One of:
 			// - SET $START-$END $SUFFIX=$VALUE
 			// - UNSET $START-$END $SUFFIX
-			// - DEL $START-$END
+			// - DEL $START-$END.
 			parts := strings.Split(data, " ")
 			kind, startEnd := parts[0], parts[1]
 
@@ -86,7 +88,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 			}
 		}
 
-		if err = w.Close(); err != nil {
+		if err := w.Close(); err != nil {
 			return nil, err
 		}
 		w = nil
@@ -109,7 +111,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 
 	for format := TableFormatPebblev2; format <= TableFormatMax; format++ {
 		t.Run(format.String(), func(t *testing.T) {
-			datadriven.RunTest(t, "testdata/writer_range_keys", func(t *testing.T, td *datadriven.TestData) string {
+			datadriven.RunTest(t, "testdata/writer_range_keys", func(_ *testing.T, td *datadriven.TestData) string {
 				switch td.Cmd {
 				case "build":
 					if r != nil {
@@ -139,7 +141,7 @@ func TestWriter_RangeKeys(t *testing.T) {
 					return buf.String()
 
 				default:
-					return fmt.Sprintf("unknown command: %s", td.Cmd)
+					return "unknown command: " + td.Cmd
 				}
 			})
 		})

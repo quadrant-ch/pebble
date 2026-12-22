@@ -10,9 +10,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 type workloadCaptureState uint8
@@ -92,7 +92,7 @@ func NewWorkloadCollector(srcDir string) *WorkloadCollector {
 	wc.config.srcDir = srcDir
 	wc.mu.copyCond.L = &wc.mu.Mutex
 	wc.mu.fileState = make(map[string]workloadCaptureState)
-	wc.copier.Cond.L = &wc.mu.Mutex
+	wc.copier.L = &wc.mu.Mutex
 	return wc
 }
 
@@ -276,7 +276,8 @@ func (w *WorkloadCollector) copyManifests(startAtIndex int, manifests []*manifes
 			// goroutine that accesses the fields of the `manifestDetails`
 			// struct.
 			var err error
-			manifest.destFile, err = destFS.Create(w.destFilepath(destFS.PathBase(manifest.sourceFilepath)), vfs.WriteCategoryUnspecified)
+			manifest.destFile, err = destFS.Create(
+				w.destFilepath(destFS.PathBase(manifest.sourceFilepath)), vfs.WriteCategoryUnspecified)
 			if err != nil {
 				panic(err)
 			}

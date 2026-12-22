@@ -5,14 +5,15 @@
 package metamorphic
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestSimplifyKeys runs data-driven tests of simplifying the keys in
+// operations.
 func TestSimplifyKeys(t *testing.T) {
-	datadriven.RunTest(t, "testdata/simplify", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/simplify", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "simplify-keys":
 			retainSuffixes := d.HasArg("retain-suffixes")
@@ -20,7 +21,7 @@ func TestSimplifyKeys(t *testing.T) {
 			return string(res)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

@@ -9,9 +9,10 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // Assert wraps an iterator which asserts that operations return sane results.
@@ -81,7 +82,7 @@ type assertIter struct {
 
 var _ FragmentIterator = (*assertIter)(nil)
 
-func (i *assertIter) panicf(format string, args ...interface{}) {
+func (i *assertIter) panicf(format string, args ...any) {
 	str := fmt.Sprintf(format, args...)
 	panic(errors.AssertionFailedf("%s; wraps %T", str, i.iter))
 }

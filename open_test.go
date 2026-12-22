@@ -29,30 +29,34 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/metamorphic"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/cockroachdb/redact"
 	"github.com/ghemawat/stream"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
+// TestOpenSharedFileCache tests opening two databases that share a file cache.
 func TestOpenSharedFileCache(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	c := cache.New(cacheDefaultSize)
@@ -68,7 +72,7 @@ func TestOpenSharedFileCache(t *testing.T) {
 	if err != nil {
 		t.Errorf("d0 Open: %s", err.Error())
 	}
-	defer d0.Close()
+	defer func() { _ = d0.Close() }()
 
 	d1, err := Open("", testingRandomized(t, &Options{
 		FS:        vfs.NewMem(),
@@ -78,7 +82,7 @@ func TestOpenSharedFileCache(t *testing.T) {
 	if err != nil {
 		t.Errorf("d1 Open: %s", err.Error())
 	}
-	defer d1.Close()
+	defer func() { _ = d1.Close() }()
 
 	// Make sure that the Open function is using the passed in file cache
 	// when the FileCache option is set.
@@ -88,6 +92,7 @@ func TestOpenSharedFileCache(t *testing.T) {
 	)
 }
 
+// TestErrorIfExists tests the ErrorIfExists option.
 func TestErrorIfExists(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -110,6 +115,7 @@ func TestErrorIfExists(t *testing.T) {
 	require.NoError(t, d1.Close())
 }
 
+// TestErrorIfNotExists tests the ErrorIfNotExists option.
 func TestErrorIfNotExists(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -135,6 +141,7 @@ func TestErrorIfNotExists(t *testing.T) {
 	require.NoError(t, d1.Close())
 }
 
+// TestErrorIfNotPristine tests the ErrorIfNotPristine option.
 func TestErrorIfNotPristine(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	opts := testingRandomized(t, &Options{
@@ -204,6 +211,8 @@ func TestOpenFormatVersion1NotSupported(t *testing.T) {
 	}
 }
 
+// TestOpen_WALFailover runs data-driven tests of opening databases that are
+// configured with WAL failover.
 func TestOpen_WALFailover(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	filesystems := map[string]vfs.FS{}
@@ -334,12 +343,13 @@ func TestOpen_WALFailover(t *testing.T) {
 	})
 }
 
+// TestOpenRecovery runs data-driven tests of recovery when opening a database.
 func TestOpenRecovery(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
 	mkOpts := func(td *datadriven.TestData) *Options {
 		opts := &Options{FS: vfs.NewMem(), Logger: testutils.Logger{T: t}}
-		parseDBOptionsArgs(opts, td.CmdArgs)
+		require.NoError(t, parseDBOptionsArgs(opts, td.CmdArgs))
 		return opts
 	}
 	var d *DB
@@ -351,7 +361,9 @@ func TestOpenRecovery(t *testing.T) {
 		}
 	}
 	defer closeDB()
-	datadriven.RunTestAny(t, "testdata/open_recovery", func(t testing.TB, td *datadriven.TestData) string {
+	datadriven.RunTestAny(t, "testdata/open_recovery", func(tb testing.TB, td *datadriven.TestData) string {
+		tb.Helper()
+
 		switch td.Cmd {
 		case "batch":
 			writeBatch := newBatch(d)
@@ -374,7 +386,7 @@ func TestOpenRecovery(t *testing.T) {
 		case "reopen":
 			closeDB()
 			var err error
-			require.NoError(t, parseDBOptionsArgs(opts, td.CmdArgs))
+			require.NoError(tb, parseDBOptionsArgs(opts, td.CmdArgs))
 			d, err = Open("", opts)
 			if err != nil {
 				return err.Error()
@@ -403,7 +415,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 	}{
 		{
 			name: "no_pre_acquired_locks",
-			setupLocks: func(opts *Options, _, _, _ string, fs vfs.FS) error {
+			setupLocks: func(_ *Options, _, _, _ string, _ vfs.FS) error {
 				// No pre-acquired locks. Open should acquire them automatically.
 				return nil
 			},
@@ -418,7 +430,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 		},
 		{
 			name: "wal_dir_lock",
-			setupLocks: func(opts *Options, dirname, walDirname, _ string, fs vfs.FS) error {
+			setupLocks: func(opts *Options, _, walDirname, _ string, fs vfs.FS) error {
 				opts.WALDir = walDirname
 				var err error
 				opts.WALDirLock, err = base.LockDirectory(walDirname, fs)
@@ -427,7 +439,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 		},
 		{
 			name: "secondary_wal_lock",
-			setupLocks: func(opts *Options, dirname, _, secondaryWalDirname string, fs vfs.FS) error {
+			setupLocks: func(opts *Options, _, _, secondaryWalDirname string, fs vfs.FS) error {
 				opts.WALFailover = &WALFailoverOptions{
 					Secondary: wal.Dir{FS: fs, Dirname: secondaryWalDirname},
 				}
@@ -480,7 +492,10 @@ func TestOpenAlreadyLocked(t *testing.T) {
 			},
 		},
 	}
-	runTest := func(t *testing.T, tmpDirs [4]string, setupLocks func(opts *Options, dirname, walDirname, secondaryWalDirname string, fs vfs.FS) error, fs vfs.FS) {
+	runTest := func(
+		t *testing.T, tmpDirs [4]string,
+		setupLocks func(opts *Options, dirname, walDirname, secondaryWalDirname string, fs vfs.FS) error, fs vfs.FS,
+	) {
 		dataDir := tmpDirs[0]
 		dataDir2 := tmpDirs[1]
 		walDir := tmpDirs[2]
@@ -492,7 +507,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 		walRecoveryDir := t.TempDir()
 		recoveryLock, err := base.LockDirectory(walRecoveryDir, vfs.Default)
 		require.NoError(t, err)
-		defer recoveryLock.Close()
+		defer func() { _ = recoveryLock.Close() }()
 		walRecoveryDirs := []wal.Dir{
 			{FS: vfs.Default, Dirname: t.TempDir()},
 			{Lock: recoveryLock, FS: vfs.Default, Dirname: walRecoveryDir},
@@ -563,7 +578,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 				tmpDirs := [4]string{"dir/0", "dir/1", "dir/2", "dir/3"}
 				mem := vfs.NewMem()
 				for i := range tmpDirs {
-					require.NoError(t, mem.MkdirAll(tmpDirs[i], 0755),
+					require.NoError(t, mem.MkdirAll(tmpDirs[i], 0o755),
 						"Failed to create temp dir %s", tmpDirs[i])
 				}
 				runTest(t, tmpDirs, tc.setupLocks, mem)
@@ -595,7 +610,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 					var tmpDirs [4]string
 					for i := range tmpDirs {
 						tmpDirs[i] = filepath.Join(tempRoot, fmt.Sprintf("dir%d", i))
-						require.NoError(t, os.Mkdir(tmpDirs[i], 0755), "Failed to create temp dir %s", tmpDirs[i])
+						require.NoError(t, os.Mkdir(tmpDirs[i], 0o750), "Failed to create temp dir %s", tmpDirs[i])
 						rel, err := filepath.Rel(tempRoot, tmpDirs[i])
 						require.NoError(t, err)
 						tmpDirs[i] = rel
@@ -608,6 +623,7 @@ func TestOpenAlreadyLocked(t *testing.T) {
 	})
 }
 
+// TestNewDBFilenames tests the names of the files in a newly created database.
 func TestNewDBFilenames(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	versions := map[FormatMajorVersion][]string{
@@ -714,7 +730,7 @@ func testOpenCloseOpenClose(t *testing.T, fs vfs.FS, root string) {
 							continue
 						}
 						got = append([]byte(nil), got...)
-						closer.Close()
+						require.NoError(t, closer.Close())
 					}
 					err = d1.Close()
 					if err != nil {
@@ -748,6 +764,8 @@ func testOpenCloseOpenClose(t *testing.T, fs vfs.FS, root string) {
 	}
 }
 
+// TestOpenCloseOpenClose tests that data persists across repeatedly opening and
+// closing a database, on disk and in memory.
 func TestOpenCloseOpenClose(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, fstype := range []string{"disk", "mem"} {
@@ -756,12 +774,7 @@ func TestOpenCloseOpenClose(t *testing.T) {
 			var dir string
 			switch fstype {
 			case "disk":
-				var err error
-				dir, err = os.MkdirTemp("", "open-close")
-				require.NoError(t, err)
-				defer func() {
-					_ = os.RemoveAll(dir)
-				}()
+				dir = t.TempDir()
 				fs = vfs.Default
 			case "mem":
 				dir = ""
@@ -772,6 +785,8 @@ func TestOpenCloseOpenClose(t *testing.T) {
 	}
 }
 
+// TestOpenOptionsCheck tests that a database cannot be opened with an
+// incompatible comparer or merger.
 func TestOpenOptionsCheck(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -799,6 +814,8 @@ func TestOpenOptionsCheck(t *testing.T) {
 	require.Regexp(t, `merger name from file.*!=.*`, err)
 }
 
+// TestOpenCrashWritingOptions tests that a database can be opened after a crash
+// while writing the OPTIONS file.
 func TestOpenCrashWritingOptions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	memFS := vfs.NewMem()
@@ -847,6 +864,7 @@ func (f optionsTornWriteFile) Write(b []byte) (int, error) {
 	return n, syscall.EIO
 }
 
+// TestOpenReadOnly tests opening a database in read-only mode.
 func TestOpenReadOnly(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -881,6 +899,7 @@ func TestOpenReadOnly(t *testing.T) {
 		if err == nil {
 			t.Fatalf("expected error, but found success")
 		}
+		//nolint:dupword // The logger prints the entry name twice.
 		const expected = "open-dir: \nopen-dir: non-existent-waldir\nclose:"
 		if trimmed := strings.TrimSpace(memLog.String()); expected != trimmed {
 			t.Fatalf("expected %q, but found %q", expected, trimmed)
@@ -910,28 +929,28 @@ func TestOpenReadOnly(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify various write operations fail in read-only mode.
-		require.EqualValues(t, ErrReadOnly, d.Compact(
+		require.Equal(t, ErrReadOnly, d.Compact(
 			context.Background(), nil, []byte("\xff"), false))
-		require.EqualValues(t, ErrReadOnly, d.Flush())
-		require.EqualValues(t, ErrReadOnly, func() error { _, err := d.AsyncFlush(); return err }())
+		require.Equal(t, ErrReadOnly, d.Flush())
+		require.Equal(t, ErrReadOnly, func() error { _, err := d.AsyncFlush(); return err }())
 
-		require.EqualValues(t, ErrReadOnly, d.Delete(nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.DeleteRange(nil, nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.Ingest(context.Background(), nil))
-		require.EqualValues(t, ErrReadOnly, d.LogData(nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.Merge(nil, nil, nil))
-		require.EqualValues(t, ErrReadOnly, d.Set(nil, nil, nil))
+		require.Equal(t, ErrReadOnly, d.Delete(nil, nil))
+		require.Equal(t, ErrReadOnly, d.DeleteRange(nil, nil, nil))
+		require.Equal(t, ErrReadOnly, d.Ingest(context.Background(), nil))
+		require.Equal(t, ErrReadOnly, d.LogData(nil, nil))
+		require.Equal(t, ErrReadOnly, d.Merge(nil, nil, nil))
+		require.Equal(t, ErrReadOnly, d.Set(nil, nil, nil))
 
 		// Verify we can still read in read-only mode.
 		require.NoError(t, func() error {
 			_, closer, err := d.Get([]byte("test"))
 			if closer != nil {
-				closer.Close()
+				require.NoError(t, closer.Close())
 			}
 			return err
 		}())
 
-		checkIter := func(iter *Iterator, err error) {
+		checkIter := func(iter *Iterator, _ error) {
 			t.Helper()
 
 			var keys []string
@@ -949,8 +968,8 @@ func TestOpenReadOnly(t *testing.T) {
 
 		b := d.NewIndexedBatch()
 		checkIter(b.NewIter(nil))
-		require.EqualValues(t, ErrReadOnly, b.Commit(nil))
-		require.EqualValues(t, ErrReadOnly, d.Apply(b, nil))
+		require.Equal(t, ErrReadOnly, b.Commit(nil))
+		require.Equal(t, ErrReadOnly, d.Apply(b, nil))
 
 		s := d.NewSnapshot()
 		checkIter(s.NewIter(nil))
@@ -968,11 +987,13 @@ func TestOpenReadOnly(t *testing.T) {
 	}
 }
 
+// TestOpenWALReplay tests WAL replay of large values, in read-write and
+// read-only mode.
 func TestOpenWALReplay(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	largeValue := []byte(strings.Repeat("a", 100<<10))
 	hugeValue := []byte(strings.Repeat("b", 10<<20))
-	checkIter := func(iter *Iterator, err error) {
+	checkIter := func(iter *Iterator, _ error) {
 		t.Helper()
 
 		var keys []string
@@ -1027,7 +1048,7 @@ func TestOpenWALReplay(t *testing.T) {
 			// Re-open the DB with a smaller memtable. Values for 1, 2 will fit in the first memtable;
 			// value for 3 will go in the next memtable; value for 4 will be in a flushable batch
 			// which will cause the previous memtable to be flushed; value for 5 will go in the next
-			// memtable
+			// memtable.
 			d, err = Open(dir, testingRandomized(t, &Options{
 				FS:           mem,
 				MemTableSize: 300 << 10,
@@ -1071,14 +1092,14 @@ func TestWALReplaySequenceNumBug(t *testing.T) {
 
 	// This write should go the mutable memtable after the large batch in the
 	// memtable queue.
-	d.Set([]byte("1"), nil, nil)
+	require.NoError(t, d.Set([]byte("1"), nil, nil))
 
 	d.mu.Lock()
 	d.mu.compact.flushing = false
 	d.mu.Unlock()
 
 	// Make sure none of the flushables have been flushed.
-	require.Equal(t, 3, len(d.mu.mem.queue))
+	require.Len(t, d.mu.mem.queue, 3)
 
 	// Close the db. This doesn't cause a flush of the memtables, so they'll
 	// have to be replayed when the db is reopened.
@@ -1104,7 +1125,7 @@ func TestWALReplaySequenceNumBug(t *testing.T) {
 	require.NoError(t, err)
 	val, c, _ := d.Get([]byte("1"))
 	require.Equal(t, []byte{}, val)
-	c.Close()
+	require.NoError(t, c.Close())
 	require.NoError(t, d.Close())
 }
 
@@ -1156,7 +1177,7 @@ func TestOpenWALReplay2(t *testing.T) {
 					// Re-open the DB with a smaller memtable. Values for 1, 2 will fit in the first memtable;
 					// value for 3 will go in the next memtable; value for 4 will be in a flushable batch
 					// which will cause the previous memtable to be flushed; value for 5 will go in the next
-					// memtable
+					// memtable.
 					d, err = Open("", testingRandomized(t, &Options{
 						FS:           mem,
 						MemTableSize: 300 << 10,
@@ -1178,9 +1199,7 @@ func TestTwoWALReplayCorrupt(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Use the real filesystem so that we can seek and overwrite WAL data
 	// easily.
-	dir, err := os.MkdirTemp("", "wal-replay")
-	require.NoError(t, err)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	d, err := Open(dir, testingRandomized(t, &Options{
 		MemTableStopWritesThreshold: 4,
@@ -1213,7 +1232,8 @@ func TestTwoWALReplayCorrupt(t *testing.T) {
 
 	// Corrupt the (n-1)th WAL by zeroing four bytes, 100 bytes from the end
 	// of the file.
-	f, err := os.OpenFile(filepath.Join(dir, logs[len(logs)-2]), os.O_RDWR, os.ModePerm)
+	//nolint:gosec // G304: the path is a log file that this test created in its temporary directory.
+	f, err := os.OpenFile(filepath.Join(dir, logs[len(logs)-2]), os.O_RDWR, 0)
 	require.NoError(t, err)
 	off, err := f.Seek(-100, 2)
 	require.NoError(t, err)
@@ -1295,7 +1315,6 @@ func TestCrashOpenCrashAfterWALCreation(t *testing.T) {
 	// filesystem with an errorfs that will turn off syncs after a new .log
 	// file is created and after a subsequent directory sync occurs. This
 	// simulates a crash after the new log file is created and synced.
-	crashFS = nil
 	instrumentedFS := &crashAfterLogCreationFS{MemFS: fs}
 	{
 		d, err := Open("", &Options{
@@ -1380,7 +1399,7 @@ func (d *crashAfterLogCreationDir) Sync() error {
 	// was created.
 	if d.fs.state.CompareAndSwap(1, 2) {
 		// The atomic 1->2 transition can only happen once, so there is no race.
-		d.fs.saved = d.fs.MemFS.CrashClone(vfs.CrashCloneCfg{UnsyncedDataPercent: 0})
+		d.fs.saved = d.fs.CrashClone(vfs.CrashCloneCfg{UnsyncedDataPercent: 0})
 	}
 	return nil
 }
@@ -1420,15 +1439,17 @@ func TestOpenWALReplayReadOnlySeqNums(t *testing.T) {
 	d.mu.Unlock()
 
 	require.NoError(t, d.Set([]byte("b"), nil, nil))
-	d.AsyncFlush()
+	_, err = d.AsyncFlush()
+	require.NoError(t, err)
 	require.NoError(t, d.Set([]byte("c"), nil, nil))
-	d.AsyncFlush()
+	_, err = d.AsyncFlush()
+	require.NoError(t, err)
 	require.NoError(t, d.Set([]byte("e"), nil, nil))
 
 	// Manually compact some of the key space so that the latest `logSeqNum` is
 	// written to the MANIFEST. This produces a MANIFEST where the `logSeqNum`
 	// is greater than the sequence numbers contained in the
-	// `minUnflushedLogNum` log file
+	// `minUnflushedLogNum` log file.
 	require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("a\x00"), false))
 	d.mu.Lock()
 	for d.mu.compact.compactingCount > 0 {
@@ -1466,6 +1487,8 @@ func TestOpenWALReplayReadOnlySeqNums(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestOpenWALReplayMemtableGrowth tests that WAL replay handles batches that
+// exceed the small initial memtable.
 func TestOpenWALReplayMemtableGrowth(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1478,19 +1501,20 @@ func TestOpenWALReplayMemtableGrowth(t *testing.T) {
 	func() {
 		db, err := Open("", opts)
 		require.NoError(t, err)
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 		b := db.NewBatch()
-		defer b.Close()
+		defer func() { _ = b.Close() }()
 		key := make([]byte, 8)
 		val := make([]byte, 16*1024*1024)
-		b.Set(key, val, nil)
+		require.NoError(t, b.Set(key, val, nil))
 		require.NoError(t, db.Apply(b, Sync))
 	}()
 	db, err := Open("", opts)
 	require.NoError(t, err)
-	db.Close()
+	require.NoError(t, db.Close())
 }
 
+// TestPeek runs data-driven tests of Peek.
 func TestPeek(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// The file paths are UNIX-oriented. To avoid duplicating the test fixtures
@@ -1499,7 +1523,7 @@ func TestPeek(t *testing.T) {
 		t.Skip()
 	}
 
-	datadriven.RunTest(t, "testdata/peek", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/peek", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "peek":
 			desc, err := Peek(td.CmdArgs[0].String(), vfs.Default)
@@ -1513,6 +1537,8 @@ func TestPeek(t *testing.T) {
 	})
 }
 
+// TestGetVersion tests reading the version from the OPTIONS files of a
+// database.
 func TestGetVersion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1543,8 +1569,7 @@ func TestGetVersion(t *testing.T) {
 		if !ok {
 			continue
 		}
-		switch ft {
-		case base.FileTypeOptions:
+		if ft == base.FileTypeOptions {
 			if fn > highestOptionsNum {
 				highestOptionsNum = fn
 			}
@@ -1606,6 +1631,8 @@ func TestOpenNeverFlushed(t *testing.T) {
 	require.NoError(t, db.Close())
 }
 
+// TestOpen_ErrorIfUnknownFormatVersion tests that opening a database with an
+// unknown format major version returns an error.
 func TestOpen_ErrorIfUnknownFormatVersion(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -1676,7 +1703,7 @@ func (fs *closeTrackingFS) Create(name string, category vfs.DiskWriteCategory) (
 	return fs.wrap(fs.FS.Create(name, category))
 }
 
-func (fs *closeTrackingFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, error) {
+func (fs *closeTrackingFS) Open(name string, _ ...vfs.OpenOption) (vfs.File, error) {
 	return fs.wrap(fs.FS.Open(name))
 }
 
@@ -1701,18 +1728,21 @@ func (f *closeTrackingFile) Close() error {
 	return f.File.Close()
 }
 
+// TestCheckConsistency tests the check that the files in a version exist and
+// have the expected sizes.
 func TestCheckConsistency(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const dir = "./test"
 	mem := vfs.NewMem()
-	mem.MkdirAll(dir, 0755)
+	require.NoError(t, mem.MkdirAll(dir, 0o755))
 
 	provider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, dir))
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 
 	parseMeta := func(s string) (*manifest.TableMetadata, error) {
-		if len(s) == 0 {
+		if s == "" {
+			//nolint:nilnil // A nil table means that the input is empty.
 			return nil, nil
 		}
 		parts := strings.Split(s, ":")
@@ -1741,7 +1771,7 @@ func TestCheckConsistency(t *testing.T) {
 	}
 
 	datadriven.RunTest(t, "testdata/version_check_consistency",
-		func(t *testing.T, d *datadriven.TestData) string {
+		func(_ *testing.T, d *datadriven.TestData) string {
 			switch d.Cmd {
 			case "check-consistency":
 				var filesByLevel [manifest.NumLevels][]*manifest.TableMetadata
@@ -1805,16 +1835,18 @@ func TestCheckConsistency(t *testing.T) {
 					if err != nil {
 						return err.Error()
 					}
-					f.Close()
+					require.NoError(t, f.Close())
 				}
 				return ""
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 }
 
+// TestOpenRatchetsNextFileNum tests that opening a database with shared objects
+// advances the next file number past existing objects.
 func TestOpenRatchetsNextFileNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1827,7 +1859,7 @@ func TestOpenRatchetsNextFileNum(t *testing.T) {
 	})
 	d, err := Open("", opts)
 	require.NoError(t, err)
-	d.SetCreatorID(1)
+	require.NoError(t, d.SetCreatorID(1))
 
 	require.NoError(t, d.Set([]byte("foo"), []byte("value"), nil))
 	require.NoError(t, d.Set([]byte("bar"), []byte("value"), nil))
@@ -1860,6 +1892,8 @@ func TestOpenRatchetsNextFileNum(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestMkdirAllAndSyncParents runs data-driven tests of creating a directory and
+// syncing its new parents.
 func TestMkdirAllAndSyncParents(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if filepath.Separator != '/' {
@@ -1889,7 +1923,7 @@ func TestMkdirAllAndSyncParents(t *testing.T) {
 			if p, ok := rootPaths[fsName]; ok {
 				t.Chdir(p)
 			}
-			fs := vfs.WithLogging(filesystems[fsName], func(format string, args ...interface{}) {
+			fs := vfs.WithLogging(filesystems[fsName], func(format string, args ...any) {
 				fmt.Fprintf(&buf, format+"\n", args...)
 			})
 			f, err := mkdirAllAndSyncParents(fs, path)
@@ -1939,7 +1973,7 @@ func TestWALFailoverRandomized(t *testing.T) {
 			FS:                          fs,
 			FormatMajorVersion:          internalFormatNewest,
 			Logger:                      testutils.Logger{T: t},
-			MemTableSize:                128 << 10, // 128 KiB
+			MemTableSize:                128 << 10, // 128 KiB.
 			MemTableStopWritesThreshold: 4,
 			WALFailover:                 &failoverOpts,
 		}
@@ -1987,7 +2021,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 	var kvs struct {
 		sync.Mutex
 		states   [keyspaceSize]kvState
-		count    uint64 // [0, math.MaxUint16]; INVARIANT: states[count:] all zeroes
+		count    uint64 // [0, math.MaxUint16]; INVARIANT: states[count:] all zeroes.
 		crashing bool
 	}
 	setIsCrashing := func(crashing bool) {
@@ -2007,7 +2041,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 			// kvs at the kvMaybeSet.
 			state = kvMaybeSet
 		}
-		for j := uint64(0); j < count; j++ {
+		for j := range count {
 			idx := (i + j) % keyspaceSize
 			kvs.states[idx] = max(kvs.states[idx], state)
 		}
@@ -2019,7 +2053,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 		it, err := d.NewIter(nil)
 		require.NoError(t, err)
 		valid := it.First()
-		for i := 0; i < int(kvs.count); i++ {
+		for i := range int(kvs.count) {
 			var kvIsSet bool
 			if valid {
 				require.Len(t, it.Key(), 2)
@@ -2047,6 +2081,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 	v := make([]byte, max(opts.maxValueSize, 2))
 	randomOps := metamorphic.Weighted[func()]{
 		{Weight: opts.opCrashWeight, Item: func() {
+			//nolint:forbidigo // The random pause varies the state that the crash hits.
 			time.Sleep(time.Microsecond * time.Duration(rand.IntN(30)))
 			t.Log("initiating hard crash")
 			setIsCrashing(true)
@@ -2066,11 +2101,11 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 			count := rng.IntN(14) + 1
 			var k [2]byte
 			b := d.NewBatch()
-			for i := 0; i < count; i++ {
+			for i := range count {
 				j := uint16((n + uint64(i)) % keyspaceSize)
 				binary.BigEndian.PutUint16(k[:], j)
 				vn := max(rng.IntN(cap(v)), 2)
-				binary.BigEndian.PutUint16(v[:], j)
+				binary.BigEndian.PutUint16(v, j)
 				require.NoError(t, b.Set(k[:], v[:vn], nil))
 			}
 			maybeSync := NoSync
@@ -2081,7 +2116,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 			go func(n, count uint64) {
 				defer wg.Done()
 				transitionState(n, count, kvMaybeSet)
-				require.NoError(t, b.Commit(maybeSync))
+				assert.NoError(t, b.Commit(maybeSync))
 				if maybeSync == Sync {
 					transitionState(n, count, kvSet)
 				}
@@ -2090,7 +2125,7 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 		}},
 	}
 	nextRandomOp := randomOps.RandomDeck(randv1.New(randv1.NewSource(rng.Int64())))
-	for o := 0; o < opts.numOps; o++ {
+	for range opts.numOps {
 		nextRandomOp()()
 	}
 	wg.Wait()
@@ -2104,22 +2139,21 @@ func runRandomizedCrashTest(t *testing.T, opts randomizedCrashTestOptions) {
 // the DB match the expectations based on the keys written.
 func TestWALHardCrashRandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		func() {
 			seed := time.Now().UnixNano()
 			t.Logf("seed %d", seed)
 			prng := rand.New(rand.NewPCG(0, uint64(seed)))
 			makeOptions := func(mem *vfs.MemFS) *Options {
-				var fs vfs.FS = mem
 				mean := time.Duration(rand.ExpFloat64() * float64(time.Microsecond))
 				p := rand.Float64()
 				t.Logf("Injecting mean %s of latency with p=%.3f", mean, p)
-				fs = errorfs.Wrap(mem, errorfs.RandomLatency(errorfs.Randomly(p, seed), mean, seed, time.Second))
+				fs := errorfs.Wrap(mem, errorfs.RandomLatency(errorfs.Randomly(p, seed), mean, seed, time.Second))
 				opts := &Options{
 					FS:                          fs,
 					FormatMajorVersion:          internalFormatNewest,
 					Logger:                      testutils.Logger{T: t},
-					MemTableSize:                32 << (10 + prng.IntN(6)), // [32 KiB, 256 KiB]
+					MemTableSize:                32 << (10 + prng.IntN(6)), // [32 KiB, 256 KiB].
 					MemTableStopWritesThreshold: 4,
 				}
 				testingRandomized(t, opts)
@@ -2130,7 +2164,7 @@ func TestWALHardCrashRandomized(t *testing.T) {
 			// between crashes that we do get recycled logs.
 			runRandomizedCrashTest(t, randomizedCrashTestOptions{
 				makeOptions:         makeOptions,
-				maxValueSize:        1 << (prng.IntN(19)), // [1, 256 KiB]
+				maxValueSize:        1 << (prng.IntN(19)), // [1, 256 KiB].
 				unsyncedDataPercent: prng.IntN(101),       // [0, 100]
 				seed:                seed,
 				numOps:              int(prng.ExpFloat64() * 100),
@@ -2141,6 +2175,8 @@ func TestWALHardCrashRandomized(t *testing.T) {
 	}
 }
 
+// TestWALCorruption tests that opening a database with a corrupt WAL returns an
+// error.
 func TestWALCorruption(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -2161,9 +2197,7 @@ func TestWALCorruption(t *testing.T) {
 	logs, err := fs.List("")
 	require.NoError(t, err)
 	logs = slices.DeleteFunc(logs, func(s string) bool { return filepath.Ext(s) != ".log" })
-	sort.Slice(logs, func(i, j int) bool {
-		return logs[i] < logs[j]
-	})
+	slices.Sort(logs)
 	lastLog := logs[len(logs)-1]
 
 	// Corrupt the WAL by zeroing four bytes, 100 bytes from the end
@@ -2183,6 +2217,8 @@ func TestWALCorruption(t *testing.T) {
 	require.True(t, errors.Is(err, ErrCorruption))
 }
 
+// TestWALCorruptionBitFlip tests that a bit flip in the WAL is detected when
+// the database is opened.
 func TestWALCorruptionBitFlip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -2203,9 +2239,7 @@ func TestWALCorruptionBitFlip(t *testing.T) {
 	logs, err := fs.List("")
 	require.NoError(t, err)
 	logs = slices.DeleteFunc(logs, func(s string) bool { return filepath.Ext(s) != ".log" })
-	sort.Slice(logs, func(i, j int) bool {
-		return logs[i] < logs[j]
-	})
+	slices.Sort(logs)
 	lastLog := logs[len(logs)-1]
 
 	// Corrupt the WAL by flipping one byte, 100 bytes from the end
@@ -2231,22 +2265,20 @@ func TestWALCorruptionBitFlip(t *testing.T) {
 	})
 	require.True(t, errors.Is(err, ErrCorruption))
 
-	checkBitFlipErr := func(err error, t *testing.T) bool {
+	checkBitFlipErr := func(t *testing.T, err error) bool {
 		if err != nil {
 			details := errors.GetAllSafeDetails(err)
 			re := regexp.MustCompile(`bit flip found.+byte index \d+\. got: 0x[0-9A-Fa-f]{1,2}\. want: 0x[0-9A-Fa-f]{1,2}\.`)
 			for _, d := range details {
-				for _, s := range d.SafeDetails {
-					if re.MatchString(s) {
-						return true
-					}
+				if slices.ContainsFunc(d.SafeDetails, re.MatchString) {
+					return true
 				}
 			}
 			require.Fail(t, "expected at least one detail to match bit flip found pattern", err)
 		}
 		return false
 	}
-	checkBitFlipErr(err, t)
+	checkBitFlipErr(t, err)
 }
 
 // TestCrashDuringOpenRandomized is a randomized test that simulates a hard crash
@@ -2279,7 +2311,7 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 		FS:                          mem,
 		FormatMajorVersion:          internalFormatNewest,
 		Logger:                      testutils.Logger{T: t},
-		MemTableSize:                128 << 10, // 128 KiB
+		MemTableSize:                128 << 10, // 128 KiB.
 		MemTableStopWritesThreshold: 4,
 		WALFailover:                 &failoverOpts,
 	}
@@ -2291,7 +2323,7 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 	testData := make(map[string][]byte)
 	for i := range 50 {
 		key := fmt.Sprintf("key-%d", i)
-		value := make([]byte, 100+rng.IntN(900)) // 100-1000 bytes
+		value := make([]byte, 100+rng.IntN(900)) // 100-1000 bytes.
 		for j := range value {
 			value[j] = byte(i + j)
 		}
@@ -2339,6 +2371,7 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 	}()
 
 	// Wait a bit to let the open process make some progress.
+	//nolint:forbidigo // The random pause varies how far Open gets before the crash clone.
 	time.Sleep(time.Millisecond * time.Duration(5+rng.IntN(10)))
 
 	// Take crash clone while the open process is still running.
@@ -2358,7 +2391,6 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 		if err := openedDB.Close(); err != nil {
 			t.Errorf("failed to close openedDB: %v", err)
 		}
-
 	}
 	t.Log("using crashed filesystem for recovery")
 	// Create WAL failover options for the crashed filesystem recovery.
@@ -2402,6 +2434,8 @@ func TestCrashDuringOpenRandomized(t *testing.T) {
 	require.NoError(t, recoveredDB.Close())
 }
 
+// TestDisableWAL tests that a database with a disabled WAL writes nothing to
+// the WAL, and that its flushed data persists.
 func TestDisableWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -2425,7 +2459,7 @@ func TestDisableWAL(t *testing.T) {
 	d, err := Open("", opts)
 	require.NoError(t, err)
 
-	for i := 0; i < numKeys; i++ {
+	for i := range numKeys {
 		key := testkeys.Key(ks, uint64(i))
 		value := []byte(fmt.Sprintf("value-%d", i))
 		require.NoError(t, d.Set(key, value, wo))
@@ -2459,5 +2493,129 @@ func TestDisableWAL(t *testing.T) {
 	require.NoError(t, iter.Close())
 	require.Equal(t, numKeys, count)
 
+	require.NoError(t, d.Close())
+}
+
+// unregisterHookScheduler wraps a CompactionScheduler and runs a hook when the
+// DB unregisters, which happens once the DB starts to shut down.
+type unregisterHookScheduler struct {
+	CompactionScheduler
+
+	onUnregister func()
+}
+
+// Unregister runs the hook and then unregisters from the wrapped scheduler.
+func (s *unregisterHookScheduler) Unregister() {
+	s.onUnregister()
+	s.CompactionScheduler.Unregister()
+}
+
+// TestOpenErrorAfterRangeDelReplay checks that Open stops its background work
+// when it fails after replaying a WAL with a range deletion. The replayed
+// memtable is flushed during Open, and the range deletion in the flushed table
+// starts an asynchronous table statistics job that reads the table. The test
+// holds that job at its first read until Open starts to shut down, then fails
+// the creation of the next WAL. Open must wait for the job before it releases
+// the file cache, and a later Open must recover every synced write.
+func TestOpenErrorAfterRangeDelReplay(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	t.Run("owned-file-cache", func(t *testing.T) {
+		testOpenErrorAfterRangeDelReplay(t, false)
+	})
+	t.Run("shared-file-cache", func(t *testing.T) {
+		testOpenErrorAfterRangeDelReplay(t, true)
+	})
+}
+
+func testOpenErrorAfterRangeDelReplay(t *testing.T, sharedFileCache bool) {
+	mem := vfs.NewMem()
+	newOpts := func(fs vfs.FS) *Options {
+		opts := new(Options)
+		opts.FS = fs
+		opts.Logger = testutils.Logger{T: t}
+		return opts
+	}
+	d, err := Open("db", newOpts(mem))
+	require.NoError(t, err)
+	for _, k := range []string{"a", "d", "foo", "z"} {
+		require.NoError(t, d.Set([]byte(k), []byte("v-"+k), Sync))
+	}
+	require.NoError(t, d.DeleteRange([]byte("c"), []byte("g"), Sync))
+	// Close leaves the writes in the WAL, so the next Open replays them.
+	require.NoError(t, d.Close())
+
+	statsFunc := runtime.FuncForPC(reflect.ValueOf((*DB).collectTableStats).Pointer()).Name()
+	inTableStats := func() bool {
+		buf := make([]byte, 1<<16)
+		return strings.Contains(string(buf[:runtime.Stack(buf, false)]), statsFunc+"(")
+	}
+	injectedErr := errors.New("injected WAL creation error")
+	var arrivedOnce sync.Once
+	arrived := make(chan struct{})
+	release := make(chan struct{})
+	errFS := errorfs.Wrap(mem, errorfs.InjectorFunc(func(op errorfs.Op) error {
+		if (op.Kind == errorfs.OpCreate || op.Kind == errorfs.OpReuseForWrite) &&
+			strings.HasSuffix(op.Path, ".log") {
+			return injectedErr
+		}
+		if inTableStats() {
+			arrivedOnce.Do(func() { close(arrived) })
+			<-release
+		}
+		return nil
+	}))
+
+	opts := newOpts(errFS)
+	var fc *FileCache
+	if sharedFileCache {
+		fc = NewFileCache(4, 100)
+		defer fc.Unref()
+		opts.FileCache = fc
+	}
+	opts.CompactionScheduler = func() CompactionScheduler {
+		return &unregisterHookScheduler{
+			CompactionScheduler: newConcurrencyLimitScheduler(defaultTimeSource{}),
+			onUnregister: func() {
+				// Open fails after the replayed memtable is flushed, so the
+				// statistics job for the flushed table is in flight.
+				<-arrived
+				// The caller and the DB's handle each hold a reference to a
+				// shared file cache until background work has stopped.
+				if fc != nil && fc.refs.Load() != 2 {
+					t.Errorf("file cache has %d references while table statistics are loading", fc.refs.Load())
+					return
+				}
+				close(release)
+			},
+		}
+	}
+	db, err := Open("db", opts)
+	require.ErrorIs(t, err, injectedErr)
+	require.Nil(t, db)
+	if sharedFileCache {
+		require.EqualValues(t, 1, fc.refs.Load(), "failed Open kept its file cache handle")
+	}
+
+	// The failed Open released its locks, so a retry with a healthy file system
+	// succeeds and contains all synced writes.
+	retryOpts := newOpts(mem)
+	if sharedFileCache {
+		retryOpts.FileCache = fc
+	}
+	d, err = Open("db", retryOpts)
+	require.NoError(t, err)
+	iter, err := d.NewIter(nil)
+	require.NoError(t, err)
+	var got []string
+	for valid := iter.First(); valid; valid = iter.Next() {
+		got = append(got, string(iter.Key())+"="+string(iter.Value()))
+	}
+	require.NoError(t, iter.Close())
+	require.Equal(t, []string{"a=v-a", "z=v-z"}, got)
+	for _, k := range []string{"d", "foo"} {
+		_, _, err := d.Get([]byte(k))
+		require.ErrorIs(t, err, ErrNotFound)
+	}
 	require.NoError(t, d.Close())
 }

@@ -5,8 +5,9 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
 )
 
 func initQueue(cmd *cobra.Command, cfg *bench.QueueConfig) {

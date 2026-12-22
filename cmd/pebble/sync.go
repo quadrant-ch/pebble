@@ -5,8 +5,9 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
 )
 
 var syncConfig = bench.DefaultSyncConfig()
@@ -19,6 +20,7 @@ var syncCmd = &cobra.Command{
 	Run:   runSync,
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	syncCmd.Flags().Var(
 		syncConfig.Batch, "batch",
@@ -30,7 +32,7 @@ func init() {
 		"value size distribution [{zipf,uniform}:]min[-max][/<target-compression>]")
 }
 
-func runSync(cmd *cobra.Command, args []string) {
+func runSync(_ *cobra.Command, args []string) {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	bench.RunSync(args[0], &commonCfg, &syncConfig)
 }

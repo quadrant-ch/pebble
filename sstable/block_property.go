@@ -11,8 +11,9 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Block properties are an optional user-facing feature that can be used to
@@ -302,7 +303,7 @@ func (b *BlockIntervalCollector) AddRangeKeys(span Span) error {
 
 // AddCollectedWithSuffixReplacement is part of the BlockPropertyCollector interface.
 func (b *BlockIntervalCollector) AddCollectedWithSuffixReplacement(
-	oldProp []byte, oldSuffix, newSuffix []byte,
+	oldProp []byte, _, newSuffix []byte,
 ) error {
 	i, err := DecodeBlockInterval(oldProp)
 	if err != nil {
@@ -352,6 +353,8 @@ func (b *BlockIntervalCollector) FinishTable(buf []byte) ([]byte, error) {
 // opaque to the BlockIntervalCollector.
 //
 // If Lower >= Upper, the interval is the empty set.
+//
+//nolint:recvcheck // The accessors work on copies; UnionWith changes the receiver.
 type BlockInterval struct {
 	Lower uint64
 	Upper uint64
@@ -390,6 +393,8 @@ func encodeBlockInterval(i BlockInterval, buf []byte) []byte {
 	return append(buf, encoded[:n]...)
 }
 
+// DecodeBlockInterval decodes an interval encoded by a BlockIntervalCollector.
+// An empty buffer decodes to an empty interval.
 func DecodeBlockInterval(buf []byte) (BlockInterval, error) {
 	if len(buf) == 0 {
 		return BlockInterval{}, nil
@@ -478,7 +483,7 @@ func (b *BlockIntervalFilter) Intersects(prop []byte) (bool, error) {
 }
 
 // SyntheticSuffixIntersects implements the BlockPropertyFilter interface.
-func (b *BlockIntervalFilter) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (b *BlockIntervalFilter) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	if b.suffixReplacer == nil {
 		return false, base.AssertionFailedf("missing SuffixReplacer for SyntheticSuffixIntersects()")
 	}
@@ -504,7 +509,7 @@ func (b *BlockIntervalFilter) SetInterval(lower, upper uint64) {
 
 // When encoding block properties for each block, we cannot afford to encode the
 // name. Instead, the name is mapped to a shortID, in the scope of that sstable,
-// and the shortID is encoded as a single byte (which imposes a limit of of 256
+// and the shortID is encoded as a single byte (which imposes a limit of 256
 // block property collectors per sstable).
 // Note that the in-memory type is int16 to avoid overflows (e.g. in loops) and
 // to allow special values like -1 in code.
@@ -548,10 +553,7 @@ func (e *blockPropertiesEncoder) addProp(id shortID, scratch []byte) {
 	lenProp := uvarintLen(uint32(len(scratch)))
 	n := lenID + lenProp + len(scratch)
 	if cap(e.propsBuf)-len(e.propsBuf) < n {
-		size := len(e.propsBuf) + 2*n
-		if size < 2*cap(e.propsBuf) {
-			size = 2 * cap(e.propsBuf)
-		}
+		size := max(len(e.propsBuf)+2*n, 2*cap(e.propsBuf))
 		buf := make([]byte, len(e.propsBuf), size)
 		copy(buf, e.propsBuf)
 		e.propsBuf = buf
@@ -603,7 +605,7 @@ func (d *blockPropertiesDecoder) Done() bool {
 
 // Next returns the property for each shortID between 0 and numCollectedProps-1, in order.
 // Note that some properties might be empty.
-// REQUIRES: !Done()
+// REQUIRES: !Done().
 func (d *blockPropertiesDecoder) Next() (id shortID, prop []byte, err error) {
 	id = d.nextID
 	d.nextID++
@@ -668,7 +670,7 @@ type BlockPropertiesFilterer struct {
 }
 
 var blockPropertiesFiltererPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &BlockPropertiesFilterer{}
 	},
 }
@@ -680,6 +682,7 @@ func newBlockPropertiesFilterer(
 	limited BoundLimitedBlockPropertyFilter,
 	syntheticSuffix SyntheticSuffix,
 ) *BlockPropertiesFilterer {
+	//nolint:forcetypeassert // blockPropertiesFiltererPool only holds *BlockPropertiesFilterer values.
 	filterer := blockPropertiesFiltererPool.Get().(*BlockPropertiesFilterer)
 	*filterer = BlockPropertiesFilterer{
 		filters:               filters,

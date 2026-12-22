@@ -17,17 +17,18 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/metamorphic"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // IterIterator_RandomErrors builds random sstables and runs random iterator
@@ -39,7 +40,7 @@ func TestIterator_RandomErrors(t *testing.T) {
 	root := time.Now().UnixNano()
 	// Run the test a few times with various seeds for more consistent code
 	// coverage.
-	for i := int64(0); i < 50; i++ {
+	for i := range int64(50) {
 		seed := root + i
 		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
 			runErrorInjectionTest(t, seed)
@@ -85,7 +86,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 	require.NoError(t, err)
 	r, err := NewReader(context.Background(), readable, cfg.readerOpts())
 	require.NoError(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	var filterer *BlockPropertiesFilterer
 	if rng.Float64() < 0.75 {
@@ -98,7 +99,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		}, nil, nil)
 	}
 
-	// TOOD(jackson): NewPointIter returns an
+	// TODO(jackson): NewPointIter returns an
 	// iterator over point keys only. Should we add variants of this test that run
 	// random operations on the range deletion and range key iterators?
 	var stats base.InternalIteratorStats
@@ -115,7 +116,7 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		BlobContext:          AssertNoBlobHandles,
 	})
 	require.NoError(t, err)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 
 	// Begin injecting errors.
 	toggle.On()
@@ -132,11 +133,11 @@ func runErrorInjectionTest(t *testing.T, seed int64) {
 		{Item: ops.runPrev, Weight: 5},
 	}.RandomDeck(randv1.New(randv1.NewSource(rng.Int64())))
 
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		beforeCount := counter.Load()
 
 		// nextOp returns a function that *may* run the operation. If the
-		// current test state makes the operation an invalid operation, the the
+		// current test state makes the operation an invalid operation, the
 		// function returns `false` indicating it was not run. If the operation
 		// is a valid operation and was performed, `opFunc` returns true.
 		//
@@ -310,8 +311,8 @@ func (cfg *randomTableConfig) randomize() {
 			TableFormat:             TableFormat(cfg.rng.IntN(int(TableFormatMax)) + 1),
 			BlockRestartInterval:    (1 << cfg.rng.IntN(6)),             // {1, 2, 4, ..., 32}
 			BlockSizeThreshold:      min(int(100*cfg.rng.Float64()), 1), // 1-100%
-			BlockSize:               (1 << cfg.rng.IntN(18)),            // {1, 2, 4, ..., 128 KiB}
-			IndexBlockSize:          (1 << cfg.rng.IntN(20)),            // {1, 2, 4, ..., 512 KiB}
+			BlockSize:               (1 << cfg.rng.IntN(18)),            // {1, 2, 4, ..., 128 KiB}.
+			IndexBlockSize:          (1 << cfg.rng.IntN(20)),            // {1, 2, 4, ..., 512 KiB}.
 			BlockPropertyCollectors: nil,
 			KeySchema:               &testkeysSchema,
 			WritingToLowestLevel:    cfg.rng.IntN(2) == 1,
@@ -398,14 +399,13 @@ func buildRandomSSTable(f vfs.File, cfg randomTableConfig) (*WriterMetadata, err
 		return base.InternalCompare(testkeys.Comparer.Compare, a, b)
 	})
 
-	// Release keyMap and alloc; we don't need them and this function can be
-	// memory intensive.
+	// Release keyMap; we don't need it and this function can be memory
+	// intensive.
 	keyMap = nil
-	alloc = nil
 
 	valueBuf := make([]byte, cfg.maxValLen)
 	w := NewRawWriter(objstorageprovider.NewFileWritable(f), *cfg.wopts)
-	for i := 0; i < len(keys); i++ {
+	for i := range keys {
 		var value []byte
 		switch keys[i].Kind() {
 		case base.InternalKeyKindSet, base.InternalKeyKindMerge:
@@ -413,6 +413,8 @@ func buildRandomSSTable(f vfs.File, cfg randomTableConfig) (*WriterMetadata, err
 			for j := range value {
 				value[j] = byte(cfg.rng.Uint32())
 			}
+		default:
+			// All other kinds are written without a value.
 		}
 		if err := w.Add(keys[i], value, false /* forceObsolete */, base.KVMeta{}); err != nil {
 			return nil, err

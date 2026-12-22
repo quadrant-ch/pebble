@@ -72,6 +72,8 @@ type Tracker struct {
 // A zero Handle is not valid.
 type Handle uint64
 
+// IsValid returns true if the handle was returned by a tracker. The zero handle
+// is invalid.
 func (h Handle) IsValid() bool {
 	return h != 0
 }
@@ -104,6 +106,7 @@ func NewPollingTracker(
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	//nolint:forbidigo // Tests run the tracker in a synctest bubble, which controls this timer.
 	t.mu.timer = time.AfterFunc(pollInterval, func() {
 		t.mu.Lock()
 		defer t.mu.Unlock()
@@ -263,15 +266,15 @@ type stack [7]uintptr
 func newTracker(numShards int) *Tracker {
 	numShards = min(numShards, maxShards)
 
-	maps := make([]*xsync.MapOf[Handle, entry], numShards)
+	shards := make([]*xsync.MapOf[Handle, entry], numShards)
 	handleCounters := make([]handleCounter, numShards)
 	for i := range numShards {
 		// All handles have the shard index in the high byte; see Start().
 		handleCounters[i].Store(uint64(i) << 56)
-		maps[i] = xsync.NewMapOf[Handle, entry](xsync.WithPresize(mapPresize))
+		shards[i] = xsync.NewMapOf[Handle, entry](xsync.WithPresize(mapPresize))
 	}
 	return &Tracker{
-		maps:           maps,
+		maps:           shards,
 		handleCounters: handleCounters,
 	}
 }

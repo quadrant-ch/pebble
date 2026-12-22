@@ -15,18 +15,20 @@ import (
 	"time"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/testkeys"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestMergingIter runs data-driven tests of MergingIter.
 func TestMergingIter(t *testing.T) {
 	cmp := base.DefaultComparer.Compare
 
 	var definedIters []keyspan.FragmentIterator
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/merging_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/merging_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
 			definedIters = definedIters[:0]
@@ -91,11 +93,13 @@ func TestMergingIter(t *testing.T) {
 // operation has identical results on both iterators.
 func TestMergingIter_FragmenterEquivalence(t *testing.T) {
 	seed := time.Now().UnixNano()
-	for i := int64(0); i < 10; i++ {
+	for i := range int64(10) {
 		testFragmenterEquivalenceOnce(t, seed+i)
 	}
 }
 
+// TestMergingIter_FragmenterEquivalence_Seed runs the fragmenter equivalence
+// test with a fixed seed.
 func TestMergingIter_FragmenterEquivalence_Seed(t *testing.T) {
 	// This test uses a fixed seed. It's useful to manually edit its seed when
 	// debugging a test failure of the variable-seed test.
@@ -117,7 +121,7 @@ func testFragmenterEquivalenceOnce(t *testing.T, seed int64) {
 	iters := make([]keyspan.FragmentIterator, len(levels))
 	var allSpans []keyspan.Span
 	var buf bytes.Buffer
-	for l := 0; l < len(levels); l++ {
+	for l := range levels {
 		fmt.Fprintf(&buf, "level %d: ", l)
 		for keyspaceStartIdx := uint64(0); keyspaceStartIdx < ks.Count(); {
 			// Generate spans of lengths of up to a third of the keyspace.
@@ -183,8 +187,10 @@ func testFragmenterEquivalenceOnce(t *testing.T, seed int64) {
 
 	// Position both so that it's okay to perform relative positioning
 	// operations immediately.
-	mergingIter.First()
-	fragmenterIter.First()
+	_, err := mergingIter.First()
+	require.NoError(t, err)
+	_, err = fragmenterIter.First()
+	require.NoError(t, err)
 
 	type opKind struct {
 		weight int
@@ -228,7 +234,7 @@ func testFragmenterEquivalenceOnce(t *testing.T, seed int64) {
 	var fragmenterBuf bytes.Buffer
 	var mergingBuf bytes.Buffer
 	opCount := rng.IntN(200) + 50
-	for i := 0; i < opCount; i++ {
+	for i := range opCount {
 		p := rng.IntN(totalWeight)
 		opIndex := 0
 		for i, op := range ops {

@@ -14,10 +14,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 type mergingIterLevel struct {
@@ -303,8 +304,8 @@ func newMergingIter(
 ) *mergingIter {
 	m := &mergingIter{}
 	levels := make([]mergingIterLevel, len(iters))
-	for i := range levels {
-		levels[i].iter = iters[i]
+	for i, iter := range iters {
+		levels[i].iter = iter
 	}
 	m.init(&IterOptions{logger: logger}, stats, cmp, split, levels...)
 	return m
@@ -317,7 +318,7 @@ func (m *mergingIter) init(
 	split Split,
 	levels ...mergingIterLevel,
 ) {
-	m.err = nil // clear cached iteration error
+	m.err = nil // clear cached iteration error.
 	m.logger = opts.getLogger()
 	if opts != nil {
 		m.lower = opts.LowerBound
@@ -417,6 +418,7 @@ func (m *mergingIter) initMaxRangeDelIters(oldTopLevel int) error {
 	return nil
 }
 
+//nolint:dupl // The mirrored direction stays separate: sharing the loop adds a call or branch per key.
 func (m *mergingIter) switchToMinHeap() error {
 	if m.heap.len() == 0 {
 		if m.lower != nil {
@@ -447,10 +449,10 @@ func (m *mergingIter) switchToMinHeap() error {
 		}
 		for l.iterKV = l.iter.Next(); l.iterKV != nil; l.iterKV = l.iter.Next() {
 			if base.InternalCompare(m.heap.cmp, key, l.iterKV.K) < 0 {
-				// key < iter-key
+				// key < iter-key.
 				break
 			}
-			// key >= iter-key
+			// key >= iter-key.
 		}
 		l.updateLastIterKey()
 		if l.iterKV == nil {
@@ -471,6 +473,7 @@ func (m *mergingIter) switchToMinHeap() error {
 	return m.initMinHeap()
 }
 
+//nolint:dupl // The mirrored direction stays separate: sharing the loop adds a call or branch per key.
 func (m *mergingIter) switchToMaxHeap() error {
 	if m.heap.len() == 0 {
 		if m.upper != nil {
@@ -501,10 +504,10 @@ func (m *mergingIter) switchToMaxHeap() error {
 
 		for l.iterKV = l.iter.Prev(); l.iterKV != nil; l.iterKV = l.iter.Prev() {
 			if base.InternalCompare(m.heap.cmp, key, l.iterKV.K) > 0 {
-				// key > iter-key
+				// key > iter-key.
 				break
 			}
-			// key <= iter-key
+			// key <= iter-key.
 		}
 		l.updateLastIterKey()
 		if l.iterKV == nil {
@@ -1179,7 +1182,7 @@ func (m *mergingIter) First() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	m.err = nil // clear cached iteration error
+	m.err = nil // clear cached iteration error.
 	m.prefix = nil
 	m.heap.items = m.heap.items[:0]
 	for i := range m.levels {
@@ -1199,7 +1202,7 @@ func (m *mergingIter) First() (kv *base.InternalKV) {
 
 // Last implements base.InternalIterator.Last. Note that Last only checks the
 // lower bound. It is up to the caller to ensure that key is less than the
-// upper bound (e.g. via a call to SeekLT(upper))
+// upper bound (e.g. via a call to SeekLT(upper)).
 func (m *mergingIter) Last() (kv *base.InternalKV) {
 	if treesteps.Enabled && treesteps.IsRecording(m) {
 		op := treesteps.StartOpf(m, "Last()")
@@ -1207,7 +1210,7 @@ func (m *mergingIter) Last() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	m.err = nil // clear cached iteration error
+	m.err = nil // clear cached iteration error.
 	m.prefix = nil
 	for i := range m.levels {
 		l := &m.levels[i]
@@ -1287,9 +1290,9 @@ func (m *mergingIter) NextPrefix(succKey []byte) (kv *base.InternalKV) {
 	// The heap root necessarily must be positioned at a key < succKey, because
 	// NextPrefix was invoked.
 	root := m.heap.items[0].mergingIterLevel
-	if invariants.Enabled && m.heap.cmp((*root).iterKV.K.UserKey, succKey) >= 0 {
+	if invariants.Enabled && m.heap.cmp(root.iterKV.K.UserKey, succKey) >= 0 {
 		m.logger.Fatalf("pebble: invariant violation: NextPrefix(%q) called on merging iterator already positioned at %q",
-			succKey, (*root).iterKV)
+			succKey, root.iterKV)
 	}
 	// NB: root is the heap root before we call nextEntry; nextEntry may change
 	// the heap root, so we must not `root` to still be the root of the heap, or

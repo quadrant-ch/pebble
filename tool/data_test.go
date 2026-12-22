@@ -16,13 +16,14 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func runTests(t *testing.T, path string) {
@@ -90,7 +91,7 @@ func runTests(t *testing.T, path string) {
 					if err != nil {
 						d.Fatalf(t, "%v", err)
 					}
-					db.Close()
+					require.NoError(t, db.Close())
 					return ""
 				}
 
@@ -109,7 +110,7 @@ func runTests(t *testing.T, path string) {
 						continue
 					}
 					// Replace path separator in case we are running on Windows.
-					src := strings.Replace(args[i], "/", string(os.PathSeparator), -1)
+					src := strings.ReplaceAll(args[i], "/", string(os.PathSeparator))
 					dest := vfs.Default.PathBase(src)
 					if ok, err := vfs.Clone(vfs.Default, fs, src, dest); err != nil {
 						return err.Error()

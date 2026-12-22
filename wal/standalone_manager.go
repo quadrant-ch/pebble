@@ -10,9 +10,10 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/crlib/crtime"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // StandaloneManager implements Manager with a single log file per WAL (no
@@ -55,7 +56,7 @@ func (m *StandaloneManager) init(o Options, initial Logs) error {
 	var err error
 	var walDir vfs.File
 
-	// measure directory open operation
+	// measure directory open operation.
 	openStart := crtime.NowMono()
 	if walDir, err = o.Primary.FS.OpenDir(o.Primary.Dirname); err != nil {
 		return err
@@ -123,7 +124,7 @@ func (m *StandaloneManager) Obsolete(
 		if noRecycle || !m.recycler.Add(fi) {
 			toDelete = append(toDelete, DeletableLog{
 				FS:             m.o.Primary.FS,
-				Path:           m.o.Primary.FS.PathJoin(m.o.Primary.Dirname, makeLogFilename(NumWAL(fi.FileNum), 000)),
+				Path:           m.o.Primary.FS.PathJoin(m.o.Primary.Dirname, makeLogFilename(NumWAL(fi.FileNum), 0)),
 				NumWAL:         NumWAL(fi.FileNum),
 				ApproxFileSize: fi.FileSize,
 			})
@@ -152,7 +153,7 @@ func (m *StandaloneManager) Create(wn NumWAL, jobID int) (Writer, error) {
 	recycleLog, recycleOK = m.recycler.Peek()
 	if recycleOK {
 		recycleLogName := m.o.Primary.FS.PathJoin(m.o.Primary.Dirname, makeLogFilename(NumWAL(recycleLog.FileNum), 0))
-		// measure file reuse operation
+		// measure file reuse operation.
 		reuseStart := crtime.NowMono()
 		newLogFile, err = m.o.Primary.FS.ReuseForWrite(recycleLogName, newLogName, "pebble-wal")
 		if m.o.PrimaryFileOpHistogram != nil {
@@ -160,7 +161,7 @@ func (m *StandaloneManager) Create(wn NumWAL, jobID int) (Writer, error) {
 		}
 		base.MustExist(m.o.Primary.FS, newLogName, m.o.Logger, err)
 	} else {
-		// measure file creation operation
+		// measure file creation operation.
 		createStart := crtime.NowMono()
 		newLogFile, err = m.o.Primary.FS.Create(newLogName, "pebble-wal")
 		if m.o.PrimaryFileOpHistogram != nil {
@@ -197,7 +198,7 @@ func (m *StandaloneManager) Create(wn NumWAL, jobID int) (Writer, error) {
 		// reused would allow us to skip the stat and use
 		// recycleLog.FileSize.
 		var finfo os.FileInfo
-		// measure file stat operation
+		// measure file stat operation.
 		statStart := crtime.NowMono()
 		finfo, err = newLogFile.Stat()
 		if m.o.PrimaryFileOpHistogram != nil {

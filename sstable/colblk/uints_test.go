@@ -16,11 +16,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestByteWidth tests the number of bytes needed to encode various values.
 func TestByteWidth(t *testing.T) {
 	for _, tc := range []struct {
 		val      uint64
@@ -49,6 +51,8 @@ func TestByteWidth(t *testing.T) {
 	}
 }
 
+// BenchmarkByteWidth measures the performance of computing the byte width of a
+// value.
 func BenchmarkByteWidth(b *testing.B) {
 	for _, n := range []int{1, 2, 4, 8} {
 		b.Run(fmt.Sprintf("n=%d", n), func(b *testing.B) {
@@ -58,7 +62,7 @@ func BenchmarkByteWidth(b *testing.B) {
 			}
 			b.ResetTimer()
 			var x int
-			for i := 0; i < b.N; i++ {
+			for i := range b.N {
 				x += int(byteWidth(vals[i&127]))
 			}
 			if x != n*b.N {
@@ -68,6 +72,8 @@ func BenchmarkByteWidth(b *testing.B) {
 	}
 }
 
+// TestUintEncoding tests the encoding that is chosen for various ranges of
+// values.
 func TestUintEncoding(t *testing.T) {
 	for _, r := range interestingIntRanges {
 		actual := DetermineUintEncoding(r.Min, r.Max, UintEncodingRowThreshold)
@@ -117,6 +123,7 @@ func TestUintEncoding(t *testing.T) {
 	}
 }
 
+// TestUints runs data-driven tests of building and reading uint columns.
 func TestUints(t *testing.T) {
 	var b UintBuilder
 	var out bytes.Buffer
@@ -191,6 +198,8 @@ func TestUints(t *testing.T) {
 	})
 }
 
+// TestUintsRandomized tests building and reading uint columns with random
+// values.
 func TestUintsRandomized(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	t.Logf("Seed: %d", seed)
@@ -208,7 +217,7 @@ func TestUintsRandomized(t *testing.T) {
 		b.init(cfg.defaultZero)
 		rng := rand.New(rand.NewPCG(0, seed))
 		vals := make([]uint64, max(cfg.rowsSet, cfg.rowsFinish))
-		for i := 0; i < cfg.rowsSet; i++ {
+		for i := range cfg.rowsSet {
 			if rng.Float64() < cfg.probNonZero {
 				vals[i] = rng.Uint64N(cfg.maxValue)
 			}
@@ -223,7 +232,7 @@ func TestUintsRandomized(t *testing.T) {
 
 		uu, endOff := DecodeUnsafeUints(buf, 0, uint32(cfg.rowsFinish))
 		require.Equal(t, endOff, uint64(off))
-		for i := 0; i < cfg.rowsFinish; i++ {
+		for i := range cfg.rowsFinish {
 			if uu.At(i) != vals[i] {
 				t.Fatalf("At(%d) = %d, want %d", i, uu.At(i), vals[i])
 			}
@@ -231,7 +240,7 @@ func TestUintsRandomized(t *testing.T) {
 	}
 
 	rng := rand.New(rand.NewPCG(0, seed))
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		rowsSet := rng.IntN(10000)
 		cfg := config{
 			defaultZero: rng.Float64() < 0.5,
@@ -253,5 +262,4 @@ func TestUintsRandomized(t *testing.T) {
 			func(t *testing.T) { runTest(t, cfg) },
 		)
 	}
-
 }

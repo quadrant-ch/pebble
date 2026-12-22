@@ -18,12 +18,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/valblk"
+	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
 )
 
 type debugMerger struct {
@@ -50,6 +52,7 @@ func (m *debugMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
 	return m.buf, nil, nil
 }
 
+// TestCompactionIter runs data-driven tests of the compaction iterator.
 func TestCompactionIter(t *testing.T) {
 	var merge base.Merge
 	var kvs []base.InternalKV
@@ -69,7 +72,7 @@ func TestCompactionIter(t *testing.T) {
 	newIter := func() *Iter {
 		resetSingleDelStats()
 		if merge == nil {
-			merge = func(key, value []byte) (base.ValueMerger, error) {
+			merge = func(_, value []byte) (base.ValueMerger, error) {
 				m := &debugMerger{}
 				m.buf = append(m.buf, value...)
 				return m, nil
@@ -128,7 +131,7 @@ func TestCompactionIter(t *testing.T) {
 
 				for _, kv := range parsed {
 					if kv.IsKeySpan() {
-						// Pre-fragmented range key span
+						// Pre-fragmented range key span.
 						if rangekey.IsRangeKey(kv.Span.Keys[0].Kind()) {
 							rangeKeys = append(rangeKeys, *kv.Span)
 						} else {
@@ -138,13 +141,13 @@ func TestCompactionIter(t *testing.T) {
 						continue
 					}
 
-					// Point key - check for range keys and range deletes
+					// Point key - check for range keys and range deletes.
 					if rangekey.IsRangeKey(kv.Key.Kind()) {
 						panic("range keys must be pre-fragmented and formatted as spans")
 					}
 
 					if kv.Key.Kind() == base.InternalKeyKindRangeDelete {
-						// Range delete in old format: key#seq,RANGEDEL = endKey
+						// Range delete in old format: key#seq,RANGEDEL = endKey.
 						rangeDelFragmenter.Add(keyspan.Span{
 							Start: kv.Key.UserKey,
 							End:   kv.Value,
@@ -155,8 +158,8 @@ func TestCompactionIter(t *testing.T) {
 
 					var iv base.InternalValue
 					valueStr := string(kv.Value)
-					if strings.HasPrefix(valueStr, "varint(") {
-						v, err := strconv.ParseUint(strings.TrimSuffix(strings.TrimPrefix(valueStr, "varint("), ")"), 10, 64)
+					if after, ok := strings.CutPrefix(valueStr, "varint("); ok {
+						v, err := strconv.ParseUint(strings.TrimSuffix(after, ")"), 10, 64)
 						require.NoError(t, err)
 						iv = base.MakeInPlaceValue(binary.AppendUvarint([]byte(nil), v))
 					} else if strings.HasPrefix(valueStr, "blobref(") {
@@ -309,7 +312,7 @@ type mockBlobValueFetcher struct{}
 var _ base.ValueFetcher = mockBlobValueFetcher{}
 
 func (mockBlobValueFetcher) FetchHandle(
-	ctx context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, buf []byte,
+	_ context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
 ) (val []byte, callerOwned bool, err error) {
 	s := fmt.Sprintf("<fetched value from blobref(%s, encodedHandle=%x, valLen=%d)>",
 		blobFileID, handle, valLen)
@@ -318,19 +321,21 @@ func (mockBlobValueFetcher) FetchHandle(
 
 // decodeBlobReference decodes a blob reference from a debug string. It expects
 // a value of the form: blobref(<filenum>, blk<blocknum>, <offset>, <valLen>).
-// For example: blobref(000124, blk255, 10, 9235)
-func decodeBlobReference(t testing.TB, ref string) base.InternalValue {
+// For example: blobref(000124, blk255, 10, 9235).
+func decodeBlobReference(tb testing.TB, ref string) base.InternalValue {
+	tb.Helper()
+
 	fields := strings.FieldsFunc(strings.TrimSuffix(strings.TrimPrefix(ref, "blobref("), ")"),
 		func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
-	require.Equal(t, 4, len(fields))
+	require.Len(tb, fields, 4)
 	fileNum, err := strconv.ParseUint(fields[0], 10, 64)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	blockNum, err := strconv.ParseUint(strings.TrimPrefix(fields[1], "blk"), 10, 32)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	off, err := strconv.ParseUint(fields[2], 10, 32)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	valLen, err := strconv.ParseUint(fields[3], 10, 32)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 
 	// TODO(jackson): Support short (and long, when introduced) attributes.
 	return base.MakeLazyValue(base.LazyValue{
@@ -345,7 +350,7 @@ func decodeBlobReference(t testing.TB, ref string) base.InternalValue {
 	})
 }
 
-func encodeRemainingHandle(blockNum uint32, offsetInBlock uint32) []byte {
+func encodeRemainingHandle(blockNum, offsetInBlock uint32) []byte {
 	// TODO(jackson): Pull this into a common helper.
 	dst := make([]byte, valblk.HandleMaxLen)
 	n := valblk.EncodeHandle(dst, valblk.Handle{
@@ -368,4 +373,201 @@ func makeInputIters(
 	return base.NewFakeIter(base.DefaultComparer, points),
 		keyspan.NewIter(base.DefaultComparer.Compare, rangeDels),
 		keyspan.NewIter(base.DefaultComparer.Compare, rangeKeys)
+}
+
+// firstErrorIter makes First fail the way an input does when its first block
+// cannot be read: First returns nil and Error reports the failure, while Close
+// succeeds.
+type firstErrorIter struct {
+	base.InternalIterator
+
+	err    error
+	failed bool
+}
+
+func (i *firstErrorIter) First() *base.InternalKV {
+	i.failed = true
+	return nil
+}
+
+func (i *firstErrorIter) Error() error {
+	if i.failed {
+		return i.err
+	}
+	return i.InternalIterator.Error()
+}
+
+// firstErrorMetaIter is a firstErrorIter that also positions through the
+// metadata methods used by the compaction iterator.
+type firstErrorMetaIter struct {
+	firstErrorIter
+}
+
+var _ base.InternalIteratorWithKVMeta = (*firstErrorMetaIter)(nil)
+
+func (i *firstErrorMetaIter) FirstWithMeta() (*base.InternalKV, base.KVMeta) {
+	var meta base.KVMeta
+	return i.First(), meta
+}
+
+func (i *firstErrorMetaIter) NextWithMeta() (*base.InternalKV, base.KVMeta) {
+	var meta base.KVMeta
+	return i.Next(), meta
+}
+
+func (i *firstErrorMetaIter) SeekGEWithMeta(
+	key []byte, flags base.SeekGEFlags,
+) (*base.InternalKV, base.KVMeta) {
+	var meta base.KVMeta
+	return i.SeekGE(key, flags), meta
+}
+
+// inputErrorTestConfig returns the configuration of a compaction iterator
+// without snapshots that keeps all tombstones.
+func inputErrorTestConfig() IterConfig {
+	var cfg IterConfig
+	cfg.Comparer = base.DefaultComparer
+	cfg.Merge = base.DefaultMerger.Merge
+	cfg.TombstoneElision = NoTombstoneElision()
+	cfg.RangeKeyElision = NoTombstoneElision()
+	return cfg
+}
+
+// firstInputErrorCase is a case of TestIterFirstInputError.
+type firstInputErrorCase struct {
+	name string
+	// failPoints wraps the point iterator so that First fails.
+	failPoints bool
+	// meta makes the failing point iterator also implement
+	// base.InternalIteratorWithKVMeta.
+	meta bool
+	// withRangeDels and withRangeKeys add range deletion and range key inputs.
+	withRangeDels bool
+	withRangeKeys bool
+	// failRangeKeys makes First fail on the range key iterator.
+	failRangeKeys bool
+	// wantErr is the error the compaction must fail with, if any.
+	wantErr error
+}
+
+// TestIterFirstInputError checks that a failure to position an input iterator
+// in First fails the compaction iterator instead of making the input look
+// empty.
+func TestIterFirstInputError(t *testing.T) {
+	t.Parallel()
+	errPoint := errors.New("point read failed")
+	errRangeKey := keyspan.ErrInjected.Error()
+	testCases := []firstInputErrorCase{
+		{"control", false, false, true, true, false, nil},
+		{"points", true, false, false, false, false, errPoint},
+		{"points-meta", true, true, false, false, false, errPoint},
+		{"points-with-rangedels", true, false, true, false, false, errPoint},
+		{"points-with-rangekeys", true, false, false, true, false, errPoint},
+		{"rangekeys", false, false, false, true, true, errRangeKey},
+		{"rangekeys-with-rangedels", false, false, true, true, true, errRangeKey},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			testIterFirstInputError(t, tc, errPoint)
+		})
+	}
+}
+
+func testIterFirstInputError(t *testing.T, tc firstInputErrorCase, errPoint error) {
+	var pointIter base.InternalIterator = base.NewFakeIter(base.DefaultComparer, []base.InternalKV{
+		base.ParseInternalKV("a#2,SET:a2"),
+		base.ParseInternalKV("b#3,SET:b3"),
+	})
+	if tc.failPoints {
+		fi := firstErrorIter{InternalIterator: pointIter, err: errPoint, failed: false}
+		if tc.meta {
+			pointIter = &firstErrorMetaIter{firstErrorIter: fi}
+		} else {
+			pointIter = &fi
+		}
+	}
+	var rangeDelIter, rangeKeyIter keyspan.FragmentIterator
+	if tc.withRangeDels {
+		rangeDelIter = keyspan.NewIter(base.DefaultComparer.Compare, []keyspan.Span{
+			keyspan.ParseSpan("b-c:{(#1,RANGEDEL)}"),
+		})
+	}
+	if tc.withRangeKeys {
+		rangeKeyIter = keyspan.NewIter(base.DefaultComparer.Compare, []keyspan.Span{
+			keyspan.ParseSpan("a-c:{(#4,RANGEKEYSET,@5,v)}"),
+		})
+		if tc.failRangeKeys {
+			rangeKeyIter = keyspan.ParseAndAttachProbes(rangeKeyIter, io.Discard, "(If OpFirst ErrInjected noop)")
+		}
+	}
+	iter := NewIter(inputErrorTestConfig(), pointIter, rangeDelIter, rangeKeyIter)
+	// The compaction runner positions the iterator, and reports the iterator's
+	// error once there is nothing more to write.
+	var runnerCfg RunnerConfig
+	r := NewRunner(runnerCfg, iter)
+	if tc.wantErr == nil {
+		require.True(t, r.MoreDataToWrite())
+		require.NoError(t, iter.Error())
+		require.NoError(t, r.Finish().Err)
+		return
+	}
+	require.False(t, r.MoreDataToWrite())
+	require.ErrorIs(t, iter.Error(), tc.wantErr)
+	require.ErrorIs(t, r.Finish().Err, tc.wantErr)
+}
+
+// TestIterFirstEmptyInput checks that an input without keys or errors still
+// produces an empty compaction iterator.
+func TestIterFirstEmptyInput(t *testing.T) {
+	t.Parallel()
+	pointIter, rangeDelIter, rangeKeyIter := makeInputIters(nil, nil, nil)
+	iter := NewIter(inputErrorTestConfig(), pointIter, rangeDelIter, rangeKeyIter)
+	require.Nil(t, iter.First())
+	require.NoError(t, iter.Error())
+	require.NoError(t, iter.Close())
+}
+
+// nextErrorIter fails at a selected advance during single-delete elision.
+type nextErrorIter struct {
+	base.InternalIterator
+	remaining int
+	err       error
+}
+
+func (i *nextErrorIter) Next() *base.InternalKV {
+	i.remaining--
+	if i.remaining == 0 {
+		return nil
+	}
+	return i.InternalIterator.Next()
+}
+
+func (i *nextErrorIter) Error() error {
+	if i.remaining == 0 {
+		return i.err
+	}
+	return i.InternalIterator.Error()
+}
+
+// TestSingleDeleteElisionInputError checks both advances around a deleted SET.
+func TestSingleDeleteElisionInputError(t *testing.T) {
+	t.Parallel()
+	cfg := inputErrorTestConfig()
+	cfg.TombstoneElision = ElideTombstonesOutsideOf(nil)
+	fault := errors.New("read failed during single-delete elision")
+	for _, advance := range []int{1, 2} {
+		points := base.NewFakeIter(base.DefaultComparer, []base.InternalKV{
+			base.ParseInternalKV("a#2,SINGLEDEL:"),
+			base.ParseInternalKV("a#1,SET:value"),
+			base.ParseInternalKV("b#3,SET:other"),
+		})
+		input := &nextErrorIter{InternalIterator: points, remaining: advance, err: fault}
+		iter := NewIter(cfg, input, nil, nil)
+		var runnerCfg RunnerConfig
+		runner := NewRunner(runnerCfg, iter)
+		require.False(t, runner.MoreDataToWrite())
+		require.ErrorIs(t, iter.Error(), fault)
+		require.ErrorIs(t, runner.Finish().Err, fault)
+	}
 }

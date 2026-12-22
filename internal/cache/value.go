@@ -11,9 +11,10 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manual"
+
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manual"
 )
 
 // ValueMetadataSize denotes the number of bytes of metadata allocated for a
@@ -46,6 +47,7 @@ type Value struct {
 // code blocks.
 const valueEntryCanBeGoAllocated = !buildtags.Cgo || invariants.UseFinalizers
 
+//nolint:gosec // The random choice only varies the allocator in invariant builds.
 var valueEntryGoAllocated = !buildtags.Cgo || (invariants.UseFinalizers && rand.IntN(2) == 0)
 
 // Alloc allocates a byte slice of the specified size, possibly reusing
@@ -65,7 +67,8 @@ func Alloc(n int) *Value {
 		v.ref.init(1)
 		// Note: this is a no-op if invariants and tracing are disabled or race is
 		// enabled.
-		invariants.SetFinalizer(v, func(obj interface{}) {
+		invariants.SetFinalizer(v, func(obj any) {
+			//nolint:forcetypeassert // The finalizer is set on a *Value.
 			v := obj.(*Value)
 			if v.buf != nil {
 				fmt.Fprintf(os.Stderr, "%p: cache value was not freed: refs=%d\n%s",

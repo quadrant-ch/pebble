@@ -11,19 +11,21 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
+// TestBoundedIter runs data-driven tests of BoundedIter.
 func TestBoundedIter(t *testing.T) {
 	getBounds := func(td *datadriven.TestData) (lower, upper []byte) {
 		for _, cmdArg := range td.CmdArgs {
 			switch cmdArg.Key {
 			case "lower":
-				if len(cmdArg.Vals[0]) > 0 {
+				if cmdArg.Vals[0] != "" {
 					lower = []byte(cmdArg.Vals[0])
 				}
 			case "upper":
-				if len(cmdArg.Vals[0]) > 0 {
+				if cmdArg.Vals[0] != "" {
 					upper = []byte(cmdArg.Vals[0])
 				}
 			}
@@ -37,11 +39,11 @@ func TestBoundedIter(t *testing.T) {
 	var iter BoundedIter
 	var hasPrefix bool
 	var prefix []byte
-	datadriven.RunTest(t, "testdata/bounded_iter", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/bounded_iter", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
-			var spans []Span
 			lines := strings.Split(strings.TrimSpace(td.Input), "\n")
+			spans := make([]Span, 0, len(lines))
 			for _, line := range lines {
 				spans = append(spans, ParseSpan(line))
 			}

@@ -5,12 +5,14 @@
 package main
 
 import (
-	"github.com/cockroachdb/pebble/bench"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/bench"
 )
 
 var tombstoneConfig = bench.DefaultTombstoneConfig()
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	// NB: the tombstone workload piggybacks off the existing flags and
 	// configs for the queue and ycsb workloads.
@@ -46,7 +48,7 @@ inflating its size relative to its overlap with the next level.
 	RunE: runTombstoneCmd,
 }
 
-func runTombstoneCmd(cmd *cobra.Command, args []string) error {
+func runTombstoneCmd(_ *cobra.Command, args []string) error {
 	commonCfg.RateLimiter = maxOpsPerSec.newRateLimiter()
 	return bench.RunTombstone(args[0], &commonCfg, &tombstoneConfig)
 }

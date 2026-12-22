@@ -9,9 +9,9 @@ package overlap
 import (
 	"context"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
 // WithLSM stores the result of checking for boundary and data overlap between a
@@ -84,7 +84,7 @@ func (c *Checker) LSMOverlap(
 ) (WithLSM, error) {
 	var result WithLSM
 	result[0].Result = None
-	for sublevel := 0; sublevel < len(v.L0SublevelFiles); sublevel++ {
+	for sublevel := range len(v.L0SublevelFiles) {
 		res, err := c.LevelOverlap(ctx, region, v.L0SublevelFiles[sublevel])
 		if err != nil {
 			return WithLSM{}, err

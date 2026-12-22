@@ -14,6 +14,8 @@ import (
 	"unsafe"
 )
 
+// TestSyncRangeSmokeTest tests which errors indicate that sync_file_range is
+// supported.
 func TestSyncRangeSmokeTest(t *testing.T) {
 	testCases := []struct {
 		err      error
@@ -26,7 +28,7 @@ func TestSyncRangeSmokeTest(t *testing.T) {
 	for i, c := range testCases {
 		t.Run("", func(t *testing.T) {
 			ok := syncRangeSmokeTest(uintptr(i),
-				func(fd int, off int64, n int64, flags int) (err error) {
+				func(fd int, _ int64, _ int64, _ int) (err error) {
 					if i != fd {
 						t.Fatalf("expected fd %d, but got %d", i, fd)
 					}
@@ -39,6 +41,7 @@ func TestSyncRangeSmokeTest(t *testing.T) {
 	}
 }
 
+// BenchmarkDirectIOWrite measures the performance of direct IO writes.
 func BenchmarkDirectIOWrite(b *testing.B) {
 	const targetSize = 16 << 20
 	const alignment = 4096
@@ -52,13 +55,13 @@ func BenchmarkDirectIOWrite(b *testing.B) {
 
 	for _, wsize := range wsizes {
 		b.Run(fmt.Sprintf("wsize=%d", wsize), func(b *testing.B) {
-			tmpf, err := os.CreateTemp("", "pebble-db-syncing-file-")
+			tmpf, err := os.CreateTemp(b.TempDir(), "pebble-db-syncing-file-")
 			if err != nil {
 				b.Fatal(err)
 			}
 			filename := tmpf.Name()
 			_ = tmpf.Close()
-			defer os.Remove(filename)
+			defer func() { _ = os.Remove(filename) }()
 
 			var f *os.File
 			var size int
@@ -71,10 +74,11 @@ func BenchmarkDirectIOWrite(b *testing.B) {
 
 			b.SetBytes(int64(len(buf)))
 			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				if f == nil {
 					b.StopTimer()
-					f, err = os.OpenFile(filename, syscall.O_DIRECT|os.O_RDWR, 0666)
+					//nolint:gosec // G304: the path is a temporary file of this benchmark.
+					f, err = os.OpenFile(filename, syscall.O_DIRECT|os.O_RDWR, 0)
 					if err != nil {
 						b.Fatal(err)
 					}

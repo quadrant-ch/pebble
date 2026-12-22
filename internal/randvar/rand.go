@@ -8,6 +8,7 @@ import "math/rand/v2"
 
 // NewRand creates a new random number generator with a random seed.
 func NewRand() *rand.Rand {
+	//nolint:gosec // Benchmarks need fast random numbers, not unpredictable ones.
 	return rand.New(rand.NewPCG(0, rand.Uint64()))
 }
 

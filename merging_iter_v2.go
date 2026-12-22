@@ -14,11 +14,12 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // mergingIterV2 provides a merged view of point keys from multiple iterv2.Iters
@@ -195,7 +196,7 @@ import (
 type mergingIterV2 struct {
 	logger Logger
 	split  Split
-	dir    int8 // +1 forward, -1 backward, 0 unpositioned
+	dir    int8 // +1 forward, -1 backward, 0 unpositioned.
 	levels []mergingIterV2Level
 	heap   mergingIterV2Heap
 	slab   slabState
@@ -219,8 +220,8 @@ var _ base.TopLevelIterator = (*mergingIterV2)(nil)
 // mergingIterV2Level represents a single level in the merging iterator.
 type mergingIterV2Level struct {
 	index  int
-	iter   iterv2.Iter      // levelIterV2 or batch/memtable V2 iter
-	iterKV *base.InternalKV // cached current key from iter (nil if exhausted or parked)
+	iter   iterv2.Iter      // levelIterV2 or batch/memtable V2 iter.
+	iterKV *base.InternalKV // cached current key from iter (nil if exhausted or parked).
 	// span is the pointer returned by the level iterator's Span() method.
 	//
 	// Per the iterv2.Iter contract the caller may stash this pointer; the
@@ -256,13 +257,13 @@ type mergingIterV2Level struct {
 	atBoundary bool
 }
 
-// Init initializes a level with its index and iter. The level's span pointer is
-// stashed from iter.Span() so we don't have to keep calling Span().
-func (level *mergingIterV2Level) Init(index int, iter iterv2.Iter) {
+// Init initializes a level with its index and iterator. The level's span pointer is
+// stashed from it.Span() so we don't have to keep calling Span().
+func (level *mergingIterV2Level) Init(index int, it iterv2.Iter) {
 	*level = mergingIterV2Level{
 		index: index,
-		iter:  iter,
-		span:  iter.Span(),
+		iter:  it,
+		span:  it.Span(),
 	}
 }
 
@@ -704,6 +705,7 @@ func (m *mergingIterV2) advanceSlabForward() {
 
 	// Optimization: when a single level has a spurious boundary here (span keys
 	// don't change), advance without rebuilding the slab.
+	//nolint:dupl // The mirrored direction stays separate: sharing the step adds a call or branch.
 	if !m.heap.MultipleLevelsAtSameBoundary() {
 		if m.anyLevelParkedBelow(top.index) {
 			// Advancing this level could cause other levels to become unparked, in
@@ -763,7 +765,8 @@ func (m *mergingIterV2) advanceSlabForward() {
 		level := &m.levels[levelIdx]
 		wasParked := level.parked
 		level.parked = parked
-		if parked {
+		switch {
+		case parked:
 			if !wasParked {
 				// Note that advanceSlabForward is only used when the iterator is
 				// already in forward mode; the last operation on any non-parked
@@ -772,7 +775,7 @@ func (m *mergingIterV2) advanceSlabForward() {
 				level.iterKV = nil
 			}
 			level.atBoundary = false
-		} else if level.atBoundary {
+		case level.atBoundary:
 			// Cross the boundary via Next(). This updates the level's
 			// stashed span pointer in place.
 			level.atBoundary = false
@@ -781,7 +784,7 @@ func (m *mergingIterV2) advanceSlabForward() {
 			if level.iterKV == nil && m.levelHasError(level) {
 				return
 			}
-		} else if wasParked {
+		case wasParked:
 			// Unpark: seek to slab boundary. If the merging iterator has only moved
 			// forward since the level was parked, use TrySeekUsingNext.
 			flags := base.SeekGEFlagsNone
@@ -1055,6 +1058,7 @@ func (m *mergingIterV2) advanceSlabBackward() {
 
 	// Optimization: when a single level has a spurious boundary here (span keys
 	// don't change), advance without rebuilding the slab.
+	//nolint:dupl // The mirrored direction stays separate: sharing the step adds a call or branch.
 	if !m.heap.MultipleLevelsAtSameBoundary() {
 		if m.anyLevelParkedBelow(top.index) {
 			// Advancing this level could cause other levels to become unparked, in
@@ -1119,11 +1123,12 @@ func (m *mergingIterV2) advanceSlabBackward() {
 			panic(errors.AssertionFailedf("onlyFwdSinceParked set in reverse iteration mode"))
 		}
 		level.parked = parked
-		if parked {
+		switch {
+		case parked:
 			level.onlyFwdSinceParked = false
 			level.iterKV = nil
 			level.atBoundary = false
-		} else if level.atBoundary {
+		case level.atBoundary:
 			// Cross the boundary via Prev(). This updates the level's
 			// stashed span pointer in place.
 			level.atBoundary = false
@@ -1132,7 +1137,7 @@ func (m *mergingIterV2) advanceSlabBackward() {
 			if level.iterKV == nil && m.levelHasError(level) {
 				return
 			}
-		} else if wasParked {
+		case wasParked:
 			// Unpark: seek to before slab boundary.
 			if invariants.Enabled && boundaryKeyCopy == nil {
 				panic(errors.AssertionFailedf("unpark seek without copied boundary key"))
@@ -1298,15 +1303,16 @@ func (m *mergingIterV2) SetContext(ctx context.Context) {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (m *mergingIterV2) String() string {
 	var buf strings.Builder
 	buf.WriteString("merging-v2(")
-	if m.err != nil {
+	switch {
+	case m.err != nil:
 		fmt.Fprintf(&buf, "err: %s", m.err)
-	} else if m.dir == 0 {
+	case m.dir == 0:
 		buf.WriteString("not positioned")
-	} else {
+	default:
 		if m.dir > 0 {
 			buf.WriteString("fwd")
 		} else {
@@ -1475,7 +1481,7 @@ func (m *mergingIterV2) copyKey(key []byte) []byte {
 
 // ----------------------------------------------------------------------------
 // mergingIterV2Heap
-// ----------------------------------------------------------------------------
+// ----------------------------------------------------------------------------.
 
 // mergingIterV2Heap is a heap of mergingIterV2Levels. Adapted from
 // mergingIterHeap.

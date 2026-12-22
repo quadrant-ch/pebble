@@ -19,19 +19,20 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/arenaskl"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/itertest"
-	"github.com/cockroachdb/pebble/internal/rangekey"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/quadrant-ch/pebble/v2/internal/arenaskl"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/itertest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
 )
 
 // get gets the value for the given key. It returns ErrNotFound if the DB does
 // not contain the key.
 func (m *memTable) get(key []byte) (value []byte, err error) {
 	it := m.skl.NewIter(m.split, nil, nil)
-	defer it.Close()
+	defer func() { _ = it.Close() }()
 	kv := it.SeekGE(key, base.SeekGEFlagsNone)
 	if kv == nil {
 		return nil, ErrNotFound
@@ -84,6 +85,7 @@ func ikey(s string) InternalKey {
 	return base.MakeInternalKey([]byte(s), 0, InternalKeyKindSet)
 }
 
+// TestMemTableBasic tests sets, deletes and reads on a memtable.
 func TestMemTableBasic(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Check the empty DB.
@@ -92,15 +94,15 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("0.count: got %v, want %v", got, want)
 	}
 	v, err := m.get([]byte("cherry"))
-	if string(v) != "" || err != ErrNotFound {
+	if len(v) != 0 || !errors.Is(err, ErrNotFound) {
 		t.Fatalf("1.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Add some key/value pairs.
-	m.set(ikey("cherry"), []byte("red"))
-	m.set(ikey("peach"), []byte("yellow"))
-	m.set(ikey("grape"), []byte("red"))
-	m.set(ikey("grape"), []byte("green"))
-	m.set(ikey("plum"), []byte("purple"))
+	require.NoError(t, m.set(ikey("cherry"), []byte("red")))
+	require.NoError(t, m.set(ikey("peach"), []byte("yellow")))
+	require.NoError(t, m.set(ikey("grape"), []byte("red")))
+	require.ErrorIs(t, m.set(ikey("grape"), []byte("green")), arenaskl.ErrRecordExists)
+	require.NoError(t, m.set(ikey("plum"), []byte("purple")))
 	if got, want := m.count(), 4; got != want {
 		t.Fatalf("2.count: got %v, want %v", got, want)
 	}
@@ -110,17 +112,18 @@ func TestMemTableBasic(t *testing.T) {
 		t.Fatalf("6.get: got (%q, %v), want (%q, %v)", v, err, "purple", error(nil))
 	}
 	v, err = m.get([]byte("lychee"))
-	if string(v) != "" || err != ErrNotFound {
+	if len(v) != 0 || !errors.Is(err, ErrNotFound) {
 		t.Fatalf("7.get: got (%q, %v), want (%q, %v)", v, err, "", ErrNotFound)
 	}
 	// Check an iterator.
-	s, x := "", m.newIter(nil)
+	var sb strings.Builder
+	x := m.newIter(nil)
 	for kv := x.SeekGE([]byte("mango"), base.SeekGEFlagsNone); kv != nil; kv = x.Next() {
 		v, _, err := kv.Value(nil)
 		require.NoError(t, err)
-		s += fmt.Sprintf("%s/%s.", kv.K.UserKey, v)
+		fmt.Fprintf(&sb, "%s/%s.", kv.K.UserKey, v)
 	}
-	if want := "peach/yellow.plum/purple."; s != want {
+	if s, want := sb.String(), "peach/yellow.plum/purple."; s != want {
 		t.Fatalf("8.iter: got %q, want %q", s, want)
 	}
 	if err = x.Close(); err != nil {
@@ -135,17 +138,19 @@ func TestMemTableBasic(t *testing.T) {
 	}
 }
 
+// TestMemTableCount tests the count of entries in a memtable.
 func TestMemTableCount(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{})
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		if j := m.count(); j != i {
 			t.Fatalf("count: got %d, want %d", j, i)
 		}
-		m.set(InternalKey{UserKey: []byte{byte(i)}}, nil)
+		require.NoError(t, m.set(InternalKey{UserKey: []byte{byte(i)}}, nil))
 	}
 }
 
+// TestMemTableEmpty tests whether a memtable is reported as empty.
 func TestMemTableEmpty(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{})
@@ -153,21 +158,23 @@ func TestMemTableEmpty(t *testing.T) {
 		t.Errorf("got !empty, want empty")
 	}
 	// Add one key/value pair with an empty key and empty value.
-	m.set(InternalKey{}, nil)
+	require.NoError(t, m.set(InternalKey{}, nil))
 	if m.empty() {
 		t.Errorf("got empty, want !empty")
 	}
 }
 
+// TestMemTable1000Entries tests lookups and iteration over a memtable with 1000
+// entries.
 func TestMemTable1000Entries(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Initialize the DB.
 	const N = 1000
 	m0 := newMemTable(memTableOptions{})
-	for i := 0; i < N; i++ {
+	for i := range N {
 		k := ikey(strconv.Itoa(i))
 		v := []byte(strings.Repeat("x", i))
-		m0.set(k, v)
+		require.NoError(t, m0.set(k, v))
 	}
 	// Check the DB count.
 	if got, want := m0.count(), 1000; got != want {
@@ -175,7 +182,7 @@ func TestMemTable1000Entries(t *testing.T) {
 	}
 	// Check random-access lookup.
 	r := rand.New(rand.NewPCG(0, 0))
-	for i := 0; i < 3*N; i++ {
+	for range 3 * N {
 		j := r.IntN(N)
 		k := []byte(strconv.Itoa(j))
 		v, err := m0.get(k)
@@ -233,6 +240,7 @@ func TestMemTable1000Entries(t *testing.T) {
 	}
 }
 
+// TestMemTableIter runs data-driven tests of memtable iterators.
 func TestMemTableIter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem *memTable
@@ -256,37 +264,37 @@ func TestMemTableIter(t *testing.T) {
 					switch arg.Key {
 					case "lower":
 						if len(arg.Vals) != 1 {
-							return fmt.Sprintf(
-								"%s expects at most 1 value for lower", d.Cmd)
+							return d.Cmd + " expects at most 1 value for lower"
 						}
 						options.LowerBound = []byte(arg.Vals[0])
 					case "upper":
 						if len(arg.Vals) != 1 {
-							return fmt.Sprintf(
-								"%s expects at most 1 value for upper", d.Cmd)
+							return d.Cmd + " expects at most 1 value for upper"
 						}
 						options.UpperBound = []byte(arg.Vals[0])
 					default:
-						return fmt.Sprintf("unknown arg: %s", arg.Key)
+						return "unknown arg: " + arg.Key
 					}
 				}
 				iter := mem.newIter(&options)
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				return itertest.RunInternalIterCmd(t, d, iter)
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 	}
 }
 
+// TestMemTableDeleteRange runs data-driven tests of range deletions in a
+// memtable.
 func TestMemTableDeleteRange(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem *memTable
 	var seqNum base.SeqNum
 
-	datadriven.RunTest(t, "testdata/delete_range", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/delete_range", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "clear":
 			mem = nil
@@ -315,17 +323,19 @@ func TestMemTableDeleteRange(t *testing.T) {
 				scanKeyspanIterator(&buf, iter)
 			} else {
 				iter := mem.newIter(nil)
-				defer iter.Close()
+				defer func() { _ = iter.Close() }()
 				scanInternalIter(&buf, iter)
 			}
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestMemTableConcurrentDeleteRange tests concurrently writing and reading
+// range tombstones in a memtable.
 func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Concurrently write and read range tombstones. Workers add range
@@ -338,17 +348,20 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	eg, _ := errgroup.WithContext(context.Background())
 	var seqNum base.AtomicSeqNum
 	seqNum.Store(1)
-	for i := 0; i < workers; i++ {
-		i := i
+	for i := range workers {
 		eg.Go(func() error {
-			start := ([]byte)(fmt.Sprintf("%03d", i))
-			end := ([]byte)(fmt.Sprintf("%03d", i+1))
-			for j := 0; j < 100; j++ {
+			start := []byte(fmt.Sprintf("%03d", i))
+			end := []byte(fmt.Sprintf("%03d", i+1))
+			for j := range 100 {
 				b := newBatch(nil)
-				b.DeleteRange(start, end, nil)
+				if err := b.DeleteRange(start, end, nil); err != nil {
+					return err
+				}
 				n := seqNum.Add(1) - 1
 				require.NoError(t, m.apply(b, n))
-				b.Close()
+				if err := b.Close(); err != nil {
+					return err
+				}
 
 				var count int
 				it := m.newRangeDelIter(nil)
@@ -375,6 +388,8 @@ func TestMemTableConcurrentDeleteRange(t *testing.T) {
 	}
 }
 
+// TestMemTableReserved tests the accounting of the space that is reserved by
+// batches.
 func TestMemTableReserved(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	m := newMemTable(memTableOptions{size: 5000})
@@ -384,13 +399,15 @@ func TestMemTableReserved(t *testing.T) {
 	// arena.
 	require.Equal(t, m.reserved, m.skl.Arena().Size())
 	b := newBatch(nil)
-	b.Set([]byte("blueberry"), []byte("pie"), nil)
+	require.NoError(t, b.Set([]byte("blueberry"), []byte("pie"), nil))
 	require.NotEqual(t, 0, int(b.memTableSize))
 	prevReserved := m.reserved
-	m.prepare(b)
+	require.NoError(t, m.prepare(b))
 	require.Equal(t, int(m.reserved), int(b.memTableSize)+int(prevReserved))
 }
 
+// TestMemTable runs data-driven tests of preparing and applying batches to a
+// memtable.
 func TestMemTable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var m *memTable
@@ -456,7 +473,10 @@ func TestMemTable(t *testing.T) {
 	})
 }
 
+//nolint:gocritic // Naming the results would clash with the builder's locals.
 func buildMemTable(b *testing.B) (*memTable, [][]byte) {
+	b.Helper()
+
 	m := newMemTable(memTableOptions{})
 	var keys [][]byte
 	var ikey InternalKey
@@ -464,24 +484,28 @@ func buildMemTable(b *testing.B) (*memTable, [][]byte) {
 		key := []byte(fmt.Sprintf("%08d", i))
 		keys = append(keys, key)
 		ikey = base.MakeInternalKey(key, 0, InternalKeyKindSet)
-		if m.set(ikey, nil) == arenaskl.ErrArenaFull {
+		if errors.Is(m.set(ikey, nil), arenaskl.ErrArenaFull) {
 			break
 		}
 	}
 	return m, keys
 }
 
+// BenchmarkMemTableIterSeekGE measures the performance of SeekGE to random keys
+// on a memtable iterator.
 func BenchmarkMemTableIterSeekGE(b *testing.B) {
 	m, keys := buildMemTable(b)
 	iter := m.newIter(nil)
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 	}
 }
 
+// BenchmarkMemTableIterSeqSeekGEWithBounds measures the performance of SeekGE
+// to increasing keys on a memtable iterator with bounds.
 func BenchmarkMemTableIterSeqSeekGEWithBounds(b *testing.B) {
 	m, keys := buildMemTable(b)
 	rng := rand.New(rand.NewPCG(0, uint64(17136275210000)))
@@ -491,7 +515,7 @@ func BenchmarkMemTableIterSeqSeekGEWithBounds(b *testing.B) {
 		UpperBound: keys[3*len(keys)/4],
 	})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter.SeekGE(keys[rng.IntN(len(keys))], base.SeekGEFlagsNone)
 	}
 }
@@ -516,17 +540,19 @@ func BenchmarkMemTableIterSeekGESuccessiveWithBounds(b *testing.B) {
 
 	b.ResetTimer()
 	iter.SeekGE(keys[0], base.SeekGEFlagsNone)
-	for i := 0; i < b.N-1; i++ {
+	for i := range b.N - 1 {
 		iter.SeekGE(seekKeys[i%len(seekKeys)], flags)
 	}
 }
 
+// BenchmarkMemTableIterNext measures the performance of Next on a memtable
+// iterator.
 func BenchmarkMemTableIterNext(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := m.newIter(nil)
 	_ = iter.First()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Next()
 		if kv == nil {
 			kv = iter.First()
@@ -535,6 +561,8 @@ func BenchmarkMemTableIterNext(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterNextWithBounds measures the performance of Next on a
+// memtable iterator with bounds.
 func BenchmarkMemTableIterNextWithBounds(b *testing.B) {
 	m, keys := buildMemTable(b)
 	// Set bounds to restrict iteration to the middle 50% of keys.
@@ -545,7 +573,7 @@ func BenchmarkMemTableIterNextWithBounds(b *testing.B) {
 	iter := m.newIter(opts)
 	_ = iter.SeekGE(opts.LowerBound, base.SeekGEFlagsNone)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Next()
 		if kv == nil {
 			kv = iter.SeekGE(opts.LowerBound, base.SeekGEFlagsNone)
@@ -554,12 +582,14 @@ func BenchmarkMemTableIterNextWithBounds(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterPrev measures the performance of Prev on a memtable
+// iterator.
 func BenchmarkMemTableIterPrev(b *testing.B) {
 	m, _ := buildMemTable(b)
 	iter := m.newIter(nil)
 	_ = iter.Last()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Prev()
 		if kv == nil {
 			kv = iter.Last()
@@ -568,6 +598,8 @@ func BenchmarkMemTableIterPrev(b *testing.B) {
 	}
 }
 
+// BenchmarkMemTableIterPrevWithBounds measures the performance of Prev on a
+// memtable iterator with bounds.
 func BenchmarkMemTableIterPrevWithBounds(b *testing.B) {
 	m, keys := buildMemTable(b)
 	// Set bounds to restrict iteration to the middle 50% of keys.
@@ -578,7 +610,7 @@ func BenchmarkMemTableIterPrevWithBounds(b *testing.B) {
 	iter := m.newIter(opts)
 	_ = iter.SeekLT(opts.UpperBound, base.SeekLTFlagsNone)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		kv := iter.Prev()
 		if kv == nil {
 			kv = iter.SeekLT(opts.UpperBound, base.SeekLTFlagsNone)

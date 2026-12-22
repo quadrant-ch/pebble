@@ -7,10 +7,10 @@ package metamorphic
 import (
 	"math/rand/v2"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/randvar"
-	"github.com/cockroachdb/pebble/sstable"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/randvar"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // OpType is an enum of possible operation types.
@@ -103,7 +103,7 @@ type OpConfig struct {
 	// valueSizeDist  randvar.Static
 	// updateFrac     float64
 	// lowerBoundFrac float64
-	// upperBoundFrac float64
+	// upperBoundFrac float64.
 }
 
 // WithNewPrefixProbability returns a modified op configuration with the
@@ -379,7 +379,7 @@ type KeyFormat struct {
 	ParseFormattedKeySuffix      func(string) UserKeySuffix
 	NewGenerator                 func(*keyManager, *rand.Rand, OpConfig) KeyGenerator
 	NewSuffixFilterMask          func() pebble.BlockPropertyFilterMask
-	NewSuffixBlockPropertyFilter func(min []byte, max []byte) sstable.BlockPropertyFilter
+	NewSuffixBlockPropertyFilter func(minSuffix []byte, maxSuffix []byte) sstable.BlockPropertyFilter
 }
 
 func (kf KeyFormat) apply(ro *runAndCompareOptions) { ro.keyFormat = kf }
@@ -387,7 +387,7 @@ func (kf KeyFormat) applyOnce(ro *runOnceOptions)   { ro.keyFormat = kf }
 
 // KeyGenerator is an interface for generating keys, prefixes and suffixes.
 type KeyGenerator interface {
-	// Configuration methods
+	// Configuration methods.
 
 	// RecordPrecedingKey may be invoked before generating keys to inform the
 	// key generator of a key that was previously generated and used within a
@@ -405,7 +405,7 @@ type KeyGenerator interface {
 	// suffixes, modelling the typical MVCC use case.
 	RecordPrecedingKey(key []byte)
 
-	// Generation methods
+	// Generation methods.
 
 	// IncMaxSuffix increases the max suffix range and returns the new maximum
 	// suffix (which is guaranteed to be larger than any previously generated

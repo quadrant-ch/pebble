@@ -13,11 +13,12 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 type testObjectReader struct {
@@ -34,7 +35,7 @@ func (r *testObjectReader) init(size int) {
 	}
 }
 
-func (r *testObjectReader) ReadAt(ctx context.Context, p []byte, offset int64) error {
+func (r *testObjectReader) ReadAt(_ context.Context, p []byte, offset int64) error {
 	fmt.Fprintf(&r.b, "ReadAt(len=%d, offset=%d)\n", len(p), offset)
 	limit := int(offset) + len(p)
 	if limit > len(r.buf) {
@@ -49,6 +50,8 @@ func (r *testObjectReader) Close() error {
 	return nil
 }
 
+// TestRemoteReadHandle runs data-driven tests of readahead by remote read
+// handles.
 func TestRemoteReadHandle(t *testing.T) {
 	var or testObjectReader
 	var rr *remoteReadable
@@ -105,7 +108,7 @@ func TestRemoteReadHandle(t *testing.T) {
 			return str
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
@@ -122,7 +125,7 @@ func TestErrorWhenObjectDisappears(t *testing.T) {
 	settings.Remote.CreateOnShared = remote.CreateOnSharedAll
 	provider, err := Open(settings)
 	require.NoError(t, err)
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 	require.NoError(t, provider.SetCreatorID(1))
 
 	ctx := context.Background()

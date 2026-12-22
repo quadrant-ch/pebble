@@ -25,9 +25,10 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/metamorphic"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var (
@@ -38,6 +39,7 @@ var (
 	streamOutput bool
 )
 
+//nolint:gochecknoinits // Test flags must be registered before the test binary parses them.
 func init() {
 	// NB: If you add new command-line flags, you should update the
 	// reproductionCommand function.
@@ -147,8 +149,8 @@ func runCrossVersion(
 		versionSeeds[i] = prng.Uint64()
 	}
 
-	rootDir := filepath.Join(tempDir, fmt.Sprint(seed))
-	if err := os.MkdirAll(rootDir, os.ModePerm); err != nil {
+	rootDir := filepath.Join(tempDir, strconv.FormatInt(seed, 10))
+	if err := os.MkdirAll(rootDir, 0o750); err != nil {
 		return err
 	}
 
@@ -177,7 +179,7 @@ func runCrossVersion(
 		}
 		if h, diff := metamorphic.CompareHistories(t, histories); h > 0 {
 			var dirs dirsToSave
-			dirs.add(rootDir, fmt.Sprint(seed))
+			dirs.add(rootDir, strconv.FormatInt(seed, 10))
 			fatalf(t, &fatalOnce, dirs,
 				"Divergence when using different initial states.\n"+
 					"  initial state 1: %s (%s)\n"+
@@ -271,7 +273,7 @@ func runVersion(
 
 	// The outer 'execution-<label>' subtest will block until all of the
 	// individual subtests have completed.
-	t.Run(fmt.Sprintf("execution-%s", vers.Label), func(t *testing.T) {
+	t.Run("execution-"+vers.Label, func(t *testing.T) {
 		if len(initialStates) == 1 && initialStates[0].path == "" {
 			t.Logf("Will run the metamorphic test to generate first set of initial states.")
 		} else {
@@ -279,8 +281,6 @@ func runVersion(
 		}
 		t.Logf("  Version: %s (%s)", vers.Label, vers.SHA)
 		for j, s := range initialStates {
-			j, s := j, s // re-bind loop vars to scope
-
 			runID := fmt.Sprintf("%s_%s_%d_%03d", vers.Label, vers.SHA, seed, j)
 			r := metamorphicTestRun{
 				seed:           seed,
@@ -294,7 +294,7 @@ func runVersion(
 				desc = "no-initial-state"
 			}
 			t.Run(desc, func(t *testing.T) {
-				require.NoError(t, os.MkdirAll(r.dir, os.ModePerm))
+				require.NoError(t, os.MkdirAll(r.dir, 0o750))
 
 				var buf bytes.Buffer
 				var out io.Writer = &buf
@@ -369,11 +369,13 @@ type dirsToSave struct {
 
 // add appends a directory to the list of directories to save on test failure.
 // The path is copied to the artifacts subdir with the given name.
-func (d *dirsToSave) add(path string, name string) {
+func (d *dirsToSave) add(path, name string) {
 	d.dirs = append(d.dirs, dirToSave{path: path, name: name})
 }
 
-func saveDirs(t testing.TB, d dirsToSave) {
+func saveDirs(tb testing.TB, d dirsToSave) {
+	tb.Helper()
+
 	if len(d.dirs) == 0 {
 		return
 	}
@@ -382,27 +384,29 @@ func saveDirs(t testing.TB, d dirsToSave) {
 		var err error
 		outDir, err = os.Getwd()
 		if err != nil {
-			t.Errorf("failed to determine current working directory: %s", err)
+			tb.Errorf("failed to determine current working directory: %s", err)
 			return
 		}
 	}
-	t.Logf("Saving artifacts:")
+	tb.Logf("Saving artifacts:")
 	for _, dir := range d.dirs {
 		dst := filepath.Join(outDir, dir.name)
-		t.Logf("  %s", dir.name)
-		t.Logf("    src: %s", dir.path)
-		t.Logf("    dst: %s", dst)
+		tb.Logf("  %s", dir.name)
+		tb.Logf("    src: %s", dir.path)
+		tb.Logf("    dst: %s", dst)
 		_, err := vfs.Clone(vfs.Default, vfs.Default, dir.path, dst, vfs.CloneTryLink)
 		if err != nil {
-			t.Error(err)
+			tb.Error(err)
 		}
 	}
 }
 
-func fatalf(t testing.TB, fatalOnce *sync.Once, dirs dirsToSave, msg string, args ...interface{}) {
+func fatalf(tb testing.TB, fatalOnce *sync.Once, dirs dirsToSave, msg string, args ...any) {
+	tb.Helper()
+
 	fatalOnce.Do(func() {
-		saveDirs(t, dirs)
-		t.Fatalf(msg, args...)
+		saveDirs(tb, dirs)
+		tb.Fatalf(msg, args...)
 	})
 }
 
@@ -455,6 +459,7 @@ func (r *metamorphicTestRun) run(ctx context.Context, t *testing.T, output io.Wr
 		add("--initial-state", r.initialState.path)
 		add("--previous-ops", strings.Join(r.initialState.opsPaths, ","))
 	}
+	//nolint:gosec // Running the given test binaries is the purpose of the test.
 	cmd := exec.CommandContext(ctx, r.testBinaryPath, args...)
 	cmd.Dir = r.dir
 	cmd.Stderr = output
@@ -469,7 +474,7 @@ func (v pebbleVersion) String() string {
 	return fmt.Sprintf("%s,%s,%s", v.Label, v.SHA, v.TestBinaryPath)
 }
 
-// pebbleVersions implements flag.Value for the -version flag.
+// pebbleVersions implements [flag.Value] for the -version flag.
 type pebbleVersions []pebbleVersion
 
 var _ flag.Value = (*pebbleVersions)(nil)
@@ -486,7 +491,7 @@ func (f *pebbleVersions) String() string {
 	return buf.String()
 }
 
-// Set is part of the flag.Value interface; it is called once for every
+// Set is part of the [flag.Value] interface; it is called once for every
 // occurrence of the version flag.
 func (f *pebbleVersions) Set(value string) error {
 	// Expected format is `<label>,<sha>,<path>`.
@@ -502,10 +507,12 @@ func (f *pebbleVersions) Set(value string) error {
 	return nil
 }
 
-func getDirs(t testing.TB, dir string) (names []string) {
+func getDirs(tb testing.TB, dir string) (names []string) {
+	tb.Helper()
+
 	dirents, err := os.ReadDir(dir)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	for _, dirent := range dirents {
 		if dirent.IsDir() {
@@ -515,11 +522,13 @@ func getDirs(t testing.TB, dir string) (names []string) {
 	return names
 }
 
-func getRunDir(t testing.TB, dir string) string {
+func getRunDir(tb testing.TB, dir string) string {
+	tb.Helper()
+
 	metaDir := filepath.Join(dir, "_meta")
-	dirs := getDirs(t, metaDir)
+	dirs := getDirs(tb, metaDir)
 	if len(dirs) != 1 {
-		t.Fatalf("expected 1 directory, found %d", len(dirs))
+		tb.Fatalf("expected 1 directory, found %d", len(dirs))
 	}
 	return filepath.Join(metaDir, dirs[0])
 }

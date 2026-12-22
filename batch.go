@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -18,25 +19,26 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/batchrepr"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/batchskl"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/private"
-	"github.com/cockroachdb/pebble/internal/rangedel"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/rawalloc"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/batchrepr"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/batchskl"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/private"
+	"github.com/quadrant-ch/pebble/v2/internal/rangedel"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/rawalloc"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 const (
 	invalidBatchCount = 1<<32 - 1
 	maxVarintLen32    = 5
 
-	defaultBatchInitialSize     = 1 << 10 // 1 KB
-	defaultBatchMaxRetainedSize = 1 << 20 // 1 MB
+	defaultBatchInitialSize     = 1 << 10 // 1 KB.
+	defaultBatchMaxRetainedSize = 1 << 20 // 1 MB.
 )
 
 // ErrNotIndexed means that a read operation on a batch failed because the
@@ -47,7 +49,9 @@ var ErrNotIndexed = errors.New("pebble: batch not indexed")
 var ErrInvalidBatch = batchrepr.ErrInvalidBatch
 
 // ErrBatchTooLarge indicates that the size of this batch is over the limit of 4GB.
-var ErrBatchTooLarge = base.MarkCorruptionError(errors.Newf("pebble: batch too large: >= %s", humanize.Bytes.Uint64(maxBatchSize)))
+var ErrBatchTooLarge = base.MarkCorruptionError(errors.Newf(
+	"pebble: batch too large: >= %s", humanize.Bytes.Uint64(maxBatchSize),
+))
 
 // batchKindCategory groups InternalKeyKinds by how the batch record walkers
 // should handle them. The zero value (batchKindInvalid) marks kinds that are
@@ -56,11 +60,11 @@ type batchKindCategory uint8
 
 const (
 	batchKindInvalid        batchKindCategory = iota
-	batchKindPoint                            // SET / DEL / MERGE / SINGLEDEL / SETWITHDEL / DELSIZED
-	batchKindRangeDel                         // RANGEDEL
-	batchKindRangeKey                         // RANGEKEY{SET,UNSET,DEL}
-	batchKindLogData                          // LOGDATA — no counters, no memtable size, no index
-	batchKindIngestOrExcise                   // INGESTSST{,WithBlobs} / EXCISE — no memtable size; not legal in Batch.Apply
+	batchKindPoint                            // SET / DEL / MERGE / SINGLEDEL / SETWITHDEL / DELSIZED.
+	batchKindRangeDel                         // RANGEDEL.
+	batchKindRangeKey                         // RANGEKEY{SET,UNSET,DEL}.
+	batchKindLogData                          // LOGDATA — no counters, no memtable size, no index.
+	batchKindIngestOrExcise                   // INGESTSST{,WithBlobs} / EXCISE — no memtable size; illegal in Apply.
 )
 
 // batchKindInfo encodes per-kind facts the batch record walkers need.
@@ -480,7 +484,7 @@ var _ Reader = (*Batch)(nil)
 var _ Writer = (*Batch)(nil)
 
 var batchPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &Batch{}
 	},
 }
@@ -491,12 +495,13 @@ type indexedBatch struct {
 }
 
 var indexedBatchPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &indexedBatch{}
 	},
 }
 
 func newBatch(db *DB, opts ...BatchOption) *Batch {
+	//nolint:forcetypeassert // batchPool only holds *Batch values.
 	b := batchPool.Get().(*Batch)
 	b.db = db
 	b.opts.ensureDefaults()
@@ -515,6 +520,7 @@ func newBatchWithSize(db *DB, size int, opts ...BatchOption) *Batch {
 }
 
 func newIndexedBatch(db *DB, comparer *Comparer) *Batch {
+	//nolint:forcetypeassert // indexedBatchPool only holds *indexedBatch values.
 	i := indexedBatchPool.Get().(*indexedBatch)
 	i.batch.comparer = comparer
 	i.batch.db = db
@@ -606,7 +612,7 @@ func (b *Batch) refreshMemTableSize() error {
 		case batchKindLogData, batchKindIngestOrExcise:
 			// These kinds do not contribute to memtable size.
 			continue
-		default: // batchKindInvalid
+		default: // batchKindInvalid.
 			return errors.Wrapf(ErrInvalidBatch, "unrecognized kind %v", kind)
 		}
 		b.memTableSize += memTableEntrySize(len(key), len(value))
@@ -680,7 +686,7 @@ func (b *Batch) Apply(batch *Batch, _ *WriteOptions) error {
 				continue
 			case batchKindIngestOrExcise:
 				panic(errors.AssertionFailedf("pebble: invalid key kind for batch.Apply: %s", kind))
-			default: // batchKindInvalid
+			default: // batchKindInvalid.
 				return errors.Wrapf(ErrInvalidBatch, "unrecognized kind %v", kind)
 			}
 			if b.index != nil {
@@ -1156,7 +1162,7 @@ func (b *Batch) RangeKeyUnset(start, end, suffix []byte, _ *WriteOptions) error 
 		panic(errors.AssertionFailedf("unexpected internal value length mismatch"))
 	}
 
-	// Manually inline DeferredBatchOp.Finish()
+	// Manually inline DeferredBatchOp.Finish().
 	if deferredOp.index != nil {
 		if err := deferredOp.index.Add(deferredOp.offset); err != nil {
 			return err
@@ -1234,7 +1240,8 @@ func (b *Batch) LogData(data []byte, _ *WriteOptions) error {
 //
 // The format depends on whether blob files are present:
 //   - InternalKeyKindIngestSST: Key is table number (varint), no value (not even value length)
-//   - InternalKeyKindIngestSSTWithBlobs: Key is table number (varint), value is blob count (varint) + blob file IDs (varints)
+//   - InternalKeyKindIngestSSTWithBlobs: Key is table number (varint), value is
+//     blob count (varint) + blob file IDs (varints)
 func (b *Batch) ingestSST(tableNum base.TableNum, blobFileIDs []base.BlobFileID) {
 	if b.Empty() {
 		b.ingestedSSTBatch = true
@@ -1480,7 +1487,7 @@ func fragmentRangeDels(frag *keyspan.Fragmenter, it internalIterator, count int)
 		keyBuf = s.Keys[len(s.Keys):]
 
 		// Set a fixed capacity to avoid accidental overwriting.
-		s.Keys = s.Keys[:len(s.Keys):len(s.Keys)]
+		s.Keys = slices.Clip(s.Keys)
 		frag.Add(s)
 	}
 	frag.Finish()
@@ -1527,7 +1534,7 @@ func (b *Batch) initRangeKeyIter(_ *IterOptions, iter *keyspan.Iter, batchSnapsh
 		snapshot: batchSnapshot,
 	}
 	if err := fragmentRangeKeys(frag, it, int(b.countRangeKeys)); err != nil {
-		panic(errors.Wrap(err, "cannot init range key iter"))
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot init range key iter"))
 	}
 
 	iter.Init(b.comparer.Compare, rangeKeys)
@@ -1560,7 +1567,7 @@ func fragmentRangeKeys(frag *keyspan.Fragmenter, it internalIterator, count int)
 		keyBuf = s.Keys[len(s.Keys):]
 
 		// Set a fixed capacity to avoid accidental overwriting.
-		s.Keys = s.Keys[:len(s.Keys):len(s.Keys)]
+		s.Keys = slices.Clip(s.Keys)
 		frag.Add(s)
 	}
 	frag.Finish()
@@ -1629,7 +1636,7 @@ func (b *Batch) init(size int) {
 		b.data = rawalloc.New(batchrepr.HeaderLen, n)
 	}
 	b.data = b.data[:batchrepr.HeaderLen]
-	clear(b.data) // Zero the sequence number in the header
+	clear(b.data) // Zero the sequence number in the header.
 }
 
 // Reset resets the batch for reuse. The underlying byte slice (that is
@@ -1739,7 +1746,7 @@ func (b *Batch) SyncWait() error {
 	now := crtime.NowMono()
 	b.fsyncWait.Wait()
 	if b.commitErr != nil {
-		b.db = nil // prevent batch reuse on error
+		b.db = nil // prevent batch reuse on error.
 	}
 	waitDuration := now.Elapsed()
 	b.commitStats.CommitWaitDuration += waitDuration
@@ -1787,7 +1794,7 @@ func (i *batchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV 
 		flags = flags.DisableTrySeekUsingNext()
 	}
 
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.SeekGE(key, flags)
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1817,8 +1824,8 @@ func (i *batchIter) SeekPrefixGE(prefix, key []byte, flags base.SeekGEFlags) *ba
 	return kv
 }
 
-func (i *batchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
-	i.err = nil // clear cached iteration error
+func (i *batchIter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.SeekLT(key)
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1834,7 +1841,7 @@ func (i *batchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV 
 }
 
 func (i *batchIter) First() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.First()
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1850,7 +1857,7 @@ func (i *batchIter) First() *base.InternalKV {
 }
 
 func (i *batchIter) Last() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := i.iter.Last()
 	for ikey != nil && ikey.SeqNum() >= i.snapshot {
@@ -1979,6 +1986,9 @@ type flushableBatch struct {
 	// The base sequence number for the entries in the batch. This is the same
 	// value as Batch.seqNum() and is cached here for performance.
 	seqNum base.SeqNum
+	// count is the number of sequence numbers the batch consumes, starting at
+	// seqNum. It is the same value as Batch.Count().
+	count uint32
 
 	// A slice of offsets and indices for the entries in the batch. Used to
 	// implement flushableBatchIter. Unlike the indexing on a normal batch, a
@@ -2009,6 +2019,7 @@ func newFlushableBatch(batch *Batch, comparer *Comparer) (*flushableBatch, error
 		data:     batch.data,
 		cmp:      comparer.Compare,
 		comparer: comparer,
+		count:    batch.Count(),
 		offsets:  make([]flushableBatchEntry, 0, batch.Count()),
 	}
 	if b.data != nil {
@@ -2034,7 +2045,7 @@ func newFlushableBatch(batch *Batch, comparer *Comparer) (*flushableBatch, error
 			}
 			entry := flushableBatchEntry{
 				offset: uint32(offset),
-				index:  uint32(index),
+				index:  index,
 			}
 			if keySize := uint32(len(key)); keySize == 0 {
 				// Must add 2 to the offset. One byte encodes `kind` and the next
@@ -2072,7 +2083,7 @@ func newFlushableBatch(batch *Batch, comparer *Comparer) (*flushableBatch, error
 			// the batch. If we assign KV's indexes as high as batch.count,
 			// we'll begin assigning keys sequence numbers that weren't
 			// allocated.
-			if index >= uint32(batch.count) {
+			if uint64(index) >= batch.count {
 				return nil, base.AssertionFailedf("pebble: batch entry index %d ≥ batch.count %d", index, batch.count)
 			}
 			index++
@@ -2188,7 +2199,7 @@ func (b *flushableBatch) newIter(o *IterOptions) internalIterator {
 }
 
 // newFlushIter is part of the flushable interface.
-func (b *flushableBatch) newFlushIter(o *IterOptions) internalIterator {
+func (b *flushableBatch) newFlushIter(_ *IterOptions) internalIterator {
 	return &flushFlushableBatchIter{
 		flushableBatchIter: flushableBatchIter{
 			batch:   b,
@@ -2201,7 +2212,7 @@ func (b *flushableBatch) newFlushIter(o *IterOptions) internalIterator {
 }
 
 // newRangeDelIter is part of the flushable interface.
-func (b *flushableBatch) newRangeDelIter(o *IterOptions) keyspan.FragmentIterator {
+func (b *flushableBatch) newRangeDelIter(_ *IterOptions) keyspan.FragmentIterator {
 	if len(b.tombstones) == 0 {
 		return nil
 	}
@@ -2209,7 +2220,7 @@ func (b *flushableBatch) newRangeDelIter(o *IterOptions) keyspan.FragmentIterato
 }
 
 // newRangeKeyIter is part of the flushable interface.
-func (b *flushableBatch) newRangeKeyIter(o *IterOptions) keyspan.FragmentIterator {
+func (b *flushableBatch) newRangeKeyIter(_ *IterOptions) keyspan.FragmentIterator {
 	if len(b.rangeKeys) == 0 {
 		return nil
 	}
@@ -2231,9 +2242,14 @@ func (b *flushableBatch) totalBytes() uint64 {
 
 // readyForFlush is part of the flushable interface.
 func (b *flushableBatch) readyForFlush() bool {
-	// A flushable batch is always ready for flush; it must be flushed together
-	// with the previous memtable.
+	// A flushable batch has no writers; it must be flushed together with the
+	// previous memtable.
 	return true
+}
+
+// seqNumUpperBound is part of the flushable interface.
+func (b *flushableBatch) seqNumUpperBound() base.SeqNum {
+	return b.seqNum + base.SeqNum(b.count)
 }
 
 // computePossibleOverlaps is part of the flushable interface.
@@ -2281,8 +2297,8 @@ func (i *flushableBatchIter) String() string {
 // SeekGE implements internalIterator.SeekGE, as documented in the pebble
 // package. Ignore flags.TrySeekUsingNext() since we don't expect this
 // optimization to provide much benefit here at the moment.
-func (i *flushableBatchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
-	i.err = nil // clear cached iteration error
+func (i *flushableBatchIter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := base.MakeSearchKey(key)
 	i.index = sort.Search(len(i.offsets), func(j int) bool {
@@ -2318,8 +2334,8 @@ func (i *flushableBatchIter) SeekPrefixGE(
 
 // SeekLT implements internalIterator.SeekLT, as documented in the pebble
 // package.
-func (i *flushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
-	i.err = nil // clear cached iteration error
+func (i *flushableBatchIter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	ikey := base.MakeSearchKey(key)
 	i.index = sort.Search(len(i.offsets), func(j int) bool {
@@ -2340,7 +2356,7 @@ func (i *flushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.In
 // First implements internalIterator.First, as documented in the pebble
 // package.
 func (i *flushableBatchIter) First() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	if len(i.offsets) == 0 {
 		return nil
@@ -2357,7 +2373,7 @@ func (i *flushableBatchIter) First() *base.InternalKV {
 // Last implements internalIterator.Last, as documented in the pebble
 // package.
 func (i *flushableBatchIter) Last() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.prefix = nil
 	if len(i.offsets) == 0 {
 		return nil
@@ -2459,6 +2475,8 @@ func (i *flushableBatchIter) extractValue() []byte {
 			i.err = base.CorruptionErrorf("corrupted batch")
 			return nil
 		}
+	default:
+		// The other kinds have no value.
 	}
 	return value
 }
@@ -2501,26 +2519,26 @@ func (i *flushFlushableBatchIter) String() string {
 	return "flushable-batch"
 }
 
-func (i *flushFlushableBatchIter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+func (i *flushFlushableBatchIter) SeekGE(_ []byte, _ base.SeekGEFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekGE unimplemented"))
 }
 
 func (i *flushFlushableBatchIter) SeekPrefixGE(
-	prefix, key []byte, flags base.SeekGEFlags,
+	_, _ []byte, _ base.SeekGEFlags,
 ) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekPrefixGE unimplemented"))
 }
 
-func (i *flushFlushableBatchIter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+func (i *flushFlushableBatchIter) SeekLT(_ []byte, _ base.SeekLTFlags) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: SeekLT unimplemented"))
 }
 
 func (i *flushFlushableBatchIter) First() *base.InternalKV {
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	return i.flushableBatchIter.First()
 }
 
-func (i *flushFlushableBatchIter) NextPrefix(succKey []byte) *base.InternalKV {
+func (i *flushFlushableBatchIter) NextPrefix(_ []byte) *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: Prev unimplemented"))
 }
 
@@ -2540,7 +2558,7 @@ func (i *flushFlushableBatchIter) Next() *base.InternalKV {
 	return i.getKV(i.index)
 }
 
-func (i flushFlushableBatchIter) Prev() *base.InternalKV {
+func (i *flushFlushableBatchIter) Prev() *base.InternalKV {
 	panic(errors.AssertionFailedf("pebble: Prev unimplemented"))
 }
 
@@ -2584,12 +2602,13 @@ func WithMaxRetainedSizeBytes(s int) BatchOption {
 // intended for testing use only. The batch.Sort dance is done to prevent
 // exposing this method in the public pebble interface.
 func batchSort(
-	i interface{},
+	i any,
 ) (
 	points internalIterator,
 	rangeDels keyspan.FragmentIterator,
 	rangeKeys keyspan.FragmentIterator,
 ) {
+	//nolint:forcetypeassert // private.BatchSort is only called with a *Batch.
 	b := i.(*Batch)
 	if b.Indexed() {
 		pointIter := b.newInternalIter(nil)
@@ -2599,11 +2618,12 @@ func batchSort(
 	}
 	f, err := newFlushableBatch(b, b.db.opts.Comparer)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot sort batch"))
 	}
 	return f.newIter(nil), f.newRangeDelIter(nil), f.newRangeKeyIter(nil)
 }
 
+//nolint:gochecknoinits // The hook gives a sibling package access to an unexported function.
 func init() {
 	private.BatchSort = batchSort
 }

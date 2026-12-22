@@ -10,17 +10,21 @@ import (
 	"io"
 	"math"
 	"math/bits"
+	"strconv"
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
 	"golang.org/x/exp/constraints"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 // Uint is a constraint that permits any unsigned integer type with an
 // explicit size.
+//
+//nolint:iface // Uint is public API; the encoder keeps its own constraint.
 type Uint interface {
 	~uint8 | ~uint16 | ~uint32 | ~uint64
 }
@@ -66,7 +70,7 @@ func (e UintEncoding) IsValid() bool {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (e UintEncoding) String() string {
 	if e.Width() == 0 {
 		if e.IsDelta() {
@@ -119,15 +123,15 @@ func DetermineUintEncodingNoDelta(maxValue uint64) UintEncoding {
 
 // byteWidthTable maps a number’s bit‐length to the number of bytes needed.
 var byteWidthTable = [65]uint8{
-	// 0 bits => 0 bytes
+	// 0 bits => 0 bytes.
 	0,
-	// 1..8 bits => 1 byte
+	// 1..8 bits => 1 byte.
 	1, 1, 1, 1, 1, 1, 1, 1,
-	// 9..16 bits => 2 bytes
+	// 9..16 bits => 2 bytes.
 	2, 2, 2, 2, 2, 2, 2, 2,
-	// 17..32 bits => 4 bytes
+	// 17..32 bits => 4 bytes.
 	4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-	// 33..64 bits => 8 bytes
+	// 33..64 bits => 8 bytes.
 	8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
 	8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
 }
@@ -146,7 +150,7 @@ func makeUintEncoding(width uint8, isDelta bool) UintEncoding {
 		e |= uintEncodingDeltaBit
 	}
 	if invariants.Enabled && !e.IsValid() {
-		panic(e)
+		panic(errors.AssertionFailedf("invalid uint encoding %d", errors.Safe(uint8(e))))
 	}
 	return e
 }
@@ -154,7 +158,7 @@ func makeUintEncoding(width uint8, isDelta bool) UintEncoding {
 // UintBuilder builds a column of unsigned integers. It uses the smallest
 // possible UintEncoding, depending on the values.
 type UintBuilder struct {
-	// configuration fixed on Init; preserved across Reset
+	// configuration fixed on Init; preserved across Reset.
 	useDefault bool
 
 	elems []uint64
@@ -166,7 +170,7 @@ type UintBuilder struct {
 	//
 	// Every Set(i, v) call updates minimum and maximum if necessary. If a call
 	// updates minimum, maximum or both, it recalculates the encoding and if it
-	// changed sets sets encodingRow=i, indicating which row last updated the
+	// changed sets encodingRow=i, indicating which row last updated the
 	// width.
 	//
 	// Any call to Size or Finish that supplies [rows] that's inclusive of the
@@ -186,7 +190,7 @@ type UintBuilder struct {
 		minimum     uint64
 		maximum     uint64
 		encoding    UintEncoding
-		encodingRow int // index of last update to encoding
+		encodingRow int // index of last update to encoding.
 	}
 }
 
@@ -248,7 +252,8 @@ func (b *UintBuilder) Get(row int) uint64 {
 	// possible that the array has not been grown to a size that includes [row].
 	if len(b.elems) <= row {
 		if invariants.Enabled && !b.useDefault {
-			panic(errors.AssertionFailedf("Get(%d) on UintBuilder with array of size %d", errors.Safe(row), errors.Safe(len(b.elems))))
+			panic(errors.AssertionFailedf("Get(%d) on UintBuilder with array of size %d",
+				errors.Safe(row), errors.Safe(len(b.elems))))
 		}
 		return 0
 	}
@@ -263,7 +268,7 @@ func (b *UintBuilder) Set(row int, v uint64) {
 		// there's sufficient space.
 		n2 := max(len(b.elems)<<1, 32)
 		for n2 <= row {
-			n2 <<= 1 // double the size
+			n2 <<= 1 // double the size.
 		}
 		// NB: Go guarantees the allocated array will be 64-bit aligned.
 		newElems := make([]uint64, n2)
@@ -311,7 +316,8 @@ func (b *UintBuilder) determineEncoding(rows int) (_ UintEncoding, deltaBase uin
 		// base for b.stats.encoding.
 		if invariants.Enabled && invariants.Sometimes(1) && rows > 0 {
 			if enc, _ := b.recalculateEncoding(rows); enc != b.stats.encoding {
-				panic(errors.AssertionFailedf("fast and slow paths don't agree: %s vs %s", errors.Safe(b.stats.encoding), errors.Safe(enc)))
+				panic(errors.AssertionFailedf("fast and slow paths don't agree: %s vs %s",
+					errors.Safe(b.stats.encoding), errors.Safe(enc)))
 			}
 		}
 		return b.stats.encoding, b.stats.minimum
@@ -335,7 +341,7 @@ func (b *UintBuilder) recalculateEncoding(rows int) (_ UintEncoding, deltaBase u
 // the provided offset using the provided width. If width < sizeof(T), then a
 // delta encoding is assumed.
 func uintColumnSize(rows, offset uint32, e UintEncoding) uint32 {
-	offset++ // DeltaEncoding byte
+	offset++ // DeltaEncoding byte.
 	if e.IsDelta() {
 		// A delta encoding will be used. We need to first account for the constant
 		// that encodes the base value.
@@ -353,7 +359,7 @@ func uintColumnSize(rows, offset uint32, e UintEncoding) uint32 {
 
 // Finish implements ColumnWriter, serializing the column into offset [offset] of
 // [buf].
-func (b *UintBuilder) Finish(col, rows int, offset uint32, buf []byte) uint32 {
+func (b *UintBuilder) Finish(_, rows int, offset uint32, buf []byte) uint32 {
 	if rows == 0 {
 		return offset
 	}
@@ -429,7 +435,7 @@ func uintColumnFinish(
 
 // WriteDebug implements Encoder.
 func (b *UintBuilder) WriteDebug(w io.Writer, rows int) {
-	fmt.Fprintf(w, "%s: %d rows", DataTypeUint, rows)
+	_, _ = fmt.Fprintf(w, "%s: %d rows", DataTypeUint, rows) // WriteDebug cannot return an error.
 }
 
 // reduceUints reduces the bit-width of a slice of unsigned by subtracting a
@@ -465,7 +471,7 @@ func reduceUints[N constraints.Integer](minimum uint64, values []uint64, dst []N
 
 // computeMinMax computes the minimum and the maximum of the provided slice of
 // unsigned integers.
-func computeMinMax[I constraints.Unsigned](values []I) (I, I) {
+func computeMinMax[I constraints.Unsigned](values []I) (minVal, maxVal I) {
 	minimum := I(0) - 1
 	maximum := I(0)
 	for _, v := range values {
@@ -484,13 +490,13 @@ func uintsToBinFormatter(
 	if uintFormatter == nil {
 		uintFormatter = func(v, base uint64) string {
 			if base == 0 {
-				return fmt.Sprint(v)
+				return strconv.FormatUint(v, 10)
 			}
 			return fmt.Sprintf("%d + %d = %d", v, base, base+v)
 		}
 	}
 
-	e := UintEncoding(f.PeekUint(1)) // UintEncoding byte
+	e := UintEncoding(f.PeekUint(1)) // UintEncoding byte.
 	if !e.IsValid() {
 		panic(errors.AssertionFailedf("%d", errors.Safe(e)))
 	}
@@ -511,7 +517,7 @@ func uintsToBinFormatter(
 	if off := align(f.RelativeOffset(), width); off != f.RelativeOffset() {
 		f.HexBytesln(off-f.RelativeOffset(), "padding (aligning to %d-bit boundary)", width*8)
 	}
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		f.HexBytesln(width, "data[%d] = %s", i, uintFormatter(f.PeekUint(width), base))
 	}
 	f.ToTreePrinter(tp)

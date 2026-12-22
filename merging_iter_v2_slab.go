@@ -9,9 +9,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/iterv2"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
 )
 
 // See the mergingIterV2 doc comment for an overview of the slab concept.
@@ -54,7 +55,7 @@ type slabState struct {
 // smaller seqnum than any higher-level RANGEDEL.
 func (s *slabState) Build(dir int8) iter.Seq2[int, bool] {
 	return func(yield func(int, bool) bool) {
-		// INVARIANT: highestRangeDelSeqNum > 0 <=> parked
+		// INVARIANT: highestRangeDelSeqNum > 0 <=> parked.
 		highestRangeDelSeqNum := base.SeqNum(0)
 
 		parked := false

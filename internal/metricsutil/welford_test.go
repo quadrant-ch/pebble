@@ -9,19 +9,20 @@ import (
 	"testing"
 )
 
-// almostEqual checks floats within tiny epsilon
+// almostEqual checks floats within tiny epsilon.
 func almostEqual(a, b float64) bool {
 	const eps = 1e-5
 	return math.Abs(a-b) <= eps
 }
 
+// TestWelfordBasic tests the statistics computed by Welford.
 func TestWelfordBasic(t *testing.T) {
 	tests := []struct {
 		name          string
 		input         []float64
 		wantCount     int64
 		wantMean      float64
-		wantVarSample float64 // M2/(n-1)
+		wantVarSample float64 // M2/(n-1).
 	}{
 		{
 			name:          "empty",
@@ -42,7 +43,7 @@ func TestWelfordBasic(t *testing.T) {
 			input:         []float64{1, 2, 3, 4, 5},
 			wantCount:     5,
 			wantMean:      3,
-			wantVarSample: 2.5, // sample variance
+			wantVarSample: 2.5, // sample variance.
 		},
 		{
 			name:          "constant values",
@@ -81,13 +82,14 @@ func TestWelfordBasic(t *testing.T) {
 	}
 }
 
+// TestWeightedWelford tests the statistics computed by WeightedWelford.
 func TestWeightedWelford(t *testing.T) {
 	tests := []struct {
 		name          string
 		input         []float64
 		weights       []uint64
 		wantMean      float64
-		wantVarSample float64 // M2/(n-1)
+		wantVarSample float64 // M2/(n-1).
 	}{
 		{
 			name:          "empty",
@@ -114,7 +116,7 @@ func TestWeightedWelford(t *testing.T) {
 			input:         []float64{1, 2, 3, 4, 5},
 			weights:       []uint64{1, 1, 1, 1, 1},
 			wantMean:      3,
-			wantVarSample: 2.5, // sample variance
+			wantVarSample: 2.5, // sample variance.
 		},
 		{
 			name:          "other",

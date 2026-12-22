@@ -14,13 +14,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TestProvider datadriven format:
@@ -36,10 +39,10 @@ import (
 func TestProvider(t *testing.T) {
 	datadriven.Walk(t, "testdata/provider", func(t *testing.T, path string) {
 		var log base.InMemLogger
-		fs := vfs.WithLogging(vfs.NewMem(), func(fmt string, args ...interface{}) {
+		fs := vfs.WithLogging(vfs.NewMem(), func(fmt string, args ...any) {
 			log.Infof("<local fs> "+fmt, args...)
 		})
-		sharedStore := remote.WithLogging(remote.NewInMem(), func(fmt string, args ...interface{}) {
+		sharedStore := remote.WithLogging(remote.NewInMem(), func(fmt string, args ...any) {
 			log.Infof("<remote> "+fmt, args...)
 		})
 		sharedFactory := remote.MakeSimpleFactory(map[remote.Locator]remote.Storage{
@@ -90,12 +93,12 @@ func TestProvider(t *testing.T) {
 				var creatorID objstorage.CreatorID
 				d.MaybeScanArgs(t, "creator-id", &creatorID)
 
-				require.NoError(t, fs.MkdirAll(fsDir, 0755))
+				require.NoError(t, fs.MkdirAll(fsDir, 0o755))
 				st := DefaultSettings(fs, fsDir)
 				if coldDir != "" {
 					st.Local.ColdTier.FS = fs
 					st.Local.ColdTier.FSDirName = coldDir
-					require.NoError(t, fs.MkdirAll(coldDir, 0755))
+					require.NoError(t, fs.MkdirAll(coldDir, 0o755))
 				}
 				if creatorID != 0 {
 					st.Remote.StorageFactory = sharedFactory
@@ -103,8 +106,6 @@ func TestProvider(t *testing.T) {
 					st.Remote.CreateOnSharedLocator = remote.MakeLocator("")
 				}
 				st.Local.ReadaheadConfig = readaheadConfig
-				if coldDir != "" {
-				}
 				p, err := Open(st)
 				require.NoError(t, err)
 				if creatorID != 0 {
@@ -113,7 +114,7 @@ func TestProvider(t *testing.T) {
 				// Checking refs on open affects the test output. We don't want tests to
 				// only pass when the `invariants` tag is used, so unconditionally
 				// enable ref checking on open.
-				p.(*provider).remote.shared.checkRefsOnOpen = true
+				testutils.CheckedCast[*provider](t, p).remote.shared.checkRefsOnOpen = true
 				providers[fsDir] = p
 				curProvider = p
 
@@ -133,14 +134,15 @@ func TestProvider(t *testing.T) {
 			case "close":
 				require.NoError(t, curProvider.Sync())
 				require.NoError(t, curProvider.Close())
-				delete(providers, curProvider.(*provider).st.Local.FSDirName)
+				delete(providers, testutils.CheckedCast[*provider](t, curProvider).st.Local.FSDirName)
 				curProvider = nil
 
 				return log.String()
 
 			case "create":
 				if fileNum == 0 || size == 0 || salt == 0 {
-					d.Fatalf(t, "usage: create file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] salt=<salt> size=<size> [no-ref-tracking] [meta-offset=<offset>]")
+					d.Fatalf(t, "usage: create file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] "+
+						"salt=<salt> size=<size> [no-ref-tracking] [meta-offset=<offset>]")
 				}
 				metaOffset := -1
 				d.MaybeScanArgs(t, "meta-offset", &metaOffset)
@@ -156,7 +158,7 @@ func TestProvider(t *testing.T) {
 					return err.Error()
 				}
 				data := make([]byte, size)
-				genData(byte(salt), 0, data)
+				genData(byte(salt), data)
 				if metaOffset >= 0 {
 					if metaOffset > size {
 						d.Fatalf(t, "meta-offset (%d) must be <= size (%d)", metaOffset, size)
@@ -180,7 +182,8 @@ func TestProvider(t *testing.T) {
 
 			case "link-or-copy":
 				if fileNum == 0 || size == 0 || salt == 0 {
-					d.Fatalf(t, "usage: link-or-copy file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] salt=<salt> size=<size> [no-ref-tracking]")
+					d.Fatalf(t, "usage: link-or-copy file-num=<num> [file-type=sstable|blob] [shared] [cold-tier] "+
+						"salt=<salt> size=<size> [no-ref-tracking]")
 				}
 				opts := objstorage.CreateOptions{
 					SharedCleanupMethod: objstorage.SharedRefTracking,
@@ -195,7 +198,7 @@ func TestProvider(t *testing.T) {
 				f, err := fs.Create(tmpFilename, vfs.WriteCategoryUnspecified)
 				require.NoError(t, err)
 				data := make([]byte, size)
-				genData(byte(salt), 0, data)
+				genData(byte(salt), data)
 				n, err := f.Write(data)
 				require.Equal(t, len(data), n)
 				require.NoError(t, err)
@@ -207,7 +210,8 @@ func TestProvider(t *testing.T) {
 
 			case "read":
 				if fileNum == 0 {
-					d.Fatalf(t, "usage: read file-num=<num> [file-type=sstable|blob] <file-num> [for-compaction] [readahead|speculative-overhead=off|sys-readahead|fadvise-sequential]")
+					d.Fatalf(t, "usage: read file-num=<num> [file-type=sstable|blob] <file-num> [for-compaction] "+
+						"[readahead|speculative-overhead=off|sys-readahead|fadvise-sequential]")
 				}
 				forCompaction := d.HasArg("for-compaction")
 				if arg, ok := d.Arg("readahead"); ok {
@@ -247,9 +251,10 @@ func TestProvider(t *testing.T) {
 				log.Infof("size: %d", r.Size())
 				for l := range crstrings.LinesSeq(d.Input) {
 					var offset, size int
-					fmt.Sscanf(l, "%d %d", &offset, &size)
+					_, err := fmt.Sscanf(l, "%d %d", &offset, &size)
+					require.NoError(t, err)
 					data := make([]byte, size)
-					err := rh.ReadAt(ctx, data, int64(offset))
+					err = rh.ReadAt(ctx, data, int64(offset))
 					if err != nil {
 						log.Infof("%d %d: %v", offset, size, err)
 					} else {
@@ -343,6 +348,8 @@ func TestProvider(t *testing.T) {
 	})
 }
 
+// TestSharedMultipleLocators tests sharing objects between providers that use
+// different locators.
 func TestSharedMultipleLocators(t *testing.T) {
 	ctx := context.Background()
 	stores := map[remote.Locator]remote.Storage{
@@ -376,7 +383,7 @@ func TestSharedMultipleLocators(t *testing.T) {
 		})
 		require.NoError(t, err)
 		data := make([]byte, 100)
-		genData(byte(i), 0, data)
+		genData(byte(i), data)
 		require.NoError(t, w.Write(data))
 		require.NoError(t, w.Finish())
 	}
@@ -388,7 +395,7 @@ func TestSharedMultipleLocators(t *testing.T) {
 		require.NoError(t, err)
 		data := make([]byte, r.Size())
 		require.NoError(t, r.ReadAt(ctx, data, 0))
-		r.Close()
+		require.NoError(t, r.Close())
 		require.Equal(t, salt, checkData(t, 0, data))
 	}
 
@@ -451,6 +458,7 @@ func TestSharedMultipleLocators(t *testing.T) {
 	require.NoError(t, p3.Close())
 }
 
+// TestAttachExternalObject tests attaching and reading an external object.
 func TestAttachExternalObject(t *testing.T) {
 	ctx := context.Background()
 	storage := remote.NewInMem()
@@ -462,13 +470,13 @@ func TestAttachExternalObject(t *testing.T) {
 	st1.Remote.StorageFactory = sharedFactory
 	p1, err := Open(st1)
 	require.NoError(t, err)
-	defer p1.Close()
+	defer func() { _ = p1.Close() }()
 	require.NoError(t, p1.SetCreatorID(1))
 
 	w, err := storage.CreateObject("some-obj-name")
 	require.NoError(t, err)
 	data := make([]byte, 100)
-	genData(123, 0, data)
+	genData(123, data)
 	_, err = w.Write(data)
 	require.NoError(t, err)
 	require.NoError(t, w.Close())
@@ -508,7 +516,7 @@ func TestAttachExternalObject(t *testing.T) {
 	st2.Remote.StorageFactory = sharedFactory
 	p2, err := Open(st2)
 	require.NoError(t, err)
-	defer p2.Close()
+	defer func() { _ = p2.Close() }()
 	require.NoError(t, p2.SetCreatorID(2))
 
 	_, err = p2.AttachRemoteObjects([]objstorage.RemoteObjectToAttach{{
@@ -528,6 +536,8 @@ func TestAttachExternalObject(t *testing.T) {
 	require.NoError(t, r.Close())
 }
 
+// TestNotExistError tests that not-exist errors are recognized for local and
+// remote objects.
 func TestNotExistError(t *testing.T) {
 	fs := vfs.NewMem()
 	st := DefaultSettings(fs, "")
@@ -582,10 +592,11 @@ func TestNotExistError(t *testing.T) {
 	}
 }
 
-// genData generates object data that can be checked later with checkData.
-func genData(salt byte, offset int, p []byte) {
+// genData generates object data from offset 0 that can be checked later with
+// checkData.
+func genData(salt byte, p []byte) {
 	for i := range p {
-		p[i] = salt ^ xor(offset+i)
+		p[i] = salt ^ xor(i)
 	}
 }
 
@@ -651,11 +662,11 @@ func TestParallelSync(t *testing.T) {
 			}
 
 			var stop atomic.Bool
-			for n := 0; n < numGoroutines; n++ {
+			for n := range numGoroutines {
 				go func(startNum int, shared bool) {
 					defer wg.Done()
 					rng := rand.New(rand.NewPCG(0, uint64(startNum)))
-					for i := 0; i < numOps; i++ {
+					for i := range numOps {
 						if stop.Load() {
 							return
 						}
@@ -696,6 +707,7 @@ func TestParallelSync(t *testing.T) {
 			mustExist := make(map[base.DiskFileNum]struct{})
 			// "Crash" at a random time.
 			var crashFS *vfs.MemFS
+			//nolint:forbidigo // The crash has to hit the running goroutines at a random moment.
 			time.AfterFunc(time.Duration(rand.Int64N(int64(10*time.Millisecond))), func() {
 				defer wg.Done()
 				if shared {

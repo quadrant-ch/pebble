@@ -6,6 +6,7 @@ package tool
 
 import "testing"
 
+// TestFind runs data-driven tests of the find command.
 func TestFind(t *testing.T) {
 	runTests(t, "testdata/find")
 }

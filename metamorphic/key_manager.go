@@ -11,8 +11,9 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // keyMeta is metadata associated with an (objID, key) pair, where objID is
@@ -66,6 +67,7 @@ func (m *keyMeta) mergeInto(dst *keyMeta) {
 	}
 }
 
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type bounds struct {
 	smallest    []byte
 	largest     []byte
@@ -295,7 +297,6 @@ func (k *keyManager) InRangeKeysForObj(o objID, lower, upper []byte) []keyMeta {
 		}
 	}
 	return inRangeKeys
-
 }
 
 // KeysForExternalIngest returns the keys that will be ingested with an external
@@ -349,7 +350,7 @@ func (k *keyManager) ExternalObjectHasOverlappingRangeKeySets(externalObjID objI
 		return k.kf.Comparer.Compare(a.Start, b.Start)
 	})
 	// Check overlap between adjacent ranges.
-	for i := 0; i < len(ranges)-1; i++ {
+	for i := range len(ranges) - 1 {
 		if ranges[i].OverlapsKeyRange(k.kf.Comparer.Compare, ranges[i+1]) {
 			return true
 		}
@@ -570,8 +571,8 @@ srcloop:
 
 	// We need to examine the trailing key history on dst.
 	consecutiveValues := srcValuesBeforeSingleDelete
-	for i := len(dst.history) - 1; i >= 0; i-- {
-		switch dst.history[i].opType {
+	for _, item := range slices.Backward(dst.history) {
+		switch item.opType {
 		case OpWriterSet, OpWriterMerge:
 			// A SET/MERGE may conflict if there's more than 1 consecutive
 			// SET/MERGEs.
@@ -584,7 +585,7 @@ srcloop:
 			return false
 
 		default:
-			panic(errors.AssertionFailedf("unexpected optype %d", dst.history[i].opType))
+			panic(errors.AssertionFailedf("unexpected optype %d", item.opType))
 		}
 	}
 	return false
@@ -866,9 +867,9 @@ func (h keyHistory) collapsed() keyHistory {
 		}
 	}
 	// Among point keys, the most recently written key wins.
-	for i := len(h) - 1; i >= 0; i-- {
-		if h[i].opType != OpWriterDeleteRange {
-			ret = append(ret, h[i])
+	for _, op := range slices.Backward(h) {
+		if op.opType != OpWriterDeleteRange {
+			ret = append(ret, op)
 			break
 		}
 	}

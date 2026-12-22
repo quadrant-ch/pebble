@@ -46,7 +46,7 @@ func NewSyncingFile(f File, opts SyncingFileOptions) File {
 	s := &syncingFile{
 		File:            f,
 		fd:              f.Fd(),
-		noSyncOnClose:   bool(opts.NoSyncOnClose),
+		noSyncOnClose:   opts.NoSyncOnClose,
 		bytesPerSync:    int64(opts.BytesPerSync),
 		preallocateSize: int64(opts.PreallocateSize),
 	}
@@ -124,13 +124,13 @@ func (f *syncingFile) maybeSync() error {
 	//       the page.
 	//   Xfs does neighbor page flushing outside of the specified ranges. We
 	//   need to make sure sync range is far from the write offset.
-	const syncRangeBuffer = 1 << 20 // 1 MB
+	const syncRangeBuffer = 1 << 20 // 1 MB.
 	offset := f.offset.Load()
 	if offset <= syncRangeBuffer {
 		return nil
 	}
 
-	const syncRangeAlignment = 4 << 10 // 4 KB
+	const syncRangeAlignment = 4 << 10 // 4 KB.
 	syncToOffset := offset - syncRangeBuffer
 	syncToOffset -= syncToOffset % syncRangeAlignment
 	syncOffset := f.syncOffset.Load()
@@ -157,32 +157,39 @@ func (f *syncingFile) maybeSync() error {
 	return nil
 }
 
+// Close syncs any remaining dirty data and closes the underlying file. The
+// underlying file is closed even if syncing fails, and the first error is
+// returned.
 func (f *syncingFile) Close() error {
-	// Sync any data that has been written but not yet synced unless the file
-	// has noSyncOnClose option explicitly set.
-	//
-	// NB: If the file is capable of non-durability-guarantee SyncTos, and the
-	// caller has not called Sync since the last write, syncOffset is guaranteed
-	// to be less than atomic.offset. This ensures we fall into the below
-	// conditional and perform a full sync to durably persist the file.
-	if off := f.offset.Load(); off > f.syncOffset.Load() {
-		// There's still remaining dirty data.
+	return errors.WithStack(errors.CombineErrors(f.syncOnClose(), f.File.Close()))
+}
 
-		if f.noSyncOnClose {
-			// If NoSyncOnClose is set, only perform a SyncTo. On linux, SyncTo
-			// translates to a non-blocking `sync_file_range` call which
-			// provides no persistence guarantee. Since it's non-blocking,
-			// there's no latency hit of a blocking sync call, but we still
-			// ensure we're not allowing significant dirty data to accumulate.
-			if _, err := f.File.SyncTo(off); err != nil {
-				return err
-			}
-			f.ratchetSyncOffset(off)
-		} else if err := f.Sync(); err != nil {
-			return errors.WithStack(err)
-		}
+// syncOnClose syncs any data that has been written but not yet synced unless
+// the file has the noSyncOnClose option explicitly set.
+//
+// NB: If the file is capable of non-durability-guarantee SyncTos, and the
+// caller has not called Sync since the last write, syncOffset is guaranteed to
+// be less than atomic.offset. This ensures we fall into the below conditional
+// and perform a full sync to durably persist the file.
+func (f *syncingFile) syncOnClose() error {
+	off := f.offset.Load()
+	if off <= f.syncOffset.Load() {
+		return nil
 	}
-	return errors.WithStack(f.File.Close())
+	// There's still remaining dirty data.
+	if !f.noSyncOnClose {
+		return f.Sync()
+	}
+	// If NoSyncOnClose is set, only perform a SyncTo. On linux, SyncTo
+	// translates to a non-blocking `sync_file_range` call which provides no
+	// persistence guarantee. Since it's non-blocking, there's no latency hit
+	// of a blocking sync call, but we still ensure we're not allowing
+	// significant dirty data to accumulate.
+	if _, err := f.SyncTo(off); err != nil {
+		return err
+	}
+	f.ratchetSyncOffset(off)
+	return nil
 }
 
 // NewSyncingFS wraps a vfs.FS with one that wraps newly created files with
@@ -210,7 +217,7 @@ func (fs *syncingFS) Create(name string, category DiskWriteCategory) (File, erro
 }
 
 func (fs *syncingFS) ReuseForWrite(
-	oldname, newname string, category DiskWriteCategory,
+	_, _ string, _ DiskWriteCategory,
 ) (File, error) {
 	// TODO(radu): implement this if needed.
 	panic(errors.AssertionFailedf("unimplemented"))

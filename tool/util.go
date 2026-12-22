@@ -8,24 +8,64 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var timeNow = time.Now
+
+// reportWriteError ends a command: it reports a failed write to stdout on
+// stderr, and returns false if there was one. Each command calls it once, after
+// its last output.
+func reportWriteError(stdout, stderr *errprint.Printer) bool {
+	err := stdout.Err()
+	if err != nil {
+		stderr.Printf("error writing output: %s\n", err)
+	}
+	_ = stderr.Err() // There is no other stream to report a stderr failure on.
+	return err == nil
+}
+
+// exitFailure ends a command that has printed an error and exits with a
+// non-zero status.
+func exitFailure(stdout, stderr *errprint.Printer) {
+	reportWriteError(stdout, stderr)
+	os.Exit(1)
+}
+
+// tablePrinter prints tab-separated cells and aligns them in columns.
+type tablePrinter struct {
+	*errprint.Printer
+	tw *tabwriter.Writer
+}
+
+// newTablePrinter returns a tablePrinter that writes to stdout and puts padding
+// spaces between columns.
+func newTablePrinter(stdout *errprint.Printer, padding int) tablePrinter {
+	tw := tabwriter.NewWriter(stdout, 2, 1, padding, ' ', 0)
+	return tablePrinter{Printer: errprint.New(tw), tw: tw}
+}
+
+// flush writes the table to the stdout passed to newTablePrinter.
+func (t tablePrinter) flush() {
+	_ = errors.CombineErrors(t.Err(), t.tw.Flush()) // The stdout printer under tw keeps the error.
+}
 
 type key []byte
 
@@ -43,7 +83,7 @@ func (k *key) Set(v string) error {
 		v = strings.TrimPrefix(v, "hex:")
 		b, err := hex.DecodeString(v)
 		if err != nil {
-			return err
+			return errors.Wrap(err, "decoding hex key")
 		}
 		*k = key(b)
 
@@ -58,6 +98,9 @@ func (k *key) Set(v string) error {
 	}
 	return nil
 }
+
+// formatNull is the format that omits keys or values from the output.
+const formatNull = "null"
 
 type keyFormatter struct {
 	spec      string
@@ -78,7 +121,7 @@ func (f *keyFormatter) Set(spec string) error {
 	f.spec = spec
 	f.setByUser = true
 	switch spec {
-	case "null":
+	case formatNull:
 		f.fn = formatKeyNull
 	case "quoted":
 		f.fn = formatKeyQuoted
@@ -93,7 +136,7 @@ func (f *keyFormatter) Set(spec string) error {
 		f.fn = formatKeySize
 	default:
 		if strings.HasPrefix(spec, "pretty:") {
-			// Usage: pretty:<comparer-name>
+			// Usage: pretty:<comparer-name>.
 			f.comparer = spec[7:]
 			f.fn = formatKeyQuoted
 			return nil
@@ -108,8 +151,10 @@ func (f *keyFormatter) Set(spec string) error {
 	return nil
 }
 
-func (f *keyFormatter) mustSet(spec string) {
-	if err := f.Set(spec); err != nil {
+// mustSetQuoted selects the quoted format as the default. It panics if the
+// format cannot be set.
+func (f *keyFormatter) mustSetQuoted() {
+	if err := f.Set("quoted"); err != nil {
 		panic(err)
 	}
 	f.setByUser = false
@@ -117,16 +162,16 @@ func (f *keyFormatter) mustSet(spec string) {
 
 // Sets the appropriate formatter function for this comparer.
 func (f *keyFormatter) setForComparer(comparerName string, comparers sstable.Comparers) {
-	if f.setByUser && len(f.comparer) == 0 {
+	if f.setByUser && f.comparer == "" {
 		// User specified a different formatter, no-op.
 		return
 	}
 
-	if len(f.comparer) > 0 {
+	if f.comparer != "" {
 		// User specified a comparer to reference for formatting, which takes
 		// precedence.
 		comparerName = f.comparer
-	} else if len(comparerName) == 0 {
+	} else if comparerName == "" {
 		return
 	}
 
@@ -154,7 +199,7 @@ func (f *valueFormatter) Set(spec string) error {
 	f.spec = spec
 	f.setByUser = true
 	switch spec {
-	case "null":
+	case formatNull:
 		f.fn = formatValueNull
 	case "quoted":
 		f.fn = formatValueQuoted
@@ -169,7 +214,7 @@ func (f *valueFormatter) Set(spec string) error {
 		f.fn = formatValueSize
 	default:
 		if strings.HasPrefix(spec, "pretty:") {
-			// Usage: pretty:<comparer-name>
+			// Usage: pretty:<comparer-name>.
 			f.comparer = spec[7:]
 			f.fn = formatValueQuoted
 			return nil
@@ -177,7 +222,7 @@ func (f *valueFormatter) Set(spec string) error {
 		if strings.Count(spec, "%") != 1 {
 			return errors.Errorf("unknown formatter: %q", errors.Safe(spec))
 		}
-		f.fn = func(k, v []byte) fmt.Formatter {
+		f.fn = func(_, v []byte) fmt.Formatter {
 			return fmtFormatter{f.spec, v}
 		}
 	}
@@ -202,16 +247,16 @@ func (f *valueFormatter) mustSet(spec string) {
 
 // Sets the appropriate formatter function for this comparer.
 func (f *valueFormatter) setForComparer(comparerName string, comparers sstable.Comparers) {
-	if f.setByUser && len(f.comparer) == 0 {
+	if f.setByUser && f.comparer == "" {
 		// User specified a different formatter, no-op.
 		return
 	}
 
-	if len(f.comparer) > 0 {
+	if f.comparer != "" {
 		// User specified a comparer to reference for formatting, which takes
 		// precedence.
 		comparerName = f.comparer
-	} else if len(comparerName) == 0 {
+	} else if comparerName == "" {
 		return
 	}
 
@@ -225,20 +270,20 @@ type fmtFormatter struct {
 	v   []byte
 }
 
-func (f fmtFormatter) Format(s fmt.State, c rune) {
+func (f fmtFormatter) Format(s fmt.State, _ rune) {
 	fmt.Fprintf(s, f.fmt, f.v)
 }
 
 type nullFormatter struct{}
 
-func (nullFormatter) Format(s fmt.State, c rune) {
+func (nullFormatter) Format(_ fmt.State, _ rune) {
 }
 
-func formatKeyNull(v []byte) fmt.Formatter {
+func formatKeyNull(_ []byte) fmt.Formatter {
 	return nullFormatter{}
 }
 
-func formatValueNull(k, v []byte) fmt.Formatter {
+func formatValueNull(_, _ []byte) fmt.Formatter {
 	return nullFormatter{}
 }
 
@@ -246,13 +291,13 @@ func formatKeyQuoted(v []byte) fmt.Formatter {
 	return base.FormatBytes(v)
 }
 
-func formatValueQuoted(k, v []byte) fmt.Formatter {
+func formatValueQuoted(_, v []byte) fmt.Formatter {
 	return base.FormatBytes(v)
 }
 
 type sizeFormatter []byte
 
-func (v sizeFormatter) Format(s fmt.State, c rune) {
+func (v sizeFormatter) Format(s fmt.State, _ rune) {
 	fmt.Fprintf(s, "<%d>", len(v))
 }
 
@@ -260,72 +305,74 @@ func formatKeySize(v []byte) fmt.Formatter {
 	return sizeFormatter(v)
 }
 
-func formatValueSize(k, v []byte) fmt.Formatter {
+func formatValueSize(_, v []byte) fmt.Formatter {
 	return sizeFormatter(v)
 }
 
-func formatKey(w io.Writer, fmtKey keyFormatter, key *base.InternalKey) bool {
-	if fmtKey.spec == "null" {
+func formatKey(w *errprint.Printer, fmtKey keyFormatter, key *base.InternalKey) bool {
+	if fmtKey.spec == formatNull {
 		return false
 	}
-	fmt.Fprintf(w, "%s", key.Pretty(fmtKey.fn))
+	w.Printf("%s", key.Pretty(fmtKey.fn))
 	return true
 }
 
-func formatSeqNumRange(w io.Writer, seqNums base.SeqNumRange) {
-	fmt.Fprintf(w, "<#%d-#%d>", seqNums.Low, seqNums.High)
+func formatSeqNumRange(w *errprint.Printer, seqNums base.SeqNumRange) {
+	w.Printf("<#%d-#%d>", seqNums.Low, seqNums.High)
 }
 
-func formatKeyRange(w io.Writer, fmtKey keyFormatter, start, end *base.InternalKey) {
-	if fmtKey.spec == "null" {
+func formatKeyRange(w *errprint.Printer, fmtKey keyFormatter, start, end *base.InternalKey) {
+	if fmtKey.spec == formatNull {
 		return
 	}
-	fmt.Fprintf(w, "[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
+	w.Printf("[%s-%s]", start.Pretty(fmtKey.fn), end.Pretty(fmtKey.fn))
 }
 
 func formatKeyValue(
-	w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, key *base.InternalKey, value []byte,
+	w *errprint.Printer, fmtKey keyFormatter, fmtValue valueFormatter, key *base.InternalKey, value []byte,
 ) {
 	if key.Kind() == base.InternalKeyKindRangeDelete {
-		if fmtKey.spec != "null" {
-			fmt.Fprintf(w, "%s-%s#%d,%s",
+		if fmtKey.spec != formatNull {
+			w.Printf("%s-%s#%d,%s",
 				fmtKey.fn(key.UserKey), fmtKey.fn(value),
 				key.SeqNum(), key.Kind())
 		}
 	} else {
 		needDelimiter := formatKey(w, fmtKey, key)
-		if fmtValue.spec != "null" {
+		if fmtValue.spec != formatNull {
 			if needDelimiter {
-				_, _ = w.Write([]byte{' '})
+				w.Print(" ")
 			}
-			fmt.Fprintf(w, "%s", fmtValue.fn(key.UserKey, value))
+			w.Printf("%s", fmtValue.fn(key.UserKey, value))
 		}
 	}
-	_, _ = w.Write([]byte{'\n'})
+	w.Print("\n")
 }
 
-func formatSpan(w io.Writer, fmtKey keyFormatter, fmtValue valueFormatter, s *keyspan.Span) {
-	if fmtKey.spec != "null" {
-		fmt.Fprintf(w, "[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
+func formatSpan(w *errprint.Printer, fmtKey keyFormatter, fmtValue valueFormatter, s *keyspan.Span) {
+	if fmtKey.spec != formatNull {
+		w.Printf("[%s-%s):\n", fmtKey.fn(s.Start), fmtKey.fn(s.End))
 		for _, k := range s.Keys {
-			fmt.Fprintf(w, "  #%d,%s", k.SeqNum(), k.Kind())
+			w.Printf("  #%d,%s", k.SeqNum(), k.Kind())
 			switch k.Kind() {
 			case base.InternalKeyKindRangeKeySet:
-				fmt.Fprintf(w, ": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
+				w.Printf(": %s %s", k.Suffix, fmtValue.fn(s.Start, k.Value))
 			case base.InternalKeyKindRangeKeyUnset:
-				fmt.Fprintf(w, ": %s", k.Suffix)
+				w.Printf(": %s", k.Suffix)
+			default:
+				// A RangeKeyDelete has no suffix or value.
 			}
-			_, _ = w.Write([]byte{'\n'})
+			w.Print("\n")
 		}
 	}
 }
 
 // walk calls fn for each file in dir and its subdirectories (or just on the
-// path if it is not a directory),
-func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
+// path if it is not a directory),.
+func walk(stderr *errprint.Printer, fs vfs.FS, path string, fn func(path string)) {
 	info, err := fs.Stat(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", path, err)
+		stderr.Printf("%s: %v\n", path, err)
 		return
 	}
 	if !info.IsDir() {
@@ -334,7 +381,7 @@ func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 	}
 	paths, err := fs.List(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", path, err)
+		stderr.Printf("%s: %v\n", path, err)
 		return
 	}
 	sort.Strings(paths)
@@ -346,7 +393,7 @@ func walk(stderr io.Writer, fs vfs.FS, path string, fn func(path string)) {
 // processFiles walks through the given arguments and processes files with
 // matching extensions using the provided processor.
 func processFiles[T any](
-	stderr io.Writer,
+	stderr *errprint.Printer,
 	fs vfs.FS,
 	args []string,
 	allowedExts []string,
@@ -357,7 +404,7 @@ func processFiles[T any](
 	pathFn := func(path string) {
 		f, err := fs.Open(path)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			stderr.Printf("%s\n", err)
 			return
 		}
 
@@ -369,7 +416,7 @@ func processFiles[T any](
 
 		r, err := newReaderFn(f, ch, path)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s: %s\n", path, err)
+			stderr.Printf("%s: %s\n", path, err)
 			return
 		}
 		defer func() {
@@ -377,7 +424,7 @@ func processFiles[T any](
 		}()
 
 		if err := processFileFn(path, r); err != nil {
-			fmt.Fprintf(stderr, "%s\n", err)
+			stderr.Printf("%s\n", err)
 		}
 	}
 

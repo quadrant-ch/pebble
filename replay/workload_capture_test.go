@@ -13,20 +13,22 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestWorkloadCollector runs data-driven tests of WorkloadCollector.
 func TestWorkloadCollector(t *testing.T) {
 	const srcDir = `src`
 	const destDir = `dst`
 	datadriven.Walk(t, "testdata/collect", func(t *testing.T, path string) {
 		fs := vfs.NewMem()
-		require.NoError(t, fs.MkdirAll(srcDir, 0755))
-		require.NoError(t, fs.MkdirAll(destDir, 0755))
+		require.NoError(t, fs.MkdirAll(srcDir, 0o755))
+		require.NoError(t, fs.MkdirAll(destDir, 0o755))
 		c := NewWorkloadCollector(srcDir)
 		o := &pebble.Options{FS: fs}
 		c.Attach(o)
@@ -34,7 +36,7 @@ func TestWorkloadCollector(t *testing.T) {
 		var buf bytes.Buffer
 		defer func() {
 			if currentManifest != nil {
-				currentManifest.Close()
+				require.NoError(t, currentManifest.Close())
 			}
 		}()
 		datadriven.RunTest(t, path, func(t *testing.T, td *datadriven.TestData) string {
@@ -92,7 +94,8 @@ func TestWorkloadCollector(t *testing.T) {
 					require.NoError(t, err)
 					tableInfo.FileNum = base.FileNum(fileNum)
 
-					p := writeFile(t, fs, srcDir, base.FileTypeTable, base.PhysicalTableDiskFileNum(tableInfo.FileNum), randData(int(tableInfo.Size)))
+					p := writeFile(t, fs, srcDir, base.FileTypeTable,
+						base.PhysicalTableDiskFileNum(tableInfo.FileNum), randData(int(tableInfo.Size)))
 					fmt.Fprintf(&buf, "created %s\n", p)
 					flushInfo.OutputTables = append(flushInfo.OutputTables, tableInfo)
 
@@ -100,7 +103,7 @@ func TestWorkloadCollector(t *testing.T) {
 					_, err = currentManifest.Write(randData(25))
 					require.NoError(t, err)
 				}
-				flushInfo.InputBytes = 100 // Determinism
+				flushInfo.InputBytes = 100 // Determinism.
 				fmt.Fprint(&buf, flushInfo.String())
 				c.onFlushEnd(flushInfo)
 				return buf.String()
@@ -113,7 +116,8 @@ func TestWorkloadCollector(t *testing.T) {
 					require.NoError(t, err)
 					tableInfo.FileNum = base.FileNum(fileNum)
 
-					p := writeFile(t, fs, srcDir, base.FileTypeTable, base.PhysicalTableDiskFileNum(tableInfo.FileNum), randData(int(tableInfo.Size)))
+					p := writeFile(t, fs, srcDir, base.FileTypeTable,
+						base.PhysicalTableDiskFileNum(tableInfo.FileNum), randData(int(tableInfo.Size)))
 					fmt.Fprintf(&buf, "created %s\n", p)
 					ingestInfo.Tables = append(ingestInfo.Tables, struct {
 						pebble.TableInfo
@@ -136,7 +140,7 @@ func TestWorkloadCollector(t *testing.T) {
 				return buf.String()
 
 			case "ls":
-				return runListFiles(t, fs, td)
+				return runListFiles(fs, td)
 			case "start":
 				c.Start(fs, destDir)
 				return ""
@@ -163,7 +167,7 @@ func TestWorkloadCollector(t *testing.T) {
 					c.mu.copyCond.Wait()
 				}
 				c.mu.Unlock()
-				listFiles(t, fs, &buf, destDir)
+				listFiles(fs, &buf, destDir)
 				return buf.String()
 			default:
 				return fmt.Sprintf("unrecognized command %q", td.Cmd)

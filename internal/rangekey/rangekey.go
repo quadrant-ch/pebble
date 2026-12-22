@@ -53,9 +53,10 @@ import (
 	"encoding/binary"
 
 	"github.com/cockroachdb/crlib/crencoding"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
 )
 
 // Encode takes a Span containing only range keys. It invokes the provided
@@ -257,7 +258,7 @@ type SuffixValue struct {
 // buffer of the appropriate size before encoding.
 func encodedSetSuffixValuesLen(suffixValues []SuffixValue) int {
 	var n int
-	for i := 0; i < len(suffixValues); i++ {
+	for i := range suffixValues {
 		n += crencoding.UvarintLen32(uint32(len(suffixValues[i].Suffix)))
 		n += len(suffixValues[i].Suffix)
 		n += crencoding.UvarintLen32(uint32(len(suffixValues[i].Value)))
@@ -274,7 +275,7 @@ func encodedSetSuffixValuesLen(suffixValues []SuffixValue) int {
 func encodeSetSuffixValues(dst []byte, suffixValues []SuffixValue) int {
 	// Encode the list of (suffix, value-len) tuples.
 	var n int
-	for i := 0; i < len(suffixValues); i++ {
+	for i := range suffixValues {
 		// Encode the length of the suffix.
 		n += binary.PutUvarint(dst[n:], uint64(len(suffixValues[i].Suffix)))
 
@@ -304,7 +305,7 @@ func EncodedSetValueLen(endKey []byte, suffixValues []SuffixValue) int {
 // be greater than or equal to EncodedSetValueLen. EncodeSetValue returns the
 // number of bytes written, which should always equal the EncodedSetValueLen
 // with the same arguments.
-func EncodeSetValue(dst []byte, endKey []byte, suffixValues []SuffixValue) int {
+func EncodeSetValue(dst, endKey []byte, suffixValues []SuffixValue) int {
 	// First encode the end key as a varstring.
 	n := binary.PutUvarint(dst, uint64(len(endKey)))
 	n += copy(dst[n:], endKey)
@@ -357,7 +358,7 @@ func decodeSuffixValue(data []byte) (sv SuffixValue, rest []byte, ok bool) {
 // buffer of the appropriate size before encoding.
 func encodedUnsetSuffixesLen(suffixes [][]byte) int {
 	var n int
-	for i := 0; i < len(suffixes); i++ {
+	for i := range suffixes {
 		n += crencoding.UvarintLen32(uint32(len(suffixes[i])))
 		n += len(suffixes[i])
 	}
@@ -371,7 +372,7 @@ func encodedUnsetSuffixesLen(suffixes [][]byte) int {
 func encodeUnsetSuffixes(dst []byte, suffixes [][]byte) int {
 	// Encode the list of (suffix, value-len) tuples.
 	var n int
-	for i := 0; i < len(suffixes); i++ {
+	for i := range suffixes {
 		//  Encode the length of the suffix.
 		n += binary.PutUvarint(dst[n:], uint64(len(suffixes[i])))
 
@@ -395,7 +396,7 @@ func EncodedUnsetValueLen(endKey []byte, suffixes [][]byte) int {
 // must be greater than or equal to EncodedUnsetValueLen. EncodeUnsetValue
 // returns the number of bytes written, which should always equal the
 // EncodedUnsetValueLen with the same arguments.
-func EncodeUnsetValue(dst []byte, endKey []byte, suffixes [][]byte) int {
+func EncodeUnsetValue(dst, endKey []byte, suffixes [][]byte) int {
 	// First encode the end key as a varstring.
 	n := binary.PutUvarint(dst, uint64(len(endKey)))
 	n += copy(dst[n:], endKey)

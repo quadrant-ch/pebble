@@ -10,10 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
 )
 
 // InternalIterator iterates over a DB's key/value pairs in key order. Unlike
@@ -99,6 +100,8 @@ import (
 // methods return without advancing if the iterator has accumulated an error.
 //
 // nilv == shorthand for LazyValue{}, which represents a nil value.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type InternalIterator interface {
 	// SeekGE moves the iterator to the first key/value pair whose key is greater
 	// than or equal to the given key. Returns the key and value if the iterator
@@ -519,10 +522,13 @@ func (s *InternalIteratorStats) Merge(from InternalIteratorStats) {
 	s.SeparatedPointValue.ValueBytesFetched += from.SeparatedPointValue.ValueBytesFetched
 }
 
+// String implements [fmt.Stringer].
 func (s *InternalIteratorStats) String() string {
 	return redact.StringWithoutMarkers(s)
 }
 
+// TotalBlockReads returns the block read statistics summed over all block
+// kinds.
 func (s *InternalIteratorStats) TotalBlockReads() BlockReadStats {
 	var total BlockReadStats
 	for i := range blockkind.NumKinds {
@@ -532,7 +538,7 @@ func (s *InternalIteratorStats) TotalBlockReads() BlockReadStats {
 }
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (s *InternalIteratorStats) SafeFormat(p redact.SafePrinter, verb rune) {
+func (s *InternalIteratorStats) SafeFormat(p redact.SafePrinter, _ rune) {
 	total := s.TotalBlockReads()
 	p.Printf("blocks: %s cached",
 		humanize.Bytes.Uint64(total.BlockBytesInCache),

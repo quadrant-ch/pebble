@@ -7,7 +7,6 @@ package tool
 import (
 	"context"
 	"fmt"
-	"io"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -18,10 +17,12 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 type benchIO struct {
@@ -39,24 +40,25 @@ const maxIOSize = 1024 * 1024
 // benchmark is to establish the relationship between IO size and latency,
 // especially against shared object storage.
 func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
-	stdout := cmd.OutOrStdout()
+	stdout, stderr := errprint.New(cmd.OutOrStdout()), errprint.New(cmd.ErrOrStderr())
+	defer reportWriteError(stdout, stderr)
 
 	ioSizes, err := parseIOSizes(d.ioSizes)
 	if err != nil {
-		fmt.Fprintf(stdout, "error parsing io-sizes: %s\n", err)
+		stdout.Printf("error parsing io-sizes: %s\n", err)
 		return
 	}
 
 	db, err := d.openDB(args[0])
 	if err != nil {
-		fmt.Fprintf(stdout, "%s\n", err)
+		stdout.Printf("%s\n", err)
 		return
 	}
 	defer d.closeDB(stdout, db)
 
 	readables, err := d.openBenchTables(db)
 	if err != nil {
-		fmt.Fprintf(stdout, "%s\n", err)
+		stdout.Printf("%s\n", err)
 		return
 	}
 
@@ -72,12 +74,13 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 	if d.allLevels {
 		levels = "all"
 	}
-	fmt.Fprintf(stdout, "IO count: %d  Parallelism: %d  Levels: %s\n", d.ioCount, d.ioParallelism, levels)
+	stdout.Printf("IO count: %d  Parallelism: %d  Levels: %s\n", d.ioCount, d.ioParallelism, levels)
 
 	var wg sync.WaitGroup
+	var stdoutMu sync.Mutex
 	wg.Add(d.ioParallelism)
 	remainingIOs := ios
-	for i := 0; i < d.ioParallelism; i++ {
+	for i := range d.ioParallelism {
 		// We want to distribute the IOs among d.ioParallelism goroutines. At each
 		// step, we look at the number of IOs remaining and take the average (across
 		// the goroutines that are left); this deals with any rounding issues.
@@ -85,14 +88,16 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 		go func(workerIdx int, ios []benchIO) {
 			defer wg.Done()
 			if err := performIOs(readables, ios); err != nil {
-				fmt.Fprintf(stdout, "worker %d encountered error: %v", workerIdx, err)
+				stdoutMu.Lock()
+				defer stdoutMu.Unlock()
+				stdout.Printf("worker %d encountered error: %v", workerIdx, err)
 			}
 		}(i, remainingIOs[:n])
 		remainingIOs = remainingIOs[n:]
 	}
 	wg.Wait()
 
-	elapsed := make([]time.Duration, d.ioCount)
+	elapsed := make([]time.Duration, 0, d.ioCount)
 	for _, ioSize := range ioSizes {
 		elapsed = elapsed[:0]
 		for i := range ios {
@@ -100,14 +105,14 @@ func (d *dbT) runIOBench(cmd *cobra.Command, args []string) {
 				elapsed = append(elapsed, ios[i].elapsed)
 			}
 		}
-		fmt.Fprintf(stdout, "%4dKB  --  %s\n", ioSize/1024, getStats(elapsed))
+		stdout.Printf("%4dKB  --  %s\n", ioSize/1024, getStats(elapsed))
 	}
 }
 
 // genBenchIOs generates <count> IOs for each given size. All IOs (across all
 // sizes) are in random order.
 func genBenchIOs(
-	stdout io.Writer, readables []objstorage.Readable, count int, sizes []int,
+	stdout *errprint.Printer, readables []objstorage.Readable, count int, sizes []int,
 ) []benchIO {
 	// size[i] is the size of the object, in blocks of maxIOSize.
 	size := make([]int, len(readables))
@@ -119,14 +124,14 @@ func genBenchIOs(
 		total += size[i]
 		sum[i] = total
 	}
-	fmt.Fprintf(stdout, "Opened %d objects; total size %d MB.\n", len(readables), total*maxIOSize/(1024*1024))
+	stdout.Printf("Opened %d objects; total size %d MB.\n", len(readables), total*maxIOSize/(1024*1024))
 
 	// To avoid a lot of overlap between the reads, the total size should be a
 	// factor larger than the size we will actually read (for the largest IO
 	// size).
 	const sizeFactor = 2
 	if total*maxIOSize < count*sizes[len(sizes)-1]*sizeFactor {
-		fmt.Fprintf(stdout, "Warning: store too small for the given IO count and sizes.\n")
+		stdout.Printf("Warning: store too small for the given IO count and sizes.\n")
 	}
 
 	// Choose how many IOs we do for each object, by selecting a random block
@@ -134,6 +139,7 @@ func genBenchIOs(
 	// The choice of objects will be the same across all IO sizes.
 	b := make([]int, count)
 	for i := range b {
+		//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 		b[i] = rand.IntN(total)
 	}
 	// For each b[i], find the index such that sum[idx-1] <= b < sum[idx].
@@ -152,6 +158,7 @@ func genBenchIOs(
 	for _, ioSize := range sizes {
 		for _, idx := range rIdx {
 			// Random ioSize aligned offset.
+			//nolint:gosec // G404: sampling files and offsets needs no cryptographic randomness.
 			ofs := ioSize * rand.IntN(size[idx]*maxIOSize/ioSize)
 
 			res = append(res, benchIO{
@@ -225,7 +232,7 @@ func parseIOSizes(sizes string) ([]int, error) {
 	for s := range strings.SplitSeq(sizes, ",") {
 		n, err := strconv.Atoi(s)
 		if err != nil {
-			return nil, err
+			return nil, errors.Wrapf(err, "parsing IO size %q", s)
 		}
 		ioSize := n * 1024
 		if ioSize > maxIOSize {

@@ -191,7 +191,6 @@
 // the tombstone spans. Since a key can only have its sequence number zeroed if
 // nothing exists beneath it, any tombstones that are more recent than zeroed
 // keys have already been removed from the LSM.
-
 package tombspan
 
 import (
@@ -203,8 +202,9 @@ import (
 
 	"github.com/RaduBerinde/axisds/v3"
 	"github.com/RaduBerinde/axisds/v3/regiontree"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
 // A WideTombstone summarizes a set of tombstones that together delete a wide
@@ -243,7 +243,7 @@ func (wt WideTombstone) HighestSeqNum() base.SeqNum {
 	return max(wt.PointSeqNums.High, wt.RangeSeqNums.High)
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (wt WideTombstone) String() string {
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "L%d.%s %s seqnums{", wt.Level, wt.Table.TableNum, wt.Bounds)
@@ -374,29 +374,29 @@ func (fs *Set) AddTombstones(tombstones ...WideTombstone) {
 //
 // UpdateWithEarliestSnapshot must not be called concurrently with any other
 // method.
-func (ts *Set) UpdateWithEarliestSnapshot(earliestSnapshot base.SeqNum) {
+func (fs *Set) UpdateWithEarliestSnapshot(earliestSnapshot base.SeqNum) {
 	// When a WideTombstone is created, the sequence numbers of the described
 	// tombstones are recorded. The highest tombstone sequence number must be in
 	// the last snapshot stripe for the WideTombstone to be used to actually
 	// delete data.
 	n := 0
-	for n < len(ts.pending) && ts.pending[n].HighestSeqNum() < earliestSnapshot {
+	for n < len(fs.pending) && fs.pending[n].HighestSeqNum() < earliestSnapshot {
 		n++
 	}
 	// The first n tombstones are now in the last snapshot stripe.
-	for _, h := range ts.pending[:n] {
+	for _, h := range fs.pending[:n] {
 		// This WideTombstone's tombstones are now in the last snapshot stripe.
 		// Add a tombstoned span.
 		s := tombstoneSeqNums{
 			pointSeqNum: h.PointSeqNums.Low,
 			rangeSeqNum: h.RangeSeqNums.Low,
 		}
-		ts.tombstonedSpans.Update(h.Bounds.Start, h.Bounds.End.Key,
+		fs.tombstonedSpans.Update(h.Bounds.Start, h.Bounds.End.Key,
 			func(curr tombstoneSeqNums) tombstoneSeqNums {
 				return mergeTombstonedSpans(curr, s)
 			})
 	}
-	ts.pending = slices.Delete(ts.pending, 0, n)
+	fs.pending = slices.Delete(fs.pending, 0, n)
 }
 
 // DeleteOnlyCompaction describes a picked delete-only compaction, applying to a
@@ -408,7 +408,7 @@ type DeleteOnlyCompaction struct {
 	Excise bool
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (d DeleteOnlyCompaction) String() string {
 	if d.Excise {
 		return fmt.Sprintf("excise L%d.%s (partially overlapping with %s)",
@@ -424,7 +424,7 @@ func (d DeleteOnlyCompaction) String() string {
 // are found, the set is updated to clear the span.
 //
 // PickCompaction must not be called concurrently with any other method.
-func (ts *Set) PickCompaction(
+func (fs *Set) PickCompaction(
 	v *manifest.Version, isExciseAllowed bool,
 ) (picked DeleteOnlyCompaction, ok bool) {
 	// pickCompactionForSpan is a helper function that picks a compaction for a
@@ -432,8 +432,10 @@ func (ts *Set) PickCompaction(
 	// indicating whether a compaction was found. If a span is unlikely to be
 	// able to schedule new delete-only compactions in the future, it is
 	// recorded for clearing via the closure-captured clearSpans slice.
-	clearSpans := ts.scratch[:0]
-	pickCompactionForSpan := func(tombBounds base.UserKeyBounds, span tombstoneSeqNums) (picked DeleteOnlyCompaction, ok bool) {
+	clearSpans := fs.scratch[:0]
+	pickCompactionForSpan := func(
+		tombBounds base.UserKeyBounds, span tombstoneSeqNums,
+	) (picked DeleteOnlyCompaction, ok bool) {
 		var skippedDueToCompacting bool
 		for level := manifest.NumLevels - 1; level > 0; level-- {
 			overlaps := v.Overlaps(level, tombBounds)
@@ -453,7 +455,7 @@ func (ts *Set) PickCompaction(
 					continue
 				}
 
-				eligibility := canDeleteOrExciseTable(ts.comparer.Compare, tombBounds, m.UserKeyBounds())
+				eligibility := canDeleteOrExciseTable(fs.comparer.Compare, tombBounds, m.UserKeyBounds())
 				switch eligibility {
 				case tableEligibilityDelete:
 					return DeleteOnlyCompaction{
@@ -493,6 +495,8 @@ func (ts *Set) PickCompaction(
 					// scan re-observes the originating RANGEDEL) will
 					// re-add the span. This forgets the current span on
 					// purpose; do not "fix" it by preserving the span here.
+				case tableEligibilityNone:
+					// The tombstone does not cover enough of the table.
 				}
 			}
 		}
@@ -516,7 +520,7 @@ func (ts *Set) PickCompaction(
 		return DeleteOnlyCompaction{}, false /* ok */
 	}
 
-	for bounds, span := range ts.tombstonedSpans.All() {
+	for bounds, span := range fs.tombstonedSpans.All() {
 		tombBounds := base.UserKeyBoundsEndExclusive(bounds.Start, bounds.End)
 		if picked, ok = pickCompactionForSpan(tombBounds, span); ok {
 			// Found a compaction.
@@ -529,11 +533,11 @@ func (ts *Set) PickCompaction(
 	// TODO(jackson): Amend the region tree to allow clearing spans while
 	// iterating.
 	for _, bounds := range clearSpans {
-		ts.tombstonedSpans.Update(bounds.Start, bounds.End.Key,
-			func(curr tombstoneSeqNums) tombstoneSeqNums { return tombstoneSeqNums{} })
+		fs.tombstonedSpans.Update(bounds.Start, bounds.End.Key,
+			func(_ tombstoneSeqNums) tombstoneSeqNums { return tombstoneSeqNums{} })
 	}
 	clear(clearSpans)
-	ts.scratch = clearSpans[:0]
+	fs.scratch = clearSpans[:0]
 
 	// Return the picked compaction, if any.
 	return picked, ok
@@ -550,9 +554,9 @@ const (
 // canDeleteOrExciseTable returns the eligibility of a table for deletion or
 // excise, given the tombstone bounds and the table bounds.
 func canDeleteOrExciseTable(
-	cmp base.Compare, tombBounds, tableBounds base.UserKeyBounds,
+	compare base.Compare, tombBounds, tableBounds base.UserKeyBounds,
 ) tableEligibility {
-	if tombBounds.ContainsBounds(cmp, tableBounds) {
+	if tombBounds.ContainsBounds(compare, tableBounds) {
 		// The table is completely contained within the tombstone's
 		// bounds. The table can be deleted outright.
 		//
@@ -562,8 +566,8 @@ func canDeleteOrExciseTable(
 		return tableEligibilityDelete
 	}
 
-	if cmp(tombBounds.Start, tableBounds.Start) <= 0 ||
-		tombBounds.End.CompareUpperBounds(cmp, tableBounds.End) >= 0 {
+	if compare(tombBounds.Start, tableBounds.Start) <= 0 ||
+		tombBounds.End.CompareUpperBounds(compare, tableBounds.End) >= 0 {
 		// The tombstone straddles the left or right boundary of the
 		// table, making the table eligible for an excise.
 		//
@@ -601,19 +605,19 @@ func canDeleteOrExciseTable(
 }
 
 // String returns a string representation of the tombstones.
-func (ts *Set) String() string {
+func (fs *Set) String() string {
 	var buf bytes.Buffer
-	if len(ts.pending) > 0 {
+	if len(fs.pending) > 0 {
 		fmt.Fprintf(&buf, "Pending:\n")
-		for _, h := range ts.pending {
+		for _, h := range fs.pending {
 			fmt.Fprintf(&buf, "  %s\n", h.String())
 		}
 	}
-	if !ts.tombstonedSpans.IsEmpty() {
+	if !fs.tombstonedSpans.IsEmpty() {
 		fmt.Fprintln(&buf, "Tombstoned spans:")
-		fmt.Fprintln(&buf, ts.tombstonedSpans.String(
+		fmt.Fprintln(&buf, fs.tombstonedSpans.String(
 			axisds.MakeIntervalFormatter(func(b []byte) string {
-				return fmt.Sprint(ts.comparer.FormatKey(b))
+				return fmt.Sprint(fs.comparer.FormatKey(b))
 			})))
 	}
 	if buf.Len() == 0 {

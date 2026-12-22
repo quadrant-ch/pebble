@@ -12,19 +12,22 @@ import (
 
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestCopySpan runs data-driven tests of copying a span of an sstable into a
+// new sstable.
 func TestCopySpan(t *testing.T) {
 	fs := vfs.NewMem()
 	blockCache := cache.New(2 << 20 /* 1 MB */)
@@ -66,7 +69,7 @@ func TestCopySpan(t *testing.T) {
 	datadriven.RunTest(t, "testdata/copy_span", func(t *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "build":
-			// Build an sstable from the specified keys
+			// Build an sstable from the specified keys.
 			f, err := fs.Create(d.CmdArgs[0].Key, vfs.WriteCategoryUnspecified)
 			if err != nil {
 				return err.Error()
@@ -95,7 +98,7 @@ func TestCopySpan(t *testing.T) {
 			return ""
 
 		case "iter":
-			// Iterate over the specified sstable
+			// Iterate over the specified sstable.
 			var start, end []byte
 			for _, arg := range d.CmdArgs[1:] {
 				switch arg.Key {
@@ -110,12 +113,12 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			iter, err := r.NewIter(blockiter.NoTransforms, start, end, AssertNoBlobHandles)
 			if err != nil {
 				return err.Error()
 			}
-			defer iter.Close()
+			defer func() { _ = iter.Close() }()
 			var result strings.Builder
 			for kv := iter.First(); kv != nil; kv = iter.Next() {
 				fmt.Fprintf(&result, "%s: %s\n", kv.K, kv.InPlaceValue())
@@ -123,7 +126,7 @@ func TestCopySpan(t *testing.T) {
 			return result.String()
 
 		case "copy-span":
-			// Copy a span from one sstable to another
+			// Copy a span from one sstable to another.
 			if len(d.CmdArgs) < 4 {
 				t.Fatalf("expected input sstable, output sstable, start and end keys")
 			}
@@ -152,7 +155,7 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 
 			// CopySpan closes readable but not reader. We need to open a new readable for it.
 			f2, err := fs.Open(inputFile)
@@ -174,7 +177,7 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			l, err := r.Layout()
 			if err != nil {
 				return err.Error()
@@ -186,7 +189,7 @@ func TestCopySpan(t *testing.T) {
 			if err != nil {
 				return err.Error()
 			}
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 			props, err := r.ReadPropertiesBlock(context.TODO(), nil)
 			if err != nil {
 				return err.Error()

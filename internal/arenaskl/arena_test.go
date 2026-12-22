@@ -35,7 +35,7 @@ func TestArenaSizeOverflow(t *testing.T) {
 
 	// Allocating under the limit throws no error.
 	offset, err := a.alloc(math.MaxUint16, 1, 0)
-	require.Nil(t, err)
+	require.NoError(t, err)
 	require.Equal(t, uint32(1), offset)
 	require.Equal(t, uint32(math.MaxUint16)+1, a.Size())
 

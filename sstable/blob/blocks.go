@@ -10,12 +10,13 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
 const (
@@ -82,7 +83,8 @@ func (e *indexBlockEncoder) AddBlockHandle(h block.Handle) {
 	if e.countBlocks == 0 {
 		e.offsets.Set(0, h.Offset)
 	} else if expected := e.offsets.Get(e.countBlocks); expected != h.Offset {
-		panic(errors.AssertionFailedf("block handle %s doesn't have expected offset of %d", errors.Safe(h), errors.Safe(expected)))
+		panic(errors.AssertionFailedf("block handle %s doesn't have expected offset of %d",
+			errors.Safe(h), errors.Safe(expected)))
 	}
 
 	// Increment the number blocks, and set the endOffset.
@@ -98,7 +100,8 @@ func (e *indexBlockEncoder) AddVirtualBlockMapping(
 ) {
 	// Require that virtual blocks are added in order.
 	if virtualBlockID < BlockID(e.countVirtualBlocks) {
-		panic(errors.AssertionFailedf("virtual block ID %d is out of order; expected %d", errors.Safe(virtualBlockID), errors.Safe(e.countVirtualBlocks)))
+		panic(errors.AssertionFailedf("virtual block ID %d is out of order; expected %d",
+			errors.Safe(virtualBlockID), errors.Safe(e.countVirtualBlocks)))
 	}
 	// If there's a gap within the virtual block IDs, we fill in the gap with
 	// entries that clarify these blocks are empty.
@@ -190,7 +193,7 @@ func (d *indexBlockDecoder) BlockHandle(blockIndex int) block.Handle {
 // with a non-empty virtual blocks column (i.e., index blocks for rewritten blob
 // files).
 //
-// REQUIRES: d.virtualBlockCount > 0
+// REQUIRES: d.virtualBlockCount > 0.
 func (d *indexBlockDecoder) RemapVirtualBlockID(
 	blockID BlockID,
 ) (blockIndex int, valueIDOffset BlockValueID) {
@@ -203,7 +206,7 @@ func (d *indexBlockDecoder) RemapVirtualBlockID(
 
 // BlockCount returns the number of physical blocks encoded in the index block.
 func (d *indexBlockDecoder) BlockCount() int {
-	return int(d.bd.Rows())
+	return d.bd.Rows()
 }
 
 // DebugString prints a human-readable explanation of the index block's binary

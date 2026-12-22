@@ -14,21 +14,22 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // the keyspan header encodes a 32-bit count of the number of unique boundary
 // user keys in the block.
 const keyspanHeaderSize = 4
 
-// keyspan block column indexes
+// keyspan block column indexes.
 const (
 	// Columns with 1 row per unique boundary user key contained within the
 	// block (with the count indicated via the keyspan custom block header).
@@ -47,11 +48,11 @@ const (
 type KeyspanBlockWriter struct {
 	equal base.Equal
 
-	// boundary columns
+	// boundary columns.
 	boundaryUserKeys   RawBytesBuilder
 	boundaryKeyIndexes UintBuilder
 
-	// keyspan.Key columns
+	// keyspan.Key columns.
 	trailers UintBuilder
 	suffixes RawBytesBuilder
 	values   RawBytesBuilder
@@ -161,7 +162,7 @@ func (w *KeyspanBlockWriter) Size() int {
 	off = w.trailers.Size(w.keyCount, off)
 	off = w.suffixes.Size(w.keyCount, off)
 	off = w.values.Size(w.keyCount, off)
-	off++ // trailing padding
+	off++ // trailing padding.
 	return int(off)
 }
 
@@ -273,9 +274,9 @@ func (d *KeyspanDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node) {
 	f.ToTreePrinter(n)
 	d.blockDecoder.HeaderToBinFormatter(f, n)
 
-	for i := 0; i < keyspanColumnCount; i++ {
+	for i := range keyspanColumnCount {
 		// Not all columns in a keyspan block have the same number of rows; the
-		// boundary columns columns are different (and their lengths are held in
+		// boundary columns are different (and their lengths are held in
 		// the keyspan block header that precedes the ordinary columnar block
 		// header).
 		rows := int(d.blockDecoder.header.Rows)
@@ -308,8 +309,8 @@ func (d *KeyspanDecoder) searchBoundaryKeysWithSyntheticPrefix(
 
 	i, j := 0, int(d.boundaryKeysCount)
 	for i < j {
-		h := int(uint(i+j) >> 1) // avoid overflow when computing h
-		// i ≤ h < j
+		h := int(uint(i+j) >> 1) // avoid overflow when computing h.
+		// i ≤ h < j.
 		switch cmp(key, d.boundaryKeys.At(h)) {
 		case +1:
 			i = h + 1
@@ -325,21 +326,23 @@ func (d *KeyspanDecoder) searchBoundaryKeysWithSyntheticPrefix(
 
 // NewKeyspanIter constructs a new iterator over a keyspan columnar block.
 func NewKeyspanIter(
-	cmp base.Compare, h block.BufferHandle, transforms blockiter.FragmentTransforms,
+	cmp base.Compare, handle block.BufferHandle, transforms blockiter.FragmentTransforms,
 ) *KeyspanIter {
+	//nolint:forcetypeassert // keyspanIterPool only holds *KeyspanIter values.
 	i := keyspanIterPool.Get().(*KeyspanIter)
 	i.closeCheck = invariants.CloseChecker{}
-	i.handle = h
-	d := (*KeyspanDecoder)(unsafe.Pointer(h.BlockMetadata()))
+	i.handle = handle
+	d := (*KeyspanDecoder)(unsafe.Pointer(handle.BlockMetadata()))
 	i.init(cmp, d, transforms)
 	return i
 }
 
 var keyspanIterPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		i := &KeyspanIter{}
 		if invariants.UseFinalizers {
-			invariants.SetFinalizer(i, func(obj interface{}) {
+			invariants.SetFinalizer(i, func(obj any) {
+				//nolint:forcetypeassert // The finalizer is set on a *KeyspanIter.
 				if i := obj.(*KeyspanIter); i.handle.Valid() {
 					fmt.Fprintf(os.Stderr, "KeyspanIter.handle is not nil: %#v\n", i.handle)
 					os.Exit(1)
@@ -531,7 +534,7 @@ func (i *keyspanIter) gatherKeysForward(startBoundIndex int) *keyspan.Span {
 	}
 	if !i.isNonemptySpan(i.startBoundIndex) {
 		if i.startBoundIndex == int(i.r.boundaryKeysCount)-2 {
-			// Corruption error
+			// Corruption error.
 			panic(base.CorruptionErrorf("keyspan block has empty span at end"))
 		}
 		i.startBoundIndex++
@@ -556,7 +559,7 @@ func (i *keyspanIter) gatherKeysBackward(startBoundIndex int) *keyspan.Span {
 	}
 	if !i.isNonemptySpan(i.startBoundIndex) {
 		if i.startBoundIndex == 0 {
-			// Corruption error
+			// Corruption error.
 			panic(base.CorruptionErrorf("keyspan block has empty span at beginning"))
 		}
 		i.startBoundIndex--

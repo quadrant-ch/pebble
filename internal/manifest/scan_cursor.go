@@ -8,8 +8,8 @@ import (
 	stdcmp "cmp"
 	"fmt"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 )
 
 // ScanCursor represents a position in an LSM scan. The scan proceeds
@@ -19,6 +19,8 @@ import (
 // A cursor can be thought of as a boundary between two files in a version
 // (ordered by level, then by Smallest.UserKey, then by SeqNums.High). A file
 // is either "before" or "after" the cursor.
+//
+//nolint:recvcheck // Compare works on copies; the pointer methods avoid copying the struct.
 type ScanCursor struct {
 	// Level is the LSM level (0 to NumLevels). When Level=NumLevels, the cursor
 	// is at the end and the scan is complete.
@@ -39,7 +41,7 @@ func (c *ScanCursor) AtEnd() bool {
 	return c.Level >= NumLevels
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (c *ScanCursor) String() string {
 	return fmt.Sprintf("level=%d key=%q seqNum=%d", c.Level, c.Key, c.SeqNum)
 }

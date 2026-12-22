@@ -11,11 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TestCloseWithBlockedRemoteIO verifies that DB.Close() completes promptly when
@@ -76,12 +77,9 @@ func TestCloseWithBlockedRemoteIO(t *testing.T) {
 		done <- d.Close()
 	}()
 
-	select {
-	case err := <-done:
-		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("DB.Close() hung; background operations likely blocked on remote I/O")
-	}
+	require.NoError(t, receiveWithin(
+		t, done, 10*time.Second, "DB.Close(); background operations are likely blocked on remote I/O",
+	))
 }
 
 // blockingRemoteStorage wraps an in-memory remote.Storage. When blocking is
@@ -91,7 +89,7 @@ type blockingRemoteStorage struct {
 
 	mu       sync.Mutex
 	blocking bool
-	blockCh  chan struct{} // closed when blocking is enabled
+	blockCh  chan struct{} // closed when blocking is enabled.
 }
 
 func newBlockingRemoteStorage() *blockingRemoteStorage {

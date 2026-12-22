@@ -15,13 +15,17 @@ import (
 	"testing/quick"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestPropertiesLoad tests loading the properties of an existing sstable.
 func TestPropertiesLoad(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	expected := Properties{
@@ -47,7 +51,7 @@ func TestPropertiesLoad(t *testing.T) {
 		r, err := newReader(f, ReaderOptions{})
 
 		require.NoError(t, err)
-		defer r.Close()
+		defer func() { _ = r.Close() }()
 
 		loadedProps, err := r.ReadPropertiesBlock(context.Background(), nil)
 		require.NoError(t, err)
@@ -94,6 +98,7 @@ var testProps = Properties{
 	},
 }
 
+// TestPropertiesSave tests that loading saved properties returns the originals.
 func TestPropertiesSave(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	expected := &Properties{}
@@ -118,9 +123,9 @@ func TestPropertiesSave(t *testing.T) {
 	check1(expected)
 
 	rng := randv1.New(randv1.NewSource(time.Now().UnixNano()))
-	for i := 0; i < 1000; i++ {
-		v, _ := quick.Value(reflect.TypeOf(Properties{}), rng)
-		props := v.Interface().(Properties)
+	for range 1000 {
+		v, _ := quick.Value(reflect.TypeFor[Properties](), rng)
+		props := testutils.CheckedCast[Properties](t, v.Interface())
 		if props.IndexPartitions == 0 {
 			props.TopLevelIndexSize = 0
 		}
@@ -129,6 +134,7 @@ func TestPropertiesSave(t *testing.T) {
 	}
 }
 
+// BenchmarkPropertiesLoad measures the performance of loading properties.
 func BenchmarkPropertiesLoad(b *testing.B) {
 	var w rowblk.Writer
 	w.RestartInterval = propertiesBlockRestartInterval
@@ -137,7 +143,7 @@ func BenchmarkPropertiesLoad(b *testing.B) {
 
 	b.ResetTimer()
 	p := &Properties{}
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		*p = Properties{}
 		it, err := rowblk.NewRawIter(bytes.Compare, block)
 		require.NoError(b, err)

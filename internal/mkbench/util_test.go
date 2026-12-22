@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestWalkDir tests walking a directory that contains symlinks.
 func TestWalkDir(t *testing.T) {
 	maybeSkip(t)
 
@@ -21,12 +22,12 @@ func TestWalkDir(t *testing.T) {
 	for _, path := range dataDirPaths {
 		t.Run(path, func(t *testing.T) {
 			var paths []string
-			err := walkDir(path, func(_, pathRel string, info os.FileInfo) error {
+			err := walkDir(path, func(_, pathRel string, _ os.FileInfo) error {
 				paths = append(paths, pathRel)
 				return nil
 			})
 			require.NoError(t, err)
-			require.Equal(t, wantCount, len(paths))
+			require.Len(t, paths, wantCount)
 		})
 	}
 }

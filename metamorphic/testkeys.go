@@ -10,12 +10,14 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/colblk"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
 )
 
+// TestkeysKeyFormat is the KeyFormat for keys that use the testkeys comparer.
 var TestkeysKeyFormat = KeyFormat{
 	Name:     "testkeys",
 	Comparer: testkeys.Comparer,
@@ -59,7 +61,7 @@ var TestkeysKeyFormat = KeyFormat{
 		if low <= high {
 			panic(errors.AssertionFailedf("low <= high: %d <= %d", low, high))
 		}
-		return sstable.NewTestKeysBlockPropertyFilter(uint64(high), uint64(low))
+		return sstable.NewTestKeysBlockPropertyFilter(mustConvert[uint64](high), mustConvert[uint64](low))
 	},
 }
 
@@ -80,8 +82,8 @@ func (kg *testkeyKeyGenerator) RecordPrecedingKey(key []byte) {
 		if err != nil {
 			panic(err)
 		}
-		if uint64(s) > kg.cfg.writeSuffixDist.Max() {
-			diff := uint64(s) - kg.cfg.writeSuffixDist.Max()
+		if suffix := mustConvert[uint64](s); suffix > kg.cfg.writeSuffixDist.Max() {
+			diff := suffix - kg.cfg.writeSuffixDist.Max()
 			kg.cfg.writeSuffixDist.IncMax(diff)
 		}
 	}
@@ -145,7 +147,7 @@ func (kg *testkeyKeyGenerator) skewedSuffixInt(incMaxProb float64) int64 {
 	if kg.rng.Float64() < incMaxProb {
 		kg.cfg.writeSuffixDist.IncMax(1)
 	}
-	return int64(kg.cfg.writeSuffixDist.Uint64(kg.rng))
+	return mustConvert[int64](kg.cfg.writeSuffixDist.Uint64(kg.rng))
 }
 
 // IncMaxSuffix increases the max suffix range and returns the new maximum
@@ -153,7 +155,7 @@ func (kg *testkeyKeyGenerator) skewedSuffixInt(incMaxProb float64) int64 {
 // suffix).
 func (kg *testkeyKeyGenerator) IncMaxSuffix() []byte {
 	kg.cfg.writeSuffixDist.IncMax(1)
-	return testkeys.Suffix(int64(kg.cfg.writeSuffixDist.Max()))
+	return testkeys.Suffix(mustConvert[int64](kg.cfg.writeSuffixDist.Max()))
 }
 
 // SuffixRange generates a new uniformly random range of suffixes (low, high]
@@ -173,7 +175,7 @@ func (kg *testkeyKeyGenerator) SuffixRange() (low, high []byte) {
 	} else if a == b {
 		a++
 	}
-	low = testkeys.Suffix(a) // NB: a > 0
+	low = testkeys.Suffix(a) // NB: a > 0.
 	if b > 0 {
 		high = testkeys.Suffix(b)
 	}
@@ -196,7 +198,7 @@ func (kg *testkeyKeyGenerator) UniformSuffix() []byte {
 // suffix as an integer.
 func (kg *testkeyKeyGenerator) uniformSuffixInt() int64 {
 	maxVal := kg.cfg.writeSuffixDist.Max()
-	return kg.rng.Int64N(int64(maxVal))
+	return kg.rng.Int64N(mustConvert[int64](maxVal))
 }
 
 // randKey returns a random key (either a previously known key or a new key).
@@ -234,7 +236,7 @@ func (kg *testkeyKeyGenerator) randKey(newKeyProbability float64, bounds *pebble
 				// Pick a prefix on each iteration in case most or all suffixes are
 				// already in use for any individual prefix.
 				p := kg.rng.IntN(len(prefixes))
-				suffix := int64(kg.cfg.writeSuffixDist.Uint64(kg.rng))
+				suffix := mustConvert[int64](kg.cfg.writeSuffixDist.Uint64(kg.rng))
 
 				var key []byte
 				if suffix > 0 {
@@ -285,7 +287,7 @@ func (kg *testkeyKeyGenerator) randKey(newKeyProbability float64, bounds *pebble
 			panic(errors.AssertionFailedf("invalid bounds [%q, %q)", bounds.Start, bounds.End))
 		}
 		suffix = kg.skewedSuffixInt(0.01)
-		for i := 0; !(cmpSuffix(startSuffix, suffix) <= 0 && cmpSuffix(suffix, endSuffix) < 0); i++ {
+		for i := 0; cmpSuffix(startSuffix, suffix) > 0 || cmpSuffix(suffix, endSuffix) >= 0; i++ {
 			if i > 10 {
 				// This value is always >= startSuffix and < endSuffix.
 				suffix = (startSuffix + endSuffix) / 2
@@ -388,7 +390,7 @@ func randBytes(rng *rand.Rand, minLen, maxLen int) []byte {
 	// uppercase vs lowercase, or letters vs numbers vs punctuation.
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	const lettersLen = uint64(len(letters))
-	const lettersCharsPerRand = 12 // floor(log(math.MaxUint64)/log(lettersLen))
+	const lettersCharsPerRand = 12 // floor(log(math.MaxUint64)/log(lettersLen)).
 
 	var r uint64
 	var q int
@@ -399,7 +401,7 @@ func randBytes(rng *rand.Rand, minLen, maxLen int) []byte {
 			q = lettersCharsPerRand
 		}
 		buf[i] = letters[r%lettersLen]
-		r = r / lettersLen
+		r /= lettersLen
 		q--
 	}
 	return buf

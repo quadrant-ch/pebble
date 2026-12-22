@@ -99,6 +99,7 @@ func (w *Window[M]) Start() {
 		w.mu.ringB.Add(m, w.mu.startTime)
 		// We prefer to use a timer instead of a ticker and goroutine to avoid yet
 		// another goroutine showing up in goroutine dumps.
+		//nolint:forbidigo // Tests run the window in a synctest bubble, which controls this timer.
 		w.mu.timer = time.AfterFunc(tickA, w.tick)
 	}()
 }

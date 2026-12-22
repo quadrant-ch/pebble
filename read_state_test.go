@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// BenchmarkReadState measures the performance of acquiring and releasing the
+// read state.
 func BenchmarkReadState(b *testing.B) {
 	d, err := Open("", &Options{
 		FS: vfs.NewMem(),

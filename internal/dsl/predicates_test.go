@@ -10,6 +10,7 @@ import (
 	"github.com/cockroachdb/crlib/testutils/require"
 )
 
+// TestCallStackIncludes tests the CallStackIncludes predicate.
 func TestCallStackIncludes(t *testing.T) {
 	require.True(t, CallStackIncludes[string]("TestCallStackIncludes").Evaluate(""))
 	require.True(t, CallStackIncludes[string]("internal/dsl").Evaluate(""))

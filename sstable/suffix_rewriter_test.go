@@ -11,14 +11,17 @@ import (
 	"time"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
 )
 
+// TestRewriteSuffixProps tests the properties of sstables with rewritten
+// suffixes.
 func TestRewriteSuffixProps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -53,7 +56,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 			// Pick a random subset of available test collectors.
 			var originalCollectors []string
 			originalCollectors, wOpts.BlockPropertyCollectors = randomTestCollectors(rng)
-			sst := makeTestkeySSTable(t, wOpts, []byte(from), keyCount, rangeKeyCount)
+			sst := makeTestkeySSTable(t, wOpts, from, keyCount, rangeKeyCount)
 
 			// Create the rewrite options.
 			rwOpts := wOpts
@@ -87,7 +90,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 			}
 			r, err := NewMemReader(sst, readerOpts)
 			require.NoError(t, err)
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 
 			var sstBytes [2][]byte
 			for i, byBlocks := range []bool{false, true} {
@@ -110,7 +113,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 						// Check that a reader on the rewritten STT has the expected props.
 						rRewritten, err := NewMemReader(rewrittenSST.Data(), readerOpts)
 						require.NoError(t, err)
-						defer rRewritten.Close()
+						defer func() { _ = rRewritten.Close() }()
 
 						foundValues := make(map[string][]byte)
 						for k, v := range rRewritten.UserProperties {
@@ -168,7 +171,7 @@ func TestRewriteSuffixProps(t *testing.T) {
 					// that might mangle the in-memory source sstable's buffer
 					// by improperly assuming that Write/WriteTo leaves the
 					// input buffer unmodified.
-					for j := 0; j < 5; j++ {
+					for range 5 {
 						fn()
 					}
 				})
@@ -182,45 +185,50 @@ func TestRewriteSuffixProps(t *testing.T) {
 }
 
 func makeTestkeySSTable(
-	t testing.TB, writerOpts WriterOptions, suffix []byte, keys int, rangeKeys int,
+	tb testing.TB, writerOpts WriterOptions, suffix []byte, keys int, rangeKeys int,
 ) []byte {
+	tb.Helper()
+
 	alphabet := testkeys.Alpha(8)
 
 	const sharedPrefix = `sharedprefixamongallkeys`
 	keyBuf := make([]byte, len(sharedPrefix)+alphabet.MaxLen()+testkeys.MaxSuffixLen)
-	copy(keyBuf[:0], []byte(sharedPrefix))
+	copy(keyBuf[:0], sharedPrefix)
 	endKeyBuf := make([]byte, len(sharedPrefix)+alphabet.MaxLen())
-	copy(endKeyBuf[:0], []byte(sharedPrefix))
+	copy(endKeyBuf[:0], sharedPrefix)
 
 	f := &objstorage.MemObj{}
 	w := NewWriter(f, writerOpts)
-	for i := 0; i < keys; i++ {
+	for i := range keys {
 		n := testkeys.WriteKey(keyBuf[len(sharedPrefix):], alphabet, uint64(i))
-		key := append(keyBuf[:len(sharedPrefix)+n], suffix...)
+		key := keyBuf[:len(sharedPrefix)+n]
+		key = append(key, suffix...)
 		err := w.Raw().Add(
 			base.MakeInternalKey(key, 0, InternalKeyKindSet), key, false, base.KVMeta{})
 		if err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 	}
-	for i := 0; i < rangeKeys; i++ {
+	for i := range rangeKeys {
 		n := testkeys.WriteKey(keyBuf[len(sharedPrefix):], alphabet, uint64(i))
 		key := keyBuf[:len(sharedPrefix)+n]
 
-		// 16-byte shared prefix
+		// 16-byte shared prefix.
 		n = testkeys.WriteKey(endKeyBuf[len(sharedPrefix):], alphabet, uint64(i+1))
 		endKey := endKeyBuf[:len(sharedPrefix)+n]
 		if err := w.RangeKeySet(key, endKey, suffix, key); err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 	}
 	if err := w.Close(); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 
 	return f.Data()
 }
 
+// BenchmarkRewriteSST measures the performance of rewriting the suffixes of an
+// sstable.
 func BenchmarkRewriteSST(b *testing.B) {
 	from, to := []byte("@123"), []byte("@456")
 	writerOpts := WriterOptions{
@@ -261,7 +269,7 @@ func BenchmarkRewriteSST(b *testing.B) {
 				b.Run(fmt.Sprintf("keys=%d", sizes[sz]), func(b *testing.B) {
 					b.Run("ReaderWriterLoop", func(b *testing.B) {
 						b.SetBytes(int64(len(sst)))
-						for i := 0; i < b.N; i++ {
+						for range b.N {
 							if _, err := RewriteKeySuffixesViaWriter(r, &discardFile{}, writerOpts, from, to); err != nil {
 								b.Fatal(err)
 							}
@@ -270,8 +278,10 @@ func BenchmarkRewriteSST(b *testing.B) {
 					for _, concurrency := range []int{1, 2, 4, 8, 16} {
 						b.Run(fmt.Sprintf("RewriteKeySuffixes,concurrency=%d", concurrency), func(b *testing.B) {
 							b.SetBytes(int64(len(sst)))
-							for i := 0; i < b.N; i++ {
-								if _, _, err := rewriteKeySuffixesInBlocks(r, sst, &discardFile{}, writerOpts, []byte("_123"), []byte("_456"), concurrency); err != nil {
+							for range b.N {
+								if _, _, err := rewriteKeySuffixesInBlocks(
+									r, sst, &discardFile{}, writerOpts, []byte("_123"), []byte("_456"), concurrency,
+								); err != nil {
 									b.Fatal(err)
 								}
 							}

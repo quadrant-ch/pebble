@@ -15,12 +15,14 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
+// TestChecker runs data-driven tests of the overlap checker.
 func TestChecker(t *testing.T) {
 	tables := newTestTables()
 	byName := make(map[string]*manifest.TableMetadata)
@@ -120,7 +122,7 @@ func TestChecker(t *testing.T) {
 			levelMeta := manifest.MakeLevelMetadata(bytes.Compare, 1 /* level */, metas)
 			c := MakeChecker(bytes.Compare, tables)
 			if skipProbe {
-				c.SkipProbe = func(m *manifest.TableMetadata) bool { return true }
+				c.SkipProbe = func(_ *manifest.TableMetadata) bool { return true }
 			}
 			var buf strings.Builder
 			for _, l := range lines {
@@ -186,33 +188,36 @@ func (tt *testTables) OpenedIterators() string {
 }
 
 func (tt *testTables) Points(
-	ctx context.Context, m *manifest.TableMetadata,
+	_ context.Context, m *manifest.TableMetadata,
 ) (base.InternalIterator, error) {
 	t := tt.get(m)
-	tt.openedIterators = append(tt.openedIterators, fmt.Sprintf("%s/points", t.name))
+	tt.openedIterators = append(tt.openedIterators, t.name+"/points")
 	if len(t.points) == 0 && rand.IntN(2) == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such keys.
 		return nil, nil
 	}
 	return base.NewFakeIter(base.DefaultComparer, t.points), nil
 }
 
 func (tt *testTables) RangeDels(
-	ctx context.Context, m *manifest.TableMetadata,
+	_ context.Context, m *manifest.TableMetadata,
 ) (keyspan.FragmentIterator, error) {
 	t := tt.get(m)
-	tt.openedIterators = append(tt.openedIterators, fmt.Sprintf("%s/range-del", t.name))
+	tt.openedIterators = append(tt.openedIterators, t.name+"/range-del")
 	if len(t.rangeDels) == 0 && rand.IntN(2) == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such keys.
 		return nil, nil
 	}
 	return keyspan.NewIter(bytes.Compare, t.rangeDels), nil
 }
 
 func (tt *testTables) RangeKeys(
-	ctx context.Context, m *manifest.TableMetadata,
+	_ context.Context, m *manifest.TableMetadata,
 ) (keyspan.FragmentIterator, error) {
 	t := tt.get(m)
-	tt.openedIterators = append(tt.openedIterators, fmt.Sprintf("%s/range-key", t.name))
+	tt.openedIterators = append(tt.openedIterators, t.name+"/range-key")
 	if len(t.rangeKeys) == 0 && rand.IntN(2) == 0 {
+		//nolint:nilnil // A nil iterator means that the table has no such keys.
 		return nil, nil
 	}
 	return keyspan.NewIter(bytes.Compare, t.rangeKeys), nil

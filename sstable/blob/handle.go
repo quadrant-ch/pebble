@@ -8,8 +8,9 @@ import (
 	"encoding/binary"
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // MaxInlineHandleLength is the maximum length of an inline blob handle.
@@ -40,7 +41,7 @@ type Handle struct {
 	ValueID BlockValueID
 }
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (h Handle) String() string {
 	return redact.StringWithoutMarkers(h)
 }
@@ -89,7 +90,7 @@ func (h HandleSuffix) Encode(b []byte) int {
 	return n
 }
 
-// String implements the fmt.Stringer interface.
+// String implements the [fmt.Stringer] interface.
 func (h InlineHandle) String() string {
 	return redact.StringWithoutMarkers(h)
 }
@@ -111,7 +112,9 @@ func (h InlineHandle) Encode(b []byte) int {
 
 // DecodeInlineHandlePreface decodes the blob reference index and value length
 // from the beginning of a variable-width encoded InlineHandle.
-func DecodeInlineHandlePreface(src []byte) (InlineHandlePreface, []byte) {
+//
+//nolint:dupl // The varints are decoded inline because the function call is slower.
+func DecodeInlineHandlePreface(src []byte) (preface InlineHandlePreface, rest []byte) {
 	ptr := unsafe.Pointer(&src[0])
 	var refIdx uint32
 	if a := *((*uint8)(ptr)); a < 128 {

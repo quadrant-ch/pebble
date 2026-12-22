@@ -22,11 +22,11 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
-// parseUintBytes is like strconv.ParseUint, but using a []byte. Use of this
+// parseUintBytes is like [strconv.ParseUint], but using a []byte. Use of this
 // function avoids an allocation when parsing an integer out of a []byte.
 //
 // This function is copied from go4.org/strconv.
-func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
+func parseUintBytes(s []byte, base, bitSize int) (n uint64, err error) {
 	var cutoff, maxVal uint64
 
 	if bitSize == 0 {
@@ -40,7 +40,7 @@ func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
 		goto Error
 
 	case 2 <= base && base <= 36:
-		// valid base; nothing to do
+		// valid base; nothing to do.
 
 	case base == 0:
 		// Look for octal, hex prefix.
@@ -67,7 +67,7 @@ func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
 	cutoff = cutoff64(base)
 	maxVal = 1<<uint(bitSize) - 1
 
-	for i := 0; i < len(s); i++ {
+	for i := range s {
 		var v byte
 		d := s[i]
 		switch {
@@ -89,7 +89,7 @@ func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
 		}
 
 		if n >= cutoff {
-			// n*base overflows
+			// n*base overflows.
 			n = 1<<64 - 1
 			err = strconv.ErrRange
 			goto Error
@@ -98,7 +98,7 @@ func parseUintBytes(s []byte, base int, bitSize int) (n uint64, err error) {
 
 		n1 := n + uint64(v)
 		if n1 < n || n1 > maxVal {
-			// n+v overflows
+			// n+v overflows.
 			n = 1<<64 - 1
 			err = strconv.ErrRange
 			goto Error

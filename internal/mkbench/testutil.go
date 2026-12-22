@@ -21,16 +21,16 @@ import (
 func filesEqual(a, b string) error {
 	aBytes, err := os.ReadFile(a)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading first file")
 	}
 	bBytes, err := os.ReadFile(b)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "reading second file")
 	}
 
 	// Normalize newlines.
-	aBytes = bytes.Replace(aBytes, []byte{13, 10} /* \r\n */, []byte{10} /* \n */, -1)
-	bBytes = bytes.Replace(bBytes, []byte{13, 10}, []byte{10}, -1)
+	aBytes = bytes.ReplaceAll(aBytes, []byte{13, 10} /* \r\n */, []byte{10} /* \n */)
+	bBytes = bytes.ReplaceAll(bBytes, []byte{13, 10}, []byte{10})
 
 	d, _ := difflib.GetUnifiedDiffString(difflib.UnifiedDiff{
 		A: difflib.SplitLines(string(aBytes)),
@@ -48,9 +48,9 @@ func copyDir(fromPath, toPath string) error {
 	walkFn := func(path, pathRel string, info os.FileInfo) error {
 		// Preserve the directory structure.
 		if info.IsDir() {
-			err := os.Mkdir(filepath.Join(toPath, pathRel), 0700)
+			err := os.Mkdir(filepath.Join(toPath, pathRel), 0o700)
 			if err != nil && !oserror.IsNotExist(err) {
-				return err
+				return errors.Wrap(err, "creating directory")
 			}
 			return nil
 		}
@@ -58,18 +58,18 @@ func copyDir(fromPath, toPath string) error {
 		// Copy files.
 		fIn, err := os.Open(path)
 		if err != nil {
-			return err
+			return errors.Wrap(err, "opening source file")
 		}
 		defer func() { _ = fIn.Close() }()
 
-		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0700)
+		fOut, err := os.OpenFile(filepath.Join(toPath, pathRel), os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
-			return err
+			return errors.Wrap(err, "creating destination file")
 		}
 		defer func() { _ = fOut.Close() }()
 
 		_, err = io.Copy(fOut, fIn)
-		return err
+		return errors.Wrapf(err, "copying %q", path)
 	}
 	return walkDir(fromPath, walkFn)
 }

@@ -21,18 +21,20 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/record"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/record"
 )
 
 func readManifest(filename string) (*Version, error) {
+	//nolint:gosec // The callers pass the names of fixtures.
 	f, err := os.Open(filename)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	rr := record.NewReader(f, 0 /* logNum */)
 
 	l0Organizer := NewL0Organizer(base.DefaultComparer, 10<<20 /* flushSplitBytes */)
@@ -40,14 +42,14 @@ func readManifest(filename string) (*Version, error) {
 	addedByFileNum := make(map[base.FileNum]*TableMetadata)
 	for {
 		r, err := rr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return nil, err
 		}
 		var ve VersionEdit
-		if err = ve.Decode(r); err != nil {
+		if err := ve.Decode(r); err != nil {
 			return nil, err
 		}
 		var bve BulkVersionEdit
@@ -74,7 +76,7 @@ func visualizeSublevels(
 	printLevel := func(files []*TableMetadata, level string, isL0 bool) {
 		lastChar := byte('a')
 		fmt.Fprintf(&buf, "L%s:", level)
-		for i := 0; i < 5-len(level); i++ {
+		for range 5 - len(level) {
 			buf.WriteByte(' ')
 		}
 		for j, f := range files {
@@ -126,7 +128,7 @@ func visualizeSublevels(
 				// has the sentinel key as its end key trailer. In this case
 				// we print the sstables as:
 				//
-				// a------d------g
+				// a------d------g.
 				//
 				continue
 			}
@@ -139,8 +141,8 @@ func visualizeSublevels(
 		}
 		fmt.Fprintf(&buf, "\n")
 	}
-	for i := len(s.levelFiles) - 1; i >= 0; i-- {
-		printLevel(s.levelFiles[i], fmt.Sprintf("0.%d", i), true)
+	for i, files := range slices.Backward(s.levelFiles) {
+		printLevel(files, fmt.Sprintf("0.%d", i), true)
 	}
 	for i := range otherLevels {
 		if len(otherLevels[i]) == 0 {
@@ -160,6 +162,8 @@ func visualizeSublevels(
 	return buf.String()
 }
 
+// TestL0Sublevels runs data-driven tests of L0 sublevels and of picking L0
+// compactions.
 func TestL0Sublevels(t *testing.T) {
 	parseMeta := func(s string) (*TableMetadata, error) {
 		parts := strings.Split(s, ":")
@@ -303,12 +307,13 @@ func TestL0Sublevels(t *testing.T) {
 					} else {
 						sublevels = sublevels.addL0Files(files, int64(flushSplitMaxBytes), &levelMetadata)
 						// Check if the output matches a full initialization.
-						sublevels2, _ := newL0Sublevels(&levelMetadata, base.DefaultComparer.Compare, base.DefaultFormatter, int64(flushSplitMaxBytes))
+						sublevels2 := newL0Sublevels(
+							&levelMetadata, base.DefaultComparer.Compare, base.DefaultFormatter, int64(flushSplitMaxBytes))
 						require.Equal(t, sublevels.flushSplitUserKeys, sublevels2.flushSplitUserKeys)
 						require.Equal(t, sublevels.levelFiles, sublevels2.levelFiles)
 					}
 				} else {
-					sublevels, err = newL0Sublevels(
+					sublevels = newL0Sublevels(
 						&levelMetadata,
 						base.DefaultComparer.Compare,
 						base.DefaultFormatter,
@@ -379,10 +384,12 @@ func TestL0Sublevels(t *testing.T) {
 					// the compactor is expected to implement.
 					baseFiles := fileMetas[baseLevel]
 					firstFile := sort.Search(len(baseFiles), func(i int) bool {
-						return sublevels.cmp(baseFiles[i].Largest().UserKey, sublevels.orderedIntervals[lcf.minIntervalIndex].startKey.key) >= 0
+						return sublevels.cmp(baseFiles[i].Largest().UserKey,
+							sublevels.orderedIntervals[lcf.minIntervalIndex].startKey.key) >= 0
 					})
 					lastFile := sort.Search(len(baseFiles), func(i int) bool {
-						return sublevels.cmp(baseFiles[i].Smallest().UserKey, sublevels.orderedIntervals[lcf.maxIntervalIndex+1].startKey.key) >= 0
+						return sublevels.cmp(baseFiles[i].Smallest().UserKey,
+							sublevels.orderedIntervals[lcf.maxIntervalIndex+1].startKey.key) >= 0
 					})
 					startKey := base.InvalidInternalKey
 					endKey := base.InvalidInternalKey
@@ -404,7 +411,7 @@ func TestL0Sublevels(t *testing.T) {
 				return "no compaction picked"
 			}
 			var builder strings.Builder
-			builder.WriteString(fmt.Sprintf("compaction picked with stack depth reduction %d\n", lcf.seedIntervalStackDepthReduction))
+			fmt.Fprintf(&builder, "compaction picked with stack depth reduction %d\n", lcf.seedIntervalStackDepthReduction)
 			for i, file := range lcf.Files {
 				builder.WriteString(file.TableNum.String())
 				if i < len(lcf.Files)-1 {
@@ -413,7 +420,7 @@ func TestL0Sublevels(t *testing.T) {
 			}
 			startKey := sublevels.orderedIntervals[lcf.seedInterval].startKey
 			endKey := sublevels.orderedIntervals[lcf.seedInterval+1].startKey
-			builder.WriteString(fmt.Sprintf("\nseed interval: %s-%s\n", startKey.key, endKey.key))
+			fmt.Fprintf(&builder, "\nseed interval: %s-%s\n", startKey.key, endKey.key)
 			builder.WriteString(visualizeSublevels(sublevels, lcf.FilesIncluded, fileMetas[1:]))
 
 			return builder.String()
@@ -467,8 +474,7 @@ func TestL0Sublevels(t *testing.T) {
 		case "update-state-for-compaction":
 			var fileNums []base.FileNum
 			for _, arg := range td.CmdArgs {
-				switch arg.Key {
-				case "files":
+				if arg.Key == "files" {
 					for _, val := range arg.Vals {
 						fileNum, err := strconv.ParseUint(val, 10, 64)
 						if err != nil {
@@ -501,7 +507,7 @@ func TestL0Sublevels(t *testing.T) {
 			builder.WriteString(visualizeSublevels(sublevels, nil, fileMetas[1:]))
 			return builder.String()
 		}
-		return fmt.Sprintf("unrecognized command: %s", td.Cmd)
+		return "unrecognized command: " + td.Cmd
 	})
 }
 
@@ -512,6 +518,8 @@ func sortBySeqNum(files []*TableMetadata) {
 	})
 }
 
+// TestAddL0FilesEquivalence tests that adding files to L0 sublevels
+// incrementally is equivalent to initializing them from scratch.
 func TestAddL0FilesEquivalence(t *testing.T) {
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(0, seed))
@@ -527,11 +535,11 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 
 	// The outer loop runs once for each version edit. The inner loop(s) run
 	// once for each file, or each file bound.
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		filesToAdd := make(map[base.FileNum]*TableMetadata)
 		numFiles := 1 + rng.IntN(9)
 		keys := make([][]byte, 0, 2*numFiles)
-		for j := 0; j < 2*numFiles; j++ {
+		for range 2 * numFiles {
 			if rng.Float64() <= keyReusePct && len(inUseKeys) > 0 {
 				keys = append(keys, inUseKeys[rng.IntN(len(inUseKeys))])
 			} else {
@@ -541,7 +549,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 			}
 		}
 		slices.SortFunc(keys, bytes.Compare)
-		for j := 0; j < numFiles; j++ {
+		for j := range numFiles {
 			startKey := keys[j*2]
 			endKey := keys[j*2+1]
 			if bytes.Equal(startKey, endKey) {
@@ -569,11 +577,8 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 		}
 
 		levelMetadata := MakeLevelMetadata(testkeys.Comparer.Compare, 0, fileMetas)
-		var err error
-
 		if s2 == nil {
-			s2, err = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
-			require.NoError(t, err)
+			s2 = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
 		} else {
 			// addL0Files relies on the indices in TableMetadatas pointing to
 			// that of the previous L0Sublevels. So it must be called before
@@ -584,8 +589,7 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 			s2 = s2.addL0Files(files, flushSplitMaxBytes, &levelMetadata)
 		}
 
-		s, err = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
-		require.NoError(t, err)
+		s = newL0Sublevels(&levelMetadata, testkeys.Comparer.Compare, testkeys.Comparer.FormatKey, flushSplitMaxBytes)
 
 		// Check for equivalence.
 		require.Equal(t, s.flushSplitUserKeys, s2.flushSplitUserKeys)
@@ -594,41 +598,45 @@ func TestAddL0FilesEquivalence(t *testing.T) {
 	}
 }
 
+// BenchmarkManifestApplyWithL0Sublevels measures the performance of replaying a
+// manifest, including maintaining L0 sublevels.
 func BenchmarkManifestApplyWithL0Sublevels(b *testing.B) {
 	b.ResetTimer()
-	for n := 0; n < b.N; n++ {
+	for range b.N {
 		v, err := readManifest("testdata/MANIFEST_import")
 		require.NotNil(b, v)
 		require.NoError(b, err)
 	}
 }
 
+// BenchmarkL0SublevelsInit measures the performance of initializing L0
+// sublevels.
 func BenchmarkL0SublevelsInit(b *testing.B) {
 	v, err := readManifest("testdata/MANIFEST_import")
 	if err != nil {
 		b.Fatal(err)
 	}
 	b.ResetTimer()
-	for n := 0; n < b.N; n++ {
-		sl, err := newL0Sublevels(&v.Levels[0],
+	for range b.N {
+		sl := newL0Sublevels(&v.Levels[0],
 			base.DefaultComparer.Compare, base.DefaultFormatter, 5<<20)
-		require.NoError(b, err)
 		if sl == nil {
 			b.Fatal("expected non-nil L0Sublevels to be generated")
 		}
 	}
 }
 
+// BenchmarkL0SublevelsInitAndPick measures the performance of initializing L0
+// sublevels and picking a base compaction.
 func BenchmarkL0SublevelsInitAndPick(b *testing.B) {
 	v, err := readManifest("testdata/MANIFEST_import")
 	if err != nil {
 		b.Fatal(err)
 	}
 	b.ResetTimer()
-	for n := 0; n < b.N; n++ {
-		sl, err := newL0Sublevels(&v.Levels[0],
+	for range b.N {
+		sl := newL0Sublevels(&v.Levels[0],
 			base.DefaultComparer.Compare, base.DefaultFormatter, 5<<20)
-		require.NoError(b, err)
 		if sl == nil {
 			b.Fatal("expected non-nil L0Sublevels to be generated")
 		}

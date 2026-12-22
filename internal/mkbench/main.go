@@ -38,13 +38,14 @@ var rootCmd = &cobra.Command{
 	Short: "pebble benchmark data tools",
 }
 
+//nolint:gochecknoinits // The command registers its flags before main runs.
 func init() {
 	y := getYCSBCommand()
 	rootCmd.AddCommand(getYCSBCommand())
 	rootCmd.AddCommand(getWriteCommand())
 	rootCmd.SilenceUsage = true
 
-	// For backwards compatability, the YCSB command is run, with the same
+	// For backwards compatibility, the YCSB command is run, with the same
 	// flags, if a subcommand is not specified.
 	// TODO(travers): Remove this after updating the call site in the
 	// nightly-pebble script in cockroach.

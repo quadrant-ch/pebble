@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package manual provides manually managed memory that is not subject to
+// garbage collection.
 package manual
 
 import (
@@ -9,7 +11,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Buf is a buffer allocated using this package.
@@ -32,6 +35,7 @@ func (b Buf) Data() unsafe.Pointer {
 	return b.data
 }
 
+// Len returns the length of the buffer in bytes.
 func (b Buf) Len() uintptr {
 	return b.n
 }
@@ -47,11 +51,16 @@ type Purpose uint8
 const (
 	_ Purpose = iota
 
+	// BlockCacheMap is used for the maps of the block cache.
 	BlockCacheMap
+	// BlockCacheEntry is used for the entries of the block cache.
 	BlockCacheEntry
+	// BlockCacheData is used for the block data held by the block cache.
 	BlockCacheData
+	// MemTable is used for memtable arenas.
 	MemTable
 
+	// NumPurposes is the number of purposes, including the invalid zero value.
 	NumPurposes
 )
 

@@ -19,15 +19,16 @@ import (
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/rowblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/rowblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDecoder) error {
@@ -54,7 +55,7 @@ func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDe
 	for k, v := range wordCount {
 		words = append(words, k)
 		// Check using Get.
-		if v1, err := r.get([]byte(k)); string(v1) != string(v) || err != nil {
+		if v1, err := r.get([]byte(k)); string(v1) != v || err != nil {
 			return errors.Errorf("Get %q: got (%q, %v), want (%q, %v)", k, v1, err, v, error(nil))
 		} else if len(v1) != cap(v1) {
 			return errors.Errorf("Get %q: len(v1)=%d, cap(v1)=%d", k, len(v1), cap(v1))
@@ -98,7 +99,7 @@ func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDe
 	// Check that nonsense words are not in the table.
 	for _, s := range hamletNonsenseWords {
 		// Check using Get.
-		if _, err := r.get([]byte(s)); err != base.ErrNotFound {
+		if _, err := r.get([]byte(s)); !errors.Is(err, base.ErrNotFound) {
 			return errors.Errorf("Get %q: got %v, want ErrNotFound", s, err)
 		}
 
@@ -162,7 +163,7 @@ func check(fs vfs.FS, filename string, comparer *Comparer, fp base.TableFilterDe
 	// and then guarantee that iteration finds the expected number if entries.
 	rng := rand.New(rand.NewPCG(0, uint64(time.Now().UnixNano())))
 	sort.Strings(words)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		lowerIdx := -1
 		upperIdx := len(words)
 		if rng.IntN(5) != 0 {
@@ -247,21 +248,26 @@ func testReader(t *testing.T, filename string, comparer *Comparer, fp base.Table
 	}
 }
 
+// TestReaderDefaultCompression tests reading an sstable with the default
+// compression.
 func TestReaderDefaultCompression(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testReader(t, "hamlet-sst/000002.sst", nil, nil)
 }
 
+// TestReaderNoCompression tests reading an sstable without compression.
 func TestReaderNoCompression(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testReader(t, "h-no-compression-sst/000012.sst", nil, nil)
 }
 
+// TestReaderTableBloom tests reading an sstable with a table bloom filter.
 func TestReaderTableBloom(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testReader(t, "h-table-bloom-no-compression-sst/000011.sst", nil, nil)
 }
 
+// TestReaderBloomUsed tests that lookups use the bloom filter.
 func TestReaderBloomUsed(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	wordCount := hamletWordCount()
@@ -321,6 +327,8 @@ func TestReaderBloomUsed(t *testing.T) {
 	}
 }
 
+// TestBloomFilterFalsePositiveRate tests the false positive rate of the bloom
+// filter of an sstable.
 func TestBloomFilterFalsePositiveRate(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	f, err := vfs.Default.Open(filepath.FromSlash("testdata/h-table-bloom-no-compression-sst/000011.sst"))
@@ -340,9 +348,9 @@ func TestBloomFilterFalsePositiveRate(t *testing.T) {
 	// key is not actually in the table. The filter will only see actual
 	// negatives: false positives or true negatives.
 	key := []byte("m!....")
-	for i := 0; i < n; i++ {
+	for i := range n {
 		binary.LittleEndian.PutUint32(key[2:6], uint32(i))
-		r.get(key)
+		_, _ = r.get(key)
 	}
 
 	if c.truePositives != 0 {
@@ -357,7 +365,7 @@ func TestBloomFilterFalsePositiveRate(t *testing.T) {
 	}
 
 	// According the comments in the C++ LevelDB code, the false positive
-	// rate should be approximately 1% for for bloom.FilterPolicy(10). The 10
+	// rate should be approximately 1% for bloom.FilterPolicy(10). The 10
 	// was the parameter used to write the .sst file. When reading the file,
 	// the 1 in the bloom.FilterPolicy(1) above doesn't matter, only the
 	// bloom.FilterPolicy matters.
@@ -382,12 +390,11 @@ func (c *countingFilterDecoder) Family() base.TableFilterFamily {
 }
 
 func (c *countingFilterDecoder) MayContain(filter, key []byte) bool {
+	// When degenerate is true, we override the embedded FilterPolicy's
+	// MayContain method to always return true. Doing so is a valid, if
+	// inefficient, implementation of the FilterPolicy interface.
 	got := true
-	if c.degenerate {
-		// When degenerate is true, we override the embedded FilterPolicy's
-		// MayContain method to always return true. Doing so is a valid, if
-		// inefficient, implementation of the FilterPolicy interface.
-	} else {
+	if !c.degenerate {
 		got = bloom.Decoder.MayContain(filter, key)
 	}
 	wordCount := hamletWordCount()
@@ -406,6 +413,8 @@ func (c *countingFilterDecoder) MayContain(filter, key []byte) bool {
 	return got
 }
 
+// TestWriterRoundTrip tests that sstables written with various options can be
+// read back.
 func TestWriterRoundTrip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	blockSizes := []int{100, 1000, 2048, 4096, math.MaxInt32}
@@ -415,7 +424,7 @@ func TestWriterRoundTrip(t *testing.T) {
 				"none":       nil,
 				"bloom10bit": bloom.FilterPolicy(10),
 			} {
-				t.Run(fmt.Sprintf("bloom=%s", name), func(t *testing.T) {
+				t.Run("bloom="+name, func(t *testing.T) {
 					fs := vfs.NewMem()
 					err := buildHamletTestSST(
 						fs, "test.sst", block.DefaultCompression, fp,
@@ -430,6 +439,8 @@ func TestWriterRoundTrip(t *testing.T) {
 	}
 }
 
+// TestFinalBlockIsWritten tests that the final data block is written, for
+// various block sizes and value lengths.
 func TestFinalBlockIsWritten(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	keys := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
@@ -496,6 +507,8 @@ func TestFinalBlockIsWritten(t *testing.T) {
 	}
 }
 
+// TestReaderSymtheticSeqNum tests reading an sstable with a synthetic sequence
+// number.
 func TestReaderSymtheticSeqNum(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	f, err := vfs.Default.Open(filepath.FromSlash("testdata/hamlet-sst/000002.sst"))
@@ -518,6 +531,8 @@ func TestReaderSymtheticSeqNum(t *testing.T) {
 	require.NoError(t, r.Close())
 }
 
+// TestMetaIndexEntriesSorted tests that the entries of the metaindex block are
+// sorted.
 func TestMetaIndexEntriesSorted(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -549,6 +564,8 @@ func TestMetaIndexEntriesSorted(t *testing.T) {
 	require.NoError(t, r.Close())
 }
 
+// TestFooterRoundTrip tests that reading an encoded footer returns the
+// original, for each table format.
 func TestFooterRoundTrip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	buf := make([]byte, 100+maxFooterLen)
@@ -605,6 +622,7 @@ func TestFooterRoundTrip(t *testing.T) {
 	}
 }
 
+// TestReadFooter tests the errors returned when reading malformed footers.
 func TestReadFooter(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	encode := func(format TableFormat, checksum block.ChecksumType) string {

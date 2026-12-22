@@ -10,9 +10,10 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/sstable"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // ApproximateMidKey returns a key that approximately bisects the estimated disk
@@ -48,6 +49,7 @@ func (d *DB) ApproximateMidKey(
 		return nil, 0, nil
 	}
 
+	//nolint:contextcheck // The size estimate takes no context.
 	totalSize, err := d.resolveEdgeSizes(ssts, kr, epsilon)
 	if err != nil {
 		return nil, 0, err
@@ -64,9 +66,9 @@ func (d *DB) ApproximateMidKey(
 // midKeySST tracks per-SST metadata for the mid-key computation.
 type midKeySST struct {
 	meta       *manifest.TableMetadata
-	upperBound []byte // min(meta.Largest().UserKey, kr.End)
-	fullSize   uint64 // meta.Size + meta.EstimatedReferenceSize()
-	contained  bool   // fully within kr
+	upperBound []byte // min(meta.Largest().UserKey, kr.End).
+	fullSize   uint64 // meta.Size + meta.EstimatedReferenceSize().
+	contained  bool   // fully within kr.
 
 	// effectiveSize is the best estimate of this SST's data within kr.
 	// For contained SSTs it equals fullSize. For partially-overlapping
@@ -117,9 +119,9 @@ func (d *DB) collectMidKeySSTs(v *manifest.Version, kr KeyRange) []midKeySST {
 // first, stopping once uncertainty is within 2*epsilon. Returns the best
 // estimate of total data size within kr.
 func (d *DB) resolveEdgeSizes(ssts []midKeySST, kr KeyRange, epsilon uint64) (uint64, error) {
-	var knownSize uint64      // sum of resolved SST sizes
-	var uncertainty uint64    // sum of fullSize for unresolved partial SSTs
-	var unresolvedEdges []int // indices into ssts
+	var knownSize uint64      // sum of resolved SST sizes.
+	var uncertainty uint64    // sum of fullSize for unresolved partial SSTs.
+	var unresolvedEdges []int // indices into ssts.
 
 	for i := range ssts {
 		if ssts[i].contained {
@@ -169,7 +171,7 @@ func (d *DB) resolveEdgeSizes(ssts []midKeySST, kr KeyRange, epsilon uint64) (ui
 // granularity via mergeWalkStraddlers.
 func (d *DB) findMidKey(
 	ctx context.Context, ssts []midKeySST, kr KeyRange, target, epsilon uint64,
-) ([]byte, uint64, error) {
+) (midKey []byte, accumulated uint64, err error) {
 	slices.SortFunc(ssts, func(a, b midKeySST) int {
 		return d.cmp(a.upperBound, b.upperBound)
 	})
@@ -210,7 +212,7 @@ func (d *DB) findMidKey(
 // accumulating sizes until the deficit is reached.
 func (d *DB) mergeWalkStraddlers(
 	ctx context.Context, ssts []midKeySST, kr KeyRange, deficit, epsilon uint64,
-) ([]byte, uint64, error) {
+) (midKey []byte, accumulated uint64, err error) {
 	type straddler struct {
 		entries []sstable.BlockEntry
 		pos     int

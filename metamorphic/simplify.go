@@ -7,7 +7,7 @@ package metamorphic
 import (
 	"sort"
 
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // TryToSimplifyKeys parses the operations data and tries to reassign keys to
@@ -36,7 +36,8 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 			return k
 		})
 	}
-	if len(keys) > ('z' - 'a' + 1) {
+	const letters = "abcdefghijklmnopqrstuvwxyz"
+	if len(keys) > len(letters) {
 		return nil
 	}
 	sorted := sortedKeys(keyFormat.Comparer.Compare, keys)
@@ -53,7 +54,7 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 				k = k[:n]
 			}
 			idx := ordinals[string(k)]
-			newKey := []byte{'a' + byte(idx)}
+			newKey := append(make([]byte, 0, 1+len(suffix)), letters[idx])
 			return append(newKey, suffix...)
 		})
 	}
@@ -61,7 +62,7 @@ func TryToSimplifyKeys(keyFormat KeyFormat, opsData []byte, retainSuffixes bool)
 }
 
 func sortedKeys(cmp base.Compare, in map[string]struct{}) []string {
-	var sorted []string
+	sorted := make([]string, 0, len(in))
 	for k := range in {
 		sorted = append(sorted, k)
 	}

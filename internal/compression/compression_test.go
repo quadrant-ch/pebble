@@ -14,6 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestCompressionRoundtrip tests that decompressing compressed data returns the
+// original data, for each preset.
 func TestCompressionRoundtrip(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -47,7 +49,7 @@ func TestDecompressionError(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, 1 /* fixed seed */))
 
 	// Create a buffer to represent a faux zstd compressed block. It's prefixed
-	// with a uvarint of the appropriate length, followed by garabge.
+	// with a uvarint of the appropriate length, followed by garbage.
 	fauxCompressed := make([]byte, rng.IntN(10<<10 /* 10 KiB */))
 	compressedPayloadLen := len(fauxCompressed) - binary.MaxVarintLen64
 	n := binary.PutUvarint(fauxCompressed, uint64(compressedPayloadLen))
@@ -81,6 +83,8 @@ func decompress(algo Algorithm, b []byte) ([]byte, error) {
 	return decodedBuf, nil
 }
 
+// TestSettingString tests that parsing the string form of a setting returns the
+// setting.
 func TestSettingString(t *testing.T) {
 	for _, s := range presets {
 		str := s.String()

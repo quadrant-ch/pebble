@@ -2,9 +2,9 @@
 
 [![Maintained by Quadrant.systems](https://img.shields.io/badge/maintained_by-Quadrant.systems-263449)](https://www.quadrant.systems)
 [![CI on dev](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml/badge.svg?branch=dev)](https://github.com/quadrant-ch/pebble/actions/workflows/ci.yaml)
-[![Go 1.25.3](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go 1.27.5](https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License BSD 3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
-[![In development](https://img.shields.io/badge/status-in_development-orange)](#project-status)
+[![Releases](https://img.shields.io/github/v/release/quadrant-ch/pebble)](https://github.com/quadrant-ch/pebble/releases)
 
 **An independently maintained, open-source, embedded key-value store for Go.**
 
@@ -57,7 +57,7 @@ as a standalone embedded storage engine for Go applications.
 | --- | --- |
 | Development | Public development and independent releases |
 | Go module | `github.com/quadrant-ch/pebble/v2` |
-| Versioning | Independent semantic versioning, starting with a planned `v2.2.0` release |
+| Versioning | Independent semantic versioning, starting with `v2.2.0` |
 | Compatibility | Pebble v2 storage formats, with upstream `v2.1.7` as the initial reference |
 | Code quality | Strict static analysis and review of complex code paths |
 | Testing | Invariant checks, randomized operation sequences, fault injection and recovery tests |
@@ -72,17 +72,10 @@ or pursue feature parity with it.
 
 ## Project status
 
-**This fork is under active development.** We started from the public
-upstream `master` branch. Our first independent release, `v2.2.0`, is planned.
-
-We plan to complete the following work before release.
-
-- Establish a clean baseline for lint and complexity checks.
-- Modernize the Go toolchain and dependencies.
-- Review the inherited implementation for correctness and maintainability.
-- Expand compatibility, crash recovery and checkpoint restoration tests.
-- Establish reproducible performance and resource usage benchmarks.
-- Document storage guarantees and maintenance procedures.
+We started from the public upstream `master` branch. The `v2.2.0` baseline
+uses Go 1.27.5 and includes fixes for concurrent reads during flushes and
+ingestion, checkpoint creation and write-ahead log recovery. Upstream
+`v2.1.7` is our reference for compatibility testing.
 
 Upstream Pebble has a substantial history of production use. This fork must
 establish its own track record. Before adopting it for production, test your
@@ -91,16 +84,14 @@ deploy.
 
 ## Getting started
 
-Until the first release, use a checkout of the `dev` branch. To run the example
-from a separate Go module, point it at that checkout with a local replacement.
-The `v2.0.0` requirement below is a placeholder for the local source.
+Use Go 1.27.5 or later. To try the development branch before the first
+release, substitute `@dev` for `@v2.2.0` in the command below.
 
 ```sh
 mkdir pebble-demo
 cd pebble-demo
 go mod init example.com/pebble-demo
-go mod edit -replace=github.com/quadrant-ch/pebble/v2=/absolute/path/to/pebble
-go mod edit -require=github.com/quadrant-ch/pebble/v2@v2.0.0
+go get github.com/quadrant-ch/pebble/v2@v2.2.0
 ```
 
 Save the following as `main.go` in the demo directory.
@@ -138,7 +129,7 @@ func main() {
 }
 ```
 
-Run the example with Go 1.25.3 or later.
+Run the example from the demo directory.
 
 ```sh
 go mod tidy
@@ -183,6 +174,17 @@ New databases use that minimum when no format is specified. See
 [format_major_version.go](format_major_version.go) for the format definitions
 and migration behavior.
 
+Stores below the minimum format, including those written by Pebble v1
+releases that predate the format version marker, fail to open with an error
+and are left unchanged. To keep such a store, convert a copy offline with a
+pinned release that supports both its format and the minimum format, verify
+the copy logically and keep the original.
+
+In format 13, recovery cannot always distinguish a damaged write-ahead log
+from an interrupted final write. A successful reopen alone cannot prove
+that every acknowledged write survived disk corruption. Keep verified
+backups and check application data after recovery.
+
 **Database format upgrades are permanent.** Setting
 `Options.FormatMajorVersion` when opening a store or calling
 `DB.RatchetFormatMajorVersion` can make it unreadable by older binaries.
@@ -215,7 +217,7 @@ results or data corruption.
 We prepare releases through pull requests from `dev` to `main`. The reference
 tag `upstream/v2.1.7` identifies the original compatibility baseline.
 
-On `dev`, use Go 1.26 to match CI and run `just` to list available recipes.
+On `dev`, use Go 1.27.5 to match CI and run `just` to list available recipes.
 
 ```sh
 just test

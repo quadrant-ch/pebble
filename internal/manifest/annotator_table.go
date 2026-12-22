@@ -8,7 +8,8 @@ import (
 	"sort"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // A TableAnnotator defines a computation over a level's TableMetadata. If the
@@ -22,6 +23,8 @@ type TableAnnotator[T any] struct {
 	partialOverlapFunc func(*TableMetadata, base.UserKeyBounds) T
 }
 
+// MakeTableAnnotator returns a TableAnnotator that computes annotations with
+// the given functions and caches them under the given index.
 func MakeTableAnnotator[T any](
 	idx TableAnnotationIdx, funcs TableAnnotatorFuncs[T],
 ) TableAnnotator[T] {
@@ -177,7 +180,7 @@ func (a *TableAnnotator[T]) LevelAnnotation(lm LevelMetadata) T {
 // duplicate computation.
 func (a *TableAnnotator[T]) MultiLevelAnnotation(lms []LevelMetadata) T {
 	var result T
-	for l := 0; l < len(lms); l++ {
+	for l := range lms {
 		if !lms[l].Empty() {
 			v, _ := a.nodeAnnotation(lms[l].tree.root)
 			a.mergeFunc(&result, *v)
@@ -244,6 +247,8 @@ func MakePickFileAnnotator(
 	})
 }
 
+// PickFileAnnotatorFuncs contains the functions that define how a table is
+// picked by a pick-file annotator.
 type PickFileAnnotatorFuncs struct {
 	// Filter takes a TableMetadata and returns whether it is eligible to be
 	// picked by this PickFileAggregator. The second return value indicates

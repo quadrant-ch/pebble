@@ -1,6 +1,6 @@
 package pebble
 
-import "github.com/cockroachdb/pebble/internal/base"
+import "github.com/quadrant-ch/pebble/v2/internal/base"
 
 // The maximum number of elements in the readCompactions queue.
 // We want to limit the number of elements so that we only do
@@ -29,8 +29,7 @@ type readCompactionQueue struct {
 // combine should be used to combine an older queue with a newer
 // queue.
 func (qu *readCompactionQueue) combine(newQu *readCompactionQueue, cmp base.Compare) {
-
-	for i := 0; i < newQu.size; i++ {
+	for i := range newQu.size {
 		qu.add(newQu.queue[i], cmp)
 	}
 }
@@ -39,7 +38,7 @@ func (qu *readCompactionQueue) combine(newQu *readCompactionQueue, cmp base.Comp
 // that there are no overlapping ranges in the queue.
 func (qu *readCompactionQueue) add(rc *readCompaction, cmp base.Compare) {
 	sz := qu.size
-	for i := 0; i < sz; i++ {
+	for i := range sz {
 		left := qu.queue[i]
 		right := rc
 		if cmp(left.start, right.start) > 0 {
@@ -69,7 +68,7 @@ func (qu *readCompactionQueue) add(rc *readCompaction, cmp base.Compare) {
 // that a continguous prefix of the queue is non-nil.
 func (qu *readCompactionQueue) shiftLeft() {
 	nilPos := -1
-	for i := 0; i < readCompactionMaxQueueSize; i++ {
+	for i := range readCompactionMaxQueueSize {
 		if qu.queue[i] == nil && nilPos == -1 {
 			nilPos = i
 		} else if qu.queue[i] != nil && nilPos != -1 {

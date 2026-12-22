@@ -20,15 +20,16 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/tablefilters"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/wal"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 const (
@@ -57,7 +58,6 @@ func parseOptions(
 				}
 			}
 			return nil, errors.Newf("unknown comparer %q", name)
-
 		},
 		NewFilterPolicy: filterPolicyFromName,
 		NewKeySchema: func(name string) (pebble.KeySchema, error) {
@@ -124,7 +124,7 @@ func parseOptions(
 				opts.externalStorageEnabled = true
 			case "TestOptions.secondary_cache_enabled":
 				opts.secondaryCacheEnabled = true
-				opts.Opts.SecondaryCacheSizeBytes = 1024 * 1024 * 32 // 32 MBs
+				opts.Opts.SecondaryCacheSizeBytes = 1024 * 1024 * 32 // 32 MBs.
 			case "TestOptions.seed_efos":
 				v, err := strconv.ParseUint(value, 10, 64)
 				if err != nil {
@@ -318,8 +318,8 @@ func defaultOptions(kf KeyFormat) *pebble.Options {
 			MinimumMVCCGarbageSize:   10,
 			MaxBlobReferenceDepth:    3,
 			RewriteMinimumAge:        50 * time.Millisecond,
-			GarbageRatioLowPriority:  0.10, // 10% garbage
-			GarbageRatioHighPriority: 0.30, // 30% garbage
+			GarbageRatioLowPriority:  0.10, // 10% garbage.
+			GarbageRatioHighPriority: 0.30, // 30% garbage.
 		}
 	}
 
@@ -375,7 +375,7 @@ type TestOptions struct {
 	// package.
 	CustomOpts []CustomOption
 
-	// internal
+	// internal.
 
 	useDisk  bool
 	strictFS bool
@@ -454,12 +454,12 @@ type CustomOption interface {
 	// test as well as during restart operations within the test sequence. It's
 	// passed a copy of the *pebble.Options. If the custom options hold on to
 	// any resources outside, Close should release them.
-	Close(*pebble.Options) error
+	Close(opts *pebble.Options) error
 	// Open is run before the test runs and during a restart operation after the
 	// test database has been closed and Close has been called. It's passed a
 	// copy of the *pebble.Options. If the custom options must acquire any
 	// resources before the test continues, it should reacquire them.
-	Open(*pebble.Options) error
+	Open(opts *pebble.Options) error
 
 	// TODO(jackson): provide additional hooks for custom options changing the
 	// behavior of a run.
@@ -469,7 +469,7 @@ func standardOptions(kf KeyFormat) []*TestOptions {
 	// The index labels are not strictly necessary, but they make it easier to
 	// find which options correspond to a failure.
 	stdOpts := []string{
-		0: "", // default options
+		0: "", // default options.
 		1: `
 [Options]
   cache_size=1
@@ -539,7 +539,7 @@ func standardOptions(kf KeyFormat) []*TestOptions {
 [Level "0"]
   filter_policy=none
 `,
-		// 1GB
+		// 1GB.
 		17: `
 [Options]
   bytes_per_sync=1073741824
@@ -660,33 +660,31 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 		}
 	}
 
-	opts.BytesPerSync = int(randPowerOf2(rng, 0, 28)) // 1B - 256MB
-	cacheSizeMax := 30                                // 1B - 1GB
+	opts.BytesPerSync = randPowerOf2[int](rng, 0, 28) // 1B - 256MB.
+	cacheSizeMax := 30                                // 1B - 1GB.
 	if unsafe.Sizeof(uintptr(0)) == 4 {
 		// Cap the cache size on 32-bit builds to avoid OOMs due to the
 		// limited user-space address space (~3GB on Linux).
-		cacheSizeMax = 27 // 1B - 128MB
+		cacheSizeMax = 27 // 1B - 128MB.
 	}
-	opts.CacheSize = int64(randPowerOf2(rng, 0, cacheSizeMax))
+	opts.CacheSize = randPowerOf2[int64](rng, 0, cacheSizeMax)
 	opts.DisableWAL = rng.IntN(2) == 0
-	opts.FlushDelayDeleteRange = time.Millisecond * time.Duration(randInRange(rng, 5, 250)) // 5-250ms
-	opts.FlushDelayRangeKey = time.Millisecond * time.Duration(randInRange(rng, 5, 250))    // 5-250ms
-	opts.FlushSplitBytes = int64(randPowerOf2(rng, 0, 20))                                  // 1B - 1MB
+	opts.FlushDelayDeleteRange = time.Millisecond * time.Duration(randInRange(rng, 5, 250)) // 5-250ms.
+	opts.FlushDelayRangeKey = time.Millisecond * time.Duration(randInRange(rng, 5, 250))    // 5-250ms.
+	opts.FlushSplitBytes = randPowerOf2[int64](rng, 0, 20)                                  // 1B - 1MB.
 	opts.FormatMajorVersion = minimumFormatMajorVersion
 	n := int(newestFormatMajorVersionToTest - opts.FormatMajorVersion)
-	opts.FormatMajorVersion += pebble.FormatMajorVersion(rng.IntN(n + 1))
-	opts.L0CompactionConcurrency = 1 + rng.IntN(4)          // 1-4
-	opts.LevelMultiplier = 5 * int(randPowerOf2(rng, 0, 6)) // 5 - 320
-	targetByteDeletionRate := randPowerOf2(rng, 20, 30)     // 1MB - 1GB
+	opts.FormatMajorVersion += mustConvert[pebble.FormatMajorVersion](rng.IntN(n + 1))
+	opts.L0CompactionConcurrency = 1 + rng.IntN(4)              // 1-4
+	opts.LevelMultiplier = 5 * randPowerOf2[int](rng, 0, 6)     // 5 - 320
+	targetByteDeletionRate := randPowerOf2[uint64](rng, 20, 30) // 1MB - 1GB.
 	opts.DeletionPacing.BaselineRate = func() uint64 { return targetByteDeletionRate }
 	opts.ValidateOnIngest = rng.IntN(2) != 0
 	opts.L0CompactionThreshold = 1 + rng.IntN(100)                 // 1 - 100
-	opts.L0CompactionFileThreshold = int(randPowerOf2(rng, 0, 10)) // 1 - 1024
-	opts.L0StopWritesThreshold = randInRange(rng, 50, 150)         // 50 - 150
-	if opts.L0StopWritesThreshold < 2*opts.L0CompactionThreshold {
-		opts.L0StopWritesThreshold = 2 * opts.L0CompactionThreshold
-	}
-	opts.LBaseMaxBytes = int64(randPowerOf2(rng, 0, 30)) // 1B - 1GB
+	opts.L0CompactionFileThreshold = randPowerOf2[int](rng, 0, 10) // 1 - 1024
+	// 50 - 150, and at least twice the compaction threshold.
+	opts.L0StopWritesThreshold = max(randInRange(rng, 50, 150), 2*opts.L0CompactionThreshold)
+	opts.LBaseMaxBytes = randPowerOf2[int64](rng, 0, 30) // 1B - 1GB.
 	maxConcurrentCompactions := rng.IntN(3) + 1          // 1-3
 	minConcurrentCompactions := 1
 	if rng.IntN(4) == 0 {
@@ -704,8 +702,8 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 	opts.MaxConcurrentDownloads = func() int {
 		return maxConcurrentDownloads
 	}
-	opts.MaxManifestFileSize = int64(randPowerOf2(rng, 0, 30)) // 1B - 1GB
-	opts.MemTableSize = randPowerOf2(rng, 11, 28)              // 2KB - 256MB
+	opts.MaxManifestFileSize = randPowerOf2[int64](rng, 0, 30) // 1B - 1GB.
+	opts.MemTableSize = randPowerOf2[uint64](rng, 11, 28)      // 2KB - 256MB.
 	opts.MemTableStopWritesThreshold = randInRange(rng, 2, 5)  // 2 - 5
 	if rng.IntN(2) == 0 {
 		opts.WALDir = pebble.MakeStoreRelativePath(opts.FS, "wal")
@@ -736,7 +734,8 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 				PrimaryDirProbeInterval:      probeInterval,
 				HealthyProbeLatencyThreshold: healthyThreshold,
 				HealthyInterval:              healthyInterval,
-				UnhealthySamplingInterval:    scaleDuration(unhealthyThreshold, 0.10, 0.50), // Between 10-50% of the unhealthy threshold
+				// Between 10-50% of the unhealthy threshold.
+				UnhealthySamplingInterval: scaleDuration(unhealthyThreshold, 0.10, 0.50),
 				UnhealthyOperationLatencyThreshold: func() (time.Duration, bool) {
 					return unhealthyThreshold, true
 				},
@@ -765,7 +764,7 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 	default:
 		writeAmpHeuristic := &pebble.WriteAmpHeuristic{
 			AddPropensity: rng.Float64() * float64(rng.IntN(3)), // [0,3.0)
-			AllowL0:       rng.IntN(4) == 1,                     // 25% of the time
+			AllowL0:       rng.IntN(4) == 1,                     // 25% of the time.
 		}
 		opts.MultiLevelCompactionHeuristic = func() pebble.MultiLevelHeuristic {
 			return writeAmpHeuristic
@@ -775,7 +774,7 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 		opts.AllocatorSizeClasses = pebble.JemallocSizeClasses
 	}
 
-	opts.TargetFileSizes[0] = int64(randPowerOf2(rng, 0, 28)) // 1B - 256MB
+	opts.TargetFileSizes[0] = randPowerOf2[int64](rng, 0, 28) // 1B - 256MB.
 	if opts.TargetFileSizes[0] < 1<<12 {
 		// We will generate a lot of files, which will slow down compactions.
 		// Increase L0StopWritesThreshold to reduce the number of write stalls
@@ -788,9 +787,9 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 
 	var lopts pebble.LevelOptions
 	lopts.BlockRestartInterval = 1 + rng.IntN(64)        // 1 - 64
-	lopts.BlockSize = int(randPowerOf2(rng, 0, 24))      // 1B - 16MB
+	lopts.BlockSize = randPowerOf2[int](rng, 0, 24)      // 1B - 16MB.
 	lopts.BlockSizeThreshold = 50 + rng.IntN(51)         // 50 - 100
-	lopts.IndexBlockSize = int(randPowerOf2(rng, 0, 24)) // 1B - 16MB
+	lopts.IndexBlockSize = randPowerOf2[int](rng, 0, 24) // 1B - 16MB.
 
 	for i := range opts.Levels {
 		opts.Levels[i] = lopts
@@ -884,7 +883,7 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 		if rng.IntN(100) < 20 {
 			testOpts.secondaryCacheEnabled = true
 			// TODO(josh): Randomize various secondary cache settings.
-			testOpts.Opts.SecondaryCacheSizeBytes = 1024 * 1024 * 32 // 32 MBs
+			testOpts.Opts.SecondaryCacheSizeBytes = 1024 * 1024 * 32 // 32 MBs.
 		}
 		// 50% of the time, enable shared replication.
 		testOpts.useSharedReplicate = rng.IntN(2) == 0
@@ -915,11 +914,11 @@ func RandomOptions(rng *rand.Rand, kf KeyFormat, cfg RandomOptionsCfg) *TestOpti
 		policy := pebble.ValueSeparationPolicy{
 			Enabled:                  true,
 			MinimumSize:              1 + rng.IntN(maxValueSize),
-			MinimumMVCCGarbageSize:   5 + rng.IntN(11),                                  // [5, 15] bytes
+			MinimumMVCCGarbageSize:   5 + rng.IntN(11),                                  // [5, 15] bytes.
 			MaxBlobReferenceDepth:    2 + rng.IntN(9),                                   // 2-10
-			RewriteMinimumAge:        time.Duration(rng.IntN(90)+10) * time.Millisecond, // [10ms, 100ms)
+			RewriteMinimumAge:        time.Duration(rng.IntN(90)+10) * time.Millisecond, // [10ms, 100ms).
 			GarbageRatioLowPriority:  lowPri,
-			GarbageRatioHighPriority: lowPri + rng.Float64()*(1.0-lowPri), // [lowPri, 1.0)
+			GarbageRatioHighPriority: lowPri + rng.Float64()*(1.0-lowPri), // [lowPri, 1.0).
 		}
 		opts.ValueSeparationPolicy = func() pebble.ValueSeparationPolicy {
 			return policy
@@ -1001,9 +1000,9 @@ func setupInitialState(dataDir string, testOpts *TestOptions) error {
 		return err
 	}
 	data, err := io.ReadAll(f)
-	f.Close()
+	_ = f.Close()
 	if err != nil {
-		return err
+		return errors.Wrapf(err, "reading %s/%s", dataDir, lastOptionsFilename)
 	}
 
 	var opts pebble.Options
@@ -1079,12 +1078,12 @@ func randInRange(rng *rand.Rand, minRange, maxRange int) int {
 }
 
 // randPowerOf2 returns a power of 2 in the range [2^minExp,2^maxExp].
-func randPowerOf2(rng *rand.Rand, minExp, maxExp int) uint64 {
+func randPowerOf2[T int | int64 | uint64](rng *rand.Rand, minExp, maxExp int) T {
 	if minExp < 0 {
 		panic(errors.AssertionFailedf("exponents must be non-negative"))
 	}
 	if minExp > maxExp {
 		panic(errors.AssertionFailedf("minExp must be <= maxExp"))
 	}
-	return 1 << randInRange(rng, minExp, maxExp)
+	return T(1) << randInRange(rng, minExp, maxExp)
 }

@@ -13,11 +13,12 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/valblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
 )
 
 type twoLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlockIterator[D]] struct {
@@ -77,9 +78,10 @@ func (i *twoLevelIterator[I, PI, D, PD]) loadSecondLevelIndexBlock(dir int8) loa
 		if intersects == blockExcluded {
 			return loadBlockIrrelevant
 		}
-		// blockIntersects
+		// blockIntersects.
 	}
-	indexBlock, err := i.secondLevel.reader.readIndexBlock(i.secondLevel.ctx, i.secondLevel.readEnv.Block, i.secondLevel.indexFilterRH, bhp.Handle)
+	indexBlock, err := i.secondLevel.reader.readIndexBlock(i.secondLevel.ctx, i.secondLevel.readEnv.Block,
+		i.secondLevel.indexFilterRH, bhp.Handle)
 	if err != nil {
 		i.secondLevel.err = err
 		return loadBlockFailed
@@ -91,7 +93,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) loadSecondLevelIndexBlock(dir int8) loa
 		return loadBlockFailed
 	}
 	if treesteps.Enabled && treesteps.IsRecording(i) {
-		treesteps.NodeUpdated(i, fmt.Sprintf("loadSecondLevelIndexBlock(%d) offset=%d length=%d", dir, bhp.Offset, bhp.Length))
+		treesteps.NodeUpdated(i,
+			fmt.Sprintf("loadSecondLevelIndexBlock(%d) offset=%d length=%d", dir, bhp.Offset, bhp.Length))
 	}
 	return loadBlockOK
 }
@@ -147,12 +150,13 @@ func (i *twoLevelIterator[I, PI, D, PD]) resolveMaybeExcluded(dir int8) intersec
 	// the previous block's separator, which provides an inclusive lower bound
 	// on the original index block's keys. Afterwards, we step forward to
 	// restore our top-level index position.
-	if !PI(&i.topLevelIndex).Prev() {
-		// The original block points to the first index block of this table. If
-		// we knew the lower bound for the entire table, it could provide a
-		// lower bound, but the code refactoring necessary to read it doesn't
-		// seem worth the payoff. We fall through to loading the block.
-	} else if i.secondLevel.bpfs.boundLimitedFilter.KeyIsWithinLowerBound(PI(&i.topLevelIndex).Separator()) {
+	//
+	// If Prev returns false, the original block points to the first index block
+	// of this table. If we knew the lower bound for the entire table, it could
+	// provide a lower bound, but the code refactoring necessary to read it
+	// doesn't seem worth the payoff. We fall through to loading the block.
+	if PI(&i.topLevelIndex).Prev() &&
+		i.secondLevel.bpfs.boundLimitedFilter.KeyIsWithinLowerBound(PI(&i.topLevelIndex).Separator()) {
 		// The lower-bound on the original index block falls within the filter's
 		// bounds, and we can skip the block (after restoring our current
 		// top-level index position).
@@ -179,6 +183,7 @@ func newColumnBlockTwoLevelIterator(
 	if !r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %d should not use columnar block format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // twoLevelIterColumnBlockPool only holds *twoLevelIteratorColumnBlocks values.
 	i := twoLevelIterColumnBlockPool.Get().(*twoLevelIteratorColumnBlocks)
 	i.secondLevel.init(ctx, r, opts)
 	i.secondLevel.indexLoaded = true
@@ -223,6 +228,7 @@ func newRowBlockTwoLevelIterator(
 	if r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %s uses block columnar format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // twoLevelIterRowBlockPool only holds *twoLevelIteratorRowBlocks values.
 	i := twoLevelIterRowBlockPool.Get().(*twoLevelIteratorRowBlocks)
 	i.secondLevel.init(ctx, r, opts)
 	i.secondLevel.indexLoaded = true
@@ -291,11 +297,13 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekGEWithMeta(
 	return i.internalSeekGE(key, flags, true /* shouldReturnMeta */)
 }
 
+//nolint:dupl // The seek variants stay separate hot paths and match upstream.
 func (i *twoLevelIterator[I, PI, D, PD]) internalSeekGE(
 	key []byte, flags base.SeekGEFlags, shouldReturnMeta bool,
 ) (kv *base.InternalKV, kvMeta base.KVMeta) {
 	if treesteps.Enabled && treesteps.IsRecording(i) {
-		op := treesteps.StartOpf(i, "SeekGE%s(%q%s)", crstrings.If(shouldReturnMeta, "WithMeta"), key, crstrings.If(flags != 0, ", "+flags.String()))
+		op := treesteps.StartOpf(i, "SeekGE%s(%q%s)", crstrings.If(shouldReturnMeta, "WithMeta"), key,
+			crstrings.If(flags != 0, ", "+flags.String()))
 		defer func() {
 			op.Finishf("= %s", kv.String())
 		}()
@@ -317,7 +325,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) internalSeekGE(
 	}
 
 	err := i.secondLevel.err
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 
 	if !i.ensureTopLevelIndexLoaded() {
 		return nil, base.KVMeta{}
@@ -327,7 +335,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) internalSeekGE(
 	// trySeekUsingNext is true. See the comment about data-exhausted, PGDE, and
 	// bounds-exhausted near the top of the file.
 	if flags.TrySeekUsingNext() &&
-		(i.secondLevel.exhaustedBounds == exhaustedUpperBound || (PD(&i.secondLevel.data).IsDataInvalidated() && PI(&i.secondLevel.index).IsDataInvalidated())) &&
+		(i.secondLevel.exhaustedBounds == exhaustedUpperBound ||
+			(PD(&i.secondLevel.data).IsDataInvalidated() && PI(&i.secondLevel.index).IsDataInvalidated())) &&
 		err == nil {
 		// Already exhausted, so return nil.
 		return nil, base.KVMeta{}
@@ -345,7 +354,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) internalSeekGE(
 	// block load.
 
 	var dontSeekWithinSingleLevelIter bool
-	if PI(&i.topLevelIndex).IsDataInvalidated() || !PI(&i.topLevelIndex).Valid() || PI(&i.secondLevel.index).IsDataInvalidated() || err != nil ||
+	if PI(&i.topLevelIndex).IsDataInvalidated() || !PI(&i.topLevelIndex).Valid() ||
+		PI(&i.secondLevel.index).IsDataInvalidated() || err != nil ||
 		(i.secondLevel.boundsCmp <= 0 && !flags.TrySeekUsingNext()) || PI(&i.topLevelIndex).SeparatorLT(key) {
 		// Slow-path: need to position the topLevelIndex.
 
@@ -492,8 +502,9 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 	// contained within the sstable, it might be split across multiple sstables. If the
 	// first sstable with bounds that overlap the prefix does not actually contain a point
 	// key with the prefix, the sstable's properties' max suffix doesn't reflect the max of the prefix.
-	// And so in such cases, performing the synthetic key optimization might return a wrong kv to the caller
-	if i.secondLevel.maximumSuffixProperty != nil && len(key) > len(prefix) && i.secondLevel.readEnv.InternalBounds != nil {
+	// And so in such cases, performing the synthetic key optimization might return a wrong kv to the caller.
+	if i.secondLevel.maximumSuffixProperty != nil && len(key) > len(prefix) &&
+		i.secondLevel.readEnv.InternalBounds != nil {
 		prop := i.secondLevel.reader.UserProperties[i.secondLevel.maximumSuffixProperty.Name()]
 		var maxSuffix []byte
 		var ok bool
@@ -520,7 +531,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 		// We'll only actually perform the seek if the synthetic key rises to
 		// the top of the iterator's heap, and the iterator is Nexted.
 		// During a RangeDelIter, the prefix passed and the prefix in the key might not be the same.
-		if ok && maxSuffix != nil && i.secondLevel.reader.Comparer.ComparePointSuffixes(key[i.secondLevel.reader.Comparer.Split(key):], maxSuffix) < 0 {
+		if ok && maxSuffix != nil && i.secondLevel.reader.Comparer.ComparePointSuffixes(
+			key[i.secondLevel.reader.Comparer.Split(key):], maxSuffix) < 0 {
 			smallest := i.secondLevel.readEnv.InternalBounds.SmallestUserKey()
 			smallest = i.secondLevel.reader.Comparer.Split.Prefix(smallest)
 			largest := i.secondLevel.readEnv.InternalBounds.LargestUserKey()
@@ -528,7 +540,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 
 			if i.secondLevel.cmp(prefix, smallest) > 0 && i.secondLevel.cmp(prefix, largest) < 0 {
 				// Build the synthetic key.
-				i.secondLevel.synthetic.kv.K.UserKey = append(append(i.secondLevel.synthetic.kv.K.UserKey[:0], prefix...), maxSuffix...)
+				i.secondLevel.synthetic.kv.K.UserKey = append(
+					append(i.secondLevel.synthetic.kv.K.UserKey[:0], prefix...), maxSuffix...)
 				i.secondLevel.synthetic.kv.K.Trailer = base.MakeTrailer(base.SeqNumMax, base.InternalKeyKindSyntheticKey)
 				i.secondLevel.synthetic.kv.V = base.InternalValue{}
 				i.secondLevel.synthetic.atSyntheticKey = true
@@ -551,6 +564,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 	return kv
 }
 
+//nolint:dupl // The seek variants stay separate hot paths and match upstream.
 func (i *twoLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	prefix, key []byte, flags base.SeekGEFlags, shouldReturnMeta bool,
 ) (*base.InternalKV, base.KVMeta) {
@@ -559,7 +573,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	// SeekPrefixGE did not fail bloom filter matching.
 
 	err := i.secondLevel.err
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 
 	if !i.ensureTopLevelIndexLoaded() {
 		return nil, base.KVMeta{}
@@ -570,7 +584,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	// bounds-exhausted near the top of the file.
 	filterUsedAndDidNotMatch := i.useFilterBlock && !i.lastBloomFilterMatched
 	if flags.TrySeekUsingNext() && !filterUsedAndDidNotMatch &&
-		(i.secondLevel.exhaustedBounds == exhaustedUpperBound || (PD(&i.secondLevel.data).IsDataInvalidated() && PI(&i.secondLevel.index).IsDataInvalidated())) &&
+		(i.secondLevel.exhaustedBounds == exhaustedUpperBound ||
+			(PD(&i.secondLevel.data).IsDataInvalidated() && PI(&i.secondLevel.index).IsDataInvalidated())) &&
 		err == nil {
 		// Already exhausted, so return nil.
 		return nil, base.KVMeta{}
@@ -618,7 +633,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	// block load.
 
 	var dontSeekWithinSingleLevelIter bool
-	if PI(&i.topLevelIndex).IsDataInvalidated() || !PI(&i.topLevelIndex).Valid() || PI(&i.secondLevel.index).IsDataInvalidated() || err != nil ||
+	if PI(&i.topLevelIndex).IsDataInvalidated() || !PI(&i.topLevelIndex).Valid() ||
+		PI(&i.secondLevel.index).IsDataInvalidated() || err != nil ||
 		(i.secondLevel.boundsCmp <= 0 && !flags.TrySeekUsingNext()) || PI(&i.topLevelIndex).SeparatorLT(key) {
 		// Slow-path: need to position the topLevelIndex.
 
@@ -808,7 +824,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) SeekLT(
 	}
 
 	i.secondLevel.exhaustedBounds = notExhausted
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.secondLevel.boundsCmp = 0
 
@@ -902,12 +918,11 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 	if i.secondLevel.lower != nil {
 		if shouldReturnMeta {
 			return i.SeekGEWithMeta(i.secondLevel.lower, base.SeekGEFlagsNone)
-		} else {
-			return i.SeekGE(i.secondLevel.lower, base.SeekGEFlagsNone), base.KVMeta{}
 		}
+		return i.SeekGE(i.secondLevel.lower, base.SeekGEFlagsNone), base.KVMeta{}
 	}
 	i.secondLevel.exhaustedBounds = notExhausted
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.secondLevel.boundsCmp = 0
 
@@ -932,7 +947,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 			return kv, kvMeta
 		}
 		// Else fall through to skipForward.
-	} else {
+	} else if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
+		i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
 		// result == loadBlockIrrelevant. Enforce the upper bound here since
 		// don't want to bother moving to the next entry in the top level index
 		// if upper bound is already exceeded. Note that the next entry starts
@@ -940,10 +956,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) firstInternal(
 		// block separator, the same user key can span multiple index blocks.
 		// If upper is exclusive we pass orEqual=true below, else we require the
 		// separator to be strictly greater than upper.
-		if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
-			i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
-			i.secondLevel.exhaustedBounds = exhaustedUpperBound
-		}
+		i.secondLevel.exhaustedBounds = exhaustedUpperBound
 	}
 	// NB: skipForward checks whether exhaustedBounds > 0 (upper or prefix).
 	return i.skipForward(shouldReturnMeta)
@@ -986,7 +999,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) Last() (kv *base.InternalKV) {
 		panic(errors.AssertionFailedf("twoLevelIterator.Last() used despite upper bound"))
 	}
 	i.secondLevel.exhaustedBounds = notExhausted
-	i.secondLevel.err = nil // clear cached iteration error
+	i.secondLevel.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.secondLevel.boundsCmp = 0
 
@@ -1057,7 +1070,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) nextInternal(
 		// filter miss, the data block should not have been invalidated. This assertion
 		// ensures the optimization to preserve loaded blocks is working correctly.
 		if PD(&i.secondLevel.data).IsDataInvalidated() {
-			panic(errors.AssertionFailedf("pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
+			panic(errors.AssertionFailedf(
+				"pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
 		}
 	}
 	i.lastOpWasSeekPrefixGE.Set(false)
@@ -1102,7 +1116,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) NextPrefix(succKey []byte) (kv *base.In
 	if ikv := i.secondLevel.NextPrefix(succKey); ikv != nil {
 		return ikv
 	}
-	// ikv == nil
+	// ikv == nil.
 	if i.secondLevel.err != nil {
 		return nil
 	}
@@ -1232,7 +1246,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) skipForward(
 			}
 			// Next iteration will return if singleLevelIterator set
 			// exhaustedBounds = +1.
-		} else {
+		} else if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
+			i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
 			// result == loadBlockIrrelevant. Enforce the upper bound here since
 			// don't want to bother moving to the next entry in the top level
 			// index if upper bound is already exceeded. Note that the next
@@ -1241,11 +1256,8 @@ func (i *twoLevelIterator[I, PI, D, PD]) skipForward(
 			// multiple index blocks. If upper is exclusive we pass orEqual=true
 			// below, else we require the separator to be strictly greater than
 			// upper.
-			if i.secondLevel.upper != nil && PI(&i.topLevelIndex).SeparatorGT(
-				i.secondLevel.upper, !i.secondLevel.endKeyInclusive) {
-				i.secondLevel.exhaustedBounds = exhaustedUpperBound
-				// Next iteration will return.
-			}
+			i.secondLevel.exhaustedBounds = exhaustedUpperBound
+			// Next iteration will return.
 		}
 	}
 }
@@ -1279,17 +1291,15 @@ func (i *twoLevelIterator[I, PI, D, PD]) skipBackward() *base.InternalKV {
 
 			// Next iteration will return if singleLevelIterator set
 			// exhaustedBounds = -1.
-		} else {
+		} else if i.secondLevel.lower != nil && PI(&i.topLevelIndex).SeparatorLT(i.secondLevel.lower) {
 			// result == loadBlockIrrelevant. Enforce the lower bound here since
 			// don't want to bother moving to the previous entry in the top
 			// level index if lower bound is already exceeded. Note that the
 			// previous entry starts with keys <= i.topLevelIndex.Separator() since
 			// even though this is the current block's separator, the same user
 			// key can span multiple index blocks.
-			if i.secondLevel.lower != nil && PI(&i.topLevelIndex).SeparatorLT(i.secondLevel.lower) {
-				i.secondLevel.exhaustedBounds = exhaustedLowerBound
-				// Next iteration will return.
-			}
+			i.secondLevel.exhaustedBounds = exhaustedLowerBound
+			// Next iteration will return.
 		}
 	}
 }
@@ -1319,7 +1329,7 @@ func (i *twoLevelIterator[I, PI, D, PD]) ensureTopLevelIndexLoaded() bool {
 		return true
 	}
 
-	// Perform the deferred top-level index loading calls
+	// Perform the deferred top-level index loading calls.
 	topLevelIndexH, err := i.secondLevel.reader.readTopLevelIndexBlock(
 		i.secondLevel.ctx,
 		i.secondLevel.readEnv.Block,

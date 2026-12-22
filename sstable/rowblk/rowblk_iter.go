@@ -14,12 +14,13 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/blockiter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/blockiter"
 )
 
 // Iter is an iterator over a single block of data.
@@ -209,7 +210,7 @@ type Iter struct {
 // offsetInBlock represents an offset in a block
 //
 // While restart points are serialized as uint32's, it is possible for offsets to
-// be greater than math.MaxUint32 since they may point to an offset after the KVs.
+// be greater than [math.MaxUint32] since they may point to an offset after the KVs.
 //
 // Previously, offsets were represented as int32, which causes problems with
 // integer overflows while indexing into blocks (i.data) with large KVs in SeekGE()
@@ -234,17 +235,18 @@ func NewIter(
 	cmp base.Compare,
 	suffixCmp base.ComparePointSuffixes,
 	split base.Split,
-	block []byte,
+	blk []byte,
 	transforms blockiter.Transforms,
 ) (*Iter, error) {
 	i := &Iter{}
-	return i, i.Init(cmp, suffixCmp, split, block, transforms)
+	err := i.Init(cmp, suffixCmp, split, blk, transforms)
+	return i, err
 }
 
 // Init initializes the block iterator from the provided block.
 func (i *Iter) Init(
 	cmp base.Compare,
-	suffixCmp base.ComparePointSuffixes,
+	_ base.ComparePointSuffixes,
 	split base.Split,
 	blk []byte,
 	transforms blockiter.Transforms,
@@ -285,15 +287,15 @@ func (i *Iter) Init(
 //     ingested.
 //   - Foreign sstable iteration: syntheticSeqNum is always set.
 func (i *Iter) InitHandle(
-	comparer *base.Comparer, block block.BufferHandle, transforms blockiter.Transforms,
+	comparer *base.Comparer, blockHandle block.BufferHandle, transforms blockiter.Transforms,
 ) error {
 	i.handle.Release()
-	i.handle = block
+	i.handle = blockHandle
 	return i.Init(
 		comparer.Compare,
 		comparer.ComparePointSuffixes,
 		comparer.Split,
-		block.BlockData(),
+		blockHandle.BlockData(),
 		transforms)
 }
 
@@ -307,7 +309,6 @@ func (i *Iter) SetHasValuePrefix(hasValuePrefix bool) {
 // lazy values when the value encodes a value prefix.
 func (i *Iter) SetGetLazyValuer(g block.GetInternalValueForPrefixAndValueHandler) {
 	i.lazyValueHandling.getValue = g
-
 }
 
 // Handle returns the underlying block buffer handle, if the iterator was
@@ -334,8 +335,9 @@ func (i *Iter) IsDataInvalidated() bool {
 	return i.data == nil
 }
 
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) readEntry() {
-	ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(i.offset))
+	ptr := unsafe.Add(i.ptr, i.offset)
 
 	// This is an ugly performance hack. Reading entries from blocks is one of
 	// the inner-most routines and decoding the 3 varints per-entry takes
@@ -419,6 +421,7 @@ func (i *Iter) readEntry() {
 	i.nextOffset = offsetInBlock(uintptr(ptr)-uintptr(i.ptr)) + offsetInBlock(value)
 }
 
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) readFirstKey() error {
 	ptr := i.ptr
 
@@ -616,7 +619,9 @@ func (i *Iter) SeekGEWithMeta(key []byte, flags base.SeekGEFlags) (*base.Interna
 
 // SeekGE implements internalIterator.SeekGE, as documented in the pebble
 // package.
-func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
+//
+//nolint:dupl // The varints are decoded inline because the function call is slower.
+func (i *Iter) SeekGE(key []byte, _ base.SeekGEFlags) *base.InternalKV {
 	i.prefixCopy = i.prefixCopy[:0]
 	if invariants.Enabled && i.IsDataInvalidated() {
 		panic(errors.AssertionFailedf("invalidated blockIter used"))
@@ -649,19 +654,19 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 	var index int32
 
 	{
-		// NB: manually inlined sort.Seach is ~5% faster.
+		// NB: manually inlined sort.Search is ~5% faster.
 		//
 		// Define f(-1) == false and f(n) == true.
 		// Invariant: f(index-1) == false, f(upper) == true.
 		upper := i.numRestarts
 		for index < upper {
-			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-			// index ≤ h < upper
+			// index ≤ h < upper.
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			// For a restart point, there are 0 bytes shared with the previous key.
 			// The varint encoding of 0 occupies 1 byte.
-			ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(offset+1))
+			ptr := unsafe.Add(i.ptr, (offset + 1))
 
 			// Decode the key at that restart point, and compare it to the key
 			// sought. See the comment in readEntry for why we manually inline the
@@ -685,15 +690,16 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 				ptr = unsafe.Add(ptr, 5)
 			}
 
-			if *((*uint8)(ptr)) < 128 {
+			switch {
+			case *((*uint8)(ptr)) < 128:
 				ptr = unsafe.Add(ptr, 1)
-			} else if *((*uint8)(unsafe.Add(ptr, 1))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 1))) < 128:
 				ptr = unsafe.Add(ptr, 2)
-			} else if *((*uint8)(unsafe.Add(ptr, 2))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 2))) < 128:
 				ptr = unsafe.Add(ptr, 3)
-			} else if *((*uint8)(unsafe.Add(ptr, 3))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 3))) < 128:
 				ptr = unsafe.Add(ptr, 4)
-			} else {
+			default:
 				ptr = unsafe.Add(ptr, 5)
 			}
 
@@ -704,17 +710,17 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 			if n := len(s) - 8; n >= 0 {
 				k = s[:n:n]
 			}
-			// Else k is invalid, and left as nil
+			// Else k is invalid, and left as nil.
 
 			if i.cmp(searchKey, k) > 0 {
 				// The search key is greater than the user key at this restart point.
 				// Search beyond this restart point, since we are trying to find the
 				// first restart point with a user key >= the search key.
-				index = h + 1 // preserves f(i-1) == false
+				index = h + 1 // preserves f(i-1) == false.
 			} else {
 				// k >= search key, so prune everything after index (since index
 				// satisfies the property we are looking for).
-				upper = h // preserves f(j) == true
+				upper = h // preserves f(j) == true.
 			}
 		}
 		// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -766,18 +772,19 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 	// replacement suffix), the binary search with or without suffix replacement
 	// would land on the same key, as we assume the following:
 	// (1) no two keys in the sst share the same prefix.
-	// (2) pebble.Compare(replacementSuffix,originalSuffix) < 0
+	// (2) pebble.Compare(replacementSuffix,originalSuffix) < 0.
 
 	i.maybeReplaceSuffix()
 
 	if !hiddenPoint && i.cmp(i.ikv.K.UserKey, key) >= 0 {
-		// Initialize i.lazyValue
-		if !i.lazyValueHandling.hasValuePrefix ||
-			i.ikv.K.Kind() != base.InternalKeyKindSet {
+		// Initialize i.lazyValue.
+		switch {
+		case !i.lazyValueHandling.hasValuePrefix ||
+			i.ikv.K.Kind() != base.InternalKeyKindSet:
 			i.ikv.V = base.MakeInPlaceValue(i.val)
-		} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+		case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 			i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-		} else {
+		default:
 			i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 		}
 		return &i.ikv
@@ -792,7 +799,9 @@ func (i *Iter) SeekGE(key []byte, flags base.SeekGEFlags) *base.InternalKV {
 }
 
 // SeekLT implements blockiter.Data.
-func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
+//
+//nolint:dupl // The varints are decoded inline because the function call is slower.
+func (i *Iter) SeekLT(key []byte, _ base.SeekLTFlags) *base.InternalKV {
 	i.prefixCopy = i.prefixCopy[:0]
 	if invariants.Enabled && i.IsDataInvalidated() {
 		panic(errors.AssertionFailedf("invalidated blockIter used"))
@@ -831,13 +840,13 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 		// Invariant: f(index-1) == false, f(upper) == true.
 		upper := i.numRestarts
 		for index < upper {
-			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-			// index ≤ h < upper
+			// index ≤ h < upper.
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			// For a restart point, there are 0 bytes shared with the previous key.
 			// The varint encoding of 0 occupies 1 byte.
-			ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(offset+1))
+			ptr := unsafe.Add(i.ptr, (offset + 1))
 
 			// Decode the key at that restart point, and compare it to the key
 			// sought. See the comment in readEntry for why we manually inline the
@@ -861,15 +870,16 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 				ptr = unsafe.Add(ptr, 5)
 			}
 
-			if *((*uint8)(ptr)) < 128 {
+			switch {
+			case *((*uint8)(ptr)) < 128:
 				ptr = unsafe.Add(ptr, 1)
-			} else if *((*uint8)(unsafe.Add(ptr, 1))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 1))) < 128:
 				ptr = unsafe.Add(ptr, 2)
-			} else if *((*uint8)(unsafe.Add(ptr, 2))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 2))) < 128:
 				ptr = unsafe.Add(ptr, 3)
-			} else if *((*uint8)(unsafe.Add(ptr, 3))) < 128 {
+			case *((*uint8)(unsafe.Add(ptr, 3))) < 128:
 				ptr = unsafe.Add(ptr, 4)
-			} else {
+			default:
 				ptr = unsafe.Add(ptr, 5)
 			}
 
@@ -880,17 +890,17 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 			if n := len(s) - 8; n >= 0 {
 				k = s[:n:n]
 			}
-			// Else k is invalid, and left as nil
+			// Else k is invalid, and left as nil.
 
 			if i.cmp(searchKey, k) > 0 {
 				// The search key is greater than the user key at this restart point.
 				// Search beyond this restart point, since we are trying to find the
 				// first restart point with a user key >= the search key.
-				index = h + 1 // preserves f(i-1) == false
+				index = h + 1 // preserves f(i-1) == false.
 			} else {
 				// k >= search key, so prune everything after index (since index
 				// satisfies the property we are looking for).
-				upper = h // preserves f(j) == true
+				upper = h // preserves f(j) == true.
 			}
 		}
 		// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -921,7 +931,7 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 		return nil
 	}
 
-	// INVARIANT: index > 0
+	// INVARIANT: index > 0.
 
 	// Ignoring suffix replacement, index is the first restart point with key >=
 	// search key. Define the keys between a restart point and the next restart
@@ -964,7 +974,7 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 			// incorrectly return a@4. To correct for this, if the original returned
 			// index is less than the search key, shift our forward iteration to begin
 			// at index instead of index -1. With suffix replacement the key at index
-			// is guaranteed to be the highest restart point less than the seach key
+			// is guaranteed to be the highest restart point less than the search key
 			// (i.e. the same property of index-1 for a block without suffix
 			// replacement). This property holds because of the invariant that a block
 			// with suffix replacement will not have two keys that share the same
@@ -1051,12 +1061,13 @@ func (i *Iter) SeekLT(key []byte, flags base.SeekLTFlags) *base.InternalKV {
 	if !i.Valid() {
 		return nil
 	}
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1088,12 +1099,13 @@ func (i *Iter) First() *base.InternalKV {
 		return i.Next()
 	}
 	i.maybeReplaceSuffix()
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1103,7 +1115,7 @@ const restartMaskLittleEndianHighByteWithoutSetHasSamePrefix byte = 0b0111_1111
 const restartMaskLittleEndianHighByteOnlySetHasSamePrefix byte = 0b1000_0000
 
 func decodeRestart(b []byte) offsetInBlock {
-	_ = b[3] // bounds check hint to compiler; see golang.org/issue/14808
+	_ = b[3] // bounds check hint to compiler; see golang.org/issue/14808.
 	return offsetInBlock(uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 |
 		uint32(b[3]&restartMaskLittleEndianHighByteWithoutSetHasSamePrefix)<<24)
 }
@@ -1135,6 +1147,7 @@ func (i *Iter) Last() *base.InternalKV {
 		return i.Prev()
 	}
 	i.maybeReplaceSuffix()
+	//nolint:gocritic // ifElseChain: a switch would add a branch to the complexity of Last.
 	if !i.lazyValueHandling.hasValuePrefix ||
 		i.ikv.K.Kind() != base.InternalKeyKindSet {
 		i.ikv.V = base.MakeInPlaceValue(i.val)
@@ -1192,7 +1205,7 @@ start:
 			goto start
 		}
 		if i.transforms.HasSyntheticSuffix() {
-			// Inlined version of i.maybeReplaceSuffix()
+			// Inlined version of i.maybeReplaceSuffix().
 			prefixLen := i.split(i.ikv.K.UserKey)
 			i.synthSuffixBuf = append(i.synthSuffixBuf[:0], i.ikv.K.UserKey[:prefixLen]...)
 			i.synthSuffixBuf = append(i.synthSuffixBuf, i.transforms.SyntheticSuffix()...)
@@ -1202,12 +1215,13 @@ start:
 		i.ikv.K.Trailer = base.InternalKeyTrailer(base.InternalKeyKindInvalid)
 		i.ikv.K.UserKey = nil
 	}
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1230,6 +1244,7 @@ func (i *Iter) NextPrefix(succKey []byte) *base.InternalKV {
 	return kv
 }
 
+//nolint:dupl // The varints are decoded inline because the function call is slower.
 func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 	// Doing nexts that involve a key comparison can be expensive (and the cost
 	// depends on the key length), so we use the same threshold of 3 that we use
@@ -1262,7 +1277,7 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 			return nil
 		}
 		// Need to decode the length integers, so we can compute nextOffset.
-		ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(i.offset))
+		ptr := unsafe.Add(i.ptr, i.offset)
 		// This is an ugly performance hack. Reading entries from blocks is one of
 		// the inner-most routines and decoding the 3 varints per-entry takes
 		// significant time. Neither go1.11 or go1.12 will inline decodeVarint for
@@ -1341,7 +1356,7 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 		// The trailer is written in little endian, so the key kind is the first
 		// byte in the trailer that is encoded in the slice [unshared-8:unshared].
 		keyKind := base.InternalKeyKind(*(*byte)(unsafe.Add(ptr, unshared-8)))
-		keyKind = keyKind & base.InternalKeyKindSSTableInternalObsoleteMask
+		keyKind &= base.InternalKeyKindSSTableInternalObsoleteMask
 		prefixChanged := false
 		if keyKind == base.InternalKeyKindSet {
 			if invariants.Enabled && value == 0 {
@@ -1376,14 +1391,14 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 						// Invariant: f(index-1) == false, f(upper) == true.
 						upper := i.numRestarts
 						for index < upper {
-							h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+							h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-							// index ≤ h < upper
+							// index ≤ h < upper.
 							offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 							if offset < targetOffset {
-								index = h + 1 // preserves f(index-1) == false
+								index = h + 1 // preserves f(index-1) == false.
 							} else {
-								upper = h // preserves f(upper) == true
+								upper = h // preserves f(upper) == true.
 							}
 						}
 						// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -1471,7 +1486,7 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 				i.ikv.K.SetSeqNum(base.SeqNum(n))
 			}
 			if i.transforms.HasSyntheticSuffix() {
-				// Inlined version of i.maybeReplaceSuffix()
+				// Inlined version of i.maybeReplaceSuffix().
 				prefixLen := i.split(i.ikv.K.UserKey)
 				i.synthSuffixBuf = append(i.synthSuffixBuf[:0], i.ikv.K.UserKey[:prefixLen]...)
 				i.synthSuffixBuf = append(i.synthSuffixBuf, i.transforms.SyntheticSuffix()...)
@@ -1494,11 +1509,12 @@ func (i *Iter) nextPrefixV3(succKey []byte) *base.InternalKV {
 			if invariants.Enabled && !i.lazyValueHandling.hasValuePrefix {
 				panic(errors.AssertionFailedf("nextPrefixV3 being run for non-v3 sstable"))
 			}
-			if i.ikv.K.Kind() != base.InternalKeyKindSet {
+			switch {
+			case i.ikv.K.Kind() != base.InternalKeyKindSet:
 				i.ikv.V = base.MakeInPlaceValue(i.val)
-			} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+			case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 				i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-			} else {
+			default:
 				i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 			}
 			return &i.ikv
@@ -1539,7 +1555,7 @@ start:
 				i.ikv.K.SetSeqNum(base.SeqNum(n))
 			}
 			if i.transforms.HasSyntheticSuffix() {
-				// Inlined version of i.maybeReplaceSuffix()
+				// Inlined version of i.maybeReplaceSuffix().
 				prefixLen := i.split(i.ikv.K.UserKey)
 				// If ikey is cached or may get cached, we must de-reference
 				// UserKey before suffix replacement.
@@ -1552,12 +1568,13 @@ start:
 			i.ikv.K.UserKey = nil
 		}
 		i.cached = i.cached[:n]
-		if !i.lazyValueHandling.hasValuePrefix ||
-			i.ikv.K.Kind() != base.InternalKeyKindSet {
+		switch {
+		case !i.lazyValueHandling.hasValuePrefix ||
+			i.ikv.K.Kind() != base.InternalKeyKindSet:
 			i.ikv.V = base.MakeInPlaceValue(i.val)
-		} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+		case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 			i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-		} else {
+		default:
 			i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 		}
 		return &i.ikv
@@ -1580,16 +1597,16 @@ start:
 		// Invariant: f(index-1) == false, f(upper) == true.
 		upper := i.numRestarts
 		for index < upper {
-			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h
+			h := int32(uint(index+upper) >> 1) // avoid overflow when computing h.
 
-			// index ≤ h < upper
+			// index ≤ h < upper.
 			offset := decodeRestart(i.data[i.restarts+4*offsetInBlock(h):])
 			if offset < targetOffset {
 				// Looking for the first restart that has offset >= targetOffset, so
 				// ignore h and earlier.
-				index = h + 1 // preserves f(i-1) == false
+				index = h + 1 // preserves f(i-1) == false.
 			} else {
-				upper = h // preserves f(j) == true
+				upper = h // preserves f(j) == true.
 			}
 		}
 		// index == upper, f(index-1) == false, and f(upper) (= f(index)) == true
@@ -1626,7 +1643,7 @@ start:
 		goto start
 	}
 	if i.transforms.HasSyntheticSuffix() {
-		// Inlined version of i.maybeReplaceSuffix()
+		// Inlined version of i.maybeReplaceSuffix().
 		prefixLen := i.split(i.ikv.K.UserKey)
 		// If ikey is cached or may get cached, we must de-reference
 		// UserKey before suffix replacement.
@@ -1634,12 +1651,13 @@ start:
 		i.synthSuffixBuf = append(i.synthSuffixBuf, i.transforms.SyntheticSuffix()...)
 		i.ikv.K.UserKey = i.synthSuffixBuf
 	}
-	if !i.lazyValueHandling.hasValuePrefix ||
-		i.ikv.K.Kind() != base.InternalKeyKindSet {
+	switch {
+	case !i.lazyValueHandling.hasValuePrefix ||
+		i.ikv.K.Kind() != base.InternalKeyKindSet:
 		i.ikv.V = base.MakeInPlaceValue(i.val)
-	} else if i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue() {
+	case i.lazyValueHandling.getValue == nil || block.ValuePrefix(i.val[0]).IsInPlaceValue():
 		i.ikv.V = base.MakeInPlaceValue(i.val[1:])
-	} else {
+	default:
 		i.ikv.V = i.lazyValueHandling.getValue.GetInternalValueForPrefixAndValueHandle(i.val)
 	}
 	return &i.ikv
@@ -1653,7 +1671,7 @@ func (i *Iter) KV() *base.InternalKV {
 // Error implements internalIterator.Error, as documented in the pebble
 // package.
 func (i *Iter) Error() error {
-	return nil // infallible
+	return nil // infallible.
 }
 
 // Close implements internalIterator.Close, as documented in the pebble
@@ -1741,7 +1759,7 @@ func (i *Iter) Describe(tp treeprinter.Node, fmtKV DescribeKV) {
 	// Format the restart points.
 	n := tp.Child("restart points")
 	// Format the restart points.
-	for j := 0; j < int(i.numRestarts); j++ {
+	for j := range int(i.numRestarts) {
 		offset := i.getRestart(j)
 		n.Childf("%05d [restart %d]", uint64(i.restarts+4*offsetInBlock(j)), offset)
 	}
@@ -1768,9 +1786,10 @@ type RawIter struct {
 }
 
 // NewRawIter constructs a new raw block iterator.
-func NewRawIter(cmp base.Compare, block []byte) (*RawIter, error) {
+func NewRawIter(cmp base.Compare, blk []byte) (*RawIter, error) {
 	i := &RawIter{}
-	return i, i.Init(cmp, block)
+	err := i.Init(cmp, blk)
+	return i, err
 }
 
 // Init initializes the raw block iterator.
@@ -1795,12 +1814,12 @@ func (i *RawIter) Init(cmp base.Compare, blk []byte) error {
 }
 
 func (i *RawIter) readEntry() {
-	ptr := unsafe.Pointer(uintptr(i.ptr) + uintptr(i.offset))
+	ptr := unsafe.Add(i.ptr, i.offset)
 	shared, ptr := decodeVarint(ptr)
 	unshared, ptr := decodeVarint(ptr)
 	value, ptr := decodeVarint(ptr)
 	i.key = append(i.key[:shared], unsafe.Slice((*byte)(ptr), int(unshared))...)
-	i.key = i.key[:len(i.key):len(i.key)]
+	i.key = slices.Clip(i.key)
 	ptr = unsafe.Add(ptr, unshared)
 	i.val = unsafe.Slice((*byte)(ptr), int(value))
 	i.nextOffset = offsetInBlock(uintptr(ptr)-uintptr(i.ptr)) + offsetInBlock(value)
@@ -2013,7 +2032,7 @@ func (i *RawIter) Describe(tp treeprinter.Node, fmtKV DescribeKV) {
 	}
 	n := tp.Child("restart points")
 	// Format the restart points.
-	for j := 0; j < int(i.numRestarts); j++ {
+	for j := range int(i.numRestarts) {
 		offset := i.getRestart(j)
 		n.Childf("%05d [restart %d]", uint64(i.restarts+4*offsetInBlock(j)), offset)
 	}
@@ -2030,22 +2049,32 @@ func (i *RawIter) All() iter.Seq2[[]byte, []byte] {
 	}
 }
 
-func decodeVarint(ptr unsafe.Pointer) (uint32, unsafe.Pointer) {
-	if a := *((*uint8)(ptr)); a < 128 {
-		return uint32(a),
+func decodeVarint(ptr unsafe.Pointer) (value uint32, rest unsafe.Pointer) {
+	b0 := *((*uint8)(ptr))
+	if b0 < 128 {
+		return uint32(b0),
 			unsafe.Add(ptr, 1)
-	} else if a, b := a&0x7f, *((*uint8)(unsafe.Add(ptr, 1))); b < 128 {
-		return uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 2)
-	} else if b, c := b&0x7f, *((*uint8)(unsafe.Add(ptr, 2))); c < 128 {
-		return uint32(c)<<14 | uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 3)
-	} else if c, d := c&0x7f, *((*uint8)(unsafe.Add(ptr, 3))); d < 128 {
-		return uint32(d)<<21 | uint32(c)<<14 | uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 4)
-	} else {
-		d, e := d&0x7f, *((*uint8)(unsafe.Add(ptr, 4)))
-		return uint32(e)<<28 | uint32(d)<<21 | uint32(c)<<14 | uint32(b)<<7 | uint32(a),
-			unsafe.Add(ptr, 5)
 	}
+	b0 &= 0x7f
+	b1 := *((*uint8)(unsafe.Add(ptr, 1)))
+	if b1 < 128 {
+		return uint32(b1)<<7 | uint32(b0),
+			unsafe.Add(ptr, 2)
+	}
+	b1 &= 0x7f
+	b2 := *((*uint8)(unsafe.Add(ptr, 2)))
+	if b2 < 128 {
+		return uint32(b2)<<14 | uint32(b1)<<7 | uint32(b0),
+			unsafe.Add(ptr, 3)
+	}
+	b2 &= 0x7f
+	b3 := *((*uint8)(unsafe.Add(ptr, 3)))
+	if b3 < 128 {
+		return uint32(b3)<<21 | uint32(b2)<<14 | uint32(b1)<<7 | uint32(b0),
+			unsafe.Add(ptr, 4)
+	}
+	b3 &= 0x7f
+	b4 := *((*uint8)(unsafe.Add(ptr, 4)))
+	return uint32(b4)<<28 | uint32(b3)<<21 | uint32(b2)<<14 | uint32(b1)<<7 | uint32(b0),
+		unsafe.Add(ptr, 5)
 }

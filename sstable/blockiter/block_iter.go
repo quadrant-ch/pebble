@@ -5,9 +5,9 @@
 package blockiter
 
 import (
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // Data is a type constraint for implementations of block iterators over data
@@ -16,6 +16,8 @@ import (
 // Unlike base.InternalIterator, a data block iterator does not support
 // SetBounds or SetContext — those are handled at a higher level by the sstable
 // iterator.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Data interface {
 	// SeekGE moves the iterator to the first key/value pair whose key is greater
 	// than or equal to the given key. Returns the key/value if the iterator is
@@ -78,7 +80,7 @@ type Data interface {
 	// The iterator takes ownership of the BufferHandle and releases it when it is
 	// closed (or re-initialized with another handle). This happens even in error
 	// cases.
-	InitHandle(*base.Comparer, block.BufferHandle, Transforms) error
+	InitHandle(comparer *base.Comparer, handle block.BufferHandle, transforms Transforms) error
 	// Valid returns true if the iterator is currently positioned at a valid KV.
 	Valid() bool
 	// KV returns the key-value pair at the current iterator position. The
@@ -109,15 +111,17 @@ type Data interface {
 
 // Index is an interface for implementations of block iterators over index
 // blocks. It's implemented by *rowblk.IndexIter and *colblk.IndexBlockIter.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type Index interface {
 	// Init initializes the block iterator from the provided block.
-	Init(*base.Comparer, []byte, Transforms) error
+	Init(comparer *base.Comparer, data []byte, transforms Transforms) error
 	// InitHandle initializes an iterator from the provided block handle.
 	//
 	// The iterator takes ownership of the BufferHandle and releases it when it is
 	// closed (or re-initialized with another handle). This happens even in error
 	// cases.
-	InitHandle(*base.Comparer, block.BufferHandle, Transforms) error
+	InitHandle(comparer *base.Comparer, handle block.BufferHandle, transforms Transforms) error
 	// Valid returns true if the iterator is currently positioned at a valid
 	// block handle.
 	Valid() bool

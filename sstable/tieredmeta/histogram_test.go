@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/testutils"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
 // expectedStats tracks expected histogram values for test verification.
@@ -55,6 +56,8 @@ func requireStatsEqual(t *testing.T, exp expectedStats, hist StatsHistogram, msg
 	require.Equal(t, exp.totalBytes-exp.zeroBytes, hist.BytesWithAttr(), msgAndArgs...)
 }
 
+// TestHistogramBlock_Randomized tests encoding and decoding histogram blocks
+// with random contents.
 func TestHistogramBlock_Randomized(t *testing.T) {
 	prng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0))
 
@@ -136,6 +139,8 @@ func TestHistogramBlock_Randomized(t *testing.T) {
 	}
 }
 
+// TestHistogramEncoding_Roundtrip tests that decoding an encoded histogram
+// returns the original.
 func TestHistogramEncoding_Roundtrip(t *testing.T) {
 	prng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 0))
 

@@ -18,23 +18,25 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/valsep"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/valsep"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestBlobRewrite runs data-driven tests of blob file rewrites.
 func TestBlobRewrite(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var (
@@ -47,7 +49,7 @@ func TestBlobRewrite(t *testing.T) {
 		// the test. When testing a value separation policy that writes new blob
 		// files, this demonstrates the creation of new blob files and that
 		// they're created lazily, the first time a value is actually separated.
-		fs = vfs.WithLogging(vfs.NewMem(), func(format string, args ...interface{}) {
+		fs = vfs.WithLogging(vfs.NewMem(), func(format string, args ...any) {
 			fmt.Fprint(&buf, "# ")
 			fmt.Fprintf(&buf, format, args...)
 			fmt.Fprintln(&buf)
@@ -58,7 +60,7 @@ func TestBlobRewrite(t *testing.T) {
 	st.Local.FS = fs
 	objStore, err := objstorageprovider.Open(st)
 	require.NoError(t, err)
-	defer objStore.Close()
+	defer func() { _ = objStore.Close() }()
 
 	initRawWriter := func() {
 		if tw != nil {
@@ -194,7 +196,7 @@ func TestBlobRewrite(t *testing.T) {
 					sstable.ReaderOptions{},
 					func(base.ObjectInfo, error) error { return nil },
 				)
-				defer mockFC.Close()
+				defer func() { _ = mockFC.Close() }()
 				var sstables []*manifest.TableMetadata
 				for _, sstFileNum := range sstableFileNums {
 					sst := &manifest.TableMetadata{
@@ -219,7 +221,7 @@ func TestBlobRewrite(t *testing.T) {
 
 				rewriter := newBlobFileRewriter(mockFC, block.ReadEnv{}, fn, outputWritable,
 					blob.FileWriterOptions{}, sstables, inputBlob)
-				stats, err := rewriter.Rewrite(context.Background())
+				stats, err := rewriter.Rewrite(ctx)
 				if err != nil {
 					fmt.Fprintf(&buf, "rewrite error: %v\n", err)
 				} else {
@@ -259,10 +261,10 @@ func TestBlobRewriteRandomized(t *testing.T) {
 		keys = make([][]byte, numKVs)
 		values = make([][]byte, numKVs)
 		var alloc bytealloc.A
-		for i := 0; i < numKVs; i++ {
+		for i := range numKVs {
 			var key, value []byte
 			key, alloc = alloc.Copy([]byte(fmt.Sprintf("%06d", i)))
-			value, alloc = alloc.Copy(append([]byte(fmt.Sprintf("%d", i)),
+			value, alloc = alloc.Copy(append([]byte(strconv.Itoa(i)),
 				bytes.Repeat([]byte{'v'}, rng.IntN(100))...))
 			keys[i] = key
 			values[i] = value
@@ -350,7 +352,7 @@ func TestBlobRewriteRandomized(t *testing.T) {
 	ch := c.NewHandle()
 	defer ch.Close()
 	fch := fc.newHandle(ch, objStore, base.NoopLoggerAndTracer{}, sstable.ReaderOptions{}, nil)
-	defer fch.Close()
+	defer func() { _ = fch.Close() }()
 	var bufferPool block.BufferPool
 	bufferPool.Init(4, block.ForBlobFileRewrite)
 	defer bufferPool.Release()
@@ -361,11 +363,11 @@ func TestBlobRewriteRandomized(t *testing.T) {
 		valueIndices      []int
 		referencingTables []*manifest.TableMetadata
 	}
-	files := []sourceFile{{
+	files := append(make([]sourceFile, 0, 1+numRewrites), sourceFile{
 		metadata:          originalBlobFile,
 		valueIndices:      originalValueIndices,
 		referencingTables: originalTables,
-	}}
+	})
 
 	var verboseBuffer bytes.Buffer
 	verboseBuffer.Grow(16 << 10 /* 16KiB */)
@@ -453,7 +455,7 @@ type constantFileMapping base.DiskFileNum
 // Assert that (*inputFileMapping) implements base.BlobFileMapping.
 var _ base.BlobFileMapping = constantFileMapping(0)
 
-func (m constantFileMapping) Lookup(fileID base.BlobFileID) (base.ObjectInfo, bool) {
+func (m constantFileMapping) Lookup(_ base.BlobFileID) (base.ObjectInfo, bool) {
 	return base.ObjectInfoLiteral{
 		FileType:    base.FileTypeBlob,
 		DiskFileNum: base.DiskFileNum(m),

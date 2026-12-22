@@ -9,10 +9,11 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // A SpanMask may be used to configure an interleaving iterator to skip point
@@ -30,7 +31,7 @@ type SpanMask interface {
 	// SpanChanged may be invoked consecutively with identical spans under some
 	// circumstances, such as repeatedly absolutely positioning an iterator to
 	// positions covered by the same span, or while changing directions.
-	SpanChanged(*Span)
+	SpanChanged(span *Span)
 	// SkipPoint is invoked by the interleaving iterator whenever the iterator
 	// encounters a point key covered by a Span. If SkipPoint returns true, the
 	// interleaving iterator skips the point key and all larger keys with the
@@ -130,7 +131,7 @@ type InterleavingIter struct {
 	// the caller, which they'll interpret as a signal they must check Error().
 	//
 	// INVARIANTS:
-	// i.err != nil => i.pos = posExhausted
+	// i.err != nil => i.pos = posExhausted.
 	err error
 	// prefix records the iterator's current prefix if the iterator is in prefix
 	// mode. During prefix mode, Pebble will truncate spans to the next prefix.
@@ -170,7 +171,7 @@ type InterleavingIter struct {
 	// maskSpanChangedCalled records whether or not the last call to
 	// SpanMask.SpanChanged provided the current span (i.span) or not.
 	maskSpanChangedCalled bool
-	// dir indicates the direction of iteration: forward (+1) or backward (-1)
+	// dir indicates the direction of iteration: forward (+1) or backward (-1).
 	dir int8
 }
 
@@ -191,7 +192,7 @@ const (
 	posKeyspanEnd
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (p interleavePos) String() string {
 	switch p {
 	case posUninitialized:
@@ -245,7 +246,7 @@ func (i *InterleavingIter) Init(
 ) {
 	keyspanIter = MaybeAssert(keyspanIter, comparer.Compare)
 	// To debug:
-	// keyspanIter = InjectLogging(keyspanIter, base.DefaultLogger)
+	// keyspanIter = InjectLogging(keyspanIter, base.DefaultLogger).
 	*i = InterleavingIter{
 		cmp:         comparer.Compare,
 		comparer:    comparer,
@@ -565,6 +566,8 @@ func (i *InterleavingIter) Next() *base.InternalKV {
 			// entirely behind of the current iterator position. Reposition it
 			// ahead the current iterator position.
 			i.switchPointIteratorIntoForward()
+		default:
+			// The below nextPos call handles the remaining positions.
 		}
 		// Fallthrough to calling i.nextPos.
 	}
@@ -585,19 +588,22 @@ func (i *InterleavingIter) NextPrefix(succKey []byte) *base.InternalKV {
 		return nil
 	case posPointKey:
 		i.savePoint(i.pointIter.NextPrefix(succKey))
-		if i.err != nil {
+		switch {
+		case i.err != nil:
 			i.pos = posExhausted
-		} else if i.withinSpan {
+		case i.withinSpan:
 			if i.pointKV == nil || i.cmp(i.span.End, i.pointKV.K.UserKey) <= 0 {
 				i.pos = posKeyspanEnd
 			} else {
 				i.pos = posPointKey
 			}
-		} else {
+		default:
 			i.computeSmallestPos()
 		}
 	case posKeyspanStart, posKeyspanEnd:
 		panic(errors.AssertionFailedf("pebble: NextPrefix called while positioned on a span boundary"))
+	default:
+		// The below yieldPosition call handles the remaining positions.
 	}
 	return i.yieldPosition(i.opts.LowerBound, i.nextPos)
 }
@@ -666,6 +672,8 @@ func (i *InterleavingIter) Prev() *base.InternalKV {
 			// entirely ahead of the current iterator position. Reposition it
 			// behind the current iterator position.
 			i.switchPointIteratorIntoReverse()
+		default:
+			// The below prevPos call handles the remaining positions.
 		}
 
 		i.spanMarkerTruncated = false
@@ -762,7 +770,7 @@ func (i *InterleavingIter) nextPos() {
 			// keyspan.
 			i.pos = posKeyspanEnd
 		default:
-			// i.withinSpan && i.pointKV != nil && i.span != nil
+			// i.withinSpan && i.pointKV != nil && i.span != nil.
 			if i.cmp(i.span.End, i.pointKV.K.UserKey) <= 0 {
 				i.pos = posKeyspanEnd
 			} else {
@@ -829,7 +837,7 @@ func (i *InterleavingIter) prevPos() {
 		case i.pointKV == nil:
 			i.pos = posKeyspanStart
 		default:
-			// i.withinSpan && i.pointKey != nil && i.span != nil
+			// i.withinSpan && i.pointKey != nil && i.span != nil.
 			if i.cmp(i.span.Start, i.pointKV.K.UserKey) > 0 {
 				i.pos = posKeyspanStart
 			} else {

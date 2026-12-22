@@ -10,13 +10,14 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/metrics"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/wal"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/metrics"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 // Cleaner exports the base.Cleaner type.
@@ -101,6 +102,8 @@ func deleteObsoleteFile(
 			FileNum: of.FileNum,
 			Err:     err,
 		})
+	default:
+		// The other file types have no deletion event.
 	}
 }
 
@@ -242,7 +245,7 @@ type fileInfo = base.FileInfo
 
 // deleteObsoleteFiles enqueues a cleanup job to the cleanup manager, if necessary.
 //
-// d.mu must be held when calling this. The function will release and re-aquire the mutex.
+// d.mu must be held when calling this. The function will release and re-acquire the mutex.
 //
 // Does nothing if file deletions are disabled (see disableFileDeletions). A
 // cleanup job will be scheduled when file deletions are re-enabled.
@@ -256,7 +259,7 @@ func (d *DB) deleteObsoleteFiles(jobID JobID) {
 	// log that has not had its contents flushed to an sstable.
 	obsoleteLogs, err := d.mu.log.manager.Obsolete(wal.NumWAL(d.mu.versions.minUnflushedLogNum), noRecycle)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "cannot list the obsolete WALs"))
 	}
 
 	obsoleteTables := slices.Clone(d.mu.versions.obsoleteTables)

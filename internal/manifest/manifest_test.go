@@ -10,15 +10,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cockroachdb/errors"
+
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/metamorphic"
-	"github.com/cockroachdb/pebble/record"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/metamorphic"
+	"github.com/quadrant-ch/pebble/v2/record"
 )
 
 // TestInuseKeyRangesRandomized is a randomized test that generates a random
@@ -53,7 +56,7 @@ func TestInuseKeyRangesRandomized(t *testing.T) {
 	ks := testkeys.Alpha(maxKeyLen)
 	smallest := make([]byte, maxKeyLen+testkeys.MaxSuffixLen)
 	largest := make([]byte, maxKeyLen+testkeys.MaxSuffixLen)
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		n := testkeys.WriteKeyAt(smallest[:cap(smallest)], ks, rng.Uint64N(ks.Count()), rng.Int64N(maxSuffix))
 		smallest = smallest[:n]
 		n = testkeys.WriteKeyAt(largest[:cap(largest)], ks, rng.Uint64N(ks.Count()), rng.Int64N(maxSuffix))
@@ -110,7 +113,7 @@ func replayManifest(
 	// Replay the manifest to get the current version.
 	f, err := opts.FS.Open(desc.ManifestFilename)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	cmp := opts.Comparer
 	var bve manifest.BulkVersionEdit
@@ -118,7 +121,7 @@ func replayManifest(
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
 		r, err := rr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		require.NoError(t, err)

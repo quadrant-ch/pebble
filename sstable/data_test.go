@@ -14,17 +14,18 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 func optsFromArgs(td *datadriven.TestData, writerOpts *WriterOptions) error {
@@ -115,9 +116,10 @@ func runBuildRawCmd(
 	if err != nil {
 		return nil, nil, err
 	}
-	defer provider.Close()
+	defer func() { _ = provider.Close() }()
 
-	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.CreateOptions{})
+	f0, _, err := provider.Create(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.CreateOptions{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -140,7 +142,8 @@ func runBuildRawCmd(
 		return nil, nil, err
 	}
 
-	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0), objstorage.OpenOptions{})
+	f1, err := provider.OpenForReading(context.Background(), base.FileTypeTable, base.DiskFileNum(0),
+		objstorage.OpenOptions{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -187,7 +190,7 @@ func runIterCmd(
 		o(&opts)
 	}
 
-	defer iter.Close()
+	defer func() { _ = iter.Close() }()
 
 	var b bytes.Buffer
 	var prefix []byte
@@ -220,7 +223,7 @@ func runIterCmd(
 		parts := strings.Fields(line)
 		switch parts[0] {
 		case "seek-ge":
-			if !(len(parts) == 2 || len(parts) == 3 && parts[2] == "try-seek-using-next") {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				panic("seek-ge <key> [<try-seek-using-next]")
 			}
 			prefix = nil
@@ -231,7 +234,7 @@ func runIterCmd(
 			kv = iter.SeekGE([]byte(strings.TrimSpace(parts[1])), flags)
 			kv = skipMaskedKeys(+1, kv)
 		case "seek-prefix-ge":
-			if !(len(parts) == 2 || len(parts) == 3 && parts[2] == "try-seek-using-next") {
+			if len(parts) != 2 && (len(parts) != 3 || parts[2] != "try-seek-using-next") {
 				panic("seek-prefix-ge <key> [<try-seek-using-next]")
 			}
 			k := []byte(strings.TrimSpace(parts[1]))
@@ -359,7 +362,8 @@ func runIterCmd(
 				fmt.Fprintf(&b, "|  data.isDataInvalidated()=%t\n", si.data.IsDataInvalidated())
 				fmt.Fprintf(&b, "|  hideObsoletePoints = %t\n", si.transforms.HideObsoletePoints)
 				fmt.Fprintf(&b, "|  dataBH = (Offset: %d, Length: %d)\n", si.dataBH.Offset, si.dataBH.Length)
-				fmt.Fprintf(&b, "|  (boundsCmp,positionedUsingLatestBounds) = (%d,%t)\n", si.boundsCmp, si.positionedUsingLatestBounds)
+				fmt.Fprintf(&b, "|  (boundsCmp,positionedUsingLatestBounds) = (%d,%t)\n",
+					si.boundsCmp, si.positionedUsingLatestBounds)
 				fmt.Fprintf(&b, "|  exhaustedBounds = %d\n", si.exhaustedBounds)
 			}
 
@@ -377,14 +381,15 @@ func runIterCmd(
 		if opts.showCommands {
 			fmt.Fprintf(&b, "%*s: ", min(maxCmdLen, 40), line)
 		}
-		if err != nil {
+		switch {
+		case err != nil:
 			fmt.Fprintf(&b, "<err=%v>", err)
-		} else if kv != nil && checkValidPrefix(prefix, kv.K.UserKey) {
+		case kv != nil && checkValidPrefix(prefix, kv.K.UserKey):
 			fmt.Fprintf(&b, "<%s:%d>", kv.K.UserKey, kv.K.SeqNum())
 			if printValue {
 				fmt.Fprintf(&b, ":%s", string(v))
 			}
-		} else {
+		default:
 			fmt.Fprintf(&b, ".")
 		}
 		b.WriteString("\n")
@@ -423,7 +428,9 @@ func runRewriteCmd(
 		KeySchemas:     KeySchemas{opts.KeySchema.Name: opts.KeySchema},
 		FilterDecoders: []base.TableFilterDecoder{bloom.Decoder},
 	}
-	r.Close()
+	if err := r.Close(); err != nil {
+		return nil, nil, err
+	}
 
 	r, err = NewMemReader(f.Data(), readerOpts)
 	if err != nil {

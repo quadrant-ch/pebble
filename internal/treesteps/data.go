@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/crlib/crstrings"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
+	"github.com/cockroachdb/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 // Steps contains the result of a recording: the full details of the hierarchy
@@ -58,27 +60,29 @@ func (s Steps) String() string {
 	return buf.String()
 }
 
+// String implements [fmt.Stringer].
 func (t *TreeNode) String() string {
 	tp := treeprinter.New()
-	t.print(tp)
+	t.addTo(tp)
 	return tp.String()
 }
 
-func (t *TreeNode) print(parent treeprinter.Node) {
-	name := t.Name
+func (t *TreeNode) addTo(parent treeprinter.Node) {
+	var name strings.Builder
+	name.WriteString(t.Name)
 	for i := range t.Ops {
-		name += fmt.Sprintf("  ← %s", t.Ops[i])
+		name.WriteString("  ← " + t.Ops[i])
 	}
-	n := parent.Child(name)
+	n := parent.Child(name.String())
 	for _, p := range t.Properties {
 		if p[1] == "" {
-			n.AddLine(fmt.Sprintf("   %s", p[0]))
+			n.AddLine("   " + p[0])
 		} else {
 			n.AddLine(fmt.Sprintf("   %s: %s", p[0], p[1]))
 		}
 	}
 	for i := range t.Children {
-		t.Children[i].print(n)
+		t.Children[i].addTo(n)
 	}
 	if t.HasHiddenChildren {
 		n.DotDotDot()
@@ -104,23 +108,24 @@ func (s Steps) URL() *url.URL {
 	}
 
 	var jsonBuf bytes.Buffer
+	//nolint:musttag // The output format uses the Go field names.
 	if err := json.NewEncoder(&jsonBuf).Encode(&output); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "encoding steps"))
 	}
 	var compressed bytes.Buffer
 	encoder := base64.NewEncoder(base64.URLEncoding, &compressed)
 	compressor, err := zlib.NewWriterLevel(encoder, zlib.BestCompression)
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "creating compressor"))
 	}
 	if _, err := jsonBuf.WriteTo(compressor); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "compressing steps"))
 	}
 	if err := compressor.Close(); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "compressing steps"))
 	}
 	if err := encoder.Close(); err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "encoding steps as base64"))
 	}
 	return &url.URL{
 		Scheme:   "https",

@@ -8,8 +8,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // newColdReadableWithHotMeta returns an objstorage.Readable that reads the main
@@ -54,6 +54,7 @@ func (r *coldReadableWithHotMeta) readMetaAt(p []byte, off int64) error {
 		return r.meta.once.err
 	}
 	_, err := r.meta.once.file.ReadAt(p, off)
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
@@ -84,7 +85,7 @@ func (r *coldReadableWithHotMeta) Size() int64 {
 
 // NewReadHandle is part of the objstorage.Readable interface.
 func (r *coldReadableWithHotMeta) NewReadHandle(
-	readBeforeSize objstorage.ReadBeforeSize,
+	_ objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
 	// The readBeforeSize is used to optimize reading the metadata suffix of a
 	// file, for cases where small reads are expensive. In our case, the metadata

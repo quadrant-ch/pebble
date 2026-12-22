@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cockroachdb/pebble/sstable/tablefilters/internal/filtertestutils"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/internal/filtertestutils"
 )
 
 func filterStr(f []byte) string {
@@ -24,7 +25,7 @@ func filterStr(f []byte) string {
 			}
 		}
 
-		for j := uint(0); j < 8; j++ {
+		for j := range uint(8) {
 			if x&(1<<(7-j)) != 0 {
 				buf.WriteString("1")
 			} else {
@@ -48,6 +49,7 @@ func newTableFilter(bitsPerKey uint32, keys ...[]byte) []byte {
 	return data
 }
 
+// TestSmallBloomFilter tests the bits and lookups of a small filter.
 func TestSmallBloomFilter(t *testing.T) {
 	f := newTableFilter(10, []byte("hello"), []byte("world"))
 
@@ -64,7 +66,7 @@ func TestSmallBloomFilter(t *testing.T) {
 .....11.  .......1  ........  ........  ........
 `
 	want = strings.TrimLeft(want, "\n")
-	require.EqualValues(t, want, filterStr(f))
+	require.Equal(t, want, filterStr(f))
 
 	m := map[string]bool{
 		"hello": true,
@@ -73,10 +75,12 @@ func TestSmallBloomFilter(t *testing.T) {
 		"foo":   false,
 	}
 	for k, want := range m {
-		require.EqualValues(t, want, mayContain(f, hash([]byte(k))))
+		require.Equal(t, want, mayContain(f, hash([]byte(k))))
 	}
 }
 
+// TestBloomFilter tests the size and false positive rate of filters with
+// various numbers of keys.
 func TestBloomFilter(t *testing.T) {
 	nextLength := func(x int) int {
 		if x < 10 {
@@ -103,7 +107,7 @@ func TestBloomFilter(t *testing.T) {
 loop:
 	for length := 1; length <= 10000; length = nextLength(length) {
 		keys := make([][]byte, 0, length)
-		for i := 0; i < length; i++ {
+		for i := range length {
 			keys = append(keys, le32(i))
 		}
 		f := newTableFilter(10, keys...)
@@ -127,7 +131,7 @@ loop:
 
 		// Check false positive rate.
 		nFalsePositive := 0
-		for i := 0; i < 10000; i++ {
+		for i := range 10000 {
 			if mayContain(f, hash(le32(1e9+i))) {
 				nFalsePositive++
 			}
@@ -148,6 +152,7 @@ loop:
 	}
 }
 
+// TestHash tests the hash function against known values.
 func TestHash(t *testing.T) {
 	testCases := []struct {
 		s        string
@@ -198,11 +203,12 @@ func TestHash(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run("", func(t *testing.T) {
-			require.EqualValues(t, tc.expected, hash([]byte(tc.s)))
+			require.Equal(t, tc.expected, hash([]byte(tc.s)))
 		})
 	}
 }
 
+// TestEndToEnd tests the filters built with various numbers of bits per key.
 func TestEndToEnd(t *testing.T) {
 	filtertestutils.RunEndToEndTest(t, FilterPolicy(5), Decoder, 0.5)
 	filtertestutils.RunEndToEndTest(t, FilterPolicy(10), Decoder, 0.2)
@@ -229,7 +235,7 @@ func TestEndToEnd(t *testing.T) {
 // BloomFilterWriter/bpk=16/len=16/n=1M-8         76.7 ± 2%
 // BloomFilterWriter/bpk=16/len=128/n=10K-8       25.0 ± 0%
 // BloomFilterWriter/bpk=16/len=128/n=100K-8      24.9 ± 0%
-// BloomFilterWriter/bpk=16/len=128/n=1M-8        23.5 ± 0%
+// BloomFilterWriter/bpk=16/len=128/n=1M-8        23.5 ± 0%.
 func BenchmarkBloomFilterWriter(b *testing.B) {
 	for _, bpk := range []uint32{10, 16} {
 		b.Run(fmt.Sprintf("bpk=%d", bpk), func(b *testing.B) {
@@ -276,7 +282,7 @@ func BenchmarkBloomFilterWriter(b *testing.B) {
 // MayContain/bpk=16/len=128/n=100K/positive-8  48.2ns ± 0%
 // MayContain/bpk=16/len=128/n=100K/negative-8  50.1ns ± 0%
 // MayContain/bpk=16/len=128/n=1M/positive-8    49.4ns ± 0%
-// MayContain/bpk=16/len=128/n=1M/negative-8    51.7ns ± 0%
+// MayContain/bpk=16/len=128/n=1M/negative-8    51.7ns ± 0%.
 func BenchmarkMayContain(b *testing.B) {
 	for _, bpk := range []uint32{10, 16} {
 		b.Run(fmt.Sprintf("bpk=%d", bpk), func(b *testing.B) {
@@ -289,7 +295,7 @@ func BenchmarkMayContain(b *testing.B) {
 // BenchmarkMayContainLarge/procs=1-8          100000000        109.0 ns/op
 // BenchmarkMayContainLarge/procs=2-8          100000000        115.8 ns/op
 // BenchmarkMayContainLarge/procs=4-8          100000000        138.3 ns/op
-// BenchmarkMayContainLarge/procs=8-8          100000000        193.6 ns/op
+// BenchmarkMayContainLarge/procs=8-8          100000000        193.6 ns/op.
 func BenchmarkMayContainLarge(b *testing.B) {
 	filtertestutils.BenchmarkMayContainLarge(b, FilterPolicy(10), Decoder)
 }

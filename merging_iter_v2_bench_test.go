@@ -8,10 +8,12 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// BenchmarkMergingIterV2Heap measures the performance of the heap used by the
+// v2 merging iterator.
 func BenchmarkMergingIterV2Heap(b *testing.B) {
 	// 8 is a typical number of levels: 6 levels plus one L0 sublevel plus a
 	// memtable.
@@ -54,7 +56,7 @@ func BenchmarkMergingIterV2Heap(b *testing.B) {
 				levelKVs := make([]base.InternalKV, numLevels)
 				p := 0
 				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					heap.Reset()
 					for l := range levels {
 						levelKVs[l].K = base.MakeInternalKey(keys[(p+l)%numKVs], 1, base.InternalKeyKindSet)
@@ -85,7 +87,8 @@ func BenchmarkMergingIterV2Heap(b *testing.B) {
 					for _, k := range allKeys {
 						// Each level has ~4x more keys than the next level.
 						l := 0
-						for ; l < numLevels-1 && rng.IntN(4) == 1; l++ {
+						for l < numLevels-1 && rng.IntN(4) == 1 {
+							l++
 						}
 						levelKVs[l] = append(levelKVs[l], base.InternalKV{
 							K: base.MakeInternalKey(k, 1, base.InternalKeyKindSet),

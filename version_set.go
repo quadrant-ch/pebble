@@ -12,14 +12,15 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/deletepacer"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
 )
 
 const numLevels = manifest.NumLevels
@@ -45,6 +46,12 @@ type versionSet struct {
 	// suffix of these sequence numbers may not have been written to a WAL. Both
 	// logSeqNum and visibleSeqNum are atomically updated by the commitPipeline.
 	// visibleSeqNum is <= logSeqNum.
+	//
+	// The commitPipeline allocates a dense range of sequence numbers per
+	// operation and publishes those ranges in allocation order. An ingest that
+	// adds its tables to the version publishes its own range a little earlier,
+	// in the readState update that installs the tables (see DB.ingestApply); the
+	// commitPipeline's publish of the range is then a no-op.
 	visibleSeqNum base.AtomicSeqNum
 
 	// Number of bytes present in sstables being written by in-progress
@@ -210,7 +217,9 @@ func (vs *versionSet) initNewDB(
 	// Note that a "snapshot" version edit is written to the manifest when it is
 	// created.
 	vs.manifestFileNum = vs.getNextDiskFileNum()
-	err := vs.createManifest(vs.dirname, vs.manifestFileNum, vs.minUnflushedLogNum, vs.nextFileNum.Load(), nil /* virtualBackings */)
+	err := vs.createManifest(
+		vs.dirname, vs.manifestFileNum, vs.minUnflushedLogNum, vs.nextFileNum.Load(), nil, /* virtualBackings */
+	)
 	if err == nil {
 		if err = vs.manifest.Flush(); err != nil {
 			vs.opts.Logger.Fatalf("MANIFEST flush failed: %v", err)
@@ -264,7 +273,7 @@ func (vs *versionSet) initRecoveredDB(
 	marker *atomicfs.Marker,
 	getFormatMajorVersion func() FormatMajorVersion,
 	mu *sync.Mutex,
-) error {
+) {
 	vs.init(dirname, provider, opts, marker, getFormatMajorVersion, mu)
 	vs.manifestFileNum = rv.manifestFileNum
 	vs.loadedManifestSize = rv.manifestSize
@@ -276,13 +285,12 @@ func (vs *versionSet) initRecoveredDB(
 	vs.append(rv.version)
 	vs.setCompactionPicker(newCompactionPickerByScore(
 		rv.version, vs.latest, vs.opts, nil))
-	return nil
 }
 
 func (vs *versionSet) close() error {
 	if vs.manifestFile != nil {
 		if err := vs.manifestFile.Close(); err != nil {
-			return err
+			return errors.Wrap(err, "closing the manifest file")
 		}
 	}
 	if vs.manifestMarker != nil {
@@ -376,6 +384,16 @@ type versionUpdate struct {
 //
 // If updateFn returns an error, no update is applied and that same error is returned.
 // If versionUpdate.VE is nil, the no update is applied (and no error is returned).
+//
+// The sequence numbers of every new table must be published (below
+// visibleSeqNum) before DB.mu is released with the table in the current
+// version. Compactions may pick any table in the current version (see
+// tableCompaction.AddInProgressLocked); one that read a table with unpublished
+// sequence numbers could drop keys it shadows that a snapshot opened before
+// the publish still needs. Flushes and compactions only ever write published
+// sequence numbers (see flushable.seqNumUpperBound). An ingest publishes its
+// sequence numbers in DB.ingestApply, in the readState update that follows
+// UpdateVersionLocked.
 func (vs *versionSet) UpdateVersionLocked(
 	updateFn func() (versionUpdate, error),
 ) (time.Duration, error) {
@@ -518,7 +536,9 @@ func (vs *versionSet) UpdateVersionLocked(
 		// we've created the new manifest with the previous version state, we'll
 		// append the version edit `ve` to the tail of the new manifest.
 		if newManifestFileNum != 0 {
-			if err := vs.createManifest(vs.dirname, newManifestFileNum, minUnflushedLogNum, nextFileNum, newManifestVirtualBackings); err != nil {
+			if err := vs.createManifest(
+				vs.dirname, newManifestFileNum, minUnflushedLogNum, nextFileNum, newManifestVirtualBackings,
+			); err != nil {
 				vs.opts.EventListener.ManifestCreated(ManifestCreateInfo{
 					JobID:   int(vu.JobID),
 					Path:    base.MakeFilepath(vs.fs, vs.dirname, base.FileTypeManifest, newManifestFileNum),
@@ -831,7 +851,6 @@ func (vs *versionSet) incrementCompactions(
 		if invariants.Enabled {
 			panic(errors.AssertionFailedf("unhandled compaction kind"))
 		}
-
 	}
 	if len(extraLevels) > 0 {
 		vs.metrics.Compact.MultiLevelCount++
@@ -900,10 +919,8 @@ func (vs *versionSet) createManifest(
 	// Add all tables marked for compaction.
 	if vs.getFormatMajorVersion() >= FormatMarkForCompactionInVersionEdit {
 		for meta, level := range vs.currentVersion().MarkedForCompaction.Ascending() {
-			snapshot.TablesMarkedForCompaction = append(snapshot.TablesMarkedForCompaction, manifest.TableMarkedForCompactionEntry{
-				Level:    level,
-				TableNum: meta.TableNum,
-			})
+			entry := manifest.TableMarkedForCompactionEntry{Level: level, TableNum: meta.TableNum}
+			snapshot.TablesMarkedForCompaction = append(snapshot.TablesMarkedForCompaction, entry)
 		}
 	}
 
@@ -923,7 +940,7 @@ func (vs *versionSet) createManifest(
 	}
 	if vs.manifestFile != nil {
 		if err := vs.manifestFile.Close(); err != nil {
-			return err
+			return errors.Wrap(err, "closing the manifest file")
 		}
 		vs.manifestFile = nil
 	}
@@ -1064,7 +1081,10 @@ func setBasicLevelMetrics(lm *AllLevelMetrics, newVersion *manifest.Version) {
 		if invariants.Enabled {
 			levelFiles := newVersion.Levels[i].Slice()
 			if size := levelFiles.TableSizeSum(); l.Tables.Bytes != size {
-				panic(errors.AssertionFailedf("versionSet metrics L%d Size = %d, actual size = %d", errors.Safe(i), errors.Safe(l.Tables.Bytes), errors.Safe(size)))
+				panic(errors.AssertionFailedf(
+					"versionSet metrics L%d Size = %d, actual size = %d", errors.Safe(i), errors.Safe(l.Tables.Bytes),
+					errors.Safe(size),
+				))
 			}
 			refSize := uint64(0)
 			for f := range levelFiles.All() {

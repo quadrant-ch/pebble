@@ -13,8 +13,9 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TableNum is an internal DB identifier for a table. Tables can be physical (in
@@ -101,17 +102,17 @@ type BlobFileMapping interface {
 	// Lookup returns a ObjectInfo for the given blob file ID. It
 	// returns false for the second return value if the blob file ID is not
 	// present in the mapping.
-	Lookup(BlobFileID) (ObjectInfo, bool)
+	Lookup(fileID BlobFileID) (ObjectInfo, bool)
 }
 
 // A DiskFileNum identifies a file or object with exists on disk.
 type DiskFileNum uint64
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (dfn DiskFileNum) String() string { return fmt.Sprintf("%06d", uint64(dfn)) }
 
 // SafeFormat implements redact.SafeFormatter.
-func (dfn DiskFileNum) SafeFormat(w redact.SafePrinter, verb rune) {
+func (dfn DiskFileNum) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Printf("%06d", redact.SafeUint(dfn))
 }
 
@@ -170,7 +171,7 @@ func (ft FileType) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Print(redact.SafeString(fileTypeStrings[ft]))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (ft FileType) String() string {
 	return redact.StringWithoutMarkers(ft)
 }
@@ -287,7 +288,7 @@ func ParseDiskFileNum(s string) (dfn DiskFileNum, ok bool) {
 
 // A Fataler fatals a process with a message when called.
 type Fataler interface {
-	Fatalf(format string, args ...interface{})
+	Fatalf(format string, args ...any)
 }
 
 // MustExist checks if err is an error indicating a file does not exist.
@@ -335,10 +336,13 @@ func AddDetailsToNotExistError(fs vfs.FS, filename string, err error) error {
 			tables++
 		case FileTypeManifest:
 			manifests++
+		default:
+			// Other files only count towards the total.
 		}
 	}
 
-	return errors.WithDetailf(err, "filename: %s; directory contains %d files, %d unknown, %d tables, %d logs, %d manifests",
+	return errors.WithDetailf(err,
+		"filename: %s; directory contains %d files, %d unknown, %d tables, %d logs, %d manifests",
 		filename, total, unknown, tables, logs, manifests)
 }
 

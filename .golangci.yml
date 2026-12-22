@@ -1,0 +1,228 @@
+version: "2"
+
+linters:
+  default: all
+  disable:
+    # No project dependency allowlist or denylist is maintained.
+    - depguard
+    - gomodguard
+    - gomodguard_v2
+    # The v5 struct checker replaces the old implementation.
+    - exhaustruct
+    # Leave whitespace and idiomatic error handling to the formatter and review.
+    - wsl
+    - wsl_v5
+    - nlreturn
+    - noinlineerr
+    - nonamedreturns
+    # The exceptions below keep the v2 fork close to upstream Pebble. They are
+    # scoped to v2 compatibility; a v3 package starts from the strict profile.
+    #
+    # Fixing these would make the code worse:
+    # - Pebble relies on meaningful zero values: Options.EnsureDefaults fills
+    #   unset fields, and table literals would only gain zero fields.
+    - exhaustruct_v5
+    # - Most literals belong to the binary formats (varint bits, trailer sizes,
+    #   masks), which the code and format docs define; naming each hides them.
+    - mnd
+    # - Short names in iterator and encoder loops are idiomatic Go.
+    - varnamelen
+    # - Field order in engine structs is chosen for memory layout and cache
+    #   lines; moving embedded fields changes that layout.
+    - embeddedstructfieldcheck
+    # Fixing these would make upstream backports hard:
+    # - Reordering methods rewrites whole files, so every upstream fix to
+    #   them would conflict.
+    - funcorder
+    # - The flagged functions are upstream's core engine logic; splitting them
+    #   is an engine refactor and breaks backports.
+    - cyclop
+    - gocognit
+    - gocyclo
+    - funlen
+    - nestif
+    - maintidx
+    # - The TODOs are upstream's notes and tracking references.
+    - godox
+    # - Tests deliberately check unexported state, as upstream's do.
+    - testpackage
+    # These can not change:
+    # - Tests use leaktest, global testing hooks and shared state, which
+    #   t.Parallel would turn into false leak reports and races.
+    - paralleltest
+    - tparallel
+    # - The globals are sync.Pools, lookup tables, sentinel errors and
+    #   registries that must live at package level.
+    - gochecknoglobals
+  settings:
+    modernize:
+      disable:
+        # Dropping embedded field types from struct literals needs newer Go
+        # syntax than upstream uses, so every rewrite would conflict in
+        # backports.
+        - embedlit
+    errcheck:
+      exclude-functions:
+        # fmt.Formatter.Format has no way to return an error.
+        - fmt.Fprint(fmt.State)
+        - fmt.Fprintf(fmt.State)
+        - fmt.Fprintln(fmt.State)
+    exhaustive:
+      # A default branch states how the remaining values are handled. Enums
+      # such as InternalKeyKind also hold masks and sentinels that never occur.
+      default-signifies-exhaustive: true
+    dupword:
+      # Key-range notation in comments, like [b b b] h h h, repeats letters.
+      ignore: [b, h, v]
+    gosec:
+      excludes:
+        # Block decoding, pools and arenas depend on unsafe by design.
+        - G103
+    ireturn:
+      # The engine is built from its own interfaces (vfs, iterators,
+      # objstorage); returning them is the design. Foreign ones stay checked.
+      allow: [anon, error, empty, stdlib, generic, '^github\.com/quadrant-ch/pebble/v2[./]']
+    wrapcheck:
+      ignore-package-globs:
+        # Errors from this module's own packages already carry their context.
+        - github.com/quadrant-ch/pebble/v2
+        - github.com/quadrant-ch/pebble/v2/*
+        # The error library is the wrapping mechanism itself.
+        - github.com/cockroachdb/errors
+        - github.com/cockroachdb/errors/*
+    gocritic:
+      enable-all: true
+    godoclint:
+      default: all
+      options:
+        max-len:
+          length: 100
+      require-doc:
+        ignore-exported: false
+        ignore-unexported: false
+    godot:
+      scope: all
+      # Block comments that name an argument, like nil /* snapshot */, label
+      # a value; they are not sentences. godot passes their text with the
+      # surrounding spaces, which line comments do not have.
+      exclude: ['^ .* $']
+    gomoddirectives:
+      replace-local: true
+    lll:
+      line-length: 120
+    nakedret:
+      max-func-lines: 0
+    thelper:
+      test:
+        begin: false
+    forbidigo:
+      analyze-types: true
+      # Examples print because their // Output: comment checks stdout.
+      exclude-godoc-examples: true
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)?|print|println)$
+        - pattern: ^time\.Now$
+          msg: use an injectable time source
+        - pattern: ^(time\.(Since|Until|After|AfterFunc|NewTimer|NewTicker|Tick|Sleep)|context\.WithDeadline(Cause)?)$
+          msg: use a controllable timer or deadline
+        - pattern: ^clock\.[Ww]all\.(NewTicker|AfterFunc|Pace|Deadline)$
+          pkg: (^|/)clock$
+          msg: synchronize tests on events
+        - pattern: ^clock\.(Sleep|CancelAfter|NewAlarm|AfterFunc)$
+          pkg: (^|/)clock$
+          msg: synchronize tests on events
+        - pattern: ^runtime\.Gosched$
+          pkg: ^runtime$
+          msg: synchronize tests on events
+        - pattern: ^httptest\.(NewServer|NewTLSServer|NewUnstartedServer|NewTestServer|Server\.Close)$
+          pkg: ^net/http/httptest$
+          msg: manage test server lifetimes consistently
+        - pattern: (^|\.)(DisableKeepAlives|SetKeepAlivesEnabled)$
+          msg: reuse connections in tests
+        - pattern: ^os\.MkdirTemp$
+          pkg: ^os$
+          msg: use t.TempDir in tests
+  exclusions:
+    rules:
+      - path: _test\.go$
+        linters: [ireturn, wrapcheck, cyclop, funlen, goconst, varnamelen, err113]
+      - path: ^scripts/
+        linters: [gosec, mnd, exhaustruct_v5]
+      - path: ^scripts/
+        linters: [forbidigo]
+        text: "`(fmt\\.Print(f|ln)?|print|println)`"
+      # These programs and harnesses measure, timestamp or time out on real
+      # elapsed time, so an injectable clock would defeat their purpose.
+      - path: ^(bench|cmd|tool|replay|metamorphic|internal/pacertoy)/
+        linters: [forbidigo]
+        text: (use an injectable time source|use a controllable timer or deadline)
+      # Indented comment lines are diagrams, tables and code samples, which
+      # repeat tokens such as column names or keys on purpose.
+      - linters: [dupword]
+        source: '^\s*//(\t|  )'
+      # cgo's line mapping makes godot report lines here that have no comment.
+      - path: ^internal/manual/manual_cgo\.go$
+        linters: [godot]
+      # Engine integer conversions are bounded by the format design (block
+      # sizes, offsets, counts). A prototype that checked them cost 5-69% on
+      # hot paths (batch Set +34%, block decoder init +69%). Tools and test
+      # harnesses keep the check.
+      - linters: [gosec]
+        text: G115
+        path-except: ^(tool|bench|cmd|replay|metamorphic|internal/(pacertoy|mkbench))/
+      - path: _test\.go$
+        linters: [gosec]
+        text: G115
+      # Passing large values by pointer moves them to the heap when the callee
+      # is reached through a function value; a prototype added an allocation
+      # per iterator construction. Callees such as newIters also rely on
+      # getting their own copy, which they adjust per table. Outside per-key
+      # loops a copy is cheaper.
+      - linters: [gocritic]
+        text: "^(hugeParam|rangeValCopy):"
+      # Benchmarks and the metamorphic harness need fast random numbers,
+      # seeded where runs must be reproducible; nothing in them is a secret.
+      - path: ^(bench|metamorphic)/
+        linters: [gosec]
+        text: G404
+      # These programs and harnesses open files the operator names or files
+      # they created themselves.
+      - path: ^(bench|tool|metamorphic)/
+        linters: [gosec]
+        text: G304
+      # The benchmark summarizer reads and copies the files its operator names.
+      - path: ^internal/mkbench/
+        linters: [gosec]
+        text: G304
+      # The pacer simulators need fast pseudo-random sizes and rates; nothing
+      # depends on unpredictability.
+      - path: ^internal/pacertoy/
+        linters: [gosec]
+        text: G404
+      # Command-line programs write their output to stdout.
+      - path: ^(bench|cmd|tool|internal/pacertoy)/
+        linters: [forbidigo]
+        text: "`(fmt\\.Print(f|ln)?|print|println)`"
+      # Tests need seeded random numbers to be reproducible.
+      - path: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/|^internal/testutils/)
+        linters: [gosec]
+        text: G404
+      - path: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/)
+        linters: [forbidigo]
+        text: use an injectable time source
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: (synchronize tests on events|use t.TempDir in tests)
+      - path-except: (_test\.go$|^internal/(.+/)?[a-z0-9]+test/)
+        linters: [forbidigo]
+        text: (manage test server lifetimes consistently|reuse connections in tests)
+      # slog.Handler fixes the signature of Handle.
+      - linters: [gocritic]
+        text: "hugeParam: record is heavy"
+        source: '^func \([a-z]+ \*?[A-Za-z]+\) Handle\([a-z_]+ context\.Context, record slog\.Record\) error \{$'
+
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    goimports:
+      local-prefixes: [github.com/quadrant-ch/pebble/v2]

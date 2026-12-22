@@ -10,11 +10,12 @@ import (
 	"io"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // NewRawWriter returns a new table writer for the file. Closing the writer will
@@ -116,7 +117,7 @@ func (w *Writer) Raw() RawWriter { return w.rw }
 // DB. For a given Writer, the keys passed to Set must be in strictly increasing
 // order.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) Set(key, value []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -133,7 +134,7 @@ func (w *Writer) Set(key, value []byte) error {
 // 0. Intended for use to externally construct an sstable before ingestion into
 // a DB.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) Delete(key []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -154,7 +155,7 @@ func (w *Writer) Delete(key []byte) error {
 // Calls to DeleteRange must be made using already-fragmented (non-overlapping)
 // spans and in sorted order.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) DeleteRange(start, end []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -173,7 +174,7 @@ func (w *Writer) DeleteRange(start, end []byte) error {
 // operator. The sequence number is set to 0. Intended for use to externally
 // construct an sstable before ingestion into a DB.
 //
-// TODO(peter): untested
+// TODO(peter): untested.
 func (w *Writer) Merge(key, value []byte) error {
 	if err := w.Error(); err != nil {
 		return err
@@ -268,10 +269,7 @@ func (w *Writer) addRangeKeySpanToFragmenter(span keyspan.Span) error {
 // the Writer.
 func (w *Writer) tempRangeKeyBuf(n int) []byte {
 	if cap(w.rkBuf)-len(w.rkBuf) < n {
-		size := len(w.rkBuf) + 2*n
-		if size < 2*cap(w.rkBuf) {
-			size = 2 * cap(w.rkBuf)
-		}
+		size := max(len(w.rkBuf)+2*n, 2*cap(w.rkBuf))
 		buf := make([]byte, len(w.rkBuf), size)
 		copy(buf, w.rkBuf)
 		w.rkBuf = buf
@@ -314,6 +312,8 @@ type KVMeta = base.KVMeta
 
 // RawWriter defines an interface for sstable writers. Implementations may vary
 // depending on the TableFormat being written.
+//
+//nolint:interfacebloat // The interface is a contract that all implementations share.
 type RawWriter interface {
 	// Error returns the current accumulated error if any.
 	Error() error
@@ -492,13 +492,15 @@ type LoggingRawWriter struct {
 	RawWriter
 }
 
+// Add implements the RawWriter interface.
 func (w *LoggingRawWriter) Add(
 	key base.InternalKey, value []byte, forceObsolete bool, meta base.KVMeta,
 ) error {
-	fmt.Fprintf(w.LogWriter, "RawWriter.Add(%q, %q, %t)\n", key, value, forceObsolete)
-	return w.RawWriter.Add(key, value, forceObsolete, meta)
+	_, logErr := fmt.Fprintf(w.LogWriter, "RawWriter.Add(%q, %q, %t)\n", key, value, forceObsolete)
+	return errors.CombineErrors(w.RawWriter.Add(key, value, forceObsolete, meta), logErr)
 }
 
+// AddWithBlobHandle implements the RawWriter interface.
 func (w *LoggingRawWriter) AddWithBlobHandle(
 	key base.InternalKey,
 	h blob.InlineHandle,
@@ -506,6 +508,6 @@ func (w *LoggingRawWriter) AddWithBlobHandle(
 	forceObsolete bool,
 	meta base.KVMeta,
 ) error {
-	fmt.Fprintf(w.LogWriter, "RawWriter.AddWithBlobHandle(%q, %q, %x, %t)\n", key, h, attr, forceObsolete)
-	return w.RawWriter.AddWithBlobHandle(key, h, attr, forceObsolete, meta)
+	_, logErr := fmt.Fprintf(w.LogWriter, "RawWriter.AddWithBlobHandle(%q, %q, %x, %t)\n", key, h, attr, forceObsolete)
+	return errors.CombineErrors(w.RawWriter.AddWithBlobHandle(key, h, attr, forceObsolete, meta), logErr)
 }

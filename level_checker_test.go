@@ -17,23 +17,26 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invalidating"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invalidating"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
+// TestCheckLevelsBasics tests that CheckLevels succeeds on databases created
+// ahead of time.
 func TestCheckLevelsBasics(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []string{"db-stage-1", "db-stage-2", "db-stage-3", "db-stage-4"}
@@ -63,7 +66,7 @@ type failMerger struct {
 	closeCount int
 }
 
-func (f *failMerger) MergeNewer(value []byte) error {
+func (f *failMerger) MergeNewer(_ []byte) error {
 	return nil
 }
 
@@ -76,7 +79,7 @@ func (f *failMerger) MergeOlder(value []byte) error {
 	return nil
 }
 
-func (f *failMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (f *failMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	if string(f.lastBuf) == "fail-finish" {
 		f.lastBuf = nil
 		return nil, nil, errors.New("finish failed")
@@ -91,6 +94,8 @@ func (f *failMerger) Close() error {
 	return nil
 }
 
+// TestCheckLevelsCornerCases runs data-driven tests of the level checker over
+// levels that violate invariants.
 func TestCheckLevelsCornerCases(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	if invariants.Enabled {
@@ -100,22 +105,25 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 	memFS := vfs.NewMem()
 	var levels [][]*manifest.TableMetadata
 	formatKey := testkeys.Comparer.FormatKey
-	// Indexed by fileNum
+	// Indexed by fileNum.
 	var readers []*sstable.Reader
 	defer func() {
 		for _, r := range readers {
-			r.Close()
+			require.NoError(t, r.Close())
 		}
 	}()
 
 	var tableNum base.TableNum
 	newIters :=
-		func(_ context.Context, file *manifest.TableMetadata, _ *IterOptions, iio internalIterOpts, _ iterKinds) (iterSet, error) {
+		func(
+			ctx context.Context, file *manifest.TableMetadata, _ *IterOptions, iio internalIterOpts, _ iterKinds,
+		) (iterSet, error) {
 			r := readers[file.TableNum]
-			rangeDelIter, err := r.NewRawRangeDelIter(context.Background(), sstable.NoFragmentTransforms, iio.readEnv)
+			rangeDelIter, err := r.NewRawRangeDelIter(ctx, sstable.NoFragmentTransforms, iio.readEnv)
 			if err != nil {
 				return iterSet{}, err
 			}
+			//nolint:contextcheck // The function under test takes no context.
 			iter, err := r.NewIter(sstable.NoTransforms, nil /* lower */, nil /* upper */, sstable.AssertNoBlobHandles)
 			if err != nil {
 				return iterSet{}, err
@@ -131,7 +139,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 	defer require.Equal(t, 0, fm.closeCount)
 
 	failMerger := &Merger{
-		Merge: func(key, value []byte) (ValueMerger, error) {
+		Merge: func(_, value []byte) (ValueMerger, error) {
 			fm.lastBuf = append(fm.lastBuf[:0], value...)
 			return fm, nil
 		},
@@ -148,7 +156,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 				line := lines[i]
 				line = strings.TrimSpace(line)
 				if line == "L" {
-					// start next level
+					// start next level.
 					levels = append(levels, nil)
 					continue
 				}
@@ -165,7 +173,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 				i++
 				line = lines[i]
 				line = strings.TrimSpace(line)
-				name := fmt.Sprint(tableNum)
+				name := tableNum.String()
 				tableNum++
 				f, err := memFS.Create(name, vfs.WriteCategoryUnspecified)
 				if err != nil {
@@ -180,7 +188,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 					case "write-unfragmented":
 						writeUnfragmented = true
 					default:
-						return fmt.Sprintf("unknown arg: %s", arg.Key)
+						return "unknown arg: " + arg.Key
 					}
 				}
 				keySchema := colblk.DefaultKeySchema(testkeys.Comparer, 16)
@@ -205,13 +213,14 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 				require.NoError(t, err)
 				for _, kv := range kvs {
 					if kv.IsKeySpan() {
-						if writeUnfragmented {
+						switch {
+						case writeUnfragmented:
 							if err = w.EncodeSpan(*kv.Span); err != nil {
 								return err.Error()
 							}
-						} else if kv.Span.Keys[0].Kind() == base.InternalKeyKindRangeDelete {
+						case kv.Span.Keys[0].Kind() == base.InternalKeyKindRangeDelete:
 							frag.Add(*kv.Span)
-						} else {
+						default:
 							t.Fatalf("unexpected span: %s", kv.Span.Pretty(testkeys.Comparer.FormatKey))
 						}
 						continue
@@ -273,7 +282,7 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 					}
 					merge = failMerger.Merge
 				default:
-					return fmt.Sprintf("unknown arg: %s", arg.Key)
+					return "unknown arg: " + arg.Key
 				}
 			}
 
@@ -298,10 +307,13 @@ func TestCheckLevelsCornerCases(t *testing.T) {
 			}
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
+
+// TestPerformValidationForSSTableFailures tests the errors returned when the
+// blob value liveness encoding of a table does not match its references.
 func TestPerformValidationForSSTableFailures(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const tableNum = base.TableNum(1)
@@ -360,7 +372,9 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 
 		err := performValidationForSSTable(decoder, tableNum, referenced)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "bitmap mismatch for refID=0 blockID=0: expected=[0 1 2] encoded=[0] for sstable 000001")
+		require.Contains(
+			t, err.Error(), "bitmap mismatch for refID=0 blockID=0: expected=[0 1 2] encoded=[0] for sstable 000001",
+		)
 	})
 
 	t.Run("value_size_mismatch", func(t *testing.T) {
@@ -374,7 +388,9 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 
 		err := performValidationForSSTable(decoder, tableNum, referenced)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "value size mismatch for refID=0 blockID=0: expected=50 encoded=30 for sstable 000001")
+		require.Contains(
+			t, err.Error(), "value size mismatch for refID=0 blockID=0: expected=50 encoded=30 for sstable 000001",
+		)
 	})
 
 	t.Run("missing_reference", func(t *testing.T) {
@@ -389,7 +405,10 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 
 		err := performValidationForSSTable(decoder, tableNum, referenced)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "refID=0 blockIDs=[1] referenced by sstable 000001 is/are not present in blob reference liveness block")
+		require.Contains(
+			t, err.Error(),
+			"refID=0 blockIDs=[1] referenced by sstable 000001 is/are not present in blob reference liveness block",
+		)
 	})
 
 	t.Run("success_case", func(t *testing.T) {

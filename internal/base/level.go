@@ -8,7 +8,8 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Level identifies an LSM level. The zero value indicates that the level is
@@ -21,14 +22,17 @@ type Level struct {
 
 const validBit = 1 << 7
 
+// Get returns the level number. If the level is not known, ok is false.
 func (l Level) Get() (level int, ok bool) {
 	return int(l.v &^ validBit), l.Valid()
 }
 
+// Valid returns true if the level is known.
 func (l Level) Valid() bool {
 	return l.v&validBit != 0
 }
 
+// String implements [fmt.Stringer].
 func (l Level) String() string {
 	if level, ok := l.Get(); ok {
 		return fmt.Sprintf("L%d", level)
@@ -36,6 +40,7 @@ func (l Level) String() string {
 	return "n/a"
 }
 
+// MakeLevel returns a valid Level for the given level number.
 func MakeLevel(l int) Level {
 	if invariants.Enabled && (l < 0 || l >= validBit) {
 		panic(errors.AssertionFailedf("invalid level: %d", errors.Safe(l)))

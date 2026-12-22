@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+// Package arenaskl implements an arena-backed, lock-free skiplist.
 package arenaskl
 
 import (
@@ -23,7 +24,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Arena is lock-free.
@@ -40,6 +42,7 @@ var (
 	ErrArenaFull = errors.New("allocation failed because arena is full")
 )
 
+// MaxArenaSize is the maximum size of an arena.
 const MaxArenaSize = min(math.MaxUint32, math.MaxInt)
 
 // NewArena allocates a new arena using the specified buffer as the backing
@@ -105,7 +108,7 @@ func (a *Arena) alloc(size, alignment, overflow uint32) (uint32, error) {
 	return offset, nil
 }
 
-func (a *Arena) getBytes(offset uint32, size uint32) []byte {
+func (a *Arena) getBytes(offset, size uint32) []byte {
 	if offset == 0 {
 		return nil
 	}

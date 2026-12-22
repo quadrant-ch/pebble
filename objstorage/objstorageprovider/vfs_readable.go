@@ -12,9 +12,10 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 const fileMaxReadaheadSize = 256 * 1024 /* 256KB */
@@ -53,7 +54,8 @@ func newFileReadable(
 	}
 	if invariants.UseFinalizers {
 		stack := debug.Stack()
-		invariants.SetFinalizer(r, func(obj interface{}) {
+		invariants.SetFinalizer(r, func(obj any) {
+			//nolint:forcetypeassert // The finalizer is set on a *fileReadable.
 			if obj.(*fileReadable).file != nil {
 				fmt.Fprintf(os.Stderr, "Readable %s was not closed\n%s", filename, stack)
 				os.Exit(1)
@@ -69,13 +71,14 @@ func (r *fileReadable) ReadAt(_ context.Context, p []byte, off int64) error {
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
 // Close is part of the objstorage.Readable interface.
 func (r *fileReadable) Close() error {
 	defer func() { r.file = nil }()
-	return r.file.Close()
+	return errors.Wrap(r.file.Close(), "closing object file")
 }
 
 // Size is part of the objstorage.Readable interface.
@@ -85,8 +88,9 @@ func (r *fileReadable) Size() int64 {
 
 // NewReadHandle is part of the objstorage.Readable interface.
 func (r *fileReadable) NewReadHandle(
-	readBeforeSize objstorage.ReadBeforeSize,
+	_ objstorage.ReadBeforeSize,
 ) objstorage.ReadHandle {
+	//nolint:forcetypeassert // readHandlePool only holds *vfsReadHandle values.
 	rh := readHandlePool.Get().(*vfsReadHandle)
 	rh.init(r)
 	return rh
@@ -107,10 +111,11 @@ type vfsReadHandle struct {
 var _ objstorage.ReadHandle = (*vfsReadHandle)(nil)
 
 var readHandlePool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		i := &vfsReadHandle{}
 		if invariants.UseFinalizers {
-			invariants.SetFinalizer(i, func(obj interface{}) {
+			invariants.SetFinalizer(i, func(obj any) {
+				//nolint:forcetypeassert // The finalizer is set on a *vfsReadHandle.
 				if obj.(*vfsReadHandle).r != nil {
 					fmt.Fprintf(os.Stderr, "ReadHandle was not closed")
 					os.Exit(1)
@@ -133,7 +138,7 @@ func (rh *vfsReadHandle) init(r *fileReadable) {
 func (rh *vfsReadHandle) Close() error {
 	var err error
 	if rh.sequentialFile != nil {
-		err = rh.sequentialFile.Close()
+		err = errors.Wrap(rh.sequentialFile.Close(), "closing sequential read handle")
 	}
 	*rh = vfsReadHandle{}
 	readHandlePool.Put(rh)
@@ -148,6 +153,7 @@ func (rh *vfsReadHandle) ReadAt(_ context.Context, p []byte, offset int64) error
 		if invariants.Enabled && err == nil && n != len(p) {
 			panic(errors.AssertionFailedf("short read"))
 		}
+		//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 		return err
 	}
 	if rh.readaheadMode != NoReadahead {
@@ -165,6 +171,7 @@ func (rh *vfsReadHandle) ReadAt(_ context.Context, p []byte, offset int64) error
 	if invariants.Enabled && err == nil && n != len(p) {
 		panic(errors.AssertionFailedf("short read"))
 	}
+	//nolint:wrapcheck // Readers pass on the file's error, such as io.EOF, unwrapped.
 	return err
 }
 
@@ -232,7 +239,7 @@ type PreallocatedReadHandle struct {
 func (rh *PreallocatedReadHandle) Close() error {
 	var err error
 	if rh.sequentialFile != nil {
-		err = rh.sequentialFile.Close()
+		err = errors.Wrap(rh.sequentialFile.Close(), "closing sequential read handle")
 	}
 	rh.vfsReadHandle = vfsReadHandle{}
 	return err

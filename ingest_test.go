@@ -11,7 +11,6 @@ import (
 	"io"
 	"math"
 	"math/rand/v2"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -29,32 +28,35 @@ import (
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/colblk"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/valsep"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/colblk"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/valsep"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// TestSSTableKeyCompare runs data-driven tests of comparing table boundary
+// keys.
 func TestSSTableKeyCompare(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/sstable_key_compare", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/sstable_key_compare", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "cmp":
 			buf.Reset()
@@ -81,6 +83,8 @@ func TestSSTableKeyCompare(t *testing.T) {
 	})
 }
 
+// TestIngestLoad runs data-driven tests of loading the metadata of tables to
+// ingest.
 func TestIngestLoad(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -115,10 +119,10 @@ func TestIngestLoad(t *testing.T) {
 			}
 			var bv blobtest.Values
 			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writerOpts)
-			defer w.Close()
+			defer func() { _ = w.Close() }()
 			for data := range crstrings.LinesSeq(td.Input) {
-				if strings.HasPrefix(data, "Span: ") {
-					data = strings.TrimPrefix(data, "Span: ")
+				if after, ok := strings.CutPrefix(data, "Span: "); ok {
+					data = after
 					err := w.EncodeSpan(keyspan.ParseSpan(data))
 					if err != nil {
 						return err.Error()
@@ -134,7 +138,9 @@ func TestIngestLoad(t *testing.T) {
 				if blobtest.IsBlobHandle(data[j+1:]) {
 					ih, _, err := bv.ParseInlineHandle(data[j+1:])
 					require.NoError(t, err)
-					if err := w.AddWithBlobHandle(key, ih, base.ShortAttribute(0), false /* forceObsolete */, base.KVMeta{}); err != nil {
+					if err := w.AddWithBlobHandle(
+						key, ih, base.ShortAttribute(0), false /* forceObsolete */, base.KVMeta{},
+					); err != nil {
 						return err.Error()
 					}
 				} else {
@@ -155,7 +161,8 @@ func TestIngestLoad(t *testing.T) {
 				FS:         mem,
 			}
 			opts.WithFSDefaults()
-			defer opts.private.fsCloser.Close()
+			defer func() { _ = opts.private.fsCloser.Close() }()
+			opts.EnsureDefaults()
 			getNextFileNum := func() base.DiskFileNum { return 1 }
 			localFiles := LocalSSTables([]LocalSST{{Path: "ext"}})
 			lr, err := ingestLoad(context.Background(), opts, dbVersion, localFiles, nil, nil, nil, nil, getNextFileNum)
@@ -173,11 +180,13 @@ func TestIngestLoad(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIngestLoadRand tests loading the metadata of randomly generated tables to
+// ingest.
 func TestIngestLoadRand(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -195,7 +204,7 @@ func TestIngestLoadRand(t *testing.T) {
 
 	sstPaths := make([]string, 1+rng.IntN(10))
 	for i := range sstPaths {
-		sstPaths[i] = fmt.Sprint(i)
+		sstPaths[i] = strconv.Itoa(i)
 	}
 	paths := make(LocalSSTables, len(sstPaths))
 	for i, path := range sstPaths {
@@ -247,7 +256,7 @@ func TestIngestLoadRand(t *testing.T) {
 				count++
 				rawKeySize += uint64(keys[i].Size())
 			}
-			expected[i].TableMetadata.PopulateStats(&manifest.TableStats{})
+			expected[i].PopulateStats(&manifest.TableStats{})
 			require.NoError(t, w.Close())
 
 			meta, err := w.Metadata()
@@ -268,7 +277,7 @@ func TestIngestLoadRand(t *testing.T) {
 		FS:       mem,
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 	opts.EnsureDefaults()
 	lr, err := ingestLoad(context.Background(), opts, version, paths, nil, nil, nil, nil, fileNumAllocator.nextFileNum)
 	require.NoError(t, err)
@@ -288,7 +297,7 @@ func TestIngestLoadRand(t *testing.T) {
 // Commands:
 // - define: defines the database
 // - write-table: writes an external table using valsep.SSTBlobWriter
-// - ingest: ingests the tables into the database
+// - ingest: ingests the tables into the database.
 func TestIngestLocalWithBlobs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	keySchema := colblk.DefaultKeySchema(testkeys.Comparer, 16)
@@ -313,6 +322,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 		case "define":
 			reset()
 			var err error
+			//nolint:contextcheck // The function under test takes no context.
 			db, err = runDBDefineCmd(td, &Options{
 				Comparer:           testkeys.Comparer,
 				FS:                 fs,
@@ -371,11 +381,10 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 		case "ingest":
 			if len(td.CmdArgs) == 0 {
 				return "no sst files provided for ingestion"
-
 			}
 			// Each argument key is an SST file path, and its values are the associated
 			// blob file paths, if any.
-			// Ex: ingest sst1=blob1,blob2 sst2=blob3 sst3
+			// Ex: ingest sst1=blob1,blob2 sst2=blob3 sst3.
 			var localTables LocalSSTables
 			for _, arg := range td.CmdArgs {
 				if arg.Key == "excise-span" {
@@ -386,7 +395,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 				// The values are the blob file paths for this SST.
 				// Each value may contain comma-separated blob file paths.
 				for _, val := range arg.Vals {
-					// Split by comma to handle comma-separated blob paths
+					// Split by comma to handle comma-separated blob paths.
 					paths := strings.FieldsFunc(val, func(r rune) bool {
 						return r == ',' || unicode.IsSpace(r)
 					})
@@ -407,7 +416,7 @@ func TestIngestLocalWithBlobs(t *testing.T) {
 			if exciseStr != "" {
 				fields := strings.Split(exciseStr, "-")
 				if len(fields) != 2 {
-					return fmt.Sprintf("malformed excise span: %s", exciseStr)
+					return "malformed excise span: " + exciseStr
 				}
 				exciseSpan.Start = []byte(fields[0])
 				exciseSpan.End = []byte(fields[1])
@@ -507,25 +516,25 @@ func TestFlushableIngestWithBlobs(t *testing.T) {
 	require.NoError(t, err)
 	// ApproxIngestedIntoL0Bytes > 0 indicates the file went through the
 	// flushable ingest path (overlapped with memtable).
-	require.Greater(t, stats.ApproxIngestedIntoL0Bytes, uint64(0),
+	require.Positive(t, stats.ApproxIngestedIntoL0Bytes,
 		"expected ingest to go through flushable path due to memtable overlap")
 
 	// Verify we can read back the ingested blob values before flushing.
 	val, closer, err := db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Verify the memtable value for "b" is still accessible.
 	val, closer, err = db.Get([]byte("b"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("memtable-value"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Flush to move the flushable ingest to the LSM.
 	require.NoError(t, db.Flush())
@@ -534,12 +543,12 @@ func TestFlushableIngestWithBlobs(t *testing.T) {
 	val, closer, err = db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Test iterator as well to ensure constructPointIter works correctly.
 	iter, err := db.NewIter(nil)
@@ -658,19 +667,19 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	require.NoError(t, err)
 	// ApproxIngestedIntoL0Bytes > 0 indicates the file went through the
 	// flushable ingest path (overlapped with memtable).
-	require.Greater(t, stats.ApproxIngestedIntoL0Bytes, uint64(0),
+	require.Positive(t, stats.ApproxIngestedIntoL0Bytes,
 		"expected ingest to go through flushable path due to memtable overlap")
 
 	// Verify we can read the blob values before closing.
 	val, closer, err := db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-a"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Close the DB without flushing the flushable ingest.
 	// This will leave the flushable ingest in the WAL.
@@ -688,17 +697,17 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	val, closer, err = db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-a"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("b"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("memtable-value-b"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	// Test iterator after recovery to ensure constructPointIter works correctly.
 	iter, err := db.NewIter(nil)
@@ -731,14 +740,16 @@ func TestFlushableIngestWithBlobsWALRecovery(t *testing.T) {
 	val, closer, err = db.Get([]byte("a"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-a"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 
 	val, closer, err = db.Get([]byte("c"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("blob-separated-value-c"), val)
-	closer.Close()
+	require.NoError(t, closer.Close())
 }
 
+// TestIngestLoadInvalid tests that loading an invalid table for ingestion
+// returns an error.
 func TestIngestLoadInvalid(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -751,14 +762,18 @@ func TestIngestLoadInvalid(t *testing.T) {
 		FS:       mem,
 	}
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
+	opts.EnsureDefaults()
 	getNextFileNum := func() base.DiskFileNum { return 1 }
 	localFiles := LocalSSTables([]LocalSST{{Path: "invalid"}})
-	if _, err := ingestLoad(context.Background(), opts, internalFormatNewest, localFiles, nil, nil, nil, nil, getNextFileNum); err == nil {
+	if _, err := ingestLoad(
+		context.Background(), opts, internalFormatNewest, localFiles, nil, nil, nil, nil, getNextFileNum,
+	); err == nil {
 		t.Fatalf("expected error, but found success")
 	}
 }
 
+// TestIngestLocalErrors tests the errors returned by ingestion of local tables.
 func TestIngestLocalErrors(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	ctx := context.Background()
@@ -766,25 +781,30 @@ func TestIngestLocalErrors(t *testing.T) {
 	t.Run("ReadOnlyDB", func(t *testing.T) {
 		fs := vfs.NewMem()
 
-		// First create a database
+		// First create a database.
 		opts := &Options{FS: fs}
+		//nolint:contextcheck // The function under test takes no context.
 		db, err := Open("test_db", opts)
 		require.NoError(t, err)
 		require.NoError(t, db.Close())
 
-		// Then open it in read-only mode
+		// Then open it in read-only mode.
 		opts.ReadOnly = true
+		//nolint:contextcheck // The function under test takes no context.
 		db, err = Open("test_db", opts)
 		require.NoError(t, err)
 		defer func() { require.NoError(t, db.Close()) }()
 
-		_, err = db.IngestAndExciseWithBlobs(ctx, LocalSSTables{LocalSST{Path: "test.sst"}}, nil /* shared */, nil /* external */, KeyRange{})
+		_, err = db.IngestAndExciseWithBlobs(
+			ctx, LocalSSTables{LocalSST{Path: "test.sst"}}, nil /* shared */, nil /* external */, KeyRange{},
+		)
 		require.ErrorIs(t, err, ErrReadOnly)
 	})
 
 	t.Run("InvalidExciseSpan", func(t *testing.T) {
 		fs := vfs.NewMem()
 		opts := &Options{FS: fs, Comparer: testkeys.Comparer}
+		//nolint:contextcheck // The function under test takes no context.
 		db, err := Open("", opts)
 		require.NoError(t, err)
 		defer func() { require.NoError(t, db.Close()) }()
@@ -797,6 +817,8 @@ func TestIngestLocalErrors(t *testing.T) {
 	})
 }
 
+// TestIngestSortAndVerify runs data-driven tests of sorting ingested tables and
+// verifying that they do not overlap.
 func TestIngestSortAndVerify(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	comparers := map[string]Compare{
@@ -821,7 +843,7 @@ func TestIngestSortAndVerify(t *testing.T) {
 				for i, data := range crstrings.Lines(d.Input) {
 					parts := strings.Split(data, "-")
 					if len(parts) != 2 {
-						return fmt.Sprintf("malformed test case: %s", d.Input)
+						return "malformed test case: " + d.Input
 					}
 					smallest := base.ParseInternalKey(parts[0])
 					largest := base.ParseInternalKey(parts[1])
@@ -846,12 +868,14 @@ func TestIngestSortAndVerify(t *testing.T) {
 				return buf.String()
 
 			default:
-				return fmt.Sprintf("unknown command: %s", d.Cmd)
+				return "unknown command: " + d.Cmd
 			}
 		})
 	})
 }
 
+// TestIngestLink tests linking tables into the database directory, including
+// cleanup when a table cannot be linked.
 func TestIngestLink(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Test linking of tables into the DB directory. Test cleanup when one of the
@@ -864,11 +888,11 @@ func TestIngestLink(t *testing.T) {
 			opts := &Options{FS: vfs.NewMem()}
 			opts.EnsureDefaults()
 			opts.WithFSDefaults()
-			defer opts.private.fsCloser.Close()
-			require.NoError(t, opts.FS.MkdirAll(dir, 0755))
+			defer func() { _ = opts.private.fsCloser.Close() }()
+			require.NoError(t, opts.FS.MkdirAll(dir, 0o755))
 			objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(opts.FS, dir))
 			require.NoError(t, err)
-			defer objProvider.Close()
+			defer func() { _ = objProvider.Close() }()
 
 			meta := make([]ingestLocalMeta, 10)
 			contents := make([][]byte, len(meta))
@@ -889,7 +913,7 @@ func TestIngestLink(t *testing.T) {
 			}
 
 			if i < count {
-				opts.FS.Remove(meta[i].local.Path)
+				require.NoError(t, opts.FS.Remove(meta[i].local.Path))
 			}
 
 			err = ingestLinkLocal(context.Background(), 0 /* jobID */, opts, objProvider, meta)
@@ -941,6 +965,8 @@ func TestIngestLink(t *testing.T) {
 	}
 }
 
+// TestIngestLinkFallback tests that ingestion falls back to copying when
+// linking fails.
 func TestIngestLinkFallback(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that ingestLink succeeds if linking fails by falling back to
@@ -952,17 +978,20 @@ func TestIngestLinkFallback(t *testing.T) {
 	opts := &Options{FS: errorfs.Wrap(mem, errorfs.ErrInjected.If(errorfs.OnIndex(1)))}
 	opts.EnsureDefaults()
 	opts.WithFSDefaults()
-	defer opts.private.fsCloser.Close()
+	defer func() { _ = opts.private.fsCloser.Close() }()
 	objSettings := objstorageprovider.DefaultSettings(opts.FS, "")
 	// Prevent the provider from listing the dir (where we may get an injected error).
 	objSettings.Local.FSDirInitialListing = []string{}
 	objProvider, err := objstorageprovider.Open(objSettings)
 	require.NoError(t, err)
-	defer objProvider.Close()
+	defer func() { _ = objProvider.Close() }()
 
 	meta := &manifest.TableMetadata{TableNum: 1}
 	meta.InitPhysicalBacking()
-	err = ingestLinkLocal(context.Background(), 0, opts, objProvider, []ingestLocalMeta{{TableMetadata: meta, local: LocalSST{Path: "source"}}})
+	err = ingestLinkLocal(
+		context.Background(), 0, opts, objProvider,
+		[]ingestLocalMeta{{TableMetadata: meta, local: LocalSST{Path: "source"}}},
+	)
 	require.NoError(t, err)
 
 	dest, err := mem.Open("000001.sst")
@@ -978,6 +1007,8 @@ func TestIngestLinkFallback(t *testing.T) {
 	}
 }
 
+// TestOverlappingIngestedSSTs runs data-driven tests of ingesting tables that
+// overlap with the memtable as flushables.
 func TestOverlappingIngestedSSTs(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	dir := ""
@@ -1007,9 +1038,9 @@ func TestOverlappingIngestedSSTs(t *testing.T) {
 			mem = vfs.NewMem()
 		}
 
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts = &Options{
-			FS: vfs.WithLogging(mem, func(format string, args ...interface{}) {
+			FS: vfs.WithLogging(mem, func(format string, args ...any) {
 				fsLog.Lock()
 				defer fsLog.Unlock()
 				fmt.Fprintf(&fsLog.buf, format+"\n", args...)
@@ -1162,7 +1193,7 @@ func TestOverlappingIngestedSSTs(t *testing.T) {
 			return runGetCmd(t, td, d)
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil && !closed {
@@ -1206,8 +1237,8 @@ func testIngestSharedImpl(
 		sstorage := remote.NewInMem()
 		mem1 := vfs.NewMem()
 		mem2 := vfs.NewMem()
-		require.NoError(t, mem1.MkdirAll("ext", 0755))
-		require.NoError(t, mem2.MkdirAll("ext", 0755))
+		require.NoError(t, mem1.MkdirAll("ext", 0o755))
+		require.NoError(t, mem2.MkdirAll("ext", 0o755))
 		opts1 = &Options{
 			Comparer:              testkeys.Comparer,
 			FS:                    mem1,
@@ -1251,7 +1282,7 @@ func testIngestSharedImpl(
 	}
 	reset(t)
 
-	datadriven.RunTest(t, fmt.Sprintf("testdata/%s", fileName), func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/"+fileName, func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "restart":
 			for _, e := range efos {
@@ -1337,75 +1368,20 @@ func testIngestSharedImpl(
 			return ""
 
 		case "replicate":
-			if len(td.CmdArgs) != 4 {
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			var from, to *DB
-			switch td.CmdArgs[0].Key {
-			case "1":
-				from = d1
-			case "2":
-				from = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			switch td.CmdArgs[1].Key {
-			case "1":
-				to = d1
-			case "2":
-				to = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			startKey := []byte(td.CmdArgs[2].Key)
-			endKey := []byte(td.CmdArgs[3].Key)
-
-			writeOpts := d.opts.MakeWriterOptions(0 /* level */, to.TableFormat())
-			sstPath := fmt.Sprintf("ext/replicate%d.sst", replicateCounter)
-			f, err := to.opts.FS.Create(sstPath, vfs.WriteCategoryUnspecified)
-			require.NoError(t, err)
-			replicateCounter++
-			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writeOpts)
-
 			var sharedSSTs []SharedSSTMeta
-			err = from.ScanInternal(context.TODO(), ScanInternalOptions{
-				IterOptions: IterOptions{
-					KeyTypes:   IterKeyTypePointsAndRanges,
-					LowerBound: startKey,
-					UpperBound: endKey,
-				},
-				VisitPointKey: func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
-					val, _, err := value.Value(nil)
-					require.NoError(t, err)
-					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{}))
-					return nil
-				},
-				VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start: start,
-						End:   end,
-						Keys:  []keyspan.Key{{Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeDelete)}},
-					}))
-					return nil
-				},
-				VisitRangeKey: func(start, end []byte, keys []keyspan.Key) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start:     start,
-						End:       end,
-						Keys:      keys,
-						KeysOrder: 0,
-					}))
-					return nil
-				},
+			r, err := runReplicateScan(t, td, d, d1, d2, replicateCounter, ScanInternalOptions{
 				VisitSharedFile: func(sst *SharedSSTMeta) error {
 					sharedSSTs = append(sharedSSTs, *sst)
 					return nil
 				},
 			})
-			require.NoError(t, err)
-			require.NoError(t, w.Close())
-
-			_, err = to.IngestAndExcise(context.Background(), []string{sstPath}, sharedSSTs, nil /* external */, KeyRange{Start: startKey, End: endKey})
+			if err != nil {
+				return err.Error()
+			}
+			replicateCounter++
+			_, err = r.to.IngestAndExcise(
+				context.Background(), []string{r.sstPath}, sharedSSTs, nil /* external */, r.span,
+			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d shared SSTs", len(sharedSSTs))
 
@@ -1448,37 +1424,10 @@ func testIngestSharedImpl(
 			return runWaitForTableStatsCmd(td, d)
 
 		case "excise":
-			ve := &manifest.VersionEdit{
-				DeletedTables: map[manifest.DeletedTableEntry]*manifest.TableMetadata{},
+			ve, err := runExciseDryRunCmd(td, d)
+			if err != nil {
+				return err.Error()
 			}
-			var exciseSpan KeyRange
-			if len(td.CmdArgs) != 2 {
-				panic("insufficient args for excise command")
-			}
-			exciseSpan.Start = []byte(td.CmdArgs[0].Key)
-			exciseSpan.End = []byte(td.CmdArgs[1].Key)
-
-			d.mu.Lock()
-			d.mu.versions.logLock()
-			d.mu.Unlock()
-			current := d.mu.versions.currentVersion()
-			exciseBounds := exciseSpan.UserKeyBounds()
-			for level := range current.Levels {
-				iter := current.Levels[level].Iter()
-				for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil && d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
-					leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, level, tightExciseBounds)
-					if err != nil {
-						d.mu.Lock()
-						d.mu.versions.logUnlock()
-						d.mu.Unlock()
-						return fmt.Sprintf("error when excising %s: %s", m.TableNum, err.Error())
-					}
-					applyExciseToVersionEdit(ve, m, leftTable, rightTable, level)
-				}
-			}
-			d.mu.Lock()
-			d.mu.versions.logUnlock()
-			d.mu.Unlock()
 			return fmt.Sprintf("would excise %d files, use ingest-and-excise to excise.\n%s", len(ve.DeletedTables), ve.String())
 
 		case "file-only-snapshot":
@@ -1518,11 +1467,13 @@ func testIngestSharedImpl(
 			}
 			return "ok"
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIngestShared runs data-driven tests of ingesting shared tables from
+// another database.
 func TestIngestShared(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, strategy := range []remote.CreateOnSharedStrategy{remote.CreateOnSharedAll, remote.CreateOnSharedLower} {
@@ -1530,7 +1481,7 @@ func TestIngestShared(t *testing.T) {
 		if strategy == remote.CreateOnSharedLower {
 			strategyStr = "lower"
 		}
-		t.Run(fmt.Sprintf("createOnShared=%s", strategyStr), func(t *testing.T) {
+		t.Run("createOnShared="+strategyStr, func(t *testing.T) {
 			fileName := "ingest_shared"
 			if strategy == remote.CreateOnSharedLower {
 				fileName = "ingest_shared_lower"
@@ -1540,6 +1491,8 @@ func TestIngestShared(t *testing.T) {
 	}
 }
 
+// TestSimpleIngestShared tests ingesting a single shared table that is backed
+// by another provider.
 func TestSimpleIngestShared(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -1568,7 +1521,7 @@ func TestSimpleIngestShared(t *testing.T) {
 	provider2, err := objstorageprovider.Open(providerSettings)
 	require.NoError(t, err)
 	creatorIDCounter := uint64(1)
-	provider2.SetCreatorID(objstorage.CreatorID(creatorIDCounter))
+	require.NoError(t, provider2.SetCreatorID(objstorage.CreatorID(creatorIDCounter)))
 	creatorIDCounter++
 
 	defer func() {
@@ -1581,7 +1534,7 @@ func TestSimpleIngestShared(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{
 			FormatMajorVersion:    FormatVirtualSSTables,
 			FS:                    mem,
@@ -1607,7 +1560,7 @@ func TestSimpleIngestShared(t *testing.T) {
 	require.NoError(t, d.Set([]byte("e"), []byte("unexpected"), nil))
 	require.NoError(t, d.Set([]byte("a"), []byte("unexpected"), nil))
 	require.NoError(t, d.Set([]byte("f"), []byte("unexpected"), nil))
-	d.Flush()
+	require.NoError(t, d.Flush())
 
 	{
 		// Create a shared file.
@@ -1616,9 +1569,9 @@ func TestSimpleIngestShared(t *testing.T) {
 			objstorage.CreateOptions{PreferSharedStorage: true})
 		require.NoError(t, err)
 		w := sstable.NewWriter(f, d.opts.MakeWriterOptions(0, d.TableFormat()))
-		w.Set([]byte("d"), []byte("shared"))
-		w.Set([]byte("e"), []byte("shared"))
-		w.Close()
+		require.NoError(t, w.Set([]byte("d"), []byte("shared")))
+		require.NoError(t, w.Set([]byte("e"), []byte("shared")))
+		require.NoError(t, w.Close())
 		metaMap[base.PhysicalTableDiskFileNum(fn)] = meta
 	}
 
@@ -1650,6 +1603,7 @@ type blockedCompaction struct {
 	startBlock, unblock chan struct{}
 }
 
+// TestIngestExternal runs data-driven tests of ingesting external files.
 func TestIngestExternal(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -1687,9 +1641,8 @@ func TestIngestExternal(t *testing.T) {
 		d = d1
 	}
 	reset := func(t *testing.T, majorVersion FormatMajorVersion) {
-
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		remoteStorage = remote.NewInMem()
 		opts = &Options{
 			Comparer:              testkeys.Comparer,
@@ -1697,7 +1650,7 @@ func TestIngestExternal(t *testing.T) {
 			L0CompactionThreshold: 100,
 			L0StopWritesThreshold: 100,
 			DebugCheck:            DebugCheckLevels,
-			EventListener: &EventListener{FlushEnd: func(info FlushInfo) {
+			EventListener: &EventListener{FlushEnd: func(_ FlushInfo) {
 				flushed = true
 			}},
 			FormatMajorVersion: majorVersion,
@@ -1788,7 +1741,7 @@ func TestIngestExternal(t *testing.T) {
 
 		case "ingest-external":
 			flushed = false
-			if err := runIngestExternalCmd(t, td, d, remoteStorage, "external-locator"); err != nil {
+			if err := runIngestExternalCmd(t, td, d, remoteStorage); err != nil {
 				return err.Error()
 			}
 			// Wait for a possible flush.
@@ -1812,7 +1765,7 @@ func TestIngestExternal(t *testing.T) {
 				case "via-backing-file-download":
 					viaBackingFileDownload = true
 				default:
-					return fmt.Sprintf("unexpected key: %s", arg.Key)
+					return "unexpected key: " + arg.Key
 				}
 			}
 			l := []byte(td.CmdArgs[0].Key)
@@ -1860,83 +1813,31 @@ func TestIngestExternal(t *testing.T) {
 			}
 			return ""
 		case "replicate":
-			if len(td.CmdArgs) != 4 {
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			var from, to *DB
-			switch td.CmdArgs[0].Key {
-			case "1":
-				from = d1
-			case "2":
-				from = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			switch td.CmdArgs[1].Key {
-			case "1":
-				to = d1
-			case "2":
-				to = d2
-			default:
-				return "usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>"
-			}
-			startKey := []byte(td.CmdArgs[2].Key)
-			endKey := []byte(td.CmdArgs[3].Key)
-
-			writeOpts := d.opts.MakeWriterOptions(0 /* level */, to.TableFormat())
-			sstPath := fmt.Sprintf("ext/replicate%d.sst", replicateCounter)
-			f, err := to.opts.FS.Create(sstPath, vfs.WriteCategoryUnspecified)
-			require.NoError(t, err)
-			replicateCounter++
-			w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writeOpts)
-
 			var externalFiles []ExternalFile
-			err = from.ScanInternal(context.TODO(), ScanInternalOptions{
-				IterOptions: IterOptions{
-					KeyTypes:   IterKeyTypePointsAndRanges,
-					LowerBound: startKey,
-					UpperBound: endKey,
-				},
-				VisitPointKey: func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
-					val, _, err := value.Value(nil)
-					require.NoError(t, err)
-					require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val, false /* forceObsolete */, base.KVMeta{}))
-					return nil
-				},
-				VisitRangeDel: func(start, end []byte, seqNum base.SeqNum) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start: start,
-						End:   end,
-						Keys:  []keyspan.Key{{Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeDelete)}},
-					}))
-					return nil
-				},
-				VisitRangeKey: func(start, end []byte, keys []keyspan.Key) error {
-					require.NoError(t, w.EncodeSpan(keyspan.Span{
-						Start:     start,
-						End:       end,
-						Keys:      keys,
-						KeysOrder: 0,
-					}))
-					return nil
-				},
+			r, err := runReplicateScan(t, td, d, d1, d2, replicateCounter, ScanInternalOptions{
 				VisitExternalFile: func(sst *ExternalFile) error {
 					externalFiles = append(externalFiles, *sst)
 					return nil
 				},
 			})
-			require.NoError(t, err)
-			require.NoError(t, w.Close())
-			_, err = to.IngestAndExcise(context.Background(), []string{sstPath}, nil /* shared */, externalFiles, KeyRange{Start: startKey, End: endKey})
+			if err != nil {
+				return err.Error()
+			}
+			replicateCounter++
+			_, err = r.to.IngestAndExcise(
+				context.Background(), []string{r.sstPath}, nil /* shared */, externalFiles, r.span,
+			)
 			require.NoError(t, err)
 			return fmt.Sprintf("replicated %d external SSTs", len(externalFiles))
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIngestMemtableOverlaps runs data-driven tests of detecting overlap
+// between ingested tables and the memtable.
 func TestIngestMemtableOverlaps(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	comparers := []Comparer{
@@ -1952,9 +1853,9 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 	m := make(map[string]*Comparer)
 	for i := range comparers {
 		c := &comparers[i]
-		c.AbbreviatedKey = func(key []byte) uint64 { panic("unimplemented") }
-		c.Successor = func(dst, a []byte) []byte { panic("unimplemented") }
-		c.Separator = func(dst, a, b []byte) []byte { panic("unimplemented") }
+		c.AbbreviatedKey = func(_ []byte) uint64 { panic("unimplemented") }
+		c.Successor = func(_, _ []byte) []byte { panic("unimplemented") }
+		c.Separator = func(_, _, _ []byte) []byte { panic("unimplemented") }
 		m[c.Name] = c
 	}
 
@@ -1988,7 +1889,7 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 				return meta
 			}
 
-			datadriven.RunTest(t, "testdata/ingest_memtable_overlaps", func(t *testing.T, d *datadriven.TestData) string {
+			datadriven.RunTest(t, "testdata/ingest_memtable_overlaps", func(_ *testing.T, d *datadriven.TestData) string {
 				switch d.Cmd {
 				case "define":
 					b := newBatch(nil)
@@ -2001,9 +1902,9 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 					}
 					opts.EnsureDefaults()
 					opts.WithFSDefaults()
-					defer opts.private.fsCloser.Close()
+					defer func() { _ = opts.private.fsCloser.Close() }()
 					if len(d.CmdArgs) > 1 {
-						return fmt.Sprintf("%s expects at most 1 argument", d.Cmd)
+						return d.Cmd + " expects at most 1 argument"
 					}
 					if len(d.CmdArgs) == 1 {
 						opts.Comparer = m[d.CmdArgs[0].String()]
@@ -2035,20 +1936,21 @@ func TestIngestMemtableOverlaps(t *testing.T) {
 					return buf.String()
 
 				default:
-					return fmt.Sprintf("unknown command: %s", d.Cmd)
+					return "unknown command: " + d.Cmd
 				}
 			})
 		})
 	}
 }
 
+// TestKeyRangeBasic tests the Contains and overlap methods of KeyRange.
 func TestKeyRangeBasic(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	cmp := base.DefaultComparer.Compare
 	k1 := KeyRange{Start: []byte("b"), End: []byte("c")}
 	k1UserKeyBounds := k1.UserKeyBounds()
 
-	// Tests for Contains()
+	// Tests for Contains().
 	require.True(t, k1.Contains(cmp, base.MakeInternalKey([]byte("b"), 1, InternalKeyKindSet)))
 	require.False(t, k1.Contains(cmp, base.MakeInternalKey([]byte("c"), 1, InternalKeyKindSet)))
 	require.True(t, k1.Contains(cmp, base.MakeInternalKey([]byte("bb"), 1, InternalKeyKindSet)))
@@ -2072,6 +1974,8 @@ func TestKeyRangeBasic(t *testing.T) {
 	require.True(t, m4.Overlaps(cmp, &k1UserKeyBounds))
 }
 
+// BenchmarkIngestOverlappingMemtable measures the performance of ingesting a
+// table that overlaps with queued memtables.
 func BenchmarkIngestOverlappingMemtable(b *testing.B) {
 	assertNoError := func(err error) {
 		b.Helper()
@@ -2082,7 +1986,7 @@ func BenchmarkIngestOverlappingMemtable(b *testing.B) {
 
 	for count := 1; count < 6; count++ {
 		b.Run(fmt.Sprintf("memtables=%d", count), func(b *testing.B) {
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				b.StopTimer()
 				mem := vfs.NewMem()
 				d, err := Open("", &Options{
@@ -2115,6 +2019,8 @@ func BenchmarkIngestOverlappingMemtable(b *testing.B) {
 	}
 }
 
+// TestIngestTargetLevel runs data-driven tests of choosing the level for an
+// ingested table.
 func TestIngestTargetLevel(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var d *DB
@@ -2168,8 +2074,7 @@ func TestIngestTargetLevel(t *testing.T) {
 			var buf bytes.Buffer
 			suggestSplit := false
 			for _, cmd := range td.CmdArgs {
-				switch cmd.Key {
-				case "suggest-split":
+				if cmd.Key == "suggest-split" {
 					suggestSplit = true
 				}
 			}
@@ -2190,7 +2095,7 @@ func TestIngestTargetLevel(t *testing.T) {
 					return err.Error()
 				}
 				level, overlapFile, err := ingestTargetLevel(
-					context.Background(), d.cmp, lsmOverlap, 1, d.mu.compact.inProgress, meta, suggestSplit)
+					d.cmp, lsmOverlap, 1, d.mu.compact.inProgress, meta, suggestSplit)
 				if err != nil {
 					return err.Error()
 				}
@@ -2203,11 +2108,12 @@ func TestIngestTargetLevel(t *testing.T) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestIngest runs data-driven tests of ingestion.
 func TestIngest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	var mem vfs.FS
@@ -2223,13 +2129,13 @@ func TestIngest(t *testing.T) {
 		}
 
 		mem = vfs.NewMem()
-		require.NoError(t, mem.MkdirAll("ext", 0755))
+		require.NoError(t, mem.MkdirAll("ext", 0o755))
 		opts := &Options{
 			FS:                    mem,
 			L0CompactionThreshold: 100,
 			L0StopWritesThreshold: 100,
 			DebugCheck:            DebugCheckLevels,
-			EventListener: &EventListener{FlushEnd: func(info FlushInfo) {
+			EventListener: &EventListener{FlushEnd: func(_ FlushInfo) {
 				flushed = true
 			}},
 			FormatMajorVersion: internalFormatNewest,
@@ -2256,7 +2162,7 @@ func TestIngest(t *testing.T) {
 				case "enable-split":
 					split = true
 				default:
-					return fmt.Sprintf("unexpected key: %s", cmd.Key)
+					return "unexpected key: " + cmd.Key
 				}
 			}
 			reset(split)
@@ -2327,7 +2233,7 @@ func TestIngest(t *testing.T) {
 			}
 			return ""
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 	if d != nil {
@@ -2353,6 +2259,8 @@ func (p linkAndRemovePredicate) Evaluate(op errorfs.Op) bool {
 
 var _ errorfs.Predicate = &linkAndRemovePredicate{}
 
+// TestIngestError tests ingestion when filesystem operations fail. Errors
+// linking or removing files are hidden, and other errors are returned.
 func TestIngestError(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for _, linkAndRemove := range []bool{false, true} {
@@ -2390,7 +2298,7 @@ func TestIngestError(t *testing.T) {
 				ii.Store(math.MaxInt32)
 				val, closer, err := d.Get([]byte("d"))
 				require.NoError(t, err)
-				defer closer.Close()
+				defer func() { _ = closer.Close() }()
 				require.Equal(t, expected, string(val))
 			}
 			observedPanic := false
@@ -2449,10 +2357,8 @@ func TestIngestError(t *testing.T) {
 					require.NoError(t, d.Set([]byte("d"), []byte("d3"), nil))
 					checkVal(t, "d3")
 					require.NoError(t, d.Flush())
-				} else {
-					if errWasInjected && !linkAndRemove {
-						t.Fatalf("error injected but not observed")
-					}
+				} else if errWasInjected && !linkAndRemove {
+					t.Fatalf("error injected but not observed")
 				}
 			})
 
@@ -2471,13 +2377,13 @@ func TestIngestError(t *testing.T) {
 	}
 }
 
+// TestIngestIdempotence tests ingesting the same table multiple times through
+// hard links.
 func TestIngestIdempotence(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Use an on-disk filesystem, because Ingest with a MemFS will copy, not
 	// link the ingested file.
-	dir, err := os.MkdirTemp("", "ingest-idempotence")
-	require.NoError(t, err)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 	fs := vfs.Default
 
 	path := fs.PathJoin(dir, "ext")
@@ -2492,7 +2398,7 @@ func TestIngestIdempotence(t *testing.T) {
 	})
 	require.NoError(t, err)
 	const count = 4
-	for i := 0; i < count; i++ {
+	for i := range count {
 		ingestPath := fs.PathJoin(dir, fmt.Sprintf("ext%d", i))
 		require.NoError(t, fs.Link(path, ingestPath))
 		require.NoError(t, d.Ingest(context.Background(), []string{ingestPath}))
@@ -2500,6 +2406,8 @@ func TestIngestIdempotence(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestCompact tests that compactions run during repeated ingestion of
+// overlapping tables, so that writes do not stall indefinitely.
 func TestIngestCompact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2520,7 +2428,9 @@ func TestIngestCompact(t *testing.T) {
 
 	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), sstable.WriterOptions{})
 	key := []byte("a")
-	require.NoError(t, w.Add(base.MakeInternalKey(key, 0, InternalKeyKindSet), nil, false /* forceObsolete */, base.KVMeta{}))
+	require.NoError(t, w.Add(
+		base.MakeInternalKey(key, 0, InternalKeyKindSet), nil, false /* forceObsolete */, base.KVMeta{},
+	))
 	require.NoError(t, w.Close())
 
 	// Make N copies of the sstable.
@@ -2531,7 +2441,7 @@ func TestIngestCompact(t *testing.T) {
 
 	// Ingest the same sstable multiple times. Compaction should take place as
 	// ingestion happens, preventing an indefinite write stall from occurring.
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if i == 10 {
 			// Half-way through the ingestions, set a key in the memtable to force
 			// overlap with the memtable which will require the memtable to be
@@ -2544,6 +2454,7 @@ func TestIngestCompact(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestConcurrentIngest tests concurrent ingestion of overlapping tables.
 func TestConcurrentIngest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2574,7 +2485,7 @@ func TestConcurrentIngest(t *testing.T) {
 	}
 
 	// Perform N ingestions concurrently.
-	for i := 0; i < cap(errCh); i++ {
+	for i := range cap(errCh) {
 		go func(i int) {
 			err := d.Ingest(context.Background(), []string{src(i)})
 			if err == nil {
@@ -2585,16 +2496,18 @@ func TestConcurrentIngest(t *testing.T) {
 			errCh <- err
 		}(i)
 	}
-	for i := 0; i < cap(errCh); i++ {
+	for range cap(errCh) {
 		require.NoError(t, <-errCh)
 	}
 
 	require.NoError(t, d.Close())
 }
 
+// TestConcurrentIngestCompact tests ingesting a table that overlaps with the
+// output of an ongoing compaction.
 func TestConcurrentIngestCompact(t *testing.T) {
 	defer leaktest.AfterTest(t)()
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		t.Run("", func(t *testing.T) {
 			mem := vfs.NewMem()
 			compactionReady := make(chan struct{})
@@ -2686,7 +2599,7 @@ L6:
 `)
 
 			case 1:
-				// Ingest, then compact
+				// Ingest, then compact.
 				var wg sync.WaitGroup
 				wg.Go(func() {
 					close(compactionBegin)
@@ -2708,6 +2621,8 @@ L6:
 	}
 }
 
+// TestIngestFlushQueuedMemTable tests that ingestion flushes an overlapping
+// queued memtable.
 func TestIngestFlushQueuedMemTable(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that ingestion forces a flush of a queued memtable.
@@ -2746,7 +2661,7 @@ func TestIngestFlushQueuedMemTable(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, stats.ApproxIngestedIntoL0Bytes, stats.Bytes)
 		require.Equal(t, 1, stats.MemtableOverlappingFiles)
-		require.Less(t, uint64(0), stats.Bytes)
+		require.Positive(t, stats.Bytes)
 	}
 
 	ingest("a")
@@ -2754,6 +2669,7 @@ func TestIngestFlushQueuedMemTable(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestStats tests the statistics returned by IngestWithStats.
 func TestIngestStats(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2779,7 +2695,7 @@ func TestIngestStats(t *testing.T) {
 		} else {
 			require.EqualValues(t, 0, stats.ApproxIngestedIntoL0Bytes)
 		}
-		require.Less(t, uint64(0), stats.Bytes)
+		require.Positive(t, stats.Bytes)
 	}
 	ingest(6, "a")
 	ingest(0, "a")
@@ -2788,6 +2704,8 @@ func TestIngestStats(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestFlushQueuedLargeBatch tests that ingestion flushes an overlapping
+// queued large batch.
 func TestIngestFlushQueuedLargeBatch(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// Verify that ingestion forces a flush of a queued large batch.
@@ -2829,6 +2747,8 @@ func TestIngestFlushQueuedLargeBatch(t *testing.T) {
 	require.NoError(t, d.Close())
 }
 
+// TestIngestMemtablePendingOverlap tests ingestion of a table that overlaps
+// with a batch that is committed but not yet applied to the memtable.
 func TestIngestMemtablePendingOverlap(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -2864,6 +2784,7 @@ func TestIngestMemtablePendingOverlap(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
+	seqNumBefore := d.mu.versions.logSeqNum.Load()
 
 	// First, Set('c') begins. This call will:
 	//
@@ -2892,13 +2813,15 @@ func TestIngestMemtablePendingOverlap(t *testing.T) {
 	// sequence number invariants, the Set needs to be applied and flushed
 	// before the Ingest determines its target level.
 	//
-	// Sleep a bit to ensure that the Ingest has time to call into
-	// AllocateSeqNum. Once it allocates its sequence number, it should see
-	// that there are unpublished sequence numbers below it and spin until the
-	// Set's sequence number is published. After sleeping, read from
-	// `applyBatch` to actually allow the Set to apply and publish its
-	// sequence number.
-	time.Sleep(100 * time.Millisecond)
+	// Wait until the Ingest has allocated its sequence number in
+	// AllocateSeqNum. It should then see that there are unpublished sequence
+	// numbers below it and spin until the Set's sequence number is published.
+	// After that, read from `applyBatch` to actually allow the Set to apply and
+	// publish its sequence number.
+	allocated := pollUntil(time.Minute, time.Millisecond, func() bool {
+		return d.mu.versions.logSeqNum.Load() >= seqNumBefore+2
+	})
+	require.True(t, allocated, "the ingest did not allocate a sequence number")
 	<-applyBatch
 
 	// Wait for both calls to complete.
@@ -2974,7 +2897,7 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	// Apply batches and trigger flushes in the background.
 	wo := &WriteOptions{Sync: false}
 	var localCommits [numSetters]int
-	for i := 0; i < numSetters; i++ {
+	for i := range numSetters {
 		v := []byte(fmt.Sprintf("v%d", i+1))
 		goUntilDone(func() {
 			// Commit a batch setting foo=vN.
@@ -2982,15 +2905,17 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 			require.NoError(t, b.Set([]byte("foo"), v, nil))
 			require.NoError(t, b.Commit(wo))
 			localCommits[i]++
-			d.AsyncFlush()
+			_, err := d.AsyncFlush()
+			require.NoError(t, err)
 		})
 	}
+	//nolint:forbidigo // The goroutines race for a fixed while; no event marks enough races.
 	time.Sleep(100 * time.Millisecond)
 	done.Store(true)
 	wg.Wait()
 
 	var totalCommits int
-	for i := 0; i < numSetters; i++ {
+	for i := range numSetters {
 		totalCommits += localCommits[i]
 	}
 	m := d.Metrics()
@@ -3013,15 +2938,15 @@ func TestIngestMemtableOverlapRace(t *testing.T) {
 	dbDesc, err := Peek("", mem)
 	require.NoError(t, err)
 	require.True(t, dbDesc.Exists)
-	require.Greater(t, len(dbDesc.OptionsFilename), 0)
+	require.NotEmpty(t, dbDesc.OptionsFilename)
 	f, err = mem.Open(dbDesc.ManifestFilename)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	rr := record.NewReader(f, 0 /* logNum */)
 	var largest *manifest.TableMetadata
 	for {
 		r, err := rr.Next()
-		if err == io.EOF || err == record.ErrInvalidChunk {
+		if errors.Is(err, io.EOF) || errors.Is(err, record.ErrInvalidChunk) {
 			break
 		}
 		require.NoError(t, err)
@@ -3059,14 +2984,15 @@ func (fs noRemoveFS) Remove(string) error {
 	return errorfs.ErrInjected
 }
 
+// TestIngestFileNumReuseCrash tests that external files are not modified when a
+// file number is reused after a crash that happened between linking the files
+// and updating the manifest.
 func TestIngestFileNumReuseCrash(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	const count = 10
 	// Use an on-disk filesystem, because Ingest with a MemFS will copy, not
 	// link the ingested file.
-	dir, err := os.MkdirTemp("", "ingest-filenum-reuse")
-	require.NoError(t, err)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 	fs := vfs.Default
 
 	readFile := func(s string) []byte {
@@ -3079,9 +3005,9 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	}
 
 	// Create sstables to ingest.
-	var files []string
-	var fileBytes [][]byte
-	for i := 0; i < count; i++ {
+	files := make([]string, 0, count)
+	fileBytes := make([][]byte, 0, count)
+	for i := range count {
 		name := fmt.Sprintf("ext%d", i)
 		f, err := fs.Create(fs.PathJoin(dir, name), vfs.WriteCategoryUnspecified)
 		require.NoError(t, err)
@@ -3106,7 +3032,7 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	require.NoError(t, d.Flush())
 	for _, f := range files {
 		func() {
-			defer func() { err = recover().(error) }()
+			defer func() { err = testutils.CheckedCast[error](t, recover()) }()
 			err = d.Ingest(t.Context(), []string{fs.PathJoin(dir, f)})
 		}()
 		if err == nil || !errors.Is(err, errorfs.ErrInjected) {
@@ -3139,6 +3065,8 @@ func TestIngestFileNumReuseCrash(t *testing.T) {
 	}
 }
 
+// TestIngest_UpdateSequenceNumber runs data-driven tests of updating the
+// sequence number of an ingested table.
 func TestIngest_UpdateSequenceNumber(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	mem := vfs.NewMem()
@@ -3152,8 +3080,8 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 			TableFormat: sstable.TableFormatMax,
 		})
 		for data := range crstrings.LinesSeq(input) {
-			if strings.HasPrefix(data, "Span: ") {
-				data = strings.TrimPrefix(data, "Span: ")
+			if after, ok := strings.CutPrefix(data, "Span: "); ok {
+				data = after
 				err := w.EncodeSpan(keyspan.ParseSpan(data))
 				if err != nil {
 					return nil, err
@@ -3177,7 +3105,7 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 		seqNum base.SeqNum
 		metas  []*manifest.TableMetadata
 	)
-	datadriven.RunTest(t, "testdata/ingest_update_seqnums", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/ingest_update_seqnums", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "starting-seqnum":
 			seqNum = base.ParseSeqNum(td.Input)
@@ -3195,7 +3123,7 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 			if err = w.Close(); err != nil {
 				return err.Error()
 			}
-			defer w.Close()
+			defer func() { _ = w.Close() }()
 
 			// Format the bounds of the table.
 			wm, err := w.Metadata()
@@ -3275,6 +3203,8 @@ func TestIngest_UpdateSequenceNumber(t *testing.T) {
 	})
 }
 
+// TestIngestCleanup tests that a failed ingestion removes the files it linked,
+// and the errors that are returned.
 func TestIngestCleanup(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fns := []base.TableNum{0, 1, 2}
@@ -3283,8 +3213,8 @@ func TestIngestCleanup(t *testing.T) {
 		closeFiles           []base.TableNum
 		cleanupFiles         []base.TableNum
 		closeBlobFiles       []base.DiskFileNum
-		cleanupBlobFiles     []base.DiskFileNum                   // blob files linked for last table, but table not linked yet
-		cleanupMetaBlobFiles map[base.TableNum][]base.DiskFileNum // blob files per table in meta
+		cleanupBlobFiles     []base.DiskFileNum                   // blob files whose table is not linked yet.
+		cleanupMetaBlobFiles map[base.TableNum][]base.DiskFileNum // blob files per table in meta.
 		wantErr              string
 	}{
 		// Close and remove all files.
@@ -3334,12 +3264,14 @@ func TestIngestCleanup(t *testing.T) {
 			mem.UseWindowsSemantics(true)
 			objProvider, err := objstorageprovider.Open(objstorageprovider.DefaultSettings(mem, ""))
 			require.NoError(t, err)
-			defer objProvider.Close()
+			defer func() { _ = objProvider.Close() }()
 
 			// Create the table files in the VFS.
 			metaMap := make(map[base.TableNum]objstorage.Writable)
 			for _, fn := range fns {
-				w, _, err := objProvider.Create(t.Context(), base.FileTypeTable, base.PhysicalTableDiskFileNum(fn), objstorage.CreateOptions{})
+				w, _, err := objProvider.Create(
+					t.Context(), base.FileTypeTable, base.PhysicalTableDiskFileNum(fn), objstorage.CreateOptions{},
+				)
 				require.NoError(t, err)
 				metaMap[fn] = w
 			}
@@ -3428,20 +3360,23 @@ type fatalCapturingLogger struct {
 }
 
 // Infof implements the Logger interface.
-func (l *fatalCapturingLogger) Infof(fmt string, args ...interface{}) {
-	l.t.Logf(fmt, args...)
+func (l *fatalCapturingLogger) Infof(format string, args ...any) {
+	l.t.Logf(format, args...)
 }
 
 // Errorf implements the Logger interface.
-func (l *fatalCapturingLogger) Errorf(fmt string, args ...interface{}) {
-	l.t.Logf(fmt, args...)
+func (l *fatalCapturingLogger) Errorf(format string, args ...any) {
+	l.t.Logf(format, args...)
 }
 
 // Fatalf implements the Logger interface.
-func (l *fatalCapturingLogger) Fatalf(_ string, args ...interface{}) {
+func (l *fatalCapturingLogger) Fatalf(_ string, args ...any) {
+	//nolint:forcetypeassert // The code under test passes the error as the first argument.
 	l.err = args[0].(error)
 }
 
+// TestIngestValidation tests that the asynchronous validation of ingested
+// tables detects corruption.
 func TestIngestValidation(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	type keyVal struct {
@@ -3464,7 +3399,7 @@ func TestIngestValidation(t *testing.T) {
 	// The errReportLocation type defines an enum to allow tests to enforce
 	// expectations about how an error surfaced during ingestion or validation
 	// is reported. Asynchronous validation that uncovers corruption should call
-	// Fatalf on the Logger. Asychronous validation that encounters
+	// Fatalf on the Logger. Asynchronous validation that encounters
 	// non-corruption errors should surface it through the
 	// EventListener.BackgroundError func.
 	type errReportLocation int
@@ -3564,7 +3499,7 @@ func TestIngestValidation(t *testing.T) {
 				FS:                testFS,
 				Logger:            logger,
 				EventListener: &EventListener{
-					TableValidated: func(i TableValidatedInfo) {
+					TableValidated: func(_ TableValidatedInfo) {
 						wg.Done()
 					},
 					BackgroundError: func(err error) {
@@ -3643,7 +3578,7 @@ func TestIngestValidation(t *testing.T) {
 				if err != nil {
 					et.errLoc = errReportLocationIngest
 					et.err = err
-					return
+					return et
 				}
 
 				// Wait for the validation on the sstable to complete.
@@ -3657,12 +3592,12 @@ func TestIngestValidation(t *testing.T) {
 					et.errLoc = errReportLocationBackgroundError
 					et.err = backgroundErr
 				}
-				return
+				return et
 			}
 
 			// Construct a set of keys to ingest.
-			var keyVals []keyVal
-			for i := 0; i < nKeys; i++ {
+			keyVals := make([]keyVal, 0, nKeys)
+			for range nKeys {
 				key := make([]byte, keySize)
 				for j := range key {
 					key[j] = byte(rng.Uint32())
@@ -3706,6 +3641,7 @@ func TestIngestValidation(t *testing.T) {
 	}
 }
 
+// TestDisableWALIngest tests ingestion when the WAL is disabled.
 func TestDisableWALIngest(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -3743,13 +3679,13 @@ func TestDisableWALIngest(t *testing.T) {
 		require.NoError(t, err)
 
 		// Write keys in "b" range to memtable.
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			require.NoError(t, d.Set([]byte(fmt.Sprintf("b%02d", i)), []byte("memval"), wo))
 		}
 
 		// Write SST with non-overlapping keys in "a" range.
-		var sstKVs [][2]string
-		for i := 0; i < 5; i++ {
+		sstKVs := make([][2]string, 0, 5)
+		for i := range 5 {
 			sstKVs = append(sstKVs, [2]string{fmt.Sprintf("a%02d", i), "sstval"})
 		}
 		writeSST(fs, "ext", sstKVs)
@@ -3760,11 +3696,11 @@ func TestDisableWALIngest(t *testing.T) {
 		require.Equal(t, 0, stats.MemtableOverlappingFiles)
 
 		// Expected: "a" keys from SST then "b" keys from memtable.
-		var expected [][2]string
-		for i := 0; i < 5; i++ {
+		expected := make([][2]string, 0, 10)
+		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("a%02d", i), "sstval"})
 		}
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("b%02d", i), "memval"})
 		}
 		checkKVs(t, d, expected)
@@ -3804,7 +3740,7 @@ func TestDisableWALIngest(t *testing.T) {
 		require.NoError(t, err)
 
 		// Write keys c00..c09 to memtable.
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			require.NoError(t, d.Set([]byte(fmt.Sprintf("c%02d", i)), []byte("memval"), wo))
 		}
 
@@ -3830,7 +3766,7 @@ func TestDisableWALIngest(t *testing.T) {
 
 		// Expected: c00..c04 from memtable, c05..c14 from SST (higher seqnum wins).
 		var expected [][2]string
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			expected = append(expected, [2]string{fmt.Sprintf("c%02d", i), "memval"})
 		}
 		for i := 5; i < 15; i++ {
@@ -3873,7 +3809,7 @@ func BenchmarkManySSTables(b *testing.B) {
 					require.NoError(b, err)
 
 					var paths []string
-					for i := 0; i < count; i++ {
+					for i := range count {
 						n := fmt.Sprintf("%07d", i)
 						f, err := mem.Create(n, vfs.WriteCategoryUnspecified)
 						require.NoError(b, err)
@@ -3899,7 +3835,7 @@ func BenchmarkManySSTables(b *testing.B) {
 					case "ingest":
 						runBenchmarkManySSTablesIngest(b, d, mem, count)
 					case "calculateInuseKeyRanges":
-						runBenchmarkManySSTablesInUseKeyRanges(b, d, count)
+						runBenchmarkManySSTablesInUseKeyRanges(b, d)
 					}
 					require.NoError(b, d.Close())
 				})
@@ -3909,8 +3845,10 @@ func BenchmarkManySSTables(b *testing.B) {
 }
 
 func runBenchmarkManySSTablesIngest(b *testing.B, d *DB, fs vfs.FS, count int) {
+	b.Helper()
+
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
 		n := fmt.Sprintf("%07d", count+i)
 		f, err := fs.Create(n, vfs.WriteCategoryUnspecified)
 		require.NoError(b, err)
@@ -3921,7 +3859,9 @@ func runBenchmarkManySSTablesIngest(b *testing.B, d *DB, fs vfs.FS, count int) {
 	}
 }
 
-func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB, count int) {
+func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB) {
+	b.Helper()
+
 	// This benchmark is pretty contrived, but it's not easy to write a
 	// microbenchmark for this in a more natural way. L6 has many files, and
 	// L5 has 1 file spanning the entire breadth of L5.
@@ -3932,7 +3872,7 @@ func runBenchmarkManySSTablesInUseKeyRanges(b *testing.B, d *DB, count int) {
 
 	smallest := []byte("0")
 	largest := []byte("z")
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_ = v.CalculateInuseKeyRanges(d.mu.versions.latest.l0Organizer, 0, numLevels-1, smallest, largest)
 	}
 }

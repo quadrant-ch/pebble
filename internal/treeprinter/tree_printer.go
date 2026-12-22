@@ -2,6 +2,7 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package treeprinter prints trees using box-drawing characters or bullets.
 package treeprinter
 
 import (
@@ -210,7 +211,7 @@ type nodeInfo struct {
 
 // set copies the string of runes into a given row, at a specific position. The
 // row is extended with spaces if needed.
-func (t *tree) set(rowIdx int, colIdx int, what []rune) {
+func (t *tree) set(rowIdx, colIdx int, what []rune) {
 	// Extend the line if necessary.
 	for len(t.rows[rowIdx]) < colIdx+len(what) {
 		t.rows[rowIdx] = append(t.rows[rowIdx], ' ')
@@ -226,7 +227,7 @@ func (t *tree) addRow(level int, text string) (rowIdx int) {
 	k := len(t.edgeLast)
 	indent := level * k
 	row := make([]rune, indent+len(runes))
-	for i := 0; i < indent; i++ {
+	for i := range indent {
 		row[i] = ' '
 	}
 	copy(row[indent:], runes)
@@ -235,7 +236,7 @@ func (t *tree) addRow(level int, text string) (rowIdx int) {
 }
 
 // Childf adds a node as a child of the given node.
-func (n Node) Childf(format string, args ...interface{}) Node {
+func (n Node) Childf(format string, args ...any) Node {
 	return n.Child(fmt.Sprintf(format, args...))
 }
 
@@ -306,12 +307,13 @@ func (n Node) childLine(text string) Node {
 	}
 	rowIdx := t.addRow(n.level, text)
 	edgePos := (n.level - 1) * len(t.edgeLast)
-	if n.level == 0 {
+	switch {
+	case n.level == 0:
 		// Case 1: root.
 		if len(t.stack) != 0 {
 			panic(errors.AssertionFailedf("multiple root nodes"))
 		}
-	} else if len(t.stack) <= n.level {
+	case len(t.stack) <= n.level:
 		// Case 2: first child. Connect to parent.
 		if len(t.stack) != n.level {
 			panic(errors.AssertionFailedf("misuse of node"))
@@ -321,7 +323,7 @@ func (n Node) childLine(text string) Node {
 			t.set(i, edgePos, t.edgeLink)
 		}
 		t.set(rowIdx, edgePos, t.edgeLast)
-	} else {
+	default:
 		// Case 3: non-first child. Connect to sibling.
 		siblingRow := t.stack[n.level].nextSiblingConnectRow
 		t.set(siblingRow, edgePos, t.edgeMid)
@@ -364,6 +366,7 @@ func (n Node) FormattedRows() []string {
 	return res
 }
 
+// String returns the printed tree. It can only be called on the root node.
 func (n Node) String() string {
 	if n.level != 0 {
 		panic(errors.AssertionFailedf("Only the root can be stringified"))

@@ -14,11 +14,13 @@ import (
 	"github.com/cockroachdb/crlib/crbytes"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
+// TestRawBytes runs data-driven tests of building and reading RawBytes.
 func TestRawBytes(t *testing.T) {
 	var out bytes.Buffer
 	var builder RawBytesBuilder
@@ -76,6 +78,7 @@ func TestRawBytes(t *testing.T) {
 	})
 }
 
+// BenchmarkRawBytes measures the performance of building and reading RawBytes.
 func BenchmarkRawBytes(b *testing.B) {
 	seed := uint64(205295296)
 	generateRandomSlices := func(sliceSize, totalByteSize int) [][]byte {
@@ -121,9 +124,9 @@ func BenchmarkRawBytes(b *testing.B) {
 				slices := generateRandomSlices(sz, 32<<10 /* 32 KiB */)
 				b.ResetTimer()
 				b.SetBytes(32 << 10)
-				for i := 0; i < b.N; i++ {
+				for range b.N {
 					data := buildRawBytes(slices)
-					fmt.Fprint(io.Discard, data)
+					_, _ = fmt.Fprint(io.Discard, string(data))
 				}
 			})
 		}
@@ -136,9 +139,9 @@ func BenchmarkRawBytes(b *testing.B) {
 				rb, _ := DecodeRawBytes(data, 0, uint32(len(slices)))
 				b.ResetTimer()
 				b.SetBytes(32 << 10)
-				for i := 0; i < b.N; i++ {
-					for j := 0; j < len(slices); j++ {
-						fmt.Fprint(io.Discard, rb.At(j))
+				for range b.N {
+					for j := range slices {
+						_, _ = fmt.Fprint(io.Discard, string(rb.At(j)))
 					}
 				}
 			})

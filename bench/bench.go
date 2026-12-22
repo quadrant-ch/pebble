@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/rate"
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/rate"
 )
 
 // CommonConfig holds the configuration knobs shared by every benchmark.
@@ -116,12 +116,21 @@ func RunTest(dir string, common *CommonConfig, t Test) {
 	}()
 
 	if common.MaxSize > 0 {
+		stopSizeCheck := make(chan struct{})
+		defer close(stopSizeCheck)
 		go func() {
+			sizeTicker := time.NewTicker(10 * time.Second)
+			defer sizeTicker.Stop()
 			for {
-				time.Sleep(10 * time.Second)
+				select {
+				case <-stopSizeCheck:
+					return
+				case <-sizeTicker.C:
+				}
 				if db.Metrics().DiskSpaceUsage() > common.MaxSize*1e6 {
 					fmt.Println("max size reached")
 					done <- syscall.Signal(0)
+					return
 				}
 			}
 		}()
@@ -250,7 +259,9 @@ func startCPUProfile() func() {
 			if err := p.WriteTo(f, 0); err != nil {
 				log.Fatal(err)
 			}
-			f.Close()
+			if err := f.Close(); err != nil {
+				log.Fatal(err)
+			}
 		}
 		if p := pprof.Lookup("mutex"); p != nil {
 			f, err := os.Create("mutex.prof")
@@ -260,7 +271,9 @@ func startCPUProfile() func() {
 			if err := p.WriteTo(f, 0); err != nil {
 				log.Fatal(err)
 			}
-			f.Close()
+			if err := f.Close(); err != nil {
+				log.Fatal(err)
+			}
 		}
 	}
 }
@@ -268,11 +281,8 @@ func startCPUProfile() func() {
 func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc func()) func() {
 	doneCh := make(chan struct{})
 	var doneWG sync.WaitGroup
-	doneWG.Add(1)
 
-	go func() {
-		defer doneWG.Done()
-
+	doneWG.Go(func() {
 		start := time.Now()
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
@@ -281,26 +291,28 @@ func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc fun
 		defer func() {
 			if current != nil {
 				stopFunc()
-				current.Close()
+				if err := current.Close(); err != nil {
+					log.Printf("unable to close cpu profile: %s", err)
+				}
 			}
 		}()
 
 		for {
 			if current != nil {
 				stopFunc()
-				current.Close()
+				if err := current.Close(); err != nil {
+					log.Printf("unable to close cpu profile: %s", err)
+				}
 				current = nil
 			}
 			path := fmt.Sprintf(fmtStr, int(time.Since(start).Seconds()+0.5))
 			f, err := os.Create(path)
 			if err != nil {
 				log.Fatalf("unable to create cpu profile: %s", err)
-				return
 			}
 			if err := startFunc(f); err != nil {
+				_ = f.Close()
 				log.Fatalf("unable to start cpu profile: %v", err)
-				f.Close()
-				return
 			}
 			current = f
 
@@ -310,7 +322,7 @@ func startRecording(fmtStr string, startFunc func(io.Writer) error, stopFunc fun
 			case <-t.C:
 			}
 		}
-	}()
+	})
 
 	return func() {
 		close(doneCh)

@@ -6,7 +6,6 @@ package metamorphic
 
 import (
 	"bytes"
-	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -16,13 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestHistoryLogger tests the format of messages that are logged to a history.
 func TestHistoryLogger(t *testing.T) {
 	var buf bytes.Buffer
 	h := newHistory(nil, &buf)
 	h.Infof("hello\nworld\n")
 	h.Fatalf("hello\n\nworld")
 
-	re := regexp.MustCompile(`[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9][0-9][0-9]`)
+	re := regexp.MustCompile(`\d{2}:\d{2}:\d{2}\.\d{3}`)
 	actual := re.ReplaceAllString(buf.String(), "00:00:00.000")
 
 	expected := `// 00:00:00.000 INFO: hello
@@ -36,6 +36,8 @@ func TestHistoryLogger(t *testing.T) {
 	}
 }
 
+// TestHistoryFail tests that a history fails when an operation's result matches
+// the failure regular expression.
 func TestHistoryFail(t *testing.T) {
 	var buf bytes.Buffer
 	h := newHistory(regexp.MustCompile("foo"), &buf)
@@ -45,15 +47,17 @@ func TestHistoryFail(t *testing.T) {
 	require.EqualError(t, h.Error(), `failure regexp "foo" matched output: foo bar #2`)
 }
 
+// TestReorderHistory runs data-driven tests of ordering the lines of a history
+// by operation.
 func TestReorderHistory(t *testing.T) {
-	datadriven.RunTest(t, "testdata/reorder_history", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/reorder_history", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "reorder":
-			lines := difflib.SplitLines(string(d.Input))
+			lines := difflib.SplitLines(d.Input)
 			lines = reorderHistory(lines)
 			return strings.Join(lines, "")
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

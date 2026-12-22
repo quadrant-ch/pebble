@@ -10,10 +10,11 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // InterleavingIter wraps a base.InternalIterator (points) and a
@@ -211,7 +212,7 @@ func (i *InterleavingIter) computeCurrentSpan() {
 			if i.span != nil {
 				i.presentedSpan.Boundary = i.span.Start
 			} else {
-				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 			}
 		} else {
 			// Backward: boundary is the previous span's End or lower.
@@ -219,7 +220,7 @@ func (i *InterleavingIter) computeCurrentSpan() {
 			if i.span != nil {
 				i.presentedSpan.Boundary = i.span.End
 			} else {
-				i.presentedSpan.Boundary = i.effectiveLower() // can be nil
+				i.presentedSpan.Boundary = i.effectiveLower() // can be nil.
 			}
 		}
 	}
@@ -386,7 +387,7 @@ func (i *InterleavingIter) seekGEHelper(
 	} else if i.spanIter == nil {
 		// Fast path.
 		i.presentedSpan.BoundaryType = BoundaryEnd
-		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 		return kv
 	}
 	i.positionSpanIterForward(key, flags)
@@ -396,7 +397,8 @@ func (i *InterleavingIter) seekGEHelper(
 		if i.span != nil {
 			spanStr = i.span.String()
 		}
-		panic(errors.AssertionFailedf("seekGEHelper returned %s below lower %q; inSpan=%v span=%s presentedBoundary=%q pointKV=%v",
+		panic(errors.AssertionFailedf(
+			"seekGEHelper returned %s below lower %q; inSpan=%v span=%s presentedBoundary=%q pointKV=%v",
 			r.K, i.lower, i.inSpan, spanStr, i.presentedSpan.Boundary, i.pointKV))
 	}
 	return r
@@ -442,7 +444,7 @@ func (i *InterleavingIter) SeekPrefixGE(
 	} else if i.spanIter == nil {
 		// Fast path.
 		i.presentedSpan.BoundaryType = BoundaryEnd
-		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 		return kv
 	}
 	i.positionSpanIterForward(key, flags)
@@ -517,13 +519,11 @@ func (i *InterleavingIter) First() (kv *base.InternalKV) {
 	if i.spanIter != nil {
 		i.nextSpan(i.spanIter.First())
 		i.inSpan = i.span != nil && i.leEffectiveLower(i.span.Start)
-	} else {
-		if i.pointKV != nil {
-			// Fast path.
-			i.presentedSpan.BoundaryType = BoundaryEnd
-			i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
-			return i.pointKV
-		}
+	} else if i.pointKV != nil {
+		// Fast path.
+		i.presentedSpan.BoundaryType = BoundaryEnd
+		i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
+		return i.pointKV
 	}
 	i.computeCurrentSpan()
 	return i.resolveForward()
@@ -605,7 +605,7 @@ func (i *InterleavingIter) Next() (kv *base.InternalKV) {
 			if i.spanIter == nil {
 				// Fast path.
 				i.presentedSpan.BoundaryType = BoundaryEnd
-				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil
+				i.presentedSpan.Boundary = i.effectiveUpper() // can be nil.
 				return i.pointKV
 			}
 		}
@@ -864,7 +864,7 @@ func (i *InterleavingIter) SetContext(ctx context.Context) {
 	}
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (i *InterleavingIter) String() string {
 	if i.spanIter != nil {
 		return fmt.Sprintf("interleaving(%s, %s)", i.pointIter.String(), i.spanIter)
@@ -896,7 +896,8 @@ func (i *InterleavingIter) checkPoint(kv *base.InternalKV) {
 		if i.upper != nil && i.cmp.Compare(kv.K.UserKey, i.upper) >= 0 {
 			panic(errors.AssertionFailedf("point %s returned despite upper bound %q", kv.K, i.upper))
 		}
-		if kind := kv.Kind(); kind == base.InternalKeyKindRangeDelete || (kind >= base.InternalKeyKindRangeKeyMin && kind <= base.InternalKeyKindRangeKeyMax) {
+		if kind := kv.Kind(); kind == base.InternalKeyKindRangeDelete ||
+			(kind >= base.InternalKeyKindRangeKeyMin && kind <= base.InternalKeyKindRangeKeyMax) {
 			panic(errors.AssertionFailedf("point %s has invalid kind", kv.K))
 		}
 	}

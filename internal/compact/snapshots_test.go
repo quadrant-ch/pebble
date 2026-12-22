@@ -7,9 +7,10 @@ package compact
 import (
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestSnapshotIndex tests finding the snapshot stripe for a sequence number.
 func TestSnapshotIndex(t *testing.T) {
 	testCases := []struct {
 		snapshots      []base.SeqNum

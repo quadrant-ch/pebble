@@ -8,8 +8,9 @@ import (
 	"bytes"
 	"context"
 
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/pkg/errors"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // MemObj is an in-memory implementation of the Writable and Readable that holds
@@ -32,7 +33,8 @@ func (f *MemObj) Abort() { f.buf.Reset() }
 
 // Write is part of the Writable interface.
 func (f *MemObj) Write(p []byte) error {
-	_, err := f.buf.Write(p)
+	// Writes to a bytes.Buffer never fail.
+	f.buf.Write(p)
 	// Write is allowed to mangle the buffer. Do it sometimes in invariant
 	// builds to catch callers that don't handle this.
 	if invariants.Enabled && invariants.Sometimes(1) {
@@ -40,7 +42,7 @@ func (f *MemObj) Write(p []byte) error {
 			p[i] = 0xFF
 		}
 	}
-	return err
+	return nil
 }
 
 // StartMetadataPortion is part of the Writable interface.
@@ -52,7 +54,7 @@ func (f *MemObj) Data() []byte {
 }
 
 // ReadAt is part of the Readable interface.
-func (f *MemObj) ReadAt(ctx context.Context, p []byte, off int64) error {
+func (f *MemObj) ReadAt(_ context.Context, p []byte, off int64) error {
 	if f.Size() < off+int64(len(p)) {
 		return errors.Errorf("read past the end of object")
 	}
@@ -69,7 +71,7 @@ func (f *MemObj) Size() int64 {
 }
 
 // NewReadHandle is part of the Readable interface.
-func (f *MemObj) NewReadHandle(readBeforeSize ReadBeforeSize) ReadHandle {
+func (f *MemObj) NewReadHandle(_ ReadBeforeSize) ReadHandle {
 	return (*memObjReadHandle)(f)
 }
 
@@ -86,4 +88,4 @@ func (h *memObjReadHandle) Close() error { return nil }
 
 func (h *memObjReadHandle) SetupForCompaction() {}
 
-func (h *memObjReadHandle) RecordCacheHit(ctx context.Context, offset, size int64) {}
+func (h *memObjReadHandle) RecordCacheHit(_ context.Context, _, _ int64) {}

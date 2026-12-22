@@ -20,12 +20,14 @@ import (
 	"unicode"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/cockroachkvs"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/replay"
-	"github.com/cockroachdb/pebble/sstable/tablefilters"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/cockroachkvs"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/replay"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // ReplayConfig configures the replay benchmark.
@@ -66,13 +68,13 @@ func (c *ReplayConfig) args() (args []string) {
 		args = append(args, "--run-dir", c.RunDir)
 	}
 	if c.Count != 0 {
-		args = append(args, "--count", fmt.Sprint(c.Count))
+		args = append(args, "--count", strconv.Itoa(c.Count))
 	}
 	if c.MaxWritesMB != 0 {
-		args = append(args, "--max-writes", fmt.Sprint(c.MaxWritesMB))
+		args = append(args, "--max-writes", strconv.FormatUint(c.MaxWritesMB, 10))
 	}
 	if c.MaxCacheSize != 0 {
-		args = append(args, "--max-cache-size", fmt.Sprint(c.MaxCacheSize))
+		args = append(args, "--max-cache-size", strconv.FormatInt(c.MaxCacheSize, 10))
 	}
 	if c.StreamLogs {
 		args = append(args, "--stream-logs")
@@ -108,15 +110,18 @@ func (c *ReplayConfig) RunReplay(stdout io.Writer, verbose bool, workloadPath st
 		fmt.Printf("%d runs remaining.", c.Count)
 		executable, err := os.Executable()
 		if err != nil {
-			return err
+			return errors.Wrap(err, "finding the program to re-run")
 		}
 		execArgs := append(append([]string{executable, "bench", "replay"}, c.args()...), workloadPath)
+		//nolint:gosec // G204: the program re-runs itself with its own arguments.
 		_ = syscall.Exec(executable, execArgs, os.Environ())
 	}
 	return nil
 }
 
-func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath string) error {
+func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath string) (err error) {
+	p := errprint.New(stdout)
+	defer func() { err = errors.CombineErrors(err, p.Err()) }()
 	defer func() { _ = c.cleanUp() }()
 	if c.Name == "" {
 		c.Name = vfs.Default.PathBase(workloadPath)
@@ -139,8 +144,8 @@ func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath stri
 		return err
 	}
 	if verbose {
-		fmt.Fprintln(stdout, "Options:")
-		fmt.Fprintln(stdout, r.Opts.String())
+		p.Println("Options:")
+		p.Println(r.Opts.String())
 	}
 
 	ctx := context.Background()
@@ -155,16 +160,16 @@ func (c *ReplayConfig) runOnce(stdout io.Writer, verbose bool, workloadPath stri
 	if err := r.Close(); err != nil {
 		return errors.Wrapf(err, "cleaning up")
 	}
-	fmt.Fprintln(stdout, "Workload complete.")
-	if err := m.WriteBenchmarkString(c.Name, stdout); err != nil {
+	p.Println("Workload complete.")
+	if err := m.WriteBenchmarkString(c.Name, p); err != nil {
 		return err
 	}
 	for _, plot := range m.Plots(120 /* width */, 30 /* height */) {
-		fmt.Fprintln(stdout, plot.Name)
-		fmt.Fprintln(stdout, plot.Plot)
-		fmt.Fprintln(stdout)
+		p.Println(plot.Name)
+		p.Println(plot.Plot)
+		p.Println()
 	}
-	fmt.Fprintln(stdout, m.Final.String())
+	p.Println(m.Final.String())
 	return nil
 }
 
@@ -172,11 +177,11 @@ func (c *ReplayConfig) initRunDir(r *replay.Runner) error {
 	if r.RunDir == "" {
 		wd, err := os.Getwd()
 		if err != nil {
-			return err
+			return errors.Wrap(err, "finding the working directory")
 		}
 		r.RunDir, err = os.MkdirTemp(wd, "replay-")
 		if err != nil {
-			return err
+			return errors.Wrap(err, "creating the run directory")
 		}
 		c.cleanUpFuncs = append(c.cleanUpFuncs, func() error {
 			return os.RemoveAll(r.RunDir)
@@ -189,7 +194,7 @@ func (c *ReplayConfig) initRunDir(r *replay.Runner) error {
 			r.WorkloadFS,
 			vfs.Default,
 			checkpointDir,
-			filepath.Join(r.RunDir),
+			filepath.Clean(r.RunDir),
 			vfs.CloneTryLink)
 		if err != nil {
 			return err
@@ -223,10 +228,10 @@ func (c *ReplayConfig) initOptions(r *replay.Runner) error {
 		}
 		o, err := io.ReadAll(f)
 		if err != nil {
-			return err
+			return errors.Wrapf(err, "reading %q", optionsFilepath)
 		}
 		if err := f.Close(); err != nil {
-			return err
+			return errors.Wrapf(err, "closing %q", optionsFilepath)
 		}
 		if err := r.Opts.Parse(string(o), c.parseHooks()); err != nil {
 			return err
@@ -273,7 +278,7 @@ func (c *ReplayConfig) ParseCustomOptions(optsStr string, opts *pebble.Options) 
 	}
 	value := strings.TrimSpace(optsStr)
 	var buf bytes.Buffer
-	for len(value) > 0 {
+	for value != "" {
 		i := strings.IndexFunc(value, func(r rune) bool {
 			return r == '[' || unicode.IsSpace(r)
 		})
@@ -324,9 +329,9 @@ func makeMerger(name string) (*pebble.Merger, error) {
 	switch name {
 	case base.DefaultMerger.Name:
 		return base.DefaultMerger, nil
-	case "cockroach_merge_operator":
+	case cockroachMergerName:
 		merger := new(pebble.Merger)
-		merger.Merge = func(key, value []byte) (pebble.ValueMerger, error) {
+		merger.Merge = func(_, value []byte) (pebble.ValueMerger, error) {
 			return &overwriteValueMerger{value: append([]byte{}, value...)}, nil
 		}
 		merger.Name = name
@@ -336,7 +341,7 @@ func makeMerger(name string) (*pebble.Merger, error) {
 	}
 }
 
-// PacerFlag implements pflag.Value (and the standard flag.Value) so cmd/pebble
+// PacerFlag implements pflag.Value (and the standard [flag.Value]) so cmd/pebble
 // can bind a --pacer flag directly into a ReplayConfig.
 type PacerFlag struct {
 	replay.Pacer
@@ -345,9 +350,13 @@ type PacerFlag struct {
 
 var _ flag.Value = (*PacerFlag)(nil)
 
+// String implements [fmt.Stringer].
 func (f *PacerFlag) String() string { return f.spec }
-func (f *PacerFlag) Type() string   { return "pacer" }
 
+// Type implements pflag.Value.
+func (f *PacerFlag) Type() string { return "pacer" }
+
+// Set implements pflag.Value. It parses spec and sets the pacer accordingly.
 func (f *PacerFlag) Set(spec string) error {
 	f.spec = spec
 	switch {
@@ -376,10 +385,10 @@ func (o *overwriteValueMerger) MergeNewer(value []byte) error {
 	return nil
 }
 
-func (o *overwriteValueMerger) MergeOlder(value []byte) error {
+func (o *overwriteValueMerger) MergeOlder(_ []byte) error {
 	return nil
 }
 
-func (o *overwriteValueMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (o *overwriteValueMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	return o.value, nil, nil
 }

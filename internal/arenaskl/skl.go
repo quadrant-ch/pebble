@@ -41,7 +41,7 @@ Key differences:
 - Iterator includes mutator functions.
 */
 
-package arenaskl // import "github.com/cockroachdb/pebble/internal/arenaskl"
+package arenaskl
 
 import (
 	"math"
@@ -51,7 +51,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 const (
@@ -104,19 +105,18 @@ func (ins *Inserter) Add(list *Skiplist, key base.InternalKey, value []byte) err
 	return list.addInternal(key, value, ins)
 }
 
-var (
-	probabilities [maxHeight]uint32
-)
+var probabilities = computeProbabilities()
 
-func init() {
-	// Precompute the skiplist probabilities so that only a single random number
-	// needs to be generated and so that the optimal pvalue can be used (inverse
-	// of Euler's number).
+// computeProbabilities precomputes the skiplist probabilities so that only a
+// single random number needs to be generated and so that the optimal pvalue can
+// be used (inverse of Euler's number).
+func computeProbabilities() (probabilities [maxHeight]uint32) {
 	p := float64(1.0)
-	for i := 0; i < maxHeight; i++ {
+	for i := range maxHeight {
 		probabilities[i] = uint32(float64(math.MaxUint32) * p)
 		p *= pValue
 	}
+	return probabilities
 }
 
 // NewSkiplist constructs and initializes a new, empty skiplist. All nodes, keys,
@@ -145,7 +145,7 @@ func (s *Skiplist) Reset(arena *Arena, cmp base.Compare) {
 	// Link all head/tail levels together.
 	headOffset := arena.getPointerOffset(unsafe.Pointer(head))
 	tailOffset := arena.getPointerOffset(unsafe.Pointer(tail))
-	for i := 0; i < maxHeight; i++ {
+	for i := range maxHeight {
 		head.tower[i].nextOffset.Store(tailOffset)
 		tail.tower[i].prevOffset.Store(headOffset)
 	}
@@ -201,7 +201,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 	// discovered the node in the base level.
 	var found bool
 	var invalidateSplice bool
-	for i := 0; i < int(height); i++ {
+	for i := range int(height) {
 		prev := ins.spl[i].prev
 		next := ins.spl[i].next
 
@@ -290,7 +290,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 		// The splice was valid. We inserted a node between spl[i].prev and
 		// spl[i].next. Optimistically update spl[i].prev for use in a subsequent
 		// call to add.
-		for i := uint32(0); i < height; i++ {
+		for i := range int(height) {
 			ins.spl[i].prev = nd
 		}
 	}
@@ -308,6 +308,7 @@ func (s *Skiplist) addInternal(key base.InternalKey, value []byte, ins *Inserter
 // The user is expected to perform that check. Note that it is safe for an
 // iterator to be copied by value.
 func (s *Skiplist) NewIter(split base.Split, lower, upper []byte) *Iterator {
+	//nolint:forcetypeassert // iterPool only holds *Iterator values.
 	it := iterPool.Get().(*Iterator)
 	*it = Iterator{list: s, nd: s.head, lower: lower, upper: upper, split: split}
 	return it
@@ -328,7 +329,7 @@ func (s *Skiplist) newNode(
 	height = s.randomHeight()
 	nd, err = newNode(s.arena, height, key, value)
 	if err != nil {
-		return
+		return nd, height, err
 	}
 
 	// Try to increase s.height via CAS.
@@ -342,10 +343,11 @@ func (s *Skiplist) newNode(
 		listHeight = s.Height()
 	}
 
-	return
+	return nd, height, err
 }
 
 func (s *Skiplist) randomHeight() uint32 {
+	//nolint:gosec // Tower heights need a fast generator, not an unpredictable one.
 	rnd := rand.Uint32()
 	h := uint32(1)
 	for h < maxHeight && rnd <= probabilities[h] {
@@ -411,7 +413,7 @@ func (s *Skiplist) findSplice(key base.InternalKey, ins *Inserter) (found bool) 
 	// levels.
 
 	var next *node
-	for level = level - 1; level >= 0; level-- {
+	for level--; level >= 0; level-- {
 		prevLevelNext := next
 
 		for {
@@ -488,7 +490,7 @@ func (s *Skiplist) findSplice(key base.InternalKey, ins *Inserter) (found bool) 
 		ins.spl[level].init(prev, next)
 	}
 
-	return
+	return found
 }
 
 func (s *Skiplist) findSpliceForLevel(
@@ -528,7 +530,7 @@ func (s *Skiplist) findSpliceForLevel(
 		prev = next
 	}
 
-	return
+	return prev, next, found
 }
 
 func (s *Skiplist) keyIsAfterNode(nd *node, key base.InternalKey) bool {

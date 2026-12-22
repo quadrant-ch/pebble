@@ -9,7 +9,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // Transforms allow on-the-fly transformation of data at iteration time.
@@ -39,18 +40,22 @@ func (t *Transforms) NoTransforms() bool {
 		t.SyntheticPrefixAndSuffix.IsUnset()
 }
 
+// HasSyntheticPrefix returns true if the transforms include a synthetic prefix.
 func (t *Transforms) HasSyntheticPrefix() bool {
 	return t.SyntheticPrefixAndSuffix.HasPrefix()
 }
 
+// SyntheticPrefix returns the synthetic prefix, or nil if there is none.
 func (t *Transforms) SyntheticPrefix() []byte {
 	return t.SyntheticPrefixAndSuffix.Prefix()
 }
 
+// HasSyntheticSuffix returns true if the transforms include a synthetic suffix.
 func (t *Transforms) HasSyntheticSuffix() bool {
 	return t.SyntheticPrefixAndSuffix.HasSuffix()
 }
 
+// SyntheticSuffix returns the synthetic suffix, or nil if there is none.
 func (t *Transforms) SyntheticSuffix() []byte {
 	return t.SyntheticPrefixAndSuffix.Suffix()
 }
@@ -68,18 +73,22 @@ func (t *FragmentTransforms) NoTransforms() bool {
 	return t.SyntheticSeqNum == 0 && t.SyntheticPrefixAndSuffix.IsUnset()
 }
 
+// HasSyntheticPrefix returns true if the transforms include a synthetic prefix.
 func (t *FragmentTransforms) HasSyntheticPrefix() bool {
 	return t.SyntheticPrefixAndSuffix.HasPrefix()
 }
 
+// SyntheticPrefix returns the synthetic prefix, or nil if there is none.
 func (t *FragmentTransforms) SyntheticPrefix() []byte {
 	return t.SyntheticPrefixAndSuffix.Prefix()
 }
 
+// HasSyntheticSuffix returns true if the transforms include a synthetic suffix.
 func (t *FragmentTransforms) HasSyntheticSuffix() bool {
 	return t.SyntheticPrefixAndSuffix.HasSuffix()
 }
 
+// SyntheticSuffix returns the synthetic suffix, or nil if there is none.
 func (t *FragmentTransforms) SyntheticSuffix() []byte {
 	return t.SyntheticPrefixAndSuffix.Suffix()
 }
@@ -231,7 +240,7 @@ func (ps SyntheticPrefixAndSuffix) Suffix() SyntheticSuffix {
 	if ps.suffixLen == 0 {
 		return nil
 	}
-	return unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ps.buf)+uintptr(ps.prefixLen))), ps.suffixLen)
+	return unsafe.Slice((*byte)(unsafe.Add(ps.buf, ps.prefixLen)), ps.suffixLen)
 }
 
 // RemoveSuffix returns a SyntheticPrefixAndSuffix that has the same prefix as

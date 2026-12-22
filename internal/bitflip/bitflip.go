@@ -2,16 +2,17 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package bitflip checks for single bit flips in checksummed data.
 package bitflip
 
 // CheckSliceForBitFlip flips bits in data to see if it matches the expected checksum.
 // Returns the index and bit if successful.
 func CheckSliceForBitFlip(
 	data []byte, computeChecksum func([]byte) uint32, expectedChecksum uint32,
-) (found bool, indexFound int, bitFound int) {
+) (found bool, indexFound, bitFound int) {
 	// TODO(edward) This checking process likely can be made faster.
-	iterationLimit := 40 * (1 << 10) // 40KB
-	for i := 0; i < min(len(data), iterationLimit); i++ {
+	iterationLimit := 40 * (1 << 10) // 40KB.
+	for i := range min(len(data), iterationLimit) {
 		foundFlip, bit := checkByteForFlip(data, i, computeChecksum, expectedChecksum)
 		if foundFlip {
 			return true, i, bit
@@ -23,7 +24,7 @@ func CheckSliceForBitFlip(
 func checkByteForFlip(
 	data []byte, i int, computeChecksum func([]byte) uint32, expectedChecksum uint32,
 ) (found bool, bit int) {
-	for bit := 0; bit < 8; bit++ {
+	for bit := range 8 {
 		data[i] ^= (1 << bit)
 		var computedChecksum = computeChecksum(data)
 		data[i] ^= (1 << bit)

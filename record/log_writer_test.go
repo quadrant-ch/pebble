@@ -12,6 +12,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,14 +20,17 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
-	"github.com/cockroachdb/pebble/vfs/vfstest"
 	"github.com/prometheus/client_golang/prometheus"
 	prometheusgo "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/vfstest"
 )
 
 type syncErrorFile struct {
@@ -38,6 +42,7 @@ func (f syncErrorFile) Sync() error {
 	return f.err
 }
 
+// TestSyncQueue tests concurrent pushes to and pops from the sync queue.
 func TestSyncQueue(t *testing.T) {
 	var q syncQueue
 	var closed atomic.Bool
@@ -49,7 +54,9 @@ func TestSyncQueue(t *testing.T) {
 				return
 			}
 			head, tail, _ := q.load()
-			q.pop(head, tail, nil, nil)
+			if err := q.pop(head, tail, nil, nil); err != nil {
+				t.Error(err)
+			}
 		}
 	})
 
@@ -75,6 +82,8 @@ func TestSyncQueue(t *testing.T) {
 	flusherWG.Wait()
 }
 
+// TestFlusherCond tests that no signals of the flusher's condition variable are
+// lost.
 func TestFlusherCond(t *testing.T) {
 	var mu sync.Mutex
 	var c flusherCond
@@ -101,7 +110,9 @@ func TestFlusherCond(t *testing.T) {
 			}
 
 			head, tail, _ := q.load()
-			q.pop(head, tail, nil, nil)
+			if err := q.pop(head, tail, nil, nil); err != nil {
+				t.Error(err)
+			}
 		}
 	})
 
@@ -135,6 +146,8 @@ func TestFlusherCond(t *testing.T) {
 	flusherWG.Wait()
 }
 
+// TestSyncError tests that a sync error is returned to the waiter of a synced
+// record.
 func TestSyncError(t *testing.T) {
 	mem := vfs.NewMem()
 	f, err := mem.Create("log", vfs.WriteCategoryUnspecified)
@@ -152,7 +165,7 @@ func TestSyncError(t *testing.T) {
 		_, err = w.SyncRecord([]byte("hello"), &syncWG, &syncErr)
 		require.NoError(t, err)
 		syncWG.Wait()
-		if injectedErr != syncErr {
+		if !errors.Is(syncErr, injectedErr) {
 			t.Fatalf("expected %v but found %v", injectedErr, syncErr)
 		}
 	}
@@ -181,6 +194,8 @@ func (f *syncFile) Sync() error {
 	return nil
 }
 
+// TestSyncRecord tests that a record is synced to the file when its sync
+// completes.
 func TestSyncRecord(t *testing.T) {
 	f := &syncFile{}
 	w := NewLogWriter(f, 0, LogWriterConfig{
@@ -188,7 +203,7 @@ func TestSyncRecord(t *testing.T) {
 	})
 
 	var syncErr error
-	for i := 0; i < 100000; i++ {
+	for range 100000 {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
 		offset, err := w.SyncRecord([]byte("hello"), &syncWG, &syncErr)
@@ -204,19 +219,21 @@ func TestSyncRecord(t *testing.T) {
 	}
 }
 
+// TestSyncRecordWithSignalChan tests that each completed sync receives a value
+// from the queue semaphore channel.
 func TestSyncRecordWithSignalChan(t *testing.T) {
 	f := &syncFile{}
 	semChan := make(chan struct{}, 5)
-	for i := 0; i < cap(semChan); i++ {
+	for range cap(semChan) {
 		semChan <- struct{}{}
 	}
 	w := NewLogWriter(f, 0, LogWriterConfig{
 		QueueSemChan:        semChan,
 		WriteWALSyncOffsets: func() bool { return false },
 	})
-	require.Equal(t, cap(semChan), len(semChan))
+	require.Len(t, semChan, cap(semChan))
 	var syncErr error
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
 		_, err := w.SyncRecord([]byte("hello"), &syncWG, &syncErr)
@@ -235,7 +252,7 @@ type fakeTimer struct {
 	f func()
 }
 
-func (t *fakeTimer) Reset(d time.Duration) bool {
+func (t *fakeTimer) Reset(_ time.Duration) bool {
 	return false
 }
 
@@ -243,17 +260,7 @@ func (t *fakeTimer) Stop() bool {
 	return false
 }
 
-func try(initialSleep, maxTotalSleep time.Duration, f func() error) error {
-	totalSleep := time.Duration(0)
-	for d := initialSleep; ; d *= 2 {
-		time.Sleep(d)
-		totalSleep += d
-		if err := f(); err == nil || totalSleep >= maxTotalSleep {
-			return err
-		}
-	}
-}
-
+// TestMinSyncInterval tests that syncs are spaced by the minimum sync interval.
 func TestMinSyncInterval(t *testing.T) {
 	const minSyncInterval = 100 * time.Millisecond
 
@@ -293,14 +300,14 @@ func TestMinSyncInterval(t *testing.T) {
 	// because we haven't triggered the timer. But note that the writes should
 	// not block either even though syncing isn't being done.
 	var wg *sync.WaitGroup
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		wg = syncRecord(10000)
 		if v := f.syncPos.Load(); startSyncPos != v {
 			t.Fatalf("expected syncPos %d, but found %d", startSyncPos, v)
 		}
 		// NB: we can't use syncQueue.load() here as that will return 0,0 while the
 		// syncQueue is blocked.
-		syncQ := w.flusher.pendingSyncs.(*pendingSyncsWithSyncQueue)
+		syncQ := testutils.CheckedCast[*pendingSyncsWithSyncQueue](t, w.flusher.pendingSyncs)
 		head, tail := syncQ.unpack(syncQ.headTail.Load())
 		waiters := head - tail
 		if waiters != uint32(i+1) {
@@ -308,14 +315,9 @@ func TestMinSyncInterval(t *testing.T) {
 		}
 	}
 
-	err := try(time.Millisecond, 5*time.Second, func() error {
-		v := f.writePos.Load()
-		if v > startWritePos {
-			return nil
-		}
-		return errors.Errorf("expected writePos > %d, but found %d", startWritePos, v)
-	})
-	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		return f.writePos.Load() > startWritePos
+	}, 5*time.Second, time.Millisecond, "expected writePos > %d", startWritePos)
 
 	// Fire the timer, and then wait for the last record to sync.
 	timer.f()
@@ -326,6 +328,8 @@ func TestMinSyncInterval(t *testing.T) {
 	}
 }
 
+// TestMinSyncIntervalClose tests closing the writer while a sync is delayed by
+// the minimum sync interval.
 func TestMinSyncIntervalClose(t *testing.T) {
 	const minSyncInterval = 100 * time.Millisecond
 
@@ -381,6 +385,8 @@ func (f *syncFileWithWait) Sync() error {
 	return f.f.Sync()
 }
 
+// TestLogWriterFlush tests that Flush waits until buffered records are written,
+// without syncing them.
 func TestLogWriterFlush(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		file := &syncFileWithWait{}
@@ -403,6 +409,8 @@ func TestLogWriterFlush(t *testing.T) {
 	})
 }
 
+// TestMetricsWithoutSync tests the writer's metrics when no syncs are
+// requested.
 func TestMetricsWithoutSync(t *testing.T) {
 	f := &syncFileWithWait{}
 	f.writeWG.Add(1)
@@ -417,7 +425,7 @@ func TestMetricsWithoutSync(t *testing.T) {
 	// each record. Write 28 * 1024 records to fill it up to 87.5%. This
 	// constitutes ~14 blocks (each 32KB).
 	const numRecords = 28 << 10
-	for i := 0; i < numRecords; i++ {
+	for range numRecords {
 		_, err = w.SyncRecord([]byte("hello"), nil, nil)
 		require.NoError(t, err)
 	}
@@ -425,15 +433,16 @@ func TestMetricsWithoutSync(t *testing.T) {
 	// plus may run one more time due to the Close, so up to 3 runs. So ~14
 	// blocks flushed over up to 3 runs.
 	f.writeWG.Done()
-	w.Close()
+	require.NoError(t, w.Close())
 	m := w.Metrics()
 	// Mean is >= 4 filled blocks.
 	require.LessOrEqual(t, float64(4), m.PendingBufferLen.Mean())
 	// None of these writes asked to be synced.
-	require.EqualValues(t, 0, int(m.SyncQueueLen.Mean()))
+	require.Equal(t, 0, int(m.SyncQueueLen.Mean()))
 	require.Less(t, int64(numRecords*recordSize), m.WriteThroughput.Bytes)
 }
 
+// TestMetricsWithSync tests the writer's metrics when syncs are requested.
 func TestMetricsWithSync(t *testing.T) {
 	f := &syncFileWithWait{}
 	f.syncWG.Add(1)
@@ -457,7 +466,7 @@ func TestMetricsWithSync(t *testing.T) {
 	})
 	var wg sync.WaitGroup
 	wg.Add(100)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		var syncErr error
 		_, err := w.SyncRecord([]byte("hello"), &wg, &syncErr)
 		require.NoError(t, err)
@@ -465,6 +474,7 @@ func TestMetricsWithSync(t *testing.T) {
 
 	const syncLatency = 100 * time.Millisecond
 	go func() {
+		//nolint:forbidigo // The sleep is the sync latency that the test measures.
 		time.Sleep(syncLatency)
 		// Unblock the flush loop. It may have run once or twice for these writes,
 		// plus may run one more time due to the Close, so up to 3 runs. So 100
@@ -481,18 +491,18 @@ func TestMetricsWithSync(t *testing.T) {
 	writeTo := &prometheusgo.Metric{}
 	require.NoError(t, syncLatencyMicros.Write(writeTo))
 	for i := 0; i < 100; i += 10 {
-		t.Logf("%d%%: %v", i, valueAtQuantileWindowed(writeTo.Histogram, float64(i)))
+		t.Logf("%d%%: %v", i, valueAtQuantileWindowed(writeTo.GetHistogram(), float64(i)))
 	}
 	// Allow for some inaccuracy in sleep and for two syncs, one of which was
 	// fast.
 	require.LessOrEqual(t, float64(syncLatency/(2*time.Microsecond)),
-		valueAtQuantileWindowed(writeTo.Histogram, 90))
+		valueAtQuantileWindowed(writeTo.GetHistogram(), 90))
 	require.LessOrEqual(t, syncLatency/2, m.WriteThroughput.WorkDuration)
 }
 
 func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float64 {
-	buckets := histogram.Bucket
-	n := float64(*histogram.SampleCount)
+	buckets := histogram.GetBucket()
+	n := float64(histogram.GetSampleCount())
 	if n == 0 {
 		return 0
 	}
@@ -505,19 +515,19 @@ func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float
 	// rank. By omitting the highest bucket we have from the search, the failed
 	// search will land on that last bucket and we don't have to do any special
 	// checks regarding landing on a non-existent bucket.
-	b := sort.Search(len(buckets)-1, func(i int) bool { return *buckets[i].CumulativeCount >= rank })
+	b := sort.Search(len(buckets)-1, func(i int) bool { return buckets[i].GetCumulativeCount() >= rank })
 
 	var (
-		bucketStart float64 // defaults to 0, which we assume is the lower bound of the smallest bucket
-		bucketEnd   = *buckets[b].UpperBound
-		count       = *buckets[b].CumulativeCount
+		bucketStart float64 // defaults to 0, which we assume is the lower bound of the smallest bucket.
+		bucketEnd   = buckets[b].GetUpperBound()
+		count       = buckets[b].GetCumulativeCount()
 	)
 
 	// Calculate the linearly interpolated value within the bucket.
 	if b > 0 {
-		bucketStart = *buckets[b-1].UpperBound
-		count -= *buckets[b-1].CumulativeCount
-		rank -= *buckets[b-1].CumulativeCount
+		bucketStart = buckets[b-1].GetUpperBound()
+		count -= buckets[b-1].GetCumulativeCount()
+		rank -= buckets[b-1].GetCumulativeCount()
 	}
 	val := bucketStart + (bucketEnd-bucketStart)*(float64(rank)/float64(count))
 	if math.IsNaN(val) || math.IsInf(val, -1) {
@@ -540,8 +550,8 @@ func valueAtQuantileWindowed(histogram *prometheusgo.Histogram, q float64) float
 	// last bucket -- see [1].
 	//
 	// [1]: https://github.com/prometheus/prometheus/blob/d9162189/promql/quantile.go#L103.
-	if val > *buckets[len(buckets)-1].UpperBound {
-		return *buckets[len(buckets)-1].UpperBound
+	if val > buckets[len(buckets)-1].GetUpperBound() {
+		return buckets[len(buckets)-1].GetUpperBound()
 	}
 
 	return val
@@ -563,7 +573,7 @@ func TestQueueWALBlocks(t *testing.T) {
 	const numBlocks = 1024
 	var b [blockSize]byte
 	var logSize int64
-	for i := 0; i < numBlocks; i++ {
+	for range numBlocks {
 		var err error
 		logSize, err = w.SyncRecord(b[:], nil, nil)
 		if err != nil {
@@ -579,6 +589,8 @@ func TestQueueWALBlocks(t *testing.T) {
 	require.GreaterOrEqual(t, logSize, int64(numBlocks*blockSize))
 }
 
+// TestPendingSyncsWithHighestSyncIndex tests the pending sync queue that tracks
+// only the highest index.
 func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	var psi PendingSyncIndex
 	psi.Index = NoSyncIndex
@@ -601,11 +613,11 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	q.push(&psi)
 	require.False(t, q.empty())
 	require.Equal(t, int64(0), q.load())
-	require.Equal(t, int64(0), q.snapshotForPop().(*PendingSyncIndex).Index)
+	require.Equal(t, int64(0), testutils.CheckedCast[*PendingSyncIndex](t, q.snapshotForPop()).Index)
 	q.setBlocked()
 	require.True(t, q.empty())
 	require.Equal(t, int64(NoSyncIndex), q.load())
-	require.Equal(t, int64(NoSyncIndex), q.snapshotForPop().(*PendingSyncIndex).Index)
+	require.Equal(t, int64(NoSyncIndex), testutils.CheckedCast[*PendingSyncIndex](t, q.snapshotForPop()).Index)
 	q.clearBlocked()
 	require.False(t, q.empty())
 	require.Equal(t, int64(0), q.load())
@@ -617,18 +629,19 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	popDone.Go(func() {
 		var poppedIndex int64
 		for poppedIndex != highestIndex {
-			if !q.empty() {
-				snap := q.snapshotForPop()
-				require.False(t, snap.empty())
-				poppedIndex = snap.(*PendingSyncIndex).Index
-				require.NotEqual(t, int64(NoSyncIndex), poppedIndex)
-				var err error
-				// Inject error for all even index pops.
-				if poppedIndex%2 == 0 {
-					err = testErr
-				}
-				require.NoError(t, q.pop(snap, err))
+			if q.empty() {
+				continue
 			}
+			snap := q.snapshotForPop()
+			require.False(t, snap.empty())
+			poppedIndex = testutils.CheckedCast[*PendingSyncIndex](t, snap).Index
+			require.NotEqual(t, int64(NoSyncIndex), poppedIndex)
+			var err error
+			// Inject error for all even index pops.
+			if poppedIndex%2 == 0 {
+				err = testErr
+			}
+			require.NoError(t, q.pop(snap, err))
 		}
 	})
 	// Goroutine that pushes.
@@ -641,6 +654,7 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 			// doesn't overwrite everything. With this, we see some sparseness of
 			// indices in pops, but we get enough popped indices.
 			if rand.IntN(2) == 0 {
+				//nolint:forbidigo // The random pauses vary how far the popping goroutine lags behind.
 				time.Sleep(time.Millisecond)
 			}
 		}
@@ -659,6 +673,8 @@ func TestPendingSyncsWithHighestSyncIndex(t *testing.T) {
 	require.Equal(t, int64(highestIndex), latestValue)
 }
 
+// TestSyncRecordGeneralized tests the external sync callback for synced records
+// and for records that are synced on close.
 func TestSyncRecordGeneralized(t *testing.T) {
 	f := &syncFile{}
 	// Write two records, where the first one requests a sync. The callback
@@ -682,6 +698,7 @@ func TestSyncRecordGeneralized(t *testing.T) {
 
 	offset, err = w.SyncRecordGeneralized([]byte("world"), &PendingSyncIndex{Index: NoSyncIndex})
 	require.NoError(t, err)
+	//nolint:forbidigo // No event marks that a sync did not happen; give a wrong one time to appear.
 	time.Sleep(5 * time.Millisecond)
 	select {
 	case <-cbChan:
@@ -709,6 +726,8 @@ func (f *syncFileWithError) Sync() error {
 	return f.syncFile.Sync()
 }
 
+// TestSyncRecordGeneralizedWithCloseError tests that the external sync callback
+// receives an error that occurs when syncing on close.
 func TestSyncRecordGeneralizedWithCloseError(t *testing.T) {
 	f := &syncFileWithError{}
 	// Write two records, where the first one requests a sync. The callback
@@ -739,6 +758,7 @@ func TestSyncRecordGeneralizedWithCloseError(t *testing.T) {
 	f.err = errorfs.ErrInjected
 	offset, err = w.SyncRecordGeneralized([]byte("world"), &PendingSyncIndex{Index: NoSyncIndex})
 	require.NoError(t, err)
+	//nolint:forbidigo // No event marks that a sync did not happen; give a wrong one time to appear.
 	time.Sleep(5 * time.Millisecond)
 	select {
 	case <-cbChan:
@@ -760,10 +780,10 @@ func writeWALSyncRecords(t *testing.T, numRecords int, recordSizes []int) *syncF
 		WriteWALSyncOffsets: func() bool { return true },
 	})
 	var syncErr error
-	for i := 0; i < numRecords; i++ {
+	for i := range numRecords {
 		var syncWG sync.WaitGroup
 		syncWG.Add(1)
-		data := []byte(strings.Repeat(fmt.Sprintf("%d", i%10), recordSizes[i]))
+		data := []byte(strings.Repeat(strconv.Itoa(i%10), recordSizes[i]))
 		offset, err := w.SyncRecord(data, &syncWG, &syncErr)
 		require.NoError(t, err)
 		syncWG.Wait()
@@ -779,7 +799,7 @@ func writeWALSyncRecords(t *testing.T, numRecords int, recordSizes []int) *syncF
 }
 
 func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
-	var largestOffset uint64 = 0
+	var largestOffset uint64
 	i := 0
 	bufBytes := (*buf).Bytes()
 	for i < len(bufBytes) {
@@ -795,7 +815,7 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 
 		// Reader and Writer have a logNum of 1, so a logNum of 2 is EOF.
 		if logNum == 2 {
-			// reached EOF trailer
+			// reached EOF trailer.
 			if checksum != 0 && length != 0 {
 				t.Fatal("Mismatched logNum but not EOF trailer")
 			}
@@ -814,7 +834,7 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 	r := NewReader(bytes.NewBuffer(bufBytes), 1)
 	for {
 		rr, err := r.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
@@ -827,18 +847,22 @@ func validateWALSyncRecords(t *testing.T, buf *bytes.Buffer) {
 	}
 }
 
+// TestWALSyncOffsetSimple tests the sync offsets that are written with records
+// that fill a block.
 func TestWALSyncOffsetSimple(t *testing.T) {
-	recordSizes := []int{}
-	for i := 0; i < 1000; i++ {
+	recordSizes := make([]int, 0, 1000)
+	for range 1000 {
 		recordSizes = append(recordSizes, blockSize-walSyncHeaderSize)
 	}
 	f := writeWALSyncRecords(t, len(recordSizes), recordSizes)
 	validateWALSyncRecords(t, &f.buffer)
 }
 
+// TestWALSyncOffsetRandom tests the sync offsets that are written with records
+// of random sizes.
 func TestWALSyncOffsetRandom(t *testing.T) {
-	recordSizes := []int{}
-	for i := 0; i < 1000; i++ {
+	recordSizes := make([]int, 0, 1000)
+	for range 1000 {
 		recordSizes = append(recordSizes, 1+rand.IntN(blockSize-walSyncHeaderSize))
 	}
 	f := writeWALSyncRecords(t, len(recordSizes), recordSizes)
@@ -855,7 +879,7 @@ func BenchmarkQueueWALBlocks(b *testing.B) {
 			record := make([]byte, writeSize)
 			numRecords := int(dataVolume / writeSize)
 
-			for j := 0; j < b.N; j++ {
+			for range b.N {
 				b.StopTimer()
 				blockWriteCh := make(chan struct{}, 1)
 				f := errorfs.WrapFile(vfstest.DiscardFile, errorfs.InjectorFunc(func(op errorfs.Op) error {
@@ -870,7 +894,7 @@ func BenchmarkQueueWALBlocks(b *testing.B) {
 
 				b.StartTimer()
 				for n := numRecords; n > 0; n-- {
-					if _, err := w.SyncRecord(record[:], nil, nil); err != nil {
+					if _, err := w.SyncRecord(record, nil, nil); err != nil {
 						b.Fatal(err)
 					}
 				}
@@ -893,19 +917,19 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 	record := make([]byte, writeSize)
 	numRecords := dataVolume / writeSize
 
-	for j := 0; j < b.N; j++ {
+	for range b.N {
 		b.StopTimer()
 		f := vfstest.DiscardFile
 		w := NewLogWriter(f, 0, LogWriterConfig{
-			ExternalSyncQueueCallback: func(doneSync PendingSyncIndex, err error) {},
+			ExternalSyncQueueCallback: func(_ PendingSyncIndex, _ error) {},
 			WriteWALSyncOffsets:       func() bool { return false },
 		})
 
 		var psi PendingSyncIndex
 		b.StartTimer()
-		for i := 0; i < numRecords; i++ {
+		for i := range numRecords {
 			psi.Index = int64(i)
-			if _, err := w.SyncRecordGeneralized(record[:], &psi); err != nil {
+			if _, err := w.SyncRecordGeneralized(record, &psi); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -914,4 +938,242 @@ func BenchmarkWriteWALBlocksAllocs(b *testing.B) {
 		b.StopTimer()
 		b.SetBytes(dataVolume)
 	}
+}
+
+// walSyncChunk describes a WAL sync chunk of a log.
+type walSyncChunk struct {
+	// pos is the offset of the chunk header in the log.
+	pos int
+	// encoding is the chunk encoding byte.
+	encoding byte
+	// syncedOffset is the synced offset encoded in the chunk header.
+	syncedOffset uint64
+}
+
+// parseWALSyncChunks returns the chunks of a log with log number 1 that was
+// written with WAL sync chunks, up to its EOF trailer.
+func parseWALSyncChunks(t *testing.T, log []byte) []walSyncChunk {
+	t.Helper()
+	var chunks []walSyncChunk
+	for i := 0; i < len(log); {
+		if rem := blockSize - i%blockSize; rem < walSyncHeaderSize {
+			i += rem
+			continue
+		}
+		length := binary.LittleEndian.Uint16(log[i+4 : i+6])
+		encoding := log[i+6]
+		if binary.LittleEndian.Uint32(log[i+7:i+11]) != 1 {
+			// EOF trailer.
+			break
+		}
+		require.GreaterOrEqual(t, encoding, byte(walSyncFullChunkEncoding), "chunk at %d", i)
+		require.LessOrEqual(t, encoding, byte(walSyncLastChunkEncoding), "chunk at %d", i)
+		chunks = append(chunks, walSyncChunk{
+			pos:          i,
+			encoding:     encoding,
+			syncedOffset: binary.LittleEndian.Uint64(log[i+11 : i+19]),
+		})
+		i += walSyncHeaderSize + int(length)
+	}
+	return chunks
+}
+
+// readAllRecords reads a log with log number 1 until the first error. It
+// returns the records read and the error, which is [io.EOF] if the log ended
+// cleanly.
+func readAllRecords(log []byte) ([][]byte, error) {
+	r := NewReader(bytes.NewReader(log), 1)
+	var recs [][]byte
+	for {
+		rr, err := r.Next()
+		if err != nil {
+			return recs, err
+		}
+		b, err := io.ReadAll(rr)
+		if err != nil {
+			return recs, err
+		}
+		recs = append(recs, b)
+	}
+}
+
+// walSyncConfig returns a LogWriterConfig that writes WAL sync chunks.
+func walSyncConfig() LogWriterConfig {
+	var cfg LogWriterConfig
+	cfg.WriteWALSyncOffsets = func() bool { return true }
+	return cfg
+}
+
+// syncRecordAndWait writes a record of size bytes of c, waits for its sync
+// and returns the offset past the record and the sync error.
+func syncRecordAndWait(t *testing.T, w *LogWriter, c byte, size int) (end int64, syncErr error) {
+	t.Helper()
+	var wg sync.WaitGroup
+	wg.Add(1)
+	end, err := w.SyncRecord(bytes.Repeat([]byte{c}, size), &wg, &syncErr)
+	require.NoError(t, err)
+	wg.Wait()
+	return end, syncErr
+}
+
+// TestWALSyncedOffsetCoversFullBlocks checks that the synced offset a
+// LogWriter publishes, and encodes in WAL sync chunk headers, counts every
+// byte that a sync made durable: full blocks queued for flushing as well as
+// the partial final block.
+func TestWALSyncedOffsetCoversFullBlocks(t *testing.T) {
+	t.Parallel()
+	cases := map[string][]int{
+		// Records larger than a block: each sync writes full blocks and a
+		// partial final block.
+		"large-records": {36 << 10, 36 << 10, 36 << 10, 36 << 10, 36 << 10, 36 << 10},
+		// Records that fill blocks exactly: each sync writes only full blocks.
+		"exact-blocks": {
+			blockSize - walSyncHeaderSize,
+			2 * (blockSize - walSyncHeaderSize),
+			blockSize - walSyncHeaderSize,
+		},
+		// A partially flushed block that a later record completes, followed by a
+		// record spanning several blocks.
+		"partial-then-spanning": {256, blockSize, 1024, 3 * blockSize, 100, blockSize + 1, 10},
+	}
+	for name, sizes := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := new(syncFile)
+			w := NewLogWriter(f, 1, walSyncConfig())
+			// ends[i] is the log offset just past record i.
+			ends := make([]int64, len(sizes))
+			for i, size := range sizes {
+				end, syncErr := syncRecordAndWait(t, w, 'x', size)
+				require.NoError(t, syncErr)
+				require.Equal(t, end, f.syncPos.Load(), "record %d", i)
+				require.EqualValues(t, end, w.syncedOffset.Load(), "record %d", i)
+				ends[i] = end
+			}
+			require.NoError(t, w.Close())
+
+			// Every chunk of record i encodes the offset synced before record i
+			// was written: the end of record i-1.
+			rec := 0
+			for _, c := range parseWALSyncChunks(t, f.buffer.Bytes()) {
+				var want int64
+				if rec > 0 {
+					want = ends[rec-1]
+				}
+				require.EqualValues(t, want, c.syncedOffset, "record %d chunk at %d", rec, c.pos)
+				if c.encoding == walSyncFullChunkEncoding || c.encoding == walSyncLastChunkEncoding {
+					rec++
+				}
+			}
+			require.Len(t, sizes, rec)
+		})
+	}
+}
+
+// TestWALSyncedOffsetDetectsCorruption checks that damage to a synced record
+// is reported as corruption when a later block holds a chunk whose synced
+// offset covers the damage, instead of being read as an incomplete tail.
+func TestWALSyncedOffsetDetectsCorruption(t *testing.T) {
+	t.Parallel()
+	const numRecords = 6
+	f := new(syncFile)
+	w := NewLogWriter(f, 1, walSyncConfig())
+	starts := make([]int64, numRecords)
+	for i := range numRecords {
+		starts[i] = w.Size()
+		_, syncErr := syncRecordAndWait(t, w, 'x', 36<<10)
+		require.NoError(t, syncErr)
+	}
+	require.NoError(t, w.Close())
+	log := f.buffer.Bytes()
+
+	recs, err := readAllRecords(log)
+	require.ErrorIs(t, err, io.EOF)
+	require.Len(t, recs, numRecords)
+
+	// Damage the first payload byte of each record but the last. The chunks of
+	// the following record lie in later blocks and encode a synced offset past
+	// the damage.
+	for i := range numRecords - 1 {
+		damaged := bytes.Clone(log)
+		damaged[starts[i]+walSyncHeaderSize] ^= 0xff
+		recs, err := readAllRecords(damaged)
+		require.ErrorIs(t, err, ErrInvalidChunk, "record %d", i)
+		require.Len(t, recs, i, "record %d", i)
+	}
+
+	// Damage to the last record is indistinguishable from an incomplete tail:
+	// no later chunk records that it was synced.
+	damaged := bytes.Clone(log)
+	damaged[starts[numRecords-1]+walSyncHeaderSize] ^= 0xff
+	recs, err = readAllRecords(damaged)
+	require.ErrorIs(t, err, ErrUnexpectedEOF)
+	require.Len(t, recs, numRecords-1)
+}
+
+// TestWALSyncedOffsetPublishedBeforeNotify checks that the synced offset is
+// published before sync waiters are notified, so a record written in
+// response to a completed sync encodes that sync.
+func TestWALSyncedOffsetPublishedBeforeNotify(t *testing.T) {
+	t.Parallel()
+	f := new(syncFile)
+	var w *LogWriter
+	// observed receives the synced offset seen by each sync notification.
+	observed := make(chan uint64, 1)
+	cfg := walSyncConfig()
+	cfg.ExternalSyncQueueCallback = func(_ PendingSyncIndex, err error) {
+		require.NoError(t, err)
+		observed <- w.syncedOffset.Load()
+	}
+	w = NewLogWriter(f, 1, cfg)
+	sizes := []int{100, 2 * blockSize, 36 << 10, blockSize - walSyncHeaderSize, 10}
+	for i, size := range sizes {
+		end, err := w.SyncRecordGeneralized(bytes.Repeat([]byte{'x'}, size), &PendingSyncIndex{Index: int64(i)})
+		require.NoError(t, err)
+		require.EqualValues(t, end, <-observed, "record %d", i)
+	}
+	require.NoError(t, w.Close())
+}
+
+// TestWALSyncedOffsetAfterUnsyncedBlocks checks that blocks flushed without a
+// sync are counted by the next sync.
+func TestWALSyncedOffsetAfterUnsyncedBlocks(t *testing.T) {
+	t.Parallel()
+	f := new(syncFile)
+	w := NewLogWriter(f, 1, walSyncConfig())
+	// Two full blocks and a partial block, flushed without a sync.
+	unsyncedEnd, err := w.WriteRecord(bytes.Repeat([]byte{'x'}, 2*blockSize+100))
+	require.NoError(t, err)
+	require.NoError(t, w.Flush())
+	require.Equal(t, unsyncedEnd, f.writePos.Load())
+	require.Zero(t, w.syncedOffset.Load())
+
+	end, syncErr := syncRecordAndWait(t, w, 'y', 256)
+	require.NoError(t, syncErr)
+	require.Equal(t, end, f.syncPos.Load())
+	require.EqualValues(t, end, w.syncedOffset.Load())
+	require.NoError(t, w.Close())
+}
+
+// TestWALSyncedOffsetSyncFailure checks that a failed sync does not advance
+// the synced offset and that its waiters receive the error.
+func TestWALSyncedOffsetSyncFailure(t *testing.T) {
+	t.Parallel()
+	f := new(syncFileWithError)
+	w := NewLogWriter(f, 1, walSyncConfig())
+	end, syncErr := syncRecordAndWait(t, w, 'x', 36<<10)
+	require.NoError(t, syncErr)
+	require.EqualValues(t, end, w.syncedOffset.Load())
+
+	f.err = errorfs.ErrInjected
+	_, syncErr = syncRecordAndWait(t, w, 'x', 36<<10)
+	require.ErrorIs(t, syncErr, errorfs.ErrInjected)
+	require.EqualValues(t, end, w.syncedOffset.Load())
+
+	// The error is sticky: later syncs fail and the offset stays.
+	f.err = nil
+	_, syncErr = syncRecordAndWait(t, w, 'x', 10)
+	require.ErrorIs(t, syncErr, errorfs.ErrInjected)
+	require.EqualValues(t, end, w.syncedOffset.Load())
+	require.ErrorIs(t, w.Close(), errorfs.ErrInjected)
 }

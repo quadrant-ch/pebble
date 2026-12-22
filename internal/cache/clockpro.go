@@ -12,10 +12,11 @@
 //
 // Slides describing the algorithm: http://fr.slideshare.net/huliang64/clockpro
 //
-// The original paper: http://static.usenix.org/event/usenix05/tech/general/full_papers/jiang/jiang_html/html.html
-//
 // It is MIT licensed, like the original.
-package cache // import "github.com/cockroachdb/pebble/internal/cache"
+package cache
+
+// The original CLOCK-Pro paper:
+// http://static.usenix.org/event/usenix05/tech/general/full_papers/jiang/jiang_html/html.html
 
 import (
 	"fmt"
@@ -26,11 +27,14 @@ import (
 	"sync/atomic"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // key is associated with a specific block.
+//
+//nolint:recvcheck // String must work on values; the pointer methods change or avoid copying the receiver.
 type key struct {
 	// id is the namespace for fileNums.
 	id      handleID
@@ -57,8 +61,8 @@ func (k *key) shardIdx(numShards int) int {
 	h ^= uint64(k.fileNum) * m
 	h ^= k.offset * m
 
-	// We need a 32-bit value below; we use the upper bits as per
-	// https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
+	// We need a 32-bit value below; we use the upper bits as per the article
+	// referenced in fibonacciHash.
 	h >>= 32
 
 	// This is a better alternative to (h % numShards); see
@@ -90,8 +94,8 @@ type shard struct {
 	reservedSize int64
 	maxSize      int64
 	coldTarget   int64
-	blocks       blockMap // fileNum+offset -> block
-	files        blockMap // fileNum -> list of blocks
+	blocks       blockMap // fileNum+offset -> block.
+	files        blockMap // fileNum -> list of blocks.
 
 	// The blocks and files maps store values in manually managed memory that is
 	// invisible to the Go GC. This is fine for Value and entry objects that are
@@ -193,7 +197,7 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 
 	switch {
 	case e == nil:
-		// no cache entry? add it
+		// no cache entry? add it.
 		e = newEntry(k, int64(len(value.buf)))
 		e.setValue(value)
 		if markAccessed {
@@ -206,11 +210,10 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		} else {
 			value.ref.trace("skip-cold")
 			e.free()
-			e = nil
 		}
 
 	case e.val != nil:
-		// cache entry was a hot or cold page
+		// cache entry was a hot or cold page.
 		e.setValue(value)
 		e.referenced.Store(true)
 		delta := int64(len(value.buf)) - e.size
@@ -230,7 +233,7 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		c.evict()
 
 	default:
-		// cache entry was a test page
+		// cache entry was a test page.
 		c.sizeTest -= e.size
 		c.countTest--
 		v := c.metaDel(e)
@@ -255,7 +258,6 @@ func (c *shard) set(k key, value *Value, markAccessed bool) {
 		} else {
 			value.ref.trace("skip-hot")
 			e.free()
-			e = nil
 		}
 	}
 
@@ -266,14 +268,20 @@ func (c *shard) checkConsistency() {
 	// See the comment above the count{Hot,Cold,Test} fields.
 	switch {
 	case c.sizeHot < 0 || c.sizeCold < 0 || c.sizeTest < 0 || c.countHot < 0 || c.countCold < 0 || c.countTest < 0:
-		panic(errors.AssertionFailedf("pebble: unexpected negative: %d (%d bytes) hot, %d (%d bytes) cold, %d (%d bytes) test",
-			errors.Safe(c.countHot), errors.Safe(c.sizeHot), errors.Safe(c.countCold), errors.Safe(c.sizeCold), errors.Safe(c.countTest), errors.Safe(c.sizeTest)))
+		panic(errors.AssertionFailedf(
+			"pebble: unexpected negative: %d (%d bytes) hot, %d (%d bytes) cold, %d (%d bytes) test",
+			errors.Safe(c.countHot), errors.Safe(c.sizeHot),
+			errors.Safe(c.countCold), errors.Safe(c.sizeCold),
+			errors.Safe(c.countTest), errors.Safe(c.sizeTest)))
 	case c.sizeHot > 0 && c.countHot == 0:
-		panic(errors.AssertionFailedf("pebble: mismatch %d hot size, %d hot count", errors.Safe(c.sizeHot), errors.Safe(c.countHot)))
+		panic(errors.AssertionFailedf("pebble: mismatch %d hot size, %d hot count",
+			errors.Safe(c.sizeHot), errors.Safe(c.countHot)))
 	case c.sizeCold > 0 && c.countCold == 0:
-		panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count", errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
+		panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count",
+			errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
 	case c.sizeTest > 0 && c.countTest == 0:
-		panic(errors.AssertionFailedf("pebble: mismatch %d test size, %d test count", errors.Safe(c.sizeTest), errors.Safe(c.countTest)))
+		panic(errors.AssertionFailedf("pebble: mismatch %d test size, %d test count",
+			errors.Safe(c.sizeTest), errors.Safe(c.countTest)))
 	}
 }
 
@@ -344,8 +352,8 @@ func (c *shard) evictFileRun(fkey key) (moreRemaining bool) {
 	}
 
 	// b is the current head of the doubly linked list, and n is the entry after b.
-	for b, n := blocks, (*entry)(nil); len(obsoleteValues) < cap(obsoleteValues); b = n {
-		n = b.fileLink.next
+	for b := blocks; len(obsoleteValues) < cap(obsoleteValues); {
+		n := b.fileLink.next
 		obsoleteValues = append(obsoleteValues, c.metaEvict(b))
 		if b == n {
 			// b == n represents the case where b was the last entry remaining
@@ -354,6 +362,7 @@ func (c *shard) evictFileRun(fkey key) (moreRemaining bool) {
 			c.checkConsistency()
 			return false
 		}
+		b = n
 	}
 	// Exhausted blocksPerMutexAcquisition.
 	return true
@@ -429,7 +438,7 @@ func (c *shard) metaAdd(key key, e *entry) bool {
 	}
 
 	if c.handHot == nil {
-		// first element
+		// first element.
 		c.handHot = e
 		c.handCold = e
 		c.handTest = e
@@ -644,7 +653,8 @@ func (c *shard) runHandTest() {
 		// sizeCold is > 0, so assert that countCold > 0. See the
 		// comment above count{Hot,Cold,Test}.
 		if c.countCold == 0 {
-			panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count", errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
+			panic(errors.AssertionFailedf("pebble: mismatch %d cold size, %d cold count",
+				errors.Safe(c.sizeCold), errors.Safe(c.countCold)))
 		}
 
 		c.runHandCold(c.countCold, c.sizeCold)

@@ -13,13 +13,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/valblk"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/valblk"
 )
 
 // Possible values for singleLevelIterator.exhaustedBounds. See the field
@@ -55,9 +56,10 @@ const (
 //
 // Unfortunately, uses of the [data] and [index] fields must explicitly cast
 // &data/&index to the PD/PI type in order to access its interface methods. This
-// pattern is taken from the Go generics proposal:
-// https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#pointer-method-example
+// pattern is taken from the pointer method example in the Go type parameters
+// proposal.
 type singleLevelIterator[I any, PI indexBlockIterator[I], D any, PD dataBlockIterator[D]] struct {
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx context.Context
 	cmp Compare
 	// Global lower/upper bound for the iterator.
@@ -244,6 +246,7 @@ func newColumnBlockSingleLevelIterator(
 	if !r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %d should not use columnar block format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // singleLevelIterColumnBlockPool only holds *singleLevelIteratorColumnBlocks values.
 	i := singleLevelIterColumnBlockPool.Get().(*singleLevelIteratorColumnBlocks)
 	i.init(ctx, r, opts)
 	if r.Attributes.Has(AttributeValueBlocks) {
@@ -271,6 +274,7 @@ func newRowBlockSingleLevelIterator(
 	if r.tableFormat.BlockColumnar() {
 		panic(errors.AssertionFailedf("table format %s uses block columnar format", r.tableFormat))
 	}
+	//nolint:forcetypeassert // singleLevelIterRowBlockPool only holds *singleLevelIteratorRowBlocks values.
 	i := singleLevelIterRowBlockPool.Get().(*singleLevelIteratorRowBlocks)
 	i.init(ctx, r, opts)
 	if r.tableFormat >= TableFormatPebblev3 {
@@ -304,7 +308,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) init(ctx context.Context, r *Reader,
 	i.internalValueConstructor.blobContext = opts.BlobContext
 	i.internalValueConstructor.env = &i.readEnv.Block
 	if opts.Env.Virtual != nil {
-		i.endKeyInclusive, i.lower, i.upper = opts.Env.Virtual.ConstrainBounds(opts.Lower, opts.Upper, false /* endInclusive */, r.Comparer.Compare)
+		i.endKeyInclusive, i.lower, i.upper = opts.Env.Virtual.ConstrainBounds(opts.Lower, opts.Upper,
+			false /* endInclusive */, r.Comparer.Compare)
 	}
 
 	i.indexFilterRH = r.blockReader.UsePreallocatedReadHandle(
@@ -322,7 +327,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) maybeVerifyKey(kv *base.InternalKV) 
 		lc := i.cmp(key, v.Lower.UserKey)
 		uc := i.cmp(key, v.Upper.UserKey)
 		if lc < 0 || uc > 0 || (uc == 0 && v.Upper.IsExclusiveSentinel()) {
-			panic(errors.AssertionFailedf("key %q out of singleLeveliterator virtual bounds %s %s", key, v.Lower.UserKey, v.Upper.UserKey))
+			panic(errors.AssertionFailedf("key %q out of singleLeveliterator virtual bounds %s %s",
+				key, v.Lower.UserKey, v.Upper.UserKey))
 		}
 	}
 	return kv
@@ -389,7 +395,7 @@ func testingDisableBoundsOpt(bound []byte, ptr uintptr) bool {
 	if !invariants.Enabled || ensureBoundsOptDeterminism {
 		return false
 	}
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
+	// Fibonacci hash: multiply by 2^64 divided by the golden ratio, keep the top bit.
 	simpleHash := (11400714819323198485 * uint64(ptr)) >> 63
 	return bound[len(bound)-1]&byte(1) == 0 && simpleHash == 0
 }
@@ -429,20 +435,18 @@ func (i *singleLevelIterator[I, PI, P, PD]) SetBounds(lower, upper []byte) {
 		i.endKeyInclusive, lower, upper = i.readEnv.Virtual.ConstrainBounds(
 			lower, upper, false, i.reader.Comparer.Compare,
 		)
-	} else {
+	} else if i.positionedUsingLatestBounds {
 		// TODO(bananabrick): Figure out the logic here to enable the boundsCmp
 		// optimization for virtual sstables.
-		if i.positionedUsingLatestBounds {
-			if i.upper != nil && lower != nil && i.cmp(i.upper, lower) <= 0 {
-				i.boundsCmp = +1
-				if testingDisableBoundsOpt(lower, uintptr(unsafe.Pointer(i))) {
-					i.boundsCmp = 0
-				}
-			} else if i.lower != nil && upper != nil && i.cmp(upper, i.lower) <= 0 {
-				i.boundsCmp = -1
-				if testingDisableBoundsOpt(upper, uintptr(unsafe.Pointer(i))) {
-					i.boundsCmp = 0
-				}
+		if i.upper != nil && lower != nil && i.cmp(i.upper, lower) <= 0 {
+			i.boundsCmp = +1
+			if testingDisableBoundsOpt(lower, uintptr(unsafe.Pointer(i))) {
+				i.boundsCmp = 0
+			}
+		} else if i.lower != nil && upper != nil && i.cmp(upper, i.lower) <= 0 {
+			i.boundsCmp = -1
+			if testingDisableBoundsOpt(upper, uintptr(unsafe.Pointer(i))) {
+				i.boundsCmp = 0
 			}
 		}
 	}
@@ -505,14 +509,14 @@ func (i *singleLevelIterator[I, PI, P, PD]) loadDataBlock(dir int8) loadBlockRes
 		if intersects == blockExcluded {
 			return loadBlockIrrelevant
 		}
-		// blockIntersects
+		// blockIntersects.
 	}
-	block, err := i.reader.readDataBlock(i.ctx, i.readEnv.Block, i.dataRH, i.dataBH)
+	blockHandle, err := i.reader.readDataBlock(i.ctx, i.readEnv.Block, i.dataRH, i.dataBH)
 	if err != nil {
 		i.err = err
 		return loadBlockFailed
 	}
-	i.err = PD(&i.data).InitHandle(i.reader.Comparer, block, i.transforms)
+	i.err = PD(&i.data).InitHandle(i.reader.Comparer, blockHandle, i.transforms)
 	if i.err != nil {
 		// The block is partially loaded, and we don't want it to appear valid.
 		PD(&i.data).Invalidate()
@@ -583,12 +587,12 @@ func (i *singleLevelIterator[I, PI, D, PD]) resolveMaybeExcluded(dir int8) inter
 	// previous block's separator, which provides an inclusive lower bound on
 	// the original block's keys. Afterwards, we step forward to restore our
 	// index position.
-	if !PI(&i.index).Prev() {
-		// The original block points to the first block of this index block. If
-		// there's a two-level index, it could potentially provide a lower
-		// bound, but the code refactoring necessary to read it doesn't seem
-		// worth the payoff. We fall through to loading the block.
-	} else if i.bpfs.boundLimitedFilter.KeyIsWithinLowerBound(PI(&i.index).Separator()) {
+	//
+	// If Prev returns false, the original block points to the first block of
+	// this index block. If there's a two-level index, it could potentially
+	// provide a lower bound, but the code refactoring necessary to read it
+	// doesn't seem worth the payoff. We fall through to loading the block.
+	if PI(&i.index).Prev() && i.bpfs.boundLimitedFilter.KeyIsWithinLowerBound(PI(&i.index).Separator()) {
 		// The lower-bound on the original block falls within the filter's
 		// bounds, and we can skip the block (after restoring our current index
 		// position).
@@ -609,7 +613,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) trySeekGEUsingNextWithinBlock(
 	key []byte,
 ) (kv *base.InternalKV, done bool) {
 	kv = PD(&i.data).KV()
-	for j := 0; j < numStepsBeforeSeek; j++ {
+	for range numStepsBeforeSeek {
 		curKeyCmp := i.cmp(kv.K.UserKey, key)
 		if curKeyCmp >= 0 {
 			// Note: we use HasPrefix here rather than driving the loop with
@@ -724,7 +728,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) internalSeekGE(
 	}
 
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	boundsCmp := i.boundsCmp
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
@@ -746,7 +750,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekGEHelper(
 	if !i.ensureIndexLoaded() {
 		return nil, base.KVMeta{}
 	}
-	// Invariant: trySeekUsingNext => !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound
+	// Invariant: trySeekUsingNext => !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound.
 
 	// SeekGE performs various step-instead-of-seeking optimizations: eg enabled
 	// by trySeekUsingNext, or by monotonically increasing bounds (i.boundsCmp).
@@ -778,7 +782,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekGEHelper(
 		// flags.TrySeekUsingNext().
 		if flags.TrySeekUsingNext() {
 			// seekPrefixGE or SeekGE has already ensured
-			// !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound
+			// !i.data.isDataInvalidated() && i.exhaustedBounds != exhaustedUpperBound.
 			curr := PD(&i.data).KV()
 			less := i.cmp(curr.K.UserKey, key) < 0
 			// We could be more sophisticated and confirm that the seek
@@ -850,16 +854,17 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekGEHelper(
 		}
 	}
 	if !dontSeekWithinBlock {
-		if i.prefix != nil {
+		switch {
+		case i.prefix != nil:
 			var prefixDidNotMatch bool
 			kv, prefixDidNotMatch = PD(&i.data).SeekPrefixGE(key, flags.DisableTrySeekUsingNext())
 			if prefixDidNotMatch {
 				i.exhaustedBounds = exhaustedPrefix
 				return nil, base.KVMeta{}
 			}
-		} else if shouldReturnMeta {
+		case shouldReturnMeta:
 			kv, kvMeta = PD(&i.data).SeekGEWithMeta(key, flags.DisableTrySeekUsingNext())
-		} else {
+		default:
 			kv = PD(&i.data).SeekGE(key, flags.DisableTrySeekUsingNext())
 		}
 		if kv != nil {
@@ -961,7 +966,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 		var ok bool
 		var err error
 		if prop != "" {
-			// Check if the synthetic suffix is present
+			// Check if the synthetic suffix is present.
 			if i.transforms.HasSyntheticSuffix() {
 				if maxSuffix = i.transforms.SyntheticSuffix(); maxSuffix != nil {
 					ok = true
@@ -983,7 +988,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekPrefixGE(
 		// We'll only actually perform the seek if the synthetic key rises to
 		// the top of the iterator's heap, and the iterator is Nexted.
 		// During a RangeDelIter, the prefix passed and the prefix in the key might not be the same.
-		if ok && maxSuffix != nil && i.reader.Comparer.ComparePointSuffixes(key[i.reader.Comparer.Split(key):], maxSuffix) < 0 {
+		if ok && maxSuffix != nil &&
+			i.reader.Comparer.ComparePointSuffixes(key[i.reader.Comparer.Split(key):], maxSuffix) < 0 {
 			smallest := i.readEnv.InternalBounds.SmallestUserKey()
 			smallest = i.reader.Comparer.Split.Prefix(smallest)
 			largest := i.readEnv.InternalBounds.LargestUserKey()
@@ -1020,10 +1026,10 @@ func (i *singleLevelIterator[I, PI, D, PD]) seekPrefixGE(
 	// this method. Hence, we can use the existing iterator position if the last
 	// SeekPrefixGE did not fail bloom filter matching.
 
-	// Clear the tracking flag initially; will be set later if bloom filter returns false
+	// Clear the tracking flag initially; will be set later if bloom filter returns false.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	err := i.err
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	if i.useFilterBlock {
 		if !i.lastBloomFilterMatched {
 			// Iterator is not positioned based on last seek.
@@ -1112,7 +1118,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) bloomFilterMayContain(prefix []byte)
 	return i.reader.tableFilter.mayContain(dataH.BlockData(), prefixToCheck), nil
 }
 
-// virtualLast should only be called if i.readBlockEnv.Virtual != nil
+// virtualLast should only be called if i.readBlockEnv.Virtual != nil.
 func (i *singleLevelIterator[I, PI, D, PD]) virtualLast() *base.InternalKV {
 	if i.readEnv.Virtual == nil {
 		panic(errors.AssertionFailedf("pebble: invalid call to virtualLast"))
@@ -1145,7 +1151,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) virtualLastSeekLE() *base.InternalKV
 	key := i.upper
 
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned with a
 	// SeekGE or SeekLT after SetBounds.
 	i.boundsCmp = 0
@@ -1229,7 +1235,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekLT(
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a new absolute positioning operation
+	// Clear the tracking flag since this is a new absolute positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	// The synthetic key is no longer relevant and must be cleared.
 	i.synthetic.atSyntheticKey = false
@@ -1252,7 +1258,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekLT(
 	}
 
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	boundsCmp := i.boundsCmp
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
@@ -1276,7 +1282,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) SeekLT(
 		// the position within that block) that is behind the seek position.
 		// However it can be positioned at a later block. This fast-path to
 		// use Prev() on the block is only applied when we are already at the
-		// block that can satisfy this seek -- this is the motivation for the
+		// block that can satisfy this seek -- this is the motivation for
 		// the i.cmp(i.data.firstKey.UserKey, key) < 0 predicate.
 		i.initBounds()
 		ikv, done := i.trySeekLTUsingPrevWithinBlock(key)
@@ -1416,7 +1422,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) firstInternal(
 	shouldReturnMeta bool,
 ) (kv *base.InternalKV, kvMeta base.KVMeta) {
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
 
@@ -1454,7 +1460,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) firstInternal(
 			return kv, kvMeta
 		}
 		// Else fall through to skipForward.
-	} else {
+	} else if i.upper != nil && PI(&i.index).SeparatorGT(i.upper, !i.endKeyInclusive) {
 		// result == loadBlockIrrelevant. Enforce the upper bound here since
 		// don't want to bother moving to the next block if upper bound is
 		// already exceeded. Note that the next block may start with keys >=
@@ -1462,12 +1468,10 @@ func (i *singleLevelIterator[I, PI, D, PD]) firstInternal(
 		// same user key can span multiple blocks. If upper is exclusive we pass
 		// orEqual=true below, else we require the separator to be strictly
 		// greater than upper.
-		if i.upper != nil && PI(&i.index).SeparatorGT(i.upper, !i.endKeyInclusive) {
-			i.exhaustedBounds = exhaustedUpperBound
-			return nil, base.KVMeta{}
-		}
-		// Else fall through to skipForward.
+		i.exhaustedBounds = exhaustedUpperBound
+		return nil, base.KVMeta{}
 	}
+	// Else fall through to skipForward.
 
 	return i.skipForward(shouldReturnMeta)
 }
@@ -1482,7 +1486,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) Last() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a new absolute positioning operation
+	// Clear the tracking flag since this is a new absolute positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	// The synthetic key is no longer relevant and must be cleared.
 	i.synthetic.atSyntheticKey = false
@@ -1506,7 +1510,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) Last() (kv *base.InternalKV) {
 // positioning.
 func (i *singleLevelIterator[I, PI, D, PD]) lastInternal() *base.InternalKV {
 	i.exhaustedBounds = notExhausted
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	// Seek optimization only applies until iterator is first positioned after SetBounds.
 	i.boundsCmp = 0
 
@@ -1572,7 +1576,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 		// The synthetic key is no longer relevant and must be cleared.
 		// Perform the actual seek since the synthetic key is on top of the heap and must be resolved.
 		i.synthetic.atSyntheticKey = false
-		return i.seekPrefixGE(i.reader.Comparer.Split.Prefix(i.synthetic.seekKey), i.synthetic.seekKey, base.SeekGEFlagsNone, shouldReturnMeta)
+		return i.seekPrefixGE(i.reader.Comparer.Split.Prefix(i.synthetic.seekKey), i.synthetic.seekKey,
+			base.SeekGEFlagsNone, shouldReturnMeta)
 	}
 
 	if invariants.Enabled && i.lastOpWasSeekPrefixGE.Get() {
@@ -1580,10 +1585,11 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 		// filter miss, the data block should not have been invalidated. This assertion
 		// ensures the optimization to preserve loaded blocks is working correctly.
 		if PD(&i.data).IsDataInvalidated() {
-			panic(errors.AssertionFailedf("pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
+			panic(errors.AssertionFailedf(
+				"pebble: data block was invalidated after SeekPrefixGE returned nil due to bloom filter miss"))
 		}
 	}
-	// Clear the tracking flag since this is no longer the next operation after SeekPrefixGE
+	// Clear the tracking flag since this is no longer the next operation after SeekPrefixGE.
 	i.lastOpWasSeekPrefixGE.Set(false)
 
 	if i.exhaustedBounds == exhaustedUpperBound || i.exhaustedBounds == exhaustedPrefix {
@@ -1598,7 +1604,8 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 		// encountered, the iterator must be re-seeked.
 		return nil, base.KVMeta{}
 	}
-	if i.prefix != nil {
+	switch {
+	case i.prefix != nil:
 		if invariants.Enabled && shouldReturnMeta {
 			panic(errors.AssertionFailedf("NextWithMeta is not supported during prefix iteration"))
 		}
@@ -1608,9 +1615,9 @@ func (i *singleLevelIterator[I, PI, D, PD]) nextInternal(
 			i.exhaustedBounds = exhaustedPrefix
 			return nil, base.KVMeta{}
 		}
-	} else if shouldReturnMeta {
+	case shouldReturnMeta:
 		kv, kvMeta = PD(&i.data).NextWithMeta()
-	} else {
+	default:
 		kv = PD(&i.data).Next()
 	}
 	if kv != nil {
@@ -1634,7 +1641,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) NextPrefix(succKey []byte) (kv *base
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a relative positioning operation
+	// Clear the tracking flag since this is a relative positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	if i.exhaustedBounds == exhaustedUpperBound {
 		panic(errors.AssertionFailedf("NextPrefix called even though exhausted upper bound"))
@@ -1720,7 +1727,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) Prev() (kv *base.InternalKV) {
 			op.Finishf("= %s", kv.String())
 		}()
 	}
-	// Clear the tracking flag since this is a relative positioning operation
+	// Clear the tracking flag since this is a relative positioning operation.
 	i.lastOpWasSeekPrefixGE.Set(false)
 	if i.exhaustedBounds == exhaustedLowerBound {
 		panic(errors.AssertionFailedf("Prev called even though exhausted lower bound"))
@@ -1855,7 +1862,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) skipBackward() *base.InternalKV {
 			}
 			if result == loadBlockFailed {
 				// We checked that i.index was at a valid entry, so
-				// loadBlockFailed could not have happened due to to i.index
+				// loadBlockFailed could not have happened due to i.index
 				// being exhausted, and must be due to an error.
 				panic(errors.AssertionFailedf("loadDataBlock should not have failed with no error"))
 			}
@@ -1987,7 +1994,7 @@ func (i *singleLevelIterator[I, PI, D, PD]) ensureIndexLoaded() bool {
 		return true
 	}
 
-	// Perform the deferred index loading calls
+	// Perform the deferred index loading calls.
 	indexH, err := i.reader.readTopLevelIndexBlock(i.ctx, i.readEnv.Block, i.indexFilterRH)
 	if err != nil {
 		i.err = err

@@ -12,9 +12,10 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
+
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 // RawBytes holds an array of byte slices, stored as a concatenated data section
@@ -48,6 +49,8 @@ import (
 //
 // The UintEncoding bits of the ColumnEncoding for a RawBytes column describes
 // the encoding of the offset table.
+//
+//nolint:recvcheck // At implements Array on values; the pointer methods avoid copying the struct.
 type RawBytes struct {
 	slices  int
 	offsets UnsafeOffsets
@@ -111,7 +114,7 @@ func rawBytesToBinFormatter(
 		return fmt.Sprintf("%d [%d overall]", offset+base, offset+base+dataOffset)
 	})
 	n = tp.Child("data")
-	for i := 0; i < rb.slices; i++ {
+	for i := range rb.slices {
 		s := rb.At(i)
 		f.HexBytesln(len(s), "data[%d]: %s", i, sliceFormatter(s))
 	}
@@ -120,14 +123,18 @@ func rawBytesToBinFormatter(
 
 //gcassert:inline
 func (b *RawBytes) ptr(offset uint32) unsafe.Pointer {
-	return unsafe.Pointer(uintptr(b.data) + uintptr(offset))
+	return unsafe.Add(b.data, offset)
 }
 
+// Slice returns the bytes between the given start and end offsets.
+//
 //gcassert:inline
 func (b *RawBytes) Slice(start, end uint32) []byte {
 	return unsafe.Slice((*byte)(b.ptr(start)), end-start)
 }
 
+// Offsets returns the start and end offsets of the i'th byte slice.
+//
 //gcassert:inline
 func (b *RawBytes) Offsets(i int) (start, end uint32) {
 	invariants.CheckBounds(i, b.slices)
@@ -212,7 +219,7 @@ func (b *RawBytesBuilder) UnsafeGet(i int) []byte {
 // Finish writes the serialized byte slices to buf starting at offset. The buf
 // slice must be sufficiently large to store the serialized output. The caller
 // should use [Size] to size buf appropriately before calling Finish.
-func (b *RawBytesBuilder) Finish(col, rows int, offset uint32, buf []byte) uint32 {
+func (b *RawBytesBuilder) Finish(_, rows int, offset uint32, buf []byte) uint32 {
 	if rows == 0 {
 		return offset
 	}
@@ -239,6 +246,7 @@ func (b *RawBytesBuilder) Size(rows int, offset uint32) uint32 {
 }
 
 // WriteDebug implements Encoder.
-func (b *RawBytesBuilder) WriteDebug(w io.Writer, rows int) {
-	fmt.Fprintf(w, "bytes: %d rows set; %d bytes in data", b.rows, len(b.data))
+func (b *RawBytesBuilder) WriteDebug(w io.Writer, _ int) {
+	// WriteDebug cannot return an error.
+	_, _ = fmt.Fprintf(w, "bytes: %d rows set; %d bytes in data", b.rows, len(b.data))
 }

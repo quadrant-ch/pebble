@@ -23,39 +23,42 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/blobtest"
-	"github.com/cockroachdb/pebble/internal/buildtags"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangekey"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/internal/testkeys"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block/blockkind"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/valsep"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/errorfs"
-	"github.com/cockroachdb/pebble/wal"
 	"github.com/cockroachdb/redact"
 	"github.com/ghemawat/stream"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/blobtest"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekey"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block/blockkind"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/valsep"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
-func runGetCmd(t testing.TB, td *datadriven.TestData, d *DB) string {
+func runGetCmd(tb testing.TB, td *datadriven.TestData, d *DB) string {
+	tb.Helper()
+
 	snap := Snapshot{
 		db:     d,
 		seqNum: base.SeqNumMax,
 	}
 	if td.HasArg("seq") {
 		var n uint64
-		td.ScanArgs(t, "seq", &n)
+		td.ScanArgs(tb, "seq", &n)
 		snap.seqNum = base.SeqNum(n)
 	}
 
@@ -66,7 +69,7 @@ func runGetCmd(t testing.TB, td *datadriven.TestData, d *DB) string {
 			fmt.Fprintf(&buf, "%s: %s\n", data, err)
 		} else {
 			fmt.Fprintf(&buf, "%s:%s\n", data, v)
-			closer.Close()
+			require.NoError(tb, closer.Close())
 		}
 	}
 	return buf.String()
@@ -76,7 +79,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 	if closeIter {
 		defer func() {
 			if iter != nil {
-				iter.Close()
+				_ = iter.Close()
 			}
 		}()
 	}
@@ -136,6 +139,8 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 					op = "seekge"
 				case seekLTLastPositioningOp:
 					op = "seeklt"
+				case internalNextOp:
+					// Printed as "?".
 				}
 				fmt.Fprintf(&b, "%s=%q\n", field, op)
 			case "value.Len()":
@@ -209,7 +214,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 		case "set-options":
 			opts := iter.opts
 			if _, err := parseIterOptions(&opts, &iter.opts, parts[1:]); err != nil {
-				return fmt.Sprintf("set-options: %s", err.Error())
+				return "set-options: " + err.Error()
 			}
 			iter.SetOptions(&opts)
 			valid = iter.Valid()
@@ -226,7 +231,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 			if len(parts) > 1 {
 				var iterOpts IterOptions
 				if foundAny, err := parseIterOptions(&iterOpts, &iter.opts, parts[1:]); err != nil {
-					return fmt.Sprintf("clone: %s", err.Error())
+					return "clone: " + err.Error()
 				} else if foundAny {
 					opts.IterOptions = &iterOpts
 				}
@@ -235,7 +240,7 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 						var err error
 						opts.RefreshBatchView, err = strconv.ParseBool(arg[1])
 						if err != nil {
-							return fmt.Sprintf("clone: refresh-batch: %s", err.Error())
+							return "clone: refresh-batch: " + err.Error()
 						}
 					}
 				}
@@ -250,16 +255,17 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 			}
 			iter = clonedIter
 		case "is-using-combined":
-			if iter.opts.KeyTypes != IterKeyTypePointsAndRanges {
+			switch {
+			case iter.opts.KeyTypes != IterKeyTypePointsAndRanges:
 				fmt.Fprintln(&b, "not configured for combined iteration")
-			} else if iter.lazyCombinedIter.combinedIterState.initialized {
+			case iter.lazyCombinedIter.combinedIterState.initialized:
 				fmt.Fprintln(&b, "using combined (non-lazy) iterator")
-			} else {
+			default:
 				fmt.Fprintln(&b, "using lazy iterator")
 			}
 			continue
 		default:
-			return fmt.Sprintf("unknown op: %s", parts[0])
+			return "unknown op: " + parts[0]
 		}
 
 		valid = valid || validityState == IterValid
@@ -269,7 +275,10 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 		hasPoint, hasRange := iter.HasPointAndRange()
 		hasEither := hasPoint || hasRange
 		if hasEither != valid {
-			fmt.Fprintf(&b, "mismatched valid/HasPointAndRange states: valid=%t HasPointAndRange=(%t,%t)\n", valid, hasPoint, hasRange)
+			fmt.Fprintf(
+				&b, "mismatched valid/HasPointAndRange states: valid=%t HasPointAndRange=(%t,%t)\n", valid, hasPoint,
+				hasRange,
+			)
 		}
 
 		if valid {
@@ -283,7 +292,8 @@ func runIterCmd(d *datadriven.TestData, iter *Iterator, closeIter bool) string {
 func parseIterOptions(
 	opts *IterOptions, ref *IterOptions, parts []string,
 ) (foundAny bool, err error) {
-	const usageString = "[lower=<lower>] [upper=<upper>] [key-types=point|range|both] [mask-suffix=<suffix>] [mask-filter=<bool>] [only-durable=<bool>] point-filters=reuse|none]\n"
+	const usageString = "[lower=<lower>] [upper=<upper>] [key-types=point|range|both] [mask-suffix=<suffix>] " +
+		"[mask-filter=<bool>] [only-durable=<bool>] point-filters=reuse|none]\n"
 	for _, part := range parts {
 		arg := strings.SplitN(part, "=", 2)
 		if len(arg) != 2 {
@@ -352,23 +362,23 @@ func printIterState(
 		switch {
 		case iter.opts.pointKeys():
 			hasPoint, hasRange := iter.HasPointAndRange()
-			fmt.Fprintf(b, "%s:%s (", iter.Key(), validityStateStr)
+			_, _ = fmt.Fprintf(b, "%s:%s (", iter.Key(), validityStateStr)
 			if hasPoint {
-				fmt.Fprintf(b, "%s, ", formatASCIIValue(iter.Value()))
+				_, _ = fmt.Fprintf(b, "%s, ", formatASCIIValue(iter.Value()))
 			} else {
-				fmt.Fprint(b, "., ")
+				_, _ = fmt.Fprint(b, "., ")
 			}
 			if hasRange {
 				start, end := iter.RangeBounds()
-				fmt.Fprintf(b, "[%s-%s)", formatASCIIKey(start), formatASCIIKey(end))
+				_, _ = fmt.Fprintf(b, "[%s-%s)", formatASCIIKey(start), formatASCIIKey(end))
 				writeRangeKeys(b, iter)
 			} else {
-				fmt.Fprint(b, ".")
+				_, _ = fmt.Fprint(b, ".")
 			}
 			if iter.RangeKeyChanged() {
-				fmt.Fprint(b, " UPDATED")
+				_, _ = fmt.Fprint(b, " UPDATED")
 			}
-			fmt.Fprint(b, ")")
+			_, _ = fmt.Fprint(b, ")")
 		default:
 			if iter.Valid() {
 				hasPoint, hasRange := iter.HasPointAndRange()
@@ -376,21 +386,21 @@ func printIterState(
 					panic(errors.AssertionFailedf("pebble: unexpected HasPointAndRange (%t, %t)", hasPoint, hasRange))
 				}
 				start, end := iter.RangeBounds()
-				fmt.Fprintf(b, "%s [%s-%s)", iter.Key(), formatASCIIKey(start), formatASCIIKey(end))
+				_, _ = fmt.Fprintf(b, "%s [%s-%s)", iter.Key(), formatASCIIKey(start), formatASCIIKey(end))
 				writeRangeKeys(b, iter)
 			} else {
-				fmt.Fprint(b, ".")
+				_, _ = fmt.Fprint(b, ".")
 			}
 			if iter.RangeKeyChanged() {
-				fmt.Fprint(b, " UPDATED")
+				_, _ = fmt.Fprint(b, " UPDATED")
 			}
 		}
-		fmt.Fprintln(b)
+		_, _ = fmt.Fprintln(b)
 	} else {
 		if err := iter.Error(); err != nil {
-			fmt.Fprintf(b, "err=%v\n", err)
+			_, _ = fmt.Fprintf(b, "err=%v\n", err)
 		} else {
-			fmt.Fprintf(b, ".%s\n", validityStateStr)
+			_, _ = fmt.Fprintf(b, ".%s\n", validityStateStr)
 		}
 	}
 }
@@ -416,17 +426,17 @@ func formatASCIIValue(b []byte) string {
 
 func writeRangeKeys(b io.Writer, iter *Iterator) {
 	rangeKeys := iter.RangeKeys()
-	for j := 0; j < len(rangeKeys); j++ {
+	for j := range rangeKeys {
 		if j > 0 {
-			fmt.Fprint(b, ",")
+			_, _ = fmt.Fprint(b, ",")
 		}
-		fmt.Fprintf(b, " %s=%s", rangeKeys[j].Suffix, formatASCIIValue(rangeKeys[j].Value))
+		_, _ = fmt.Fprintf(b, " %s=%s", rangeKeys[j].Suffix, formatASCIIValue(rangeKeys[j].Value))
 	}
 }
 
 func parseValue(s string) []byte {
-	if strings.HasPrefix(s, "<rand-bytes=") {
-		s = strings.TrimPrefix(s, "<rand-bytes=")
+	if after, ok := strings.CutPrefix(s, "<rand-bytes="); ok {
+		s = after
 		s = strings.TrimSuffix(s, ">")
 		n, err := strconv.Atoi(s)
 		if err != nil {
@@ -492,7 +502,7 @@ func runBatchDefineCmd(d *datadriven.TestData, b *Batch) error {
 			if err != nil {
 				return err
 			}
-			for i := uint64(0); i < n; i++ {
+			for i := range n {
 				key := fmt.Sprintf("%s-%05d", parts[2], i)
 				val := fmt.Sprintf("val-%05d", i)
 				if err := b.Set([]byte(key), []byte(val), nil); err != nil {
@@ -804,7 +814,7 @@ func runCompactCmd(t *testing.T, td *datadriven.TestData, d *DB) error {
 	if buildtags.SlowBuild {
 		timeout = 5 * time.Minute
 	}
-	ctx, cancelFn := context.WithDeadline(ctx, time.Now().Add(timeout))
+	ctx, cancelFn := context.WithTimeout(ctx, timeout)
 	defer cancelFn()
 	compactFunc := runCompactCmdFn(ctx, t, td, d)
 	err := compactFunc()
@@ -904,6 +914,7 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 	// function expects it to be unset.
 	defer func() {
 		for l, maxBytes := range levelMaxBytes {
+			//nolint:forcetypeassert // The DB always uses a *compactionPickerByScore.
 			d.mu.versions.picker.(*compactionPickerByScore).levelMaxBytes[l] = maxBytes
 		}
 	}()
@@ -968,13 +979,14 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 		largestSeqNum := d.mu.versions.logSeqNum.Load()
 		ve.NewBlobFiles = append(ve.NewBlobFiles, newVE.NewBlobFiles...)
 		for _, f := range newVE.NewTables {
-			if start != nil && end != nil {
+			switch {
+			case start != nil && end != nil:
 				f.Meta.PointKeyBounds.SetInternalKeyBounds(*start, *end)
 				f.Meta.ExtendPointKeyBounds(DefaultComparer.Compare, *start, *end)
-			} else if start != nil {
+			case start != nil:
 				f.Meta.PointKeyBounds.SetSmallest(*start)
 				f.Meta.ExtendPointKeyBounds(DefaultComparer.Compare, *start, *start)
-			} else if end != nil {
+			case end != nil:
 				f.Meta.PointKeyBounds.SetLargest(*end)
 				f.Meta.ExtendPointKeyBounds(DefaultComparer.Compare, *end, *end)
 			}
@@ -1139,11 +1151,13 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 					// If the value looks like a blob reference, read until the closing brace.
 					if valueStr == "blob" && p.Peek() == "{" {
 						tok := p.Next()
-						valueStr += " " + tok
+						var sb strings.Builder
+						sb.WriteString(valueStr + " " + tok)
 						for !p.Done() && tok != "}" {
 							tok = p.Next()
-							valueStr += " " + tok
+							sb.WriteString(" " + tok)
 						}
+						valueStr = sb.String()
 					}
 
 					value = []byte(valueStr)
@@ -1174,7 +1188,9 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 	// Collect any blob files created.
 	if !valueSeparator.bv.IsEmpty() {
 		newBlobObject := func(fileNum base.DiskFileNum) (objstorage.Writable, error) {
-			writable, _, err := d.objProvider.Create(context.Background(), base.FileTypeBlob, fileNum, objstorage.CreateOptions{})
+			writable, _, err := d.objProvider.Create(
+				context.Background(), base.FileTypeBlob, fileNum, objstorage.CreateOptions{},
+			)
 			return writable, err
 		}
 		blobWriterOpts := d.makeBlobWriterOptions(0)
@@ -1218,8 +1234,8 @@ func runDBDefineCmd(td *datadriven.TestData, opts *Options) (*DB, error) {
 }
 
 func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
-	// In the original test file, parse the command args first
-	var forceTombstoneDensityRatio float64 = -1.0
+	// In the original test file, parse the command args first.
+	var forceTombstoneDensityRatio = -1.0
 	for _, arg := range td.CmdArgs {
 		if arg.Key == "force-tombstone-density-ratio" && len(arg.Vals) > 0 {
 			ratio, err := strconv.ParseFloat(arg.Vals[0], 64)
@@ -1267,11 +1283,11 @@ func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
 			fmt.Fprintf(&b, "point-deletions-bytes-estimate: %d\n", stats.PointDeletionsBytesEstimate)
 			fmt.Fprintf(&b, "range-deletions-bytes-estimate: %d\n", stats.RangeDeletionsBytesEstimate)
 
-			// If requested, override the tombstone density ratio for testing
+			// If requested, override the tombstone density ratio for testing.
 			if forceTombstoneDensityRatio >= 0 {
 				backingProps.TombstoneDenseBlocksRatio = forceTombstoneDensityRatio
 			}
-			// Only include the tombstone-dense-blocks-ratio if it was forced or is non-zero
+			// Only include the tombstone-dense-blocks-ratio if it was forced or is non-zero.
 			if forceTombstoneDensityRatio >= 0 || backingProps.TombstoneDenseBlocksRatio > 0 {
 				fmt.Fprintf(&b, "tombstone-dense-blocks-ratio: %0.1f\n", backingProps.TombstoneDenseBlocksRatio)
 			}
@@ -1289,7 +1305,7 @@ func runWaitForTableStatsCmd(td *datadriven.TestData, d *DB) string {
 	return "(not found)"
 }
 
-func runTableFileSizesCmd(td *datadriven.TestData, d *DB) string {
+func runTableFileSizesCmd(d *DB) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return runVersionFileSizes(d.mu.versions.currentVersion())
@@ -1383,7 +1399,7 @@ func runSSTablePropertiesCmd(t *testing.T, td *datadriven.TestData, d *DB) strin
 	if err != nil {
 		return errors.CombineErrors(err, readable.Close()).Error()
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	props, err := r.ReadPropertiesBlock(context.Background(), nil /* buffer pool */)
 	if err != nil {
@@ -1396,7 +1412,7 @@ func runSSTablePropertiesCmd(t *testing.T, td *datadriven.TestData, d *DB) strin
 			crhumanize.Bytes(m.Size), crhumanize.Bytes(m.TableBacking.Size),
 		)
 	}
-	if len(td.Input) == 0 {
+	if td.Input == "" {
 		buf.WriteString(props.String())
 		return buf.String()
 	}
@@ -1427,7 +1443,7 @@ func runLayoutCmd(t *testing.T, td *datadriven.TestData, d *DB) string {
 	if err != nil {
 		return errors.CombineErrors(err, readable.Close()).Error()
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	l, err := r.Layout()
 	if err != nil {
 		return err.Error()
@@ -1452,7 +1468,7 @@ func runPopulateCmd(t *testing.T, td *datadriven.TestData, b *Batch) {
 	buf := make([]byte, len(prefix)+ks.MaxLen()+testkeys.MaxSuffixLen)
 	copy(buf, prefix)
 	vbuf := make([]byte, valLength)
-	for i := uint64(0); i < ks.Count(); i++ {
+	for i := range ks.Count() {
 		for _, ts := range timestamps {
 			n := testkeys.WriteKeyAt(buf[len(prefix):], ks, i, int64(ts))
 			key := buf[:len(prefix)+n]
@@ -1526,7 +1542,8 @@ func runExciseDryRunCmd(td *datadriven.TestData, d *DB) (*manifest.VersionEdit, 
 	exciseBounds := exciseSpan.UserKeyBounds()
 	for l, ls := range current.AllLevelsAndSublevels() {
 		iter := ls.Iter()
-		for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil && d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
+		for m := iter.SeekGE(d.cmp, exciseSpan.Start); m != nil &&
+			d.cmp(m.Smallest().UserKey, exciseSpan.End) < 0; m = iter.Next() {
 			leftTable, rightTable, err := d.exciseTable(context.Background(), exciseBounds, m, l.Level(), tightExciseBounds)
 			if err != nil {
 				return nil, errors.Errorf("error when excising %s: %s", m.TableNum, err.Error())
@@ -1560,7 +1577,9 @@ func runIngestAndExciseCmd(td *datadriven.TestData, d *DB) error {
 		}
 	}
 
-	if _, err := d.IngestAndExcise(context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan); err != nil {
+	if _, err := d.IngestAndExcise(
+		context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan,
+	); err != nil {
 		return err
 	}
 	return nil
@@ -1583,14 +1602,19 @@ func runIngestCmd(td *datadriven.TestData, d *DB) error {
 }
 
 func runIngestExternalCmd(
-	t testing.TB, td *datadriven.TestData, d *DB, st remote.Storage, locator string,
+	tb testing.TB, td *datadriven.TestData, d *DB, st remote.Storage,
 ) error {
+	tb.Helper()
+
+	const locator = "external-locator"
+
 	var external []ExternalFile
 	for line := range crstrings.LinesSeq(td.Input) {
-		usageErr := func(info interface{}) {
-			t.Helper()
-			td.Fatalf(t, "error parsing %q: %v; "+
-				"usage: obj bounds=(smallest,largest) [size=x] [synthetic-prefix=prefix] [synthetic-suffix=suffix] [no-point-keys] [has-range-keys]",
+		usageErr := func(info any) {
+			tb.Helper()
+			td.Fatalf(tb, "error parsing %q: %v; "+
+				"usage: obj bounds=(smallest,largest) [size=x] [synthetic-prefix=prefix] "+
+				"[synthetic-suffix=suffix] [no-point-keys] [has-range-keys]",
 				line, info,
 			)
 		}
@@ -1630,7 +1654,7 @@ func runIngestExternalCmd(
 				ef.EndKeyIsInclusive = b
 			case "size":
 				nArgs(1)
-				arg.Scan(t, 0, &ef.Size)
+				arg.Scan(tb, 0, &ef.Size)
 
 			case "synthetic-prefix":
 				nArgs(1)
@@ -1743,7 +1767,7 @@ func parseDBOptionsArgs(opts *Options, args []datadriven.CmdArg) error {
 			}
 		case "inject-errors":
 			injs := make([]errorfs.Injector, len(cmdArg.Vals))
-			for i := 0; i < len(cmdArg.Vals); i++ {
+			for i := range len(cmdArg.Vals) {
 				inj, err := errorfs.ParseDSL(cmdArg.Vals[i])
 				if err != nil {
 					return err
@@ -1929,9 +1953,8 @@ func streamFilterBetweenGrep(start, end string) stream.Filter {
 				}
 				arg.Out <- s
 				continue
-			} else {
-				passedStart = startRegexp.MatchString(s)
 			}
+			passedStart = startRegexp.MatchString(s)
 		}
 		return nil
 	})
@@ -1952,7 +1975,7 @@ type defineDBValueSeparator struct {
 var _ valsep.ValueSeparation = (*defineDBValueSeparator)(nil)
 
 // SetNextOutputConfig implements the valsep.ValueSeparation interface.
-func (vs *defineDBValueSeparator) SetNextOutputConfig(config valsep.ValueSeparationOutputConfig) {}
+func (vs *defineDBValueSeparator) SetNextOutputConfig(_ valsep.ValueSeparationOutputConfig) {}
 
 // OutputConfig implements the valsep.ValueSeparation interface.
 func (vs *defineDBValueSeparator) OutputConfig() valsep.ValueSeparationOutputConfig {
@@ -2010,12 +2033,111 @@ func (vs *defineDBValueSeparator) Add(
 }
 
 // FinishOutput implements valsep.ValueSeparation.
-func (d *defineDBValueSeparator) FinishOutput() (valsep.ValueSeparationMetadata, error) {
-	m, err := d.pbr.FinishOutput()
+func (vs *defineDBValueSeparator) FinishOutput() (valsep.ValueSeparationMetadata, error) {
+	m, err := vs.pbr.FinishOutput()
 	if err != nil {
 		return valsep.ValueSeparationMetadata{}, err
 	}
 	// TODO(jackson): Support setting a specific depth from the datadriven test.
 	m.BlobReferenceDepth = manifest.BlobReferenceDepth(len(m.BlobReferences))
 	return m, nil
+}
+
+// runMoveRemoteObjectCmd renames an object in the remote storage. Its arguments
+// are the old and the new object name.
+func runMoveRemoteObjectCmd(t *testing.T, td *datadriven.TestData, storage remote.Storage) string {
+	t.Helper()
+	if len(td.CmdArgs) < 2 {
+		td.Fatalf(t, "build <path> <new-path> argument missing")
+	}
+	before := td.CmdArgs[0].String()
+	after := td.CmdArgs[1].String()
+	ctx := context.Background()
+	reader, objSize, err := storage.ReadObject(ctx, before)
+	require.NoError(t, err)
+	buf := make([]byte, objSize)
+	require.NoError(t, reader.ReadAt(ctx, buf, 0))
+	require.NoError(t, reader.Close())
+	require.NoError(t, storage.Delete(before))
+	writer, err := storage.CreateObject(after)
+	require.NoError(t, err)
+	n, err := writer.Write(buf)
+	require.NoError(t, err)
+	require.Equal(t, len(buf), n)
+	require.NoError(t, writer.Close())
+	return fmt.Sprintf("%s -> %s", before, after)
+}
+
+// replicateScan describes the result of runReplicateScan.
+type replicateScan struct {
+	// The database that receives the replicated keys.
+	to *DB
+	// The table in the file system of to that holds the scanned keys.
+	sstPath string
+	// The replicated key span.
+	span KeyRange
+}
+
+// runReplicateScan runs the scan of a replicate command, which copies a key span
+// from one of the databases d1 and d2 to another. It writes the keys that the
+// scan visits to a new table, named after counter, that the caller can ingest.
+// The caller sets the visitors for shared or external files in opts; the
+// function fills in the other options. An error describes a malformed command.
+func runReplicateScan(
+	t *testing.T, td *datadriven.TestData, d, d1, d2 *DB, counter int, opts ScanInternalOptions,
+) (replicateScan, error) {
+	t.Helper()
+	errUsage := errors.New("usage: replicate <from-db-num> <to-db-num> <start-key> <end-key>")
+	if len(td.CmdArgs) != 4 {
+		return replicateScan{}, errUsage
+	}
+	dbs := map[string]*DB{"1": d1, "2": d2}
+	from, ok := dbs[td.CmdArgs[0].Key]
+	if !ok {
+		return replicateScan{}, errUsage
+	}
+	to, ok := dbs[td.CmdArgs[1].Key]
+	if !ok {
+		return replicateScan{}, errUsage
+	}
+	span := KeyRange{Start: []byte(td.CmdArgs[2].Key), End: []byte(td.CmdArgs[3].Key)}
+
+	writeOpts := d.opts.MakeWriterOptions(0 /* level */, to.TableFormat())
+	sstPath := fmt.Sprintf("ext/replicate%d.sst", counter)
+	f, err := to.opts.FS.Create(sstPath, vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := sstable.NewRawWriter(objstorageprovider.NewFileWritable(f), writeOpts)
+
+	opts.IterOptions = IterOptions{
+		KeyTypes:   IterKeyTypePointsAndRanges,
+		LowerBound: span.Start,
+		UpperBound: span.End,
+	}
+	opts.VisitPointKey = func(key *InternalKey, value LazyValue, _ IteratorLevel) error {
+		val, _, err := value.Value(nil)
+		require.NoError(t, err)
+		require.NoError(t, w.Add(base.MakeInternalKey(key.UserKey, 0, key.Kind()), val,
+			false /* forceObsolete */, base.KVMeta{}))
+		return nil
+	}
+	opts.VisitRangeDel = func(start, end []byte, _ base.SeqNum) error {
+		require.NoError(t, w.EncodeSpan(keyspan.Span{
+			Start: start,
+			End:   end,
+			Keys:  []keyspan.Key{{Trailer: base.MakeTrailer(0, base.InternalKeyKindRangeDelete)}},
+		}))
+		return nil
+	}
+	opts.VisitRangeKey = func(start, end []byte, keys []keyspan.Key) error {
+		require.NoError(t, w.EncodeSpan(keyspan.Span{
+			Start:     start,
+			End:       end,
+			Keys:      keys,
+			KeysOrder: 0,
+		}))
+		return nil
+	}
+	require.NoError(t, from.ScanInternal(context.TODO(), opts))
+	require.NoError(t, w.Close())
+	return replicateScan{to: to, sstPath: sstPath, span: span}, nil
 }

@@ -10,10 +10,11 @@ import (
 	"io"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 )
 
 const (
@@ -123,7 +124,7 @@ func (p *provider) CreateExternalObjectBacking(
 
 type decodedBacking struct {
 	meta objstorage.ObjectMetadata
-	// refToCheck is set only when meta.Remote.CleanupMethod is RefTracking
+	// refToCheck is set only when meta.Remote.CleanupMethod is RefTracking.
 	refToCheck struct {
 		creatorID objstorage.CreatorID
 		fileNum   base.DiskFileNum
@@ -141,11 +142,11 @@ func decodeRemoteObjectBacking(
 	br := bytes.NewReader(buf)
 	for {
 		tag, err := binary.ReadUvarint(br)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return decodedBacking{}, err
+			return decodedBacking{}, errors.Wrap(err, "decoding tag of remote object backing")
 		}
 		switch tag {
 		case tagCreatorID:
@@ -181,7 +182,7 @@ func decodeRemoteObjectBacking(
 			}
 		}
 		if err != nil {
-			return decodedBacking{}, err
+			return decodedBacking{}, errors.Wrapf(err, "decoding tag %d of remote object backing", tag)
 		}
 	}
 	if customObjName == "" {
@@ -218,14 +219,17 @@ func encodeString(buf []byte, s string) []byte {
 
 func decodeString(br io.ByteReader) (string, error) {
 	length, err := binary.ReadUvarint(br)
-	if err != nil || length == 0 {
-		return "", err
+	if err != nil {
+		return "", errors.Wrap(err, "decoding string length")
+	}
+	if length == 0 {
+		return "", nil
 	}
 	buf := make([]byte, length)
 	for i := range buf {
 		buf[i], err = br.ReadByte()
 		if err != nil {
-			return "", err
+			return "", errors.Wrap(err, "decoding string")
 		}
 	}
 	return string(buf), nil

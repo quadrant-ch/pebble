@@ -12,14 +12,16 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // NewDeletableSumValueMerger return a ValueMerger which computes the sum of its
 // arguments, but transforms a zero sum into a non-existent entry.
-func NewDeletableSumValueMerger(key, value []byte) (ValueMerger, error) {
+func NewDeletableSumValueMerger(_, value []byte) (ValueMerger, error) {
 	m := &deletableSumValueMerger{}
-	return m, m.MergeNewer(value)
+	err := m.MergeNewer(value)
+	return m, err
 }
 
 type deletableSumValueMerger struct {
@@ -28,10 +30,11 @@ type deletableSumValueMerger struct {
 
 func (m *deletableSumValueMerger) parseAndCalculate(value []byte) error {
 	v, err := strconv.ParseInt(string(value), 10, 64)
-	if err == nil {
-		m.sum += v
+	if err != nil {
+		return errors.Wrap(err, "parsing merge operand")
 	}
-	return err
+	m.sum += v
+	return nil
 }
 
 func (m *deletableSumValueMerger) MergeNewer(value []byte) error {
@@ -42,7 +45,7 @@ func (m *deletableSumValueMerger) MergeOlder(value []byte) error {
 	return m.parseAndCalculate(value)
 }
 
-func (m *deletableSumValueMerger) Finish(includesBase bool) ([]byte, io.Closer, error) {
+func (m *deletableSumValueMerger) Finish(_ bool) ([]byte, io.Closer, error) {
 	if m.sum == 0 {
 		return nil, nil, nil
 	}
@@ -51,8 +54,8 @@ func (m *deletableSumValueMerger) Finish(includesBase bool) ([]byte, io.Closer, 
 
 func (m *deletableSumValueMerger) DeletableFinish(
 	includesBase bool,
-) ([]byte, bool, io.Closer, error) {
-	value, closer, err := m.Finish(includesBase)
+) (value []byte, deleted bool, closer io.Closer, err error) {
+	value, closer, err = m.Finish(includesBase)
 	return value, len(value) == 0, closer, err
 }
 
@@ -70,7 +73,7 @@ func fakeIkey(s string) InternalKey {
 	j := strings.Index(s, ":")
 	seqNum, err := strconv.Atoi(s[j+1:])
 	if err != nil {
-		panic(err)
+		panic(errors.NewAssertionErrorWithWrappedErrf(err, "invalid sequence number in key %q", s))
 	}
 	return MakeInternalKey([]byte(s[:j]), SeqNum(seqNum), InternalKeyKindSet)
 }
@@ -108,6 +111,7 @@ func (f *FakeIter) SetCloseErr(closeErr error) {
 	f.closeErr = closeErr
 }
 
+// String implements [fmt.Stringer].
 func (f *FakeIter) String() string {
 	return "fake"
 }
@@ -147,7 +151,7 @@ func (f *FakeIter) SeekPrefixGE(prefix, key []byte, flags SeekGEFlags) *Internal
 }
 
 // SeekLT is part of the InternalIterator interface.
-func (f *FakeIter) SeekLT(key []byte, flags SeekLTFlags) *InternalKV {
+func (f *FakeIter) SeekLT(key []byte, _ SeekLTFlags) *InternalKV {
 	f.prefix = nil
 	for f.index = len(f.kvs) - 1; f.index >= 0; f.index-- {
 		if f.cmp(key, f.key().UserKey) > 0 {

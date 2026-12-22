@@ -8,6 +8,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 )
 
@@ -56,7 +57,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 		}
 		return false, err
 	}
-	defer srcFile.Close()
+	defer func() { _ = srcFile.Close() }()
 
 	stat, err := srcFile.Stat()
 	if err != nil {
@@ -64,7 +65,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 	}
 
 	if stat.IsDir() {
-		if err := dstFS.MkdirAll(dstPath, 0755); err != nil {
+		if err := dstFS.MkdirAll(dstPath, 0o755); err != nil {
 			return false, err
 		}
 		list, err := srcFS.List(srcPath)
@@ -92,7 +93,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 				return false, err
 			}
 			if err := dir.Close(); err != nil {
-				return false, err
+				return false, errors.Wrapf(err, "closing %q", dstPath)
 			}
 		}
 
@@ -109,21 +110,20 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 			return false, nil
 		} else if err != nil {
 			return false, err
-		} else {
-			return true, nil
 		}
+		return true, nil
 	}
 
 	data, err := io.ReadAll(srcFile)
 	if err != nil {
-		return false, err
+		return false, errors.Wrapf(err, "reading %q", srcPath)
 	}
 	dstFile, err := dstFS.Create(dstPath, WriteCategoryUnspecified)
 	if err != nil {
 		return false, err
 	}
 	if _, err = dstFile.Write(data); err != nil {
-		return false, err
+		return false, errors.Wrapf(err, "writing %q", dstPath)
 	}
 	if o.sync {
 		if err := dstFile.Sync(); err != nil {
@@ -131,7 +131,7 @@ func Clone(srcFS, dstFS FS, srcPath, dstPath string, opts ...CloneOption) (bool,
 		}
 	}
 	if err := dstFile.Close(); err != nil {
-		return false, err
+		return false, errors.Wrapf(err, "closing %q", dstPath)
 	}
 	return true, nil
 }

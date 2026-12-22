@@ -127,5 +127,5 @@
 // | [V2 only] Metaindex Block Offset (8 bytes); reserved for future use          |
 // | [V2 only] Metaindex Block Length (8 bytes); reserved for future use          |
 // | Magic String (8 bytes)                                                       |
-// +------------------------------------------------------------------------------+
+// +------------------------------------------------------------------------------+.
 package blob

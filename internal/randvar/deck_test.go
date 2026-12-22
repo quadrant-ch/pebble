@@ -6,6 +6,8 @@ package randvar
 
 import "testing"
 
+// TestDeck draws values from a Deck and prints their distribution in verbose
+// mode.
 func TestDeck(t *testing.T) {
 	d := NewDeck(nil, 10, 20, 20, 0, 30)
 
@@ -15,6 +17,6 @@ func TestDeck(t *testing.T) {
 	}
 
 	if testing.Verbose() {
-		dumpSamples(x)
+		dumpSamples(t, x)
 	}
 }

@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestFlushGovernor runs data-driven tests of FlushGovernor.
 func TestFlushGovernor(t *testing.T) {
 	var fg block.FlushGovernor
 	datadriven.RunTest(t, "testdata/flush_governor", func(t *testing.T, td *datadriven.TestData) string {

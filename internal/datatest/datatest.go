@@ -14,10 +14,11 @@ import (
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TODO(jackson): Consider a refactoring that can consolidate this package and
@@ -114,13 +115,13 @@ func NewCompactionTracker(options *pebble.Options) *CompactionTracker {
 	}
 	ct.attached = true
 	el := pebble.EventListener{
-		CompactionEnd: func(info pebble.CompactionInfo) {
+		CompactionEnd: func(_ pebble.CompactionInfo) {
 			ct.L.Lock()
 			ct.count--
 			ct.Broadcast()
 			ct.L.Unlock()
 		},
-		CompactionBegin: func(info pebble.CompactionInfo) {
+		CompactionBegin: func(_ pebble.CompactionInfo) {
 			ct.L.Lock()
 			ct.count++
 			ct.Broadcast()
@@ -144,7 +145,9 @@ func (cql *CompactionTracker) WaitForInflightCompactionsToEqual(target int) {
 	cql.L.Unlock()
 }
 
-// Below functions are more or less replica from data_test.go pebble package
+// RunBuildSSTCmd builds an sstable at path from the keys described by input,
+// using writer options parsed from writerArgs. It more or less replicates the
+// command in the pebble package's data_test.go.
 func RunBuildSSTCmd(
 	input string,
 	writerArgs []datadriven.CmdArg,
@@ -189,10 +192,14 @@ type dataDrivenCmdOptions struct {
 	defaultWriterOpts sstable.WriterOptions
 }
 
+// WithDefaultWriterOpts returns an option that sets the default sstable writer
+// options.
 func WithDefaultWriterOpts(defaultWriterOpts sstable.WriterOptions) func(*dataDrivenCmdOptions) {
 	return func(o *dataDrivenCmdOptions) { o.defaultWriterOpts = defaultWriterOpts }
 }
 
+// RunIngestAndExciseCmd ingests the sstables named in the command arguments and
+// excises the key span given by the excise argument.
 func RunIngestAndExciseCmd(td *datadriven.TestData, d *pebble.DB) error {
 	paths := make([]string, 0)
 	var exciseSpan pebble.KeyRange
@@ -211,8 +218,7 @@ func RunIngestAndExciseCmd(td *datadriven.TestData, d *pebble.DB) error {
 			exciseSpan.End = []byte(fields[1])
 		}
 	}
-	if _, err := d.IngestAndExcise(context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan); err != nil {
-		return err
-	}
-	return nil
+	_, err := d.IngestAndExcise(
+		context.Background(), paths, nil /* shared */, nil /* external */, exciseSpan)
+	return err
 }

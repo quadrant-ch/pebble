@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package remoteobjcat implements a catalog that persistently tracks remote
+// objects.
 package remoteobjcat
 
 import (
@@ -12,12 +14,13 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
 )
 
 // Catalog is used to manage the on-disk remote object catalog.
@@ -73,7 +76,7 @@ const (
 
 	// We create a new file when the size exceeds 1MB (and some other conditions
 	// hold; see record.RotationHelper).
-	rotateFileSize = 1024 * 1024 // 1MB
+	rotateFileSize = 1024 * 1024 // 1MB.
 )
 
 // CatalogContents contains the remote objects in the catalog.
@@ -166,7 +169,7 @@ func (c *Catalog) closeCatalogFile() error {
 	if err1 != nil {
 		return err1
 	}
-	return err2
+	return errors.Wrap(err2, "closing remote object catalog")
 }
 
 // Batch is used to perform multiple object additions/deletions at once.
@@ -270,10 +273,11 @@ func (c *Catalog) loadFromCatalogFile(filename string) error {
 			errors.Safe(filename), c.dirname,
 		)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	rr := record.NewReader(f, 0 /* logNum */)
 	for {
 		r, err := rr.Next()
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if err == io.EOF || record.IsInvalidRecord(err) {
 			break
 		}
@@ -386,7 +390,7 @@ func (c *Catalog) createNewCatalogFileLocked() (outErr error) {
 	return nil
 }
 
-// Checkpoint copies catalog state to a file in the specified directory
+// Checkpoint copies catalog state to a file in the specified directory.
 func (c *Catalog) Checkpoint(fs vfs.FS, dir string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

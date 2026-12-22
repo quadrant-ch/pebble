@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package genericcache implements a sharded, reference-counted cache for
+// arbitrary values.
 package genericcache
 
 import (
@@ -9,7 +11,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // Cache implements a generic cache that associates arbitrary keys with values.
@@ -141,6 +144,7 @@ func (c *Cache[K, V, InitOpts]) Evict(key K) {
 // keys that were evicted (note that some may have been "ghost" entries without
 // an associated value in the cache).
 func (c *Cache[K, V, InitOpts]) EvictAll(predicate func(K) bool) []K {
+	//nolint:prealloc // The final size is only known after the loop.
 	var keys []K
 	for i := range c.shards {
 		keys = append(keys, c.shards[i].EvictAll(predicate)...)
@@ -186,7 +190,7 @@ func (c *Cache[K, V, InitOpts]) Metrics() Metrics {
 	// All entries have a node and a key in the map.
 	var k K
 	m.Size = (numHotOrCold + numTest) * int64(
-		unsafe.Sizeof(node[K, V]{})+ // nodes
+		unsafe.Sizeof(node[K, V]{})+ // nodes.
 			unsafe.Sizeof(k)+ // key in nodes map.
 			unsafe.Sizeof((*node[K, V])(nil))) // value in nodes map (pointer).
 

@@ -10,7 +10,7 @@ type CompactionGrantHandleStats struct {
 	CumWriteBytes uint64
 	// TODO(sumeer): add more stats like:
 	// cumReadBytes uint64
-	// cumReadBytesInCache uint64
+	// cumReadBytesInCache uint64.
 }
 
 // CompactionGrantHandle is used to frequently update the CompactionScheduler
@@ -59,9 +59,11 @@ type CPUMeasurer interface {
 	// initialize the measurer for the goroutine making the call. If a
 	// compaction is not using a certain kind of goroutine, it can skip calling
 	// this method with the corresponding argument.
-	MeasureCPU(CompactionGoroutineKind)
+	MeasureCPU(kind CompactionGoroutineKind)
 }
 
+// NoopCPUMeasurer is a CPUMeasurer that does nothing.
 type NoopCPUMeasurer struct{}
 
+// MeasureCPU implements the CPUMeasurer interface.
 func (NoopCPUMeasurer) MeasureCPU(CompactionGoroutineKind) {}

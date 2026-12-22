@@ -7,8 +7,8 @@ package colblk
 import (
 	"iter"
 
-	"github.com/cockroachdb/pebble/internal/binfmt"
-	"github.com/cockroachdb/pebble/internal/treeprinter"
+	"github.com/quadrant-ch/pebble/v2/internal/binfmt"
+	"github.com/quadrant-ch/pebble/v2/internal/treeprinter"
 )
 
 const keyValueBlockCustomHeaderSize = 0
@@ -44,7 +44,7 @@ func (w *KeyValueBlockWriter) Rows() int {
 }
 
 // AddKV adds a new key and value of a block to the key value block.
-func (w *KeyValueBlockWriter) AddKV(key []byte, value []byte) {
+func (w *KeyValueBlockWriter) AddKV(key, value []byte) {
 	w.keys.Put(key)
 	w.values.Put(value)
 	w.rows++
@@ -109,21 +109,24 @@ func (r *KeyValueBlockDecoder) Describe(f *binfmt.Formatter, tp treeprinter.Node
 
 	n := tp.Child("key value block header")
 	r.bd.HeaderToBinFormatter(f, n)
-	for i := 0; i < keyValueBlockColumnCount; i++ {
+	for i := range keyValueBlockColumnCount {
 		r.bd.ColumnToBinFormatter(f, n, i, int(r.bd.header.Rows))
 	}
 	f.HexBytesln(1, "block padding byte")
 	f.ToTreePrinter(n)
 }
 
+// BlockDecoder returns the underlying block decoder.
 func (r *KeyValueBlockDecoder) BlockDecoder() *BlockDecoder {
 	return &r.bd
 }
 
+// KeyAt returns the key at the given row.
 func (r *KeyValueBlockDecoder) KeyAt(i int) []byte {
 	return r.keys.At(i)
 }
 
+// ValueAt returns the value at the given row.
 func (r *KeyValueBlockDecoder) ValueAt(i int) []byte {
 	return r.values.At(i)
 }
@@ -131,7 +134,7 @@ func (r *KeyValueBlockDecoder) ValueAt(i int) []byte {
 // All returns an iterator that ranges over all key-value pairs in the block.
 func (r *KeyValueBlockDecoder) All() iter.Seq2[[]byte, []byte] {
 	return func(yield func([]byte, []byte) bool) {
-		for i := 0; i < r.BlockDecoder().Rows(); i++ {
+		for i := range r.BlockDecoder().Rows() {
 			if !yield(r.KeyAt(i), r.ValueAt(i)) {
 				return
 			}

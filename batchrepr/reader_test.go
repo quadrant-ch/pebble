@@ -9,22 +9,25 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestReader runs data-driven tests of reading batch representations.
 func TestReader(t *testing.T) {
 	datadriven.RunTest(t, "testdata/reader", func(t *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "is-empty":
 			repr := readRepr(t, td.Input)
-			return fmt.Sprint(IsEmpty(repr))
+			return strconv.FormatBool(IsEmpty(repr))
 
 		case "scan":
 			repr := readRepr(t, td.Input)
@@ -52,7 +55,9 @@ func TestReader(t *testing.T) {
 	})
 }
 
-func readRepr(t testing.TB, str string) []byte {
+func readRepr(tb testing.TB, str string) []byte {
+	tb.Helper()
+
 	var reprBuf bytes.Buffer
 	for l := range crstrings.LinesSeq(str) {
 		// Remove any trailing comments behind #.
@@ -68,24 +73,26 @@ func readRepr(t testing.TB, str string) []byte {
 		}, l)
 		b, err := hex.DecodeString(l)
 		if err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 		reprBuf.Write(b)
 	}
 	return reprBuf.Bytes()
 }
 
+// TestDecodeStr tests decoding length-prefixed strings, including truncated
+// ones.
 func TestDecodeStr(t *testing.T) {
 	t.Run("truncated", func(t *testing.T) {
 		// Each of these inputs must not panic and must report ok=false.
 		cases := [][]byte{
 			nil,
 			{},
-			{0x01},                                 // length byte says 1, but no payload
-			{0x7f},                                 // length byte says 127, but no payload
-			{0xff},                                 // partial multi-byte varint
-			{0xff, 0xff, 0xff, 0xff},               // longer partial multi-byte varint
-			append([]byte{0x05}, []byte("abc")...), // says 5, only 3 bytes
+			{0x01},                                 // length byte says 1, but no payload.
+			{0x7f},                                 // length byte says 127, but no payload.
+			{0xff},                                 // partial multi-byte varint.
+			{0xff, 0xff, 0xff, 0xff},               // longer partial multi-byte varint.
+			append([]byte{0x05}, []byte("abc")...), // says 5, only 3 bytes.
 		}
 		for i, data := range cases {
 			t.Run(fmt.Sprintf("case-%d", i), func(t *testing.T) {
@@ -99,7 +106,7 @@ func TestDecodeStr(t *testing.T) {
 		// Single-byte varint, len(data) <= 128.
 		payload := bytes.Repeat([]byte("x"), 127)
 		data := append([]byte{0x7f}, payload...)
-		require.Equal(t, 128, len(data))
+		require.Len(t, data, 128)
 		odata, s, ok := DecodeStr(data)
 		require.True(t, ok)
 		require.Equal(t, payload, s)
@@ -126,6 +133,8 @@ func TestDecodeStr(t *testing.T) {
 	})
 }
 
+// TestDecodeBlobFileIDs tests decoding lists of blob file IDs, including
+// malformed ones.
 func TestDecodeBlobFileIDs(t *testing.T) {
 	t.Run("empty", func(t *testing.T) {
 		_, ok := DecodeBlobFileIDs(nil)
@@ -173,16 +182,18 @@ func TestDecodeBlobFileIDs(t *testing.T) {
 	})
 }
 
+// TestReaderNextTruncated tests that reading a corrupt or truncated batch
+// returns an error.
 func TestReaderNextTruncated(t *testing.T) {
 	// Each of these is a corrupt or truncated batch payload (header stripped).
 	// Reader.Next must return ok=false with a non-nil error and not panic.
 	kindSet := byte(base.InternalKeyKindSet)
 	cases := [][]byte{
-		{kindSet},                       // kind only, no key
-		{kindSet, 0xff},                 // partial varint
-		{kindSet, 0x05, 'a', 'b'},       // key length says 5, only 2 bytes
-		{kindSet, 0x01, 'k'},            // key ok, missing value
-		{kindSet, 0x01, 'k', 0x05, 'v'}, // key ok, value length says 5, only 1 byte
+		{kindSet},                       // kind only, no key.
+		{kindSet, 0xff},                 // partial varint.
+		{kindSet, 0x05, 'a', 'b'},       // key length says 5, only 2 bytes.
+		{kindSet, 0x01, 'k'},            // key ok, missing value.
+		{kindSet, 0x01, 'k', 0x05, 'v'}, // key ok, value length says 5, only 1 byte.
 	}
 	for i, data := range cases {
 		t.Run(fmt.Sprintf("case-%d", i), func(t *testing.T) {

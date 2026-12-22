@@ -78,24 +78,20 @@ func (m *SampledMetric) Mean() float64 {
 
 // Min calculates the mininum value of the metric.
 func (m *SampledMetric) Min() int64 {
-	min := int64(math.MaxInt64)
+	minValue := int64(math.MaxInt64)
 	for _, s := range m.samples {
-		if min > s.value {
-			min = s.value
-		}
+		minValue = min(minValue, s.value)
 	}
-	return min
+	return minValue
 }
 
 // Max calculates the maximum value of the metric.
 func (m *SampledMetric) Max() int64 {
-	var max int64
+	var maxValue int64
 	for _, s := range m.samples {
-		if max < s.value {
-			max = s.value
-		}
+		maxValue = max(maxValue, s.value)
 	}
-	return max
+	return maxValue
 }
 
 // Values returns the values of the metric, distributed across n discrete
@@ -132,4 +128,10 @@ func (m *SampledMetric) values(buckets int) (bucketDur time.Duration, values []f
 		b = bi
 	}
 	return bucketDur, values
+}
+
+// saturatingInt64 converts v to an int64, or to the largest int64 if v exceeds
+// it.
+func saturatingInt64(v uint64) int64 {
+	return int64(min(v, math.MaxInt64))
 }

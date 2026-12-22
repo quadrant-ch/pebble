@@ -10,11 +10,14 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/testutils"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 )
 
+// TestTableSplitLimit runs data-driven tests of the split limit of compaction
+// output tables.
 func TestTableSplitLimit(t *testing.T) {
 	var v *manifest.Version
 	var l0Organizer *manifest.L0Organizer

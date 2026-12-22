@@ -5,10 +5,10 @@
 package base
 
 import (
-	"fmt"
 	"testing"
 )
 
+// TestFlags tests setting and clearing seek flags.
 func TestFlags(t *testing.T) {
 	t.Run("SeekGEFlags", func(t *testing.T) {
 		f := SeekGEFlagsNone
@@ -60,7 +60,7 @@ type flag struct {
 func checkCombination(t *testing.T, i int, flags []flag, ref []bool) {
 	if i >= len(ref) {
 		// Verify that ref matches the flag predicates.
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if got := flags[j].pred(); ref[j] != got {
 				t.Errorf("%s() = %t, want %t", flags[j].label, got, ref[j])
 			}
@@ -69,21 +69,21 @@ func checkCombination(t *testing.T, i int, flags []flag, ref []bool) {
 	}
 
 	// flag i remains unset.
-	t.Run(fmt.Sprintf("%s begin unset", flags[i].label), func(t *testing.T) {
+	t.Run(flags[i].label+" begin unset", func(t *testing.T) {
 		checkCombination(t, i+1, flags, ref)
 	})
 
-	// set flag i
+	// set flag i.
 	ref[i] = true
 	flags[i].set()
-	t.Run(fmt.Sprintf("%s set", flags[i].label), func(t *testing.T) {
+	t.Run(flags[i].label+" set", func(t *testing.T) {
 		checkCombination(t, i+1, flags, ref)
 	})
 
-	// unset flag i
+	// unset flag i.
 	ref[i] = false
 	flags[i].unset()
-	t.Run(fmt.Sprintf("%s unset", flags[i].label), func(t *testing.T) {
+	t.Run(flags[i].label+" unset", func(t *testing.T) {
 		checkCombination(t, i+1, flags, ref)
 	})
 }

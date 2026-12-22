@@ -4,7 +4,7 @@
 
 package base
 
-import "github.com/cockroachdb/pebble/vfs"
+import "github.com/quadrant-ch/pebble/v2/vfs"
 
 // Cleaner cleans obsolete files.
 type Cleaner interface {
@@ -21,10 +21,11 @@ type NeedsFileContents interface {
 type DeleteCleaner struct{}
 
 // Clean removes file.
-func (DeleteCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
+func (DeleteCleaner) Clean(fs vfs.FS, _ FileType, path string) error {
 	return fs.Remove(path)
 }
 
+// String implements [fmt.Stringer].
 func (DeleteCleaner) String() string {
 	return "delete"
 }
@@ -43,7 +44,7 @@ func (ArchiveCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
 	case FileTypeLog, FileTypeManifest, FileTypeTable, FileTypeBlob:
 		destDir := fs.PathJoin(fs.PathDir(path), "archive")
 
-		if err := fs.MkdirAll(destDir, 0755); err != nil {
+		if err := fs.MkdirAll(destDir, 0o755); err != nil {
 			return err
 		}
 
@@ -55,6 +56,7 @@ func (ArchiveCleaner) Clean(fs vfs.FS, fileType FileType, path string) error {
 	}
 }
 
+// String implements [fmt.Stringer].
 func (ArchiveCleaner) String() string {
 	return "archive"
 }

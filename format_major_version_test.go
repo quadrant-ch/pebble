@@ -10,12 +10,13 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/crlib/testutils/leaktest"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/blob"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/atomicfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/atomicfs"
 )
 
 // TestFormatMajorVersionValues checks that we don't accidentally change the
@@ -49,6 +50,8 @@ func TestFormatMajorVersionStableValues(t *testing.T) {
 	require.Equal(t, internalFormatNewest, FormatMajorVersion(30))
 }
 
+// TestFormatMajorVersion_MigrationDefined tests that every supported format
+// major version has a migration.
 func TestFormatMajorVersion_MigrationDefined(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for v := FormatMinSupported; v <= FormatNewest; v++ {
@@ -58,6 +61,8 @@ func TestFormatMajorVersion_MigrationDefined(t *testing.T) {
 	}
 }
 
+// TestRatchetFormat tests ratcheting a database through the supported format
+// major versions.
 func TestRatchetFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	fs := vfs.NewMem()
@@ -115,7 +120,9 @@ func testBasicDB(d *DB) error {
 	}
 
 	iter, _ := d.NewIter(nil)
-	for valid := iter.First(); valid; valid = iter.Next() {
+	valid := iter.First()
+	for valid {
+		valid = iter.Next()
 	}
 	if err := iter.Close(); err != nil {
 		return err
@@ -123,6 +130,8 @@ func testBasicDB(d *DB) error {
 	return nil
 }
 
+// TestFormatMajorVersions tests opening, writing and ratcheting databases at
+// each supported format major version.
 func TestFormatMajorVersions(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	for vers := FormatMinSupported; vers <= FormatNewest; vers++ {
@@ -216,6 +225,8 @@ func TestFormatMajorVersions(t *testing.T) {
 	}
 }
 
+// TestFormatMajorVersions_TableFormat tests the range of table formats for each
+// format major version.
 func TestFormatMajorVersions_TableFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// NB: This test is intended to validate the mapping between every
@@ -249,7 +260,7 @@ func TestFormatMajorVersions_TableFormat(t *testing.T) {
 	for fmv := FormatMinSupported; fmv <= internalFormatNewest; fmv++ {
 		got := [2]sstable.TableFormat{fmv.MinTableFormat(), fmv.MaxTableFormat()}
 		require.Equalf(t, m[fmv], got, "got %s; want %s", got, m[fmv])
-		require.True(t, got[0] <= got[1] /* min <= max */)
+		require.LessOrEqual(t, got[0], got[1] /* min <= max */)
 	}
 
 	// Invalid versions.
@@ -258,6 +269,8 @@ func TestFormatMajorVersions_TableFormat(t *testing.T) {
 	require.Panics(t, func() { _ = fmv.MinTableFormat() })
 }
 
+// TestFormatMajorVersions_BlobFileFormat tests the blob file format for each
+// format major version.
 func TestFormatMajorVersions_BlobFileFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	// NB: This test is intended to validate the mapping between every
@@ -286,6 +299,8 @@ func TestFormatMajorVersions_BlobFileFormat(t *testing.T) {
 	require.Panics(t, func() { _ = (FormatValueSeparation - 1).MaxBlobFileFormat() })
 }
 
+// TestFormatMajorVersions_MaxTableFormat tests the maximum table format for
+// specific format major versions.
 func TestFormatMajorVersions_MaxTableFormat(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	type testCase struct {

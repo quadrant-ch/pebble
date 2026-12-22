@@ -9,11 +9,12 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // CopySpan produces a copy of a approximate subset of an input sstable.
@@ -52,7 +53,8 @@ func CopySpan(
 ) (size uint64, _ error) {
 	defer func() { _ = input.Close() }()
 
-	const unsupportedCopyFeatures = AttributeValueBlocks | AttributeRangeKeySets | AttributeRangeKeyUnsets | AttributeRangeKeyDels | AttributeRangeDels
+	const unsupportedCopyFeatures = AttributeValueBlocks |
+		AttributeRangeKeySets | AttributeRangeKeyUnsets | AttributeRangeKeyDels | AttributeRangeDels
 	if r.Attributes.Intersects(unsupportedCopyFeatures) {
 		return copyWholeFileBecauseOfUnsupportedFeature(ctx, input, output) // Finishes/Aborts output.
 	}
@@ -86,6 +88,7 @@ func CopySpan(
 	defer func() { _ = rh.Close() }()
 	rh.SetupForCompaction()
 
+	//nolint:forcetypeassert // metaBufferPools only holds *block.BufferPool values.
 	bufferPool := metaBufferPools.Get().(*block.BufferPool)
 	defer metaBufferPools.Put(bufferPool)
 	defer bufferPool.Release()
@@ -177,7 +180,6 @@ func CopySpan(
 		if err := w.copyDataBlocks(ctx, blocksNotInCache, rh); err != nil {
 			return 0, err
 		}
-		blocksNotInCache = nil
 	}
 
 	// TODO(dt): Copy range keys (the fact there are none is checked above).

@@ -16,9 +16,11 @@ import (
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestSet runs data-driven tests of Set.
 func TestSet(t *testing.T) {
 	now := crtime.Mono(0)
 	nowFn := func() crtime.Mono { return now }
@@ -109,7 +111,7 @@ func TestSetRandomized(t *testing.T) {
 	now := crtime.Mono(0)
 	nowFn := func() crtime.Mono { return now }
 
-	for test := 0; test < 1000; test++ {
+	for range 1000 {
 		var set Set
 		set.init(base.DefaultComparer.Compare, nowFn)
 		var naive naiveSet
@@ -118,7 +120,7 @@ func TestSetRandomized(t *testing.T) {
 		key := func(k int) []byte {
 			return []byte(fmt.Sprintf("%04d", k))
 		}
-		for op := 0; op < 300; op++ {
+		for range 300 {
 			k1, k2 := rand.Intn(keys), rand.Intn(keys)
 			if k1 > k2 {
 				k1, k2 = k2, k1

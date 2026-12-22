@@ -9,7 +9,7 @@ package colblk
 import (
 	"unsafe"
 
-	"github.com/cockroachdb/pebble/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // Assert that block.MetadataSize is not larger than it needs to be on a 64-bit

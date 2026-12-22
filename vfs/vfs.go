@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package vfs defines a filesystem interface and provides implementations and
+// wrappers of it.
 package vfs
 
 import (
@@ -17,11 +19,13 @@ import (
 
 // File is a readable, writable sequence of bytes.
 //
-// Typically, it will be an *os.File, but test code may choose to substitute
+// Typically, it will be an [*os.File], but test code may choose to substitute
 // memory-backed implementations.
 //
 // Write-oriented operations (Write, Sync) must be called sequentially: At most
 // 1 call to Write or Sync may be executed at any given time.
+//
+//nolint:interfacebloat // The interface mirrors the operating system's file API.
 type File interface {
 	io.Closer
 	io.Reader
@@ -75,7 +79,7 @@ type File interface {
 
 // InvalidFd is a special value returned by File.Fd() when the file is not
 // backed by an OS descriptor.
-// Note: the special value is consistent with what os.File implementation
+// Note: the special value is consistent with what [os.File] implementation
 // returns on a nil receiver.
 const InvalidFd uintptr = ^(uintptr(0))
 
@@ -83,13 +87,15 @@ const InvalidFd uintptr = ^(uintptr(0))
 // call.
 type OpenOption interface {
 	// Apply is called on the file handle after it's opened.
-	Apply(File)
+	Apply(file File)
 }
 
 // FS is a namespace for files.
 //
 // The names are filepath names: they may be / separated or \ separated,
 // depending on the underlying operating system.
+//
+//nolint:interfacebloat // The interface mirrors the operating system's file API.
 type FS interface {
 	// Create creates the named file for reading and writing. If a file
 	// already exists at the provided name, it's removed first ensuring the
@@ -99,7 +105,7 @@ type FS interface {
 	// Link creates newname as a hard link to the oldname file.
 	Link(oldname, newname string) error
 
-	// Open opens the named file for reading. openOptions provides
+	// Open opens the named file for reading. openOptions provides.
 	Open(name string, opts ...OpenOption) (File, error)
 
 	// OpenReadWrite opens the named file for reading and writing. If the file
@@ -244,10 +250,11 @@ func wrapOSFile(f *os.File) File {
 	return wrapOSFileImpl(f)
 }
 
-func (defaultFS) Create(name string, category DiskWriteCategory) (File, error) {
+func (defaultFS) Create(name string, _ DiskWriteCategory) (File, error) {
 	const openFlags = os.O_RDWR | os.O_CREATE | os.O_EXCL | syscall.O_CLOEXEC
 
-	osFile, err := os.OpenFile(name, openFlags, 0666)
+	//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
+	osFile, err := os.OpenFile(name, openFlags, 0o666)
 	// If the file already exists, remove it and try again.
 	//
 	// NB: We choose to remove the file instead of truncating it, despite the
@@ -260,7 +267,8 @@ func (defaultFS) Create(name string, category DiskWriteCategory) (File, error) {
 		if removeErr := os.Remove(name); removeErr != nil && !oserror.IsNotExist(removeErr) {
 			return wrapOSFile(osFile), errors.WithStack(removeErr)
 		}
-		osFile, err = os.OpenFile(name, openFlags, 0666)
+		//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
+		osFile, err = os.OpenFile(name, openFlags, 0o666)
 	}
 	return wrapOSFile(osFile), errors.WithStack(err)
 }
@@ -270,6 +278,7 @@ func (defaultFS) Link(oldname, newname string) error {
 }
 
 func (defaultFS) Open(name string, opts ...OpenOption) (File, error) {
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	osFile, err := os.OpenFile(name, os.O_RDONLY|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, errors.WithStack(err)
@@ -282,9 +291,10 @@ func (defaultFS) Open(name string, opts ...OpenOption) (File, error) {
 }
 
 func (defaultFS) OpenReadWrite(
-	name string, category DiskWriteCategory, opts ...OpenOption,
+	name string, _ DiskWriteCategory, opts ...OpenOption,
 ) (File, error) {
-	osFile, err := os.OpenFile(name, os.O_RDWR|syscall.O_CLOEXEC|os.O_CREATE, 0666)
+	//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
+	osFile, err := os.OpenFile(name, os.O_RDWR|syscall.O_CLOEXEC|os.O_CREATE, 0o666)
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}
@@ -308,12 +318,13 @@ func (defaultFS) Rename(oldname, newname string) error {
 }
 
 func (fs defaultFS) ReuseForWrite(
-	oldname, newname string, category DiskWriteCategory,
+	oldname, newname string, _ DiskWriteCategory,
 ) (File, error) {
 	if err := fs.Rename(oldname, newname); err != nil {
 		return nil, errors.WithStack(err)
 	}
-	f, err := os.OpenFile(newname, os.O_RDWR|os.O_CREATE|syscall.O_CLOEXEC, 0666)
+	//nolint:gosec // G302, G304: callers choose the path, and the umask limits the mode of database files.
+	f, err := os.OpenFile(newname, os.O_RDWR|os.O_CREATE|syscall.O_CLOEXEC, 0o666)
 	return wrapOSFile(f), errors.WithStack(err)
 }
 
@@ -322,11 +333,12 @@ func (defaultFS) MkdirAll(dir string, perm os.FileMode) error {
 }
 
 func (defaultFS) List(dir string) ([]string, error) {
+	//nolint:gosec // G304: the FS opens the paths that its callers choose.
 	f, err := os.Open(dir)
 	if err != nil {
-		return nil, err
+		return nil, errors.WithStack(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	dirnames, err := f.Readdirnames(-1)
 	return dirnames, errors.WithStack(err)
 }
@@ -388,43 +400,42 @@ func Copy(fs FS, oldname, newname string) error {
 }
 
 // CopyAcrossFS copies the contents of oldname on srcFS to newname dstFS. If
-// newname exists, it will be overwritten.
+// newname exists, it will be overwritten. An error from writing, syncing or
+// closing the destination is returned, and the destination is closed on every
+// path. On error, newname may be left behind with partial contents.
 func CopyAcrossFS(srcFS FS, oldname string, dstFS FS, newname string) error {
 	src, err := srcFS.Open(oldname, SequentialReadsOption)
 	if err != nil {
 		return err
 	}
-	defer src.Close()
-
-	dst, err := dstFS.Create(newname, WriteCategoryUnspecified)
-	if err != nil {
-		return err
-	}
-	defer dst.Close()
-
-	if _, err := io.Copy(dst, src); err != nil {
-		return err
-	}
-	return dst.Sync()
+	defer func() { _ = src.Close() }()
+	return copyToFile(src, dstFS, newname)
 }
 
 // LimitedCopy copies up to maxBytes from oldname to newname. If newname
-// exists, it will be overwritten.
+// exists, it will be overwritten. Errors are reported as by CopyAcrossFS.
 func LimitedCopy(fs FS, oldname, newname string, maxBytes int64) error {
 	src, err := fs.Open(oldname, SequentialReadsOption)
 	if err != nil {
 		return err
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
+	return copyToFile(&io.LimitedReader{R: src, N: maxBytes}, fs, newname)
+}
 
+// copyToFile creates newname on fs, copies src into it and syncs it. The
+// destination is closed exactly once, and an error from closing it is returned
+// unless writing or syncing failed first.
+func copyToFile(src io.Reader, fs FS, newname string) (err error) {
 	dst, err := fs.Create(newname, WriteCategoryUnspecified)
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
-
-	if _, err := io.Copy(dst, &io.LimitedReader{R: src, N: maxBytes}); err != nil {
-		return err
+	defer func() {
+		err = errors.CombineErrors(err, dst.Close())
+	}()
+	if _, err = io.Copy(dst, src); err != nil {
+		return errors.Wrapf(err, "copying to %q", newname)
 	}
 	return dst.Sync()
 }

@@ -9,11 +9,14 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
-// RunEndToEndTest generates filters and checks for correctness, and also that the false positive ratio is below the
-// given threshold. The threshold should be set generously high to avoid flakes.
+// RunEndToEndTest generates filters and checks for correctness, and also that
+// the false positive ratio is below the given threshold. The threshold should be
+// set generously high to avoid flakes.
+//
+//nolint:gosec // The test data needs no secure random numbers.
 func RunEndToEndTest(
 	t *testing.T, policy base.TableFilterPolicy, decoder base.TableFilterDecoder, maxFPR float64,
 ) {

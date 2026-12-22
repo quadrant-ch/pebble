@@ -9,7 +9,8 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // This table contains the optimal number of probes for each bitsPerKey. For
@@ -197,7 +198,8 @@ func PolicyFromName(name string) (_ base.TableFilterPolicy, ok bool) {
 		return FilterPolicy(bitsPerKey), true
 	}
 	var maxFilterSize uint64
-	if n, err := fmt.Sscanf(name, "adaptive_bloom(%d,%d)", &bitsPerKey, &maxFilterSize); err == nil && n == 2 && bitsPerKey > 0 && maxFilterSize > 0 {
+	if n, err := fmt.Sscanf(name, "adaptive_bloom(%d,%d)", &bitsPerKey, &maxFilterSize); err == nil &&
+		n == 2 && bitsPerKey > 0 && maxFilterSize > 0 {
 		return AdaptivePolicy(bitsPerKey, maxFilterSize), true
 	}
 	return nil, false

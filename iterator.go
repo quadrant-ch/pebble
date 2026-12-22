@@ -14,20 +14,21 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/bytealloc"
-	"github.com/cockroachdb/pebble/internal/bytesprofile"
-	"github.com/cockroachdb/pebble/internal/humanize"
-	"github.com/cockroachdb/pebble/internal/inflight"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/iterv2"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/keyspan/keyspanimpl"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/rangekeystack"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable/blob"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/bytealloc"
+	"github.com/quadrant-ch/pebble/v2/internal/bytesprofile"
+	"github.com/quadrant-ch/pebble/v2/internal/humanize"
+	"github.com/quadrant-ch/pebble/v2/internal/inflight"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/iterv2"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan/keyspanimpl"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/rangekeystack"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable/blob"
 )
 
 // iterPos describes the state of the internal iterator, in terms of whether it
@@ -49,7 +50,7 @@ import (
 // positions at the beginning and end of iteration. The underlying
 // internalIterator contains 7 valid positions and 2 exhausted positions.
 //
-// Iterator positioning methods must set iterPos to iterPosCur{Foward,Backward}
+// Iterator positioning methods must set iterPos to iterPosCur{Forward,Backward}
 // iff the user key at the current internalIterator position equals the
 // Iterator.Key returned to the user. This guarantees that a call to nextUserKey
 // or prevUserKey will advance to the next or previous iterator position.
@@ -163,12 +164,13 @@ func (s *RangeKeyIteratorStats) Merge(o RangeKeyIteratorStats) {
 	s.SkippedPoints += o.SkippedPoints
 }
 
+// String implements [fmt.Stringer].
 func (s *RangeKeyIteratorStats) String() string {
 	return redact.StringWithoutMarkers(s)
 }
 
 // SafeFormat implements the redact.SafeFormatter interface.
-func (s *RangeKeyIteratorStats) SafeFormat(p redact.SafePrinter, verb rune) {
+func (s *RangeKeyIteratorStats) SafeFormat(p redact.SafePrinter, _ rune) {
 	p.Printf("range keys: %s, contained points: %s (%s skipped)",
 		humanize.Count.Uint64(uint64(s.Count)),
 		humanize.Count.Uint64(uint64(s.ContainedPoints)),
@@ -228,6 +230,7 @@ type Iterator struct {
 	// short-lived (since they pin memtables and sstables), (b) plumbing a
 	// context into every method is very painful, (c) they do not (yet) respect
 	// context cancellation and are only used for tracing.
+	//nolint:containedctx // Iterators are short-lived, and their methods take no context.
 	ctx context.Context
 	// TODO(radu): group fields that are always set from `db` fields (tracker,
 	// merge, comparer, fc) into a single struct we can point to.
@@ -287,7 +290,15 @@ type Iterator struct {
 	newIterRangeKey       keyspanimpl.TableNewSpanIter
 	valueRetrievalProfile *bytesprofile.Profile
 	lazyCombinedIter      lazyCombinedIter
-	seqNum                base.SeqNum
+	// seqNum determines which keys are visible to the iterator: only keys
+	// with sequence numbers below seqNum are visible. Snapshots and EFOS
+	// provide an explicit value; for regular iterators it is loaded from
+	// visibleSeqNum during construction, together with the readState, which
+	// makes the iterator an exact view of the LSM at seqNum (see
+	// DB.loadReadStateAndSeqNum). A regular iterator is not registered in
+	// d.mu.snapshots, so the readState's refs are the only thing preserving
+	// the history it reads.
+	seqNum base.SeqNum
 	// batch is non-nil if this Iterator includes an indexed batch. Batch
 	// contains all the state pertaining to iterating over the indexed batch.
 	// The iteratorBatchState struct is bundled within the iterAlloc struct to
@@ -322,7 +333,7 @@ type Iterator struct {
 	// Relates to the prefixOrFullSeekKey field above.
 	hasPrefix bool
 	// Used for deriving the value of SeekPrefixGE(..., trySeekUsingNext),
-	// and SeekGE/SeekLT optimizations
+	// and SeekGE/SeekLT optimizations.
 	lastPositioningOp lastPositioningOpKind
 	// Used for determining when it's safe to perform SeekGE optimizations that
 	// reuse the iterator state to avoid the cost of a full seek if the iterator
@@ -442,7 +453,7 @@ type iteratorRangeKeyState struct {
 	updated bool
 	// prevPosHadRangeKey records whether the previous Iterator position had a
 	// range key (HasPointAndRage() = (_, true)). It's updated at the beginning
-	// of each new Iterator positioning operation. It's required by saveRangeKey to
+	// of each new Iterator positioning operation. It's required by saveRangeKey
 	// to set `updated` appropriately: Without this record of the previous iterator
 	// state, it's ambiguous whether an iterator only temporarily stepped onto a
 	// position without a range key.
@@ -493,7 +504,7 @@ func (b *rangeKeyBuffers) PrepareForReuse() {
 }
 
 var iterRangeKeyStateAllocPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &iteratorRangeKeyState{}
 	},
 }
@@ -573,13 +584,13 @@ const (
 )
 
 // readSampling stores variables used to sample a read to trigger a read
-// compaction
+// compaction.
 type readSampling struct {
 	bytesUntilReadSampling uint64
 	initialSamplePassed    bool
 	pendingCompactions     readCompactionQueue
 	// forceReadSampling is used for testing purposes to force a read sample on every
-	// call to Iterator.maybeSampleRead()
+	// call to Iterator.maybeSampleRead().
 	forceReadSampling bool
 }
 
@@ -606,7 +617,9 @@ func (i *Iterator) findNextEntry(limit []byte) {
 			// prefix. This case is explicitly handled in the switch statement below.
 			if key.Kind() != base.InternalKeyKindRangeKeySet {
 				if p := i.comparer.Split.Prefix(key.UserKey); !i.equal(i.prefixOrFullSeekKey, p) {
-					i.opts.logger.Fatalf("pebble: prefix violation: key %q does not have prefix %q\n", key.UserKey, i.prefixOrFullSeekKey)
+					i.opts.logger.Fatalf(
+						"pebble: prefix violation: key %q does not have prefix %q\n", key.UserKey, i.prefixOrFullSeekKey,
+					)
 				}
 			}
 		}
@@ -882,6 +895,7 @@ func (i *Iterator) maybeSampleRead() {
 	}
 	bytesRead := uint64(len(i.key) + i.value.Len())
 	for i.readSampling.bytesUntilReadSampling < bytesRead {
+		//nolint:gosec // G404: read sampling needs speed, not unpredictable numbers.
 		i.readSampling.bytesUntilReadSampling += uint64(rand.Uint32N(2 * uint32(samplingPeriod)))
 		// The block below tries to adjust for the case where this is the
 		// first read in a newly-opened iterator. As bytesUntilReadSampling
@@ -890,6 +904,7 @@ func (i *Iterator) maybeSampleRead() {
 		if !i.readSampling.initialSamplePassed {
 			i.readSampling.initialSamplePassed = true
 			if i.readSampling.bytesUntilReadSampling > bytesRead {
+				//nolint:gosec // G404: read sampling needs speed, not unpredictable numbers.
 				if rand.Uint64N(i.readSampling.bytesUntilReadSampling) > bytesRead {
 					continue
 				}
@@ -915,11 +930,10 @@ func (i *Iterator) sampleRead() {
 			l := li.layer.Level()
 			if f := li.iterFile; f != nil {
 				var containsKey bool
-				if i.pos == iterPosNext || i.pos == iterPosCurForward ||
-					i.pos == iterPosCurForwardPaused {
+				switch i.pos {
+				case iterPosNext, iterPosCurForward, iterPosCurForwardPaused:
 					containsKey = i.cmp(f.PointKeyBounds.SmallestUserKey(), i.key) <= 0
-				} else if i.pos == iterPosPrev || i.pos == iterPosCurReverse ||
-					i.pos == iterPosCurReversePaused {
+				case iterPosPrev, iterPosCurReverse, iterPosCurReversePaused:
 					containsKey = i.cmp(f.PointKeyBounds.LargestUserKey(), i.key) >= 0
 				}
 				// Do nothing if the current key is not contained in f's
@@ -948,7 +962,6 @@ func (i *Iterator) sampleRead() {
 	if numOverlappingLevels >= 2 {
 		allowedSeeks := topFile.AllowedSeeks.Add(-1)
 		if allowedSeeks == 0 {
-
 			// Since the compaction queue can handle duplicates, we can keep
 			// adding to the queue even once allowedSeeks hits 0.
 			// In fact, we NEED to keep adding to the queue, because the queue
@@ -1069,7 +1082,7 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 			// Range key start boundary markers are interleaved with the maximum
 			// sequence number, so if there's a point key also at this key, we
 			// must've already iterated over it.
-			// This is the final entry at this user key, so we may return
+			// This is the final entry at this user key, so we may return.
 			i.rangeKey.rangeKeyOnly = i.iterValidityState != IterValid
 			if i.rangeKey.rangeKeyOnly {
 				// The point iterator is now invalid, so clear the point value.
@@ -1134,7 +1147,8 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 			continue
 
 		case InternalKeyKindMerge:
-			if i.iterValidityState == IterExhausted {
+			switch {
+			case i.iterValidityState == IterExhausted:
 				i.keyBuf = append(i.keyBuf[:0], key.UserKey...)
 				i.key = i.keyBuf
 				i.saveRangeKey()
@@ -1148,7 +1162,7 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 					return
 				}
 				i.iterValidityState = IterValid
-			} else if valueMerger == nil {
+			case valueMerger == nil:
 				// Extract value before iterValue since we use value before iterValue
 				// and the underlying iterator is not required to provide backing
 				// memory for both simultaneously.
@@ -1178,7 +1192,7 @@ func (i *Iterator) findPrevEntry(limit []byte) {
 					i.iterValidityState = IterExhausted
 					return
 				}
-			} else {
+			default:
 				var iterValue []byte
 				iterValue, _, i.err = i.iterKV.Value(nil)
 				if i.err != nil {
@@ -1340,7 +1354,7 @@ func (i *Iterator) SeekGE(key []byte) bool {
 // If the Iterator is configured to iterate over range keys, SeekGEWithLimit
 // guarantees it will surface any range keys with bounds overlapping the
 // keyspace [key, limit).
-func (i *Iterator) SeekGEWithLimit(key []byte, limit []byte) IterValidityState {
+func (i *Iterator) SeekGEWithLimit(key, limit []byte) IterValidityState {
 	if treesteps.Enabled && treesteps.IsRecording(i) {
 		var op *treesteps.Op
 		if limit == nil {
@@ -1374,7 +1388,7 @@ func (i *Iterator) SeekGEWithLimit(key []byte, limit []byte) IterValidityState {
 	// position.
 	i.lastPositioningOp = unknownLastPositionOp
 	i.requiresReposition = false
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.hasPrefix = false
 	i.stats.ForwardSeekCount[InterfaceCall]++
 	if lowerBound := i.opts.GetLowerBound(); lowerBound != nil && i.cmp(key, lowerBound) < 0 {
@@ -1400,7 +1414,7 @@ func (i *Iterator) SeekGEWithLimit(key []byte, limit []byte) IterValidityState {
 				(i.iterValidityState == IterExhausted ||
 					(i.iterValidityState == IterValid && i.cmp(key, i.key) <= 0 &&
 						(limit == nil || i.cmp(i.key, limit) < 0))) {
-				// Noop
+				// Noop.
 				if i.forceEnableSeekOpt || !testingDisableSeekOpt(key, uintptr(unsafe.Pointer(i))) {
 					i.lastPositioningOp = seekGELastPositioningOp
 					return i.iterValidityState
@@ -1529,7 +1543,7 @@ func (i *Iterator) SeekPrefixGE(key []byte) bool {
 	// iterator position.
 	i.lastPositioningOp = unknownLastPositionOp
 	i.requiresReposition = false
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.stats.ForwardSeekCount[InterfaceCall]++
 	if i.comparer.ImmediateSuccessor == nil && i.opts.KeyTypes != IterKeyTypePointsOnly {
 		panic(errors.AssertionFailedf("pebble: ImmediateSuccessor must be provided for SeekPrefixGE with range keys"))
@@ -1613,9 +1627,10 @@ func testingDisableSeekOpt(key []byte, ptr uintptr) bool {
 	if !invariants.Enabled {
 		return false
 	}
-	// Fibonacci hash https://probablydance.com/2018/06/16/fibonacci-hashing-the-optimization-that-the-world-forgot-or-a-better-alternative-to-integer-modulo/
+	// Fibonacci hash: multiply by 2^64 divided by the golden ratio and keep the
+	// top bit.
 	simpleHash := (11400714819323198485 * uint64(ptr)) >> 63
-	return key != nil && key[0]&byte(1) == 0 && simpleHash == 0
+	return len(key) > 0 && key[0]&byte(1) == 0 && simpleHash == 0
 }
 
 // SeekLT moves the iterator to the last key/value pair whose key is less than
@@ -1636,7 +1651,7 @@ func (i *Iterator) SeekLT(key []byte) bool {
 // If the Iterator is configured to iterate over range keys, SeekLTWithLimit
 // guarantees it will surface any range keys with bounds overlapping the
 // keyspace up to limit.
-func (i *Iterator) SeekLTWithLimit(key []byte, limit []byte) IterValidityState {
+func (i *Iterator) SeekLTWithLimit(key, limit []byte) IterValidityState {
 	if treesteps.Enabled && treesteps.IsRecording(i) {
 		var op *treesteps.Op
 		if limit == nil {
@@ -1671,7 +1686,7 @@ func (i *Iterator) SeekLTWithLimit(key []byte, limit []byte) IterValidityState {
 	i.lastPositioningOp = unknownLastPositionOp
 	i.batchJustRefreshed = false
 	i.requiresReposition = false
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.stats.ReverseSeekCount[InterfaceCall]++
 	if upperBound := i.opts.GetUpperBound(); upperBound != nil && i.cmp(key, upperBound) > 0 {
 		key = upperBound
@@ -1752,7 +1767,7 @@ func (i *Iterator) First() bool {
 		// key.
 		i.rangeKey.updated = i.rangeKey.hasRangeKey && !i.Valid() && i.opts.rangeKeys()
 	}
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.hasPrefix = false
 	i.batchJustRefreshed = false
 	i.lastPositioningOp = unknownLastPositionOp
@@ -1794,7 +1809,7 @@ func (i *Iterator) Last() bool {
 		// key.
 		i.rangeKey.updated = i.rangeKey.hasRangeKey && !i.Valid() && i.opts.rangeKeys()
 	}
-	i.err = nil // clear cached iteration error
+	i.err = nil // clear cached iteration error.
 	i.hasPrefix = false
 	i.batchJustRefreshed = false
 	i.lastPositioningOp = unknownLastPositionOp
@@ -1940,7 +1955,8 @@ func (i *Iterator) nextPrefix() IterValidityState {
 				return i.iterValidityState
 			}
 			if invariants.Enabled && !i.equal(i.iterKV.K.UserKey, i.key) {
-				i.opts.getLogger().Fatalf("pebble: invariant violation: First internal iterator from iterPosPrev landed on %q, not %q",
+				i.opts.getLogger().Fatalf(
+					"pebble: invariant violation: First internal iterator from iterPosPrev landed on %q, not %q",
 					i.iterKV.K.UserKey, i.key)
 			}
 		} else {
@@ -1960,7 +1976,8 @@ func (i *Iterator) nextPrefix() IterValidityState {
 				return i.iterValidityState
 			}
 			if invariants.Enabled && !i.equal(i.iterKV.K.UserKey, i.key) {
-				i.opts.getLogger().Fatalf("pebble: invariant violation: Nexting internal iterator from iterPosPrev landed on %q, not %q",
+				i.opts.getLogger().Fatalf(
+					"pebble: invariant violation: Nexting internal iterator from iterPosPrev landed on %q, not %q",
 					i.iterKV.K.UserKey, i.key)
 			}
 		}
@@ -2008,7 +2025,8 @@ func (i *Iterator) internalNextPrefix(currKeyPrefixLen int) {
 	i.iterKV = i.iter.NextPrefix(i.prefixOrFullSeekKey)
 	if invariants.Enabled && i.iterKV != nil {
 		if p := i.comparer.Split.Prefix(i.iterKV.K.UserKey); i.cmp(p, i.prefixOrFullSeekKey) < 0 {
-			panic(errors.AssertionFailedf("pebble: iter.NextPrefix did not advance beyond the current prefix: now at %q; expected to be geq %q",
+			panic(errors.AssertionFailedf(
+				"pebble: iter.NextPrefix did not advance beyond the current prefix: now at %q; expected to be geq %q",
 				i.iterKV.K, i.prefixOrFullSeekKey))
 		}
 	}
@@ -2343,7 +2361,7 @@ func (i *Iterator) saveRangeKey() {
 	i.rangeKey.buf, i.rangeKey.start = i.rangeKey.buf.Copy(s.Start)
 	i.rangeKey.buf, i.rangeKey.end = i.rangeKey.buf.Copy(s.End)
 	i.rangeKey.keys = i.rangeKey.keys[:0]
-	for j := 0; j < len(s.Keys); j++ {
+	for j := range len(s.Keys) {
 		if invariants.Enabled {
 			if s.Keys[j].Kind() != base.InternalKeyKindRangeKeySet {
 				panic(errors.AssertionFailedf("pebble: user iteration encountered non-RangeKeySet key kind"))
@@ -2412,8 +2430,8 @@ func (i *Iterator) Key() []byte {
 // caller should not modify the contents of the returned slice, and its
 // contents may change on the next call to Next.
 //
-// Only valid if HasPointAndRange() returns true for hasPoint.
-// Deprecated: use ValueAndErr instead.
+// Only valid if HasPointAndRange() returns true for hasPoint. Prefer
+// ValueAndErr, which also returns the error.
 func (i *Iterator) Value() []byte {
 	val, _ := i.ValueAndErr()
 	return val
@@ -2475,7 +2493,7 @@ func (i *Iterator) Error() error {
 	return nil
 }
 
-const maxKeyBufCacheSize = 4 << 10 // 4 KB
+const maxKeyBufCacheSize = 4 << 10 // 4 KB.
 
 // maybeReuseKeyBuf saves buf into *save when buf is below the maximum cache
 // size. Used when returning iterAlloc/iterV2Alloc state to a pool.
@@ -2524,7 +2542,7 @@ func (i *Iterator) Close() error {
 
 	if i.readState != nil {
 		if i.readSampling.pendingCompactions.size > 0 {
-			// Copy pending read compactions using db.mu.Lock()
+			// Copy pending read compactions using db.mu.Lock().
 			i.readState.db.mu.Lock()
 			i.readState.db.mu.compact.readCompactions.combine(&i.readSampling.pendingCompactions, i.cmp)
 			reschedule := i.readState.db.mu.compact.rescheduleReadCompaction
@@ -2558,7 +2576,7 @@ func (i *Iterator) Close() error {
 	}
 
 	if i.rangeKey != nil {
-		i.rangeKey.rangeKeyBuffers.PrepareForReuse()
+		i.rangeKey.PrepareForReuse()
 		*i.rangeKey = iteratorRangeKeyState{
 			rangeKeyBuffers: i.rangeKey.rangeKeyBuffers,
 		}
@@ -2672,7 +2690,7 @@ func (i *Iterator) SetContext(ctx context.Context) {
 	// If the iterator has an open point iterator that's not currently being
 	// used, propagate the new context to it.
 	if i.pointIter != nil && !i.opts.pointKeys() {
-		i.pointIter.SetContext(i.ctx)
+		i.pointIter.SetContext(ctx)
 	}
 }
 
@@ -2828,6 +2846,7 @@ func (i *Iterator) SetOptions(o *IterOptions) {
 	// deterministic optimization counts.
 	allowFastPath := true
 	if invariants.Enabled && !i.forceEnableSeekOpt {
+		//nolint:gosec // G404: the number only picks a check in invariant builds.
 		switch rand.IntN(10) {
 		case 0:
 			reusePointIter = false
@@ -3071,7 +3090,7 @@ func (i *Iterator) CloneWithContext(ctx context.Context, opts CloneOptions) (*It
 // Merge adds all of the argument's statistics to the receiver. It may be used
 // to accumulate stats across multiple iterators.
 func (stats *IteratorStats) Merge(o IteratorStats) {
-	for i := InterfaceCall; i < NumStatsKind; i++ {
+	for i := range NumStatsKind {
 		stats.ForwardSeekCount[i] += o.ForwardSeekCount[i]
 		stats.ReverseSeekCount[i] += o.ReverseSeekCount[i]
 		stats.ForwardStepCount[i] += o.ForwardStepCount[i]
@@ -3081,6 +3100,7 @@ func (stats *IteratorStats) Merge(o IteratorStats) {
 	stats.RangeKeyStats.Merge(o.RangeKeyStats)
 }
 
+// String implements [fmt.Stringer].
 func (stats *IteratorStats) String() string {
 	return redact.StringWithoutMarkers(stats)
 }
@@ -3324,6 +3344,7 @@ func iterValidityString(state IterValidityState, key []byte) string {
 	case IterValid:
 		return fmt.Sprintf("%q", key)
 	default:
+		//nolint:goconst // The other uses of this string are unrelated.
 		return "unknown"
 	}
 }

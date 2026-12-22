@@ -9,10 +9,13 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestFilterSize tests that FilterSize matches the size of the filters that are
+// built.
 func TestFilterSize(t *testing.T) {
 	// Test edge cases.
 	require.Equal(t, uint64(0), FilterSize(0, 10))
@@ -31,12 +34,14 @@ func TestFilterSize(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, Family, family)
 		expectedSize := FilterSize(numKeys, bitsPerKey)
-		require.Equal(t, int(expectedSize), len(filterData),
+		require.Len(t, filterData, int(expectedSize),
 			"FilterSize(%d, %d) = %d, but actual filter size = %d",
 			numKeys, bitsPerKey, expectedSize, len(filterData))
 	}
 }
 
+// TestMaxBitsPerKey tests that MaxBitsPerKey returns the largest number of bits
+// per key that fits in a given size.
 func TestMaxBitsPerKey(t *testing.T) {
 	// Test edge cases.
 	require.Equal(t, uint32(0), MaxBitsPerKey(0, 1000))
@@ -77,6 +82,8 @@ func TestMaxBitsPerKey(t *testing.T) {
 	}
 }
 
+// TestAdaptivePolicy tests that adaptive filters do not exceed the maximum
+// size.
 func TestAdaptivePolicy(t *testing.T) {
 	key := func(i int) []byte {
 		return binary.LittleEndian.AppendUint32(nil, uint32(i))
@@ -86,7 +93,7 @@ func TestAdaptivePolicy(t *testing.T) {
 		policy := AdaptivePolicy(targetBitsPerKey, maxSize)
 		w := policy.NewWriter()
 
-		for i := 0; i < numKeys; i++ {
+		for i := range numKeys {
 			w.AddKey(key(i))
 		}
 
@@ -135,7 +142,7 @@ func TestAdaptivePolicy(t *testing.T) {
 
 		// Calculate what size a non-adaptive filter would be.
 		fullSize := FilterSize(numKeys, targetBitsPerKey)
-		require.Greater(t, int(fullSize), 0)
+		require.Positive(t, int(fullSize))
 
 		filter := mustBuild(t, numKeys, targetBitsPerKey, fullSize)
 		require.Equal(t, len(filter), int(fullSize))
@@ -187,6 +194,7 @@ func TestAdaptivePolicy(t *testing.T) {
 	})
 }
 
+// TestAdaptivePolicyFromName tests parsing the names of adaptive policies.
 func TestAdaptivePolicyFromName(t *testing.T) {
 	// Test that PolicyFromName correctly parses adaptive_bloom names.
 	testCases := []struct {
@@ -198,11 +206,11 @@ func TestAdaptivePolicyFromName(t *testing.T) {
 		{"adaptive_bloom(10,1000)", true, 10, 1000},
 		{"adaptive_bloom(5,500)", true, 5, 500},
 		{"adaptive_bloom(20,999999)", true, 20, 999999},
-		{"adaptive_bloom(0,1000)", false, 0, 0},  // bitsPerKey must be > 0
-		{"adaptive_bloom(10,0)", false, 0, 0},    // maxSize must be > 0
-		{"adaptive_bloom(-1,1000)", false, 0, 0}, // negative bitsPerKey
-		{"adaptive_bloom(10)", false, 0, 0},      // missing maxSize
-		{"bloom(10)", true, 10, 0},               // regular bloom, not adaptive
+		{"adaptive_bloom(0,1000)", false, 0, 0},  // bitsPerKey must be > 0.
+		{"adaptive_bloom(10,0)", false, 0, 0},    // maxSize must be > 0.
+		{"adaptive_bloom(-1,1000)", false, 0, 0}, // negative bitsPerKey.
+		{"adaptive_bloom(10)", false, 0, 0},      // missing maxSize.
+		{"bloom(10)", true, 10, 0},               // regular bloom, not adaptive.
 		{"invalid", false, 0, 0},
 	}
 

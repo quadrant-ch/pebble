@@ -13,10 +13,13 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
+// TestMetaIndexBlock runs data-driven tests of writing and reading metaindex
+// blocks.
 func TestMetaIndexBlock(t *testing.T) {
 	var decoder KeyValueBlockDecoder
 	var buf bytes.Buffer
@@ -45,15 +48,17 @@ func TestMetaIndexBlock(t *testing.T) {
 			fmt.Fprint(&buf, decoder.DebugString())
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestPropertiesBlock runs data-driven tests of writing and reading properties
+// blocks.
 func TestPropertiesBlock(t *testing.T) {
 	var decoder KeyValueBlockDecoder
 	var buf bytes.Buffer
-	datadriven.RunTest(t, "testdata/properties_block", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/properties_block", func(_ *testing.T, d *datadriven.TestData) string {
 		buf.Reset()
 		switch d.Cmd {
 		case "build":
@@ -71,7 +76,7 @@ func TestPropertiesBlock(t *testing.T) {
 			fmt.Fprint(&buf, decoder.DebugString())
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

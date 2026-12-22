@@ -12,6 +12,7 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
+// TestRotation runs data-driven tests of RotationHelper.
 func TestRotation(t *testing.T) {
 	var rh RotationHelper
 	datadriven.RunTest(t, "testdata/rotation", func(t *testing.T, td *datadriven.TestData) string {
@@ -32,7 +33,7 @@ func TestRotation(t *testing.T) {
 
 		case "should-rotate":
 			nextSnapshotSize := oneIntArg()
-			return fmt.Sprint(rh.ShouldRotate(nextSnapshotSize))
+			return strconv.FormatBool(rh.ShouldRotate(nextSnapshotSize))
 
 		case "rotate":
 			snapshotSize := oneIntArg()

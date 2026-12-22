@@ -16,13 +16,14 @@ import (
 	"github.com/cockroachdb/crlib/testutils/leaktest"
 	"github.com/cockroachdb/datadriven"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/cache"
-	"github.com/cockroachdb/pebble/internal/sstableinternal"
-	"github.com/cockroachdb/pebble/internal/testutils"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/sstable/block"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/cache"
+	"github.com/quadrant-ch/pebble/v2/internal/sstableinternal"
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // identityFileMapping is an implementation of base.BlobFileMapping that casts a
@@ -49,7 +50,7 @@ type mockReaderProvider struct {
 }
 
 func (rp *mockReaderProvider) GetValueReader(
-	ctx context.Context, obj base.ObjectInfo, _ block.InitFileReadStats,
+	_ context.Context, obj base.ObjectInfo, _ block.InitFileReadStats,
 ) (r ValueReader, closeFunc func(), err error) {
 	_, fileNum := obj.FileInfo()
 	if rp.w != nil {
@@ -71,6 +72,7 @@ func (rp *mockReaderProvider) Close() {
 	}
 }
 
+// TestValueFetcher runs data-driven tests of ValueFetcher.
 func TestValueFetcher(t *testing.T) {
 	ctx := context.Background()
 	var buf bytes.Buffer
@@ -177,6 +179,8 @@ func writeValueFetcherState(w *bytes.Buffer, f *ValueFetcher) {
 	fmt.Fprintf(w, "}\n")
 }
 
+// TestValueFetcherRetrieveRandomized tests retrieving random values from a blob
+// file.
 func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	seed := uint64(time.Now().UnixNano())
@@ -213,8 +217,8 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	t.Run("sequential", func(t *testing.T) {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
-		for i := 0; i < len(handles); i++ {
+		defer func() { _ = fetcher.Close() }()
+		for i := range handles {
 			val, err := fetcher.retrieve(ctx, handles[i])
 			require.NoError(t, err)
 			require.Equal(t, values[i], val)
@@ -223,7 +227,7 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	t.Run("random", func(t *testing.T) {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		for _, i := range rng.Perm(len(handles)) {
 			val, err := fetcher.retrieve(ctx, handles[i])
 			require.NoError(t, err)
@@ -232,6 +236,8 @@ func TestValueFetcherRetrieveRandomized(t *testing.T) {
 	})
 }
 
+// BenchmarkValueFetcherRetrieve measures the performance of retrieving values,
+// with and without a cache.
 func BenchmarkValueFetcherRetrieve(b *testing.B) {
 	defer leaktest.AfterTest(b)()
 	b.Run("uncached", func(b *testing.B) {
@@ -262,6 +268,8 @@ func BenchmarkValueFetcherRetrieve(b *testing.B) {
 }
 
 func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64) {
+	b.Helper()
+
 	ctx := context.Background()
 	opts := FileWriterOptions{}
 	obj := &objstorage.MemObj{}
@@ -281,13 +289,14 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 	b.Logf("%d blocks, %d values", stats.BlockCount, stats.ValueCount)
 
 	b.Run("sequential", func(b *testing.B) {
+		//nolint:contextcheck // The function under test takes no context.
 		rp := makeMockReaderProvider(b, obj, cacheSize, handles)
 		defer rp.Close()
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			h := handles[i%len(handles)]
 			_, err := fetcher.retrieve(ctx, h)
 			if err != nil {
@@ -297,17 +306,18 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 		b.StopTimer()
 	})
 	b.Run("random", func(b *testing.B) {
+		//nolint:contextcheck // The function under test takes no context.
 		rp := makeMockReaderProvider(b, obj, cacheSize, handles)
 		defer rp.Close()
 		indices := make([]int, b.N)
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			indices[i] = testutils.RandIntInRange(rng, 0, len(handles))
 		}
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for i := range b.N {
 			h := handles[indices[i]]
 			_, err := fetcher.retrieve(ctx, h)
 			if err != nil {
@@ -321,6 +331,8 @@ func benchmarkValueFetcherRetrieve(b *testing.B, valueSize int, cacheSize int64)
 func makeMockReaderProvider(
 	tb testing.TB, obj objstorage.Readable, cacheSize int64, handles []Handle,
 ) *mockReaderProvider {
+	tb.Helper()
+
 	ctx := context.Background()
 	rp := &mockReaderProvider{readers: map[base.DiskFileNum]*FileReader{}}
 	if cacheSize > 0 {
@@ -343,7 +355,7 @@ func makeMockReaderProvider(
 	if cacheSize > 0 {
 		var fetcher ValueFetcher
 		fetcher.Init(identityFileMapping{}, rp, block.ReadEnv{}, 5)
-		defer fetcher.Close()
+		defer func() { _ = fetcher.Close() }()
 		for i, h := range handles {
 			if i > 0 && handles[i-1].BlockID == h.BlockID {
 				// Already retrieved this block.

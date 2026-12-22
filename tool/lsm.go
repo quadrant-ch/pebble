@@ -13,20 +13,22 @@ import (
 	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/record"
-	"github.com/cockroachdb/pebble/sstable"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/record"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 //go:generate ./make_lsm_data.sh
 
 type lsmTableMetadata struct {
 	Size           uint64
-	Smallest       int // ID of smallest key
-	Largest        int // ID of largest key
+	Smallest       int // ID of smallest key.
+	Largest        int // ID of largest key.
 	SmallestSeqNum base.SeqNum
 	LargestSeqNum  base.SeqNum
 	Virtual        bool
@@ -36,10 +38,13 @@ type lsmVersionEdit struct {
 	// Reason for the edit: flushed, ingested, compacted, added.
 	Reason string
 	// Map from level to files added to the level.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Added map[int][]base.FileNum `json:",omitempty"`
 	// Map from level to files deleted from the level.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Deleted map[int][]base.FileNum `json:",omitempty"`
 	// L0 sublevels for any files with changed sublevels so far.
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
 	Sublevels map[base.FileNum]int `json:",omitempty"`
 }
 
@@ -50,10 +55,13 @@ type lsmKey struct {
 }
 
 type lsmState struct {
-	Manifest  string
-	Edits     []lsmVersionEdit                  `json:",omitempty"`
-	Files     map[base.FileNum]lsmTableMetadata `json:",omitempty"`
-	Keys      []lsmKey                          `json:",omitempty"`
+	Manifest string
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	Edits []lsmVersionEdit `json:",omitempty"`
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	Files map[base.FileNum]lsmTableMetadata `json:",omitempty"`
+	//nolint:tagliatelle // Existing readers depend on this JSON name.
+	Keys      []lsmKey `json:",omitempty"`
 	StartEdit int64
 }
 
@@ -81,7 +89,7 @@ func newLSM(opts *pebble.Options, comparers sstable.Comparers) *lsmT {
 		opts:      opts,
 		comparers: comparers,
 	}
-	l.fmtKey.mustSet("quoted")
+	l.fmtKey.mustSetQuoted()
 
 	l.Root = &cobra.Command{
 		Use:   "lsm <manifest>",
@@ -132,13 +140,20 @@ func (l *lsmT) validateFlags() error {
 	return nil
 }
 
-func (l *lsmT) runLSM(cmd *cobra.Command, args []string) error {
+func (l *lsmT) runLSM(_ *cobra.Command, args []string) error {
+	stdout, stderr := errprint.New(l.Root.OutOrStdout()), errprint.New(l.Root.OutOrStderr())
+	err := l.writeLSM(stdout, stderr, args[0])
+	return errors.CombineErrors(err, errors.CombineErrors(stdout.Err(), stderr.Err()))
+}
+
+// writeLSM writes the visualization of the manifest at the given path to w.
+func (l *lsmT) writeLSM(w, stderr *errprint.Printer, path string) error {
 	err := l.validateFlags()
 	if err != nil {
 		return err
 	}
 
-	edits := l.readManifest(args[0])
+	edits := l.readManifest(w, stderr, path)
 	if edits == nil {
 		return nil
 	}
@@ -162,56 +177,53 @@ func (l *lsmT) runLSM(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	w := l.Root.OutOrStdout()
-
-	fmt.Fprintf(w, `<!DOCTYPE html>
+	w.Printf(`<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 `)
 	if l.embed {
-		fmt.Fprintf(w, "<style>%s</style>\n", lsmDataCSS)
+		w.Printf("<style>%s</style>\n", lsmDataCSS)
 	} else {
-		fmt.Fprintf(w, "<link rel=\"stylesheet\" href=\"data/lsm.css\">\n")
+		w.Printf("<link rel=\"stylesheet\" href=\"data/lsm.css\">\n")
 	}
-	fmt.Fprintf(w, "</head>\n<body>\n")
+	w.Printf("</head>\n<body>\n")
 	if l.embed {
-		fmt.Fprintf(w, "<script src=\"https://d3js.org/d3.v5.min.js\"></script>\n")
+		w.Printf("<script src=\"https://d3js.org/d3.v5.min.js\"></script>\n")
 	} else {
-		fmt.Fprintf(w, "<script src=\"data/d3.v5.min.js\"></script>\n")
+		w.Printf("<script src=\"data/d3.v5.min.js\"></script>\n")
 	}
-	fmt.Fprintf(w, "<script type=\"text/javascript\">\n")
-	fmt.Fprintf(w, "data = %s\n", l.formatJSON(l.state))
-	fmt.Fprintf(w, "</script>\n")
+	w.Printf("<script type=\"text/javascript\">\n")
+	w.Printf("data = %s\n", l.formatJSON(l.state))
+	w.Printf("</script>\n")
 	if l.embed {
-		fmt.Fprintf(w, "<script type=\"text/javascript\">%s</script>\n", lsmDataJS)
+		w.Printf("<script type=\"text/javascript\">%s</script>\n", lsmDataJS)
 	} else {
-		fmt.Fprintf(w, "<script src=\"data/lsm.js\"></script>\n")
+		w.Printf("<script src=\"data/lsm.js\"></script>\n")
 	}
-	fmt.Fprintf(w, "</body>\n</html>\n")
+	w.Printf("</body>\n</html>\n")
 
 	return nil
 }
 
-func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
+func (l *lsmT) readManifest(w, stderr *errprint.Printer, path string) []*manifest.VersionEdit {
 	f, err := l.opts.FS.Open(path)
 	if err != nil {
-		fmt.Fprintf(l.Root.OutOrStderr(), "%s\n", err)
+		stderr.Printf("%s\n", err)
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	l.state.Manifest = path
 
 	var edits []*manifest.VersionEdit
-	w := l.Root.OutOrStdout()
 	rr := record.NewReader(f, 0 /* logNum */)
 	for i := 0; ; i++ {
 		r, err := rr.Next()
 		if err != nil {
-			if err != io.EOF {
-				fmt.Fprintf(w, "%s\n", err)
+			if !errors.Is(err, io.EOF) {
+				w.Printf("%s\n", err)
 			}
 			break
 		}
@@ -219,7 +231,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		ve := &manifest.VersionEdit{}
 		err = ve.Decode(r)
 		if err != nil {
-			fmt.Fprintf(w, "%s\n", err)
+			w.Printf("%s\n", err)
 			break
 		}
 		edits = append(edits, ve)
@@ -227,7 +239,7 @@ func (l *lsmT) readManifest(path string) []*manifest.VersionEdit {
 		if ve.ComparerName != "" {
 			l.cmp = l.comparers[ve.ComparerName]
 			if l.cmp == nil {
-				fmt.Fprintf(w, "%d: unknown comparer %q\n", i, ve.ComparerName)
+				w.Printf("%d: unknown comparer %q\n", i, ve.ComparerName)
 				return nil
 			}
 			l.fmtKey.setForComparer(ve.ComparerName, l.comparers)
@@ -245,8 +257,7 @@ func (l *lsmT) buildKeys(edits []*manifest.VersionEdit) {
 	for _, ve := range edits {
 		for i := range ve.NewTables {
 			nf := &ve.NewTables[i]
-			keys = append(keys, nf.Meta.Smallest())
-			keys = append(keys, nf.Meta.Largest())
+			keys = append(keys, nf.Meta.Smallest(), nf.Meta.Largest())
 		}
 	}
 
@@ -417,14 +428,14 @@ func (l *lsmT) reason(ve *manifest.VersionEdit) string {
 	return "added"
 }
 
-func (l *lsmT) formatJSON(v interface{}) string {
+func (l *lsmT) formatJSON(v any) string {
 	if l.pretty {
 		return l.prettyJSON(v)
 	}
 	return l.uglyJSON(v)
 }
 
-func (l *lsmT) uglyJSON(v interface{}) string {
+func (l *lsmT) uglyJSON(v any) string {
 	data, err := json.Marshal(v)
 	if err != nil {
 		log.Fatal(err)
@@ -432,7 +443,7 @@ func (l *lsmT) uglyJSON(v interface{}) string {
 	return string(data)
 }
 
-func (l *lsmT) prettyJSON(v interface{}) string {
+func (l *lsmT) prettyJSON(v any) string {
 	data, err := json.MarshalIndent(v, "", "\t")
 	if err != nil {
 		log.Fatal(err)

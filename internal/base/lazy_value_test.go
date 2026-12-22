@@ -17,16 +17,18 @@ type valueFetcherFunc func(
 	handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte) (val []byte, callerOwned bool, err error)
 
 func (v valueFetcherFunc) FetchHandle(
-	ctx context.Context, handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte,
+	_ context.Context, handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte,
 ) (val []byte, callerOwned bool, err error) {
 	return v(handle, blobFileID, valLen, buf)
 }
 
+// TestLazyValue tests fetching and cloning lazy values, and that the size of
+// the struct is limited.
 func TestLazyValue(t *testing.T) {
 	// Both 40 and 48 bytes makes iteration benchmarks like
 	// BenchmarkIteratorScan/keys=1000,r-amp=1,key-types=points-only 75%
 	// slower.
-	require.True(t, unsafe.Sizeof(LazyValue{}) <= 32)
+	require.LessOrEqual(t, unsafe.Sizeof(LazyValue{}), uintptr(32))
 
 	fooBytes1 := []byte("foo")
 	fooLV1 := LazyValue{ValueOrHandle: fooBytes1}
@@ -54,7 +56,7 @@ func TestLazyValue(t *testing.T) {
 			ValueOrHandle: []byte("foo-handle"),
 			Fetcher: &LazyFetcher{
 				Fetcher: valueFetcherFunc(
-					func(handle []byte, blobFileID BlobFileID, valLen uint32, buf []byte) ([]byte, bool, error) {
+					func(handle []byte, blobFileID BlobFileID, valLen uint32, _ []byte) ([]byte, bool, error) {
 						numCalls++
 						require.Equal(t, []byte("foo-handle"), handle)
 						require.Equal(t, uint32(3), valLen)

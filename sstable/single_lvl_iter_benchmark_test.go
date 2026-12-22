@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/bloom"
-	"github.com/cockroachdb/pebble/vfs"
+	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/bloom"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 var (
@@ -21,6 +23,7 @@ var (
 	benchIterOpts IterOptions
 )
 
+//nolint:gochecknoinits // The benchmarks share one table.
 func init() {
 	mem := vfs.NewMem()
 	f, err := mem.Create("bench.sst", vfs.WriteCategoryUnspecified)
@@ -75,57 +78,64 @@ func init() {
 }
 
 // BenchmarkIteratorConstruction measures pure iterator construction performance
-// How to: go test -bench=BenchmarkIteratorConstruction -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorConstruction -run=^$ ./sstable.
 func BenchmarkIteratorConstruction(b *testing.B) {
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, benchIterOpts)
 		if err != nil {
 			b.Fatal(err)
 		}
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
 // BenchmarkIteratorFirst measures first-access First() call performance
-// How to: go test -bench=BenchmarkIteratorFirst -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorFirst -run=^$ ./sstable.
 func BenchmarkIteratorFirst(b *testing.B) {
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, benchIterOpts)
 		if err != nil {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.First() // Only this is timed
+		_ = iter.First() // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
 // BenchmarkIteratorSeekGE measures first-access SeekGE() call performance
-// How to: go test -bench=BenchmarkIteratorSeekGE -run=^$ ./sstable
+// How to: go test -bench=BenchmarkIteratorSeekGE -run=^$ ./sstable.
 func BenchmarkIteratorSeekGE(b *testing.B) {
-	key := []byte("key00005000") // Middle key
+	key := []byte("key00005000") // Middle key.
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, benchIterOpts)
 		if err != nil {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.SeekGE(key, base.SeekGEFlagsNone) // Only this is timed
+		_ = iter.SeekGE(key, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		if err := iter.Close(); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
-// BenchmarkIteratorSeekPrefixGE_Hit measures first-access SeekPrefixGE() call performance with existing prefix
-// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_Hit -run=^$ ./sstable
+// BenchmarkIteratorSeekPrefixGE_Hit measures first-access SeekPrefixGE() call
+// performance with existing prefix.
+// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_Hit -run=^$ ./sstable.
 func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
-	// Setup iterator options with bloom filter enabled
+	// Setup iterator options with bloom filter enabled.
 	var stats base.InternalIteratorStats
 	var bufferPool block.BufferPool
 	bufferPool.Init(5, block.ForCompaction)
@@ -133,30 +143,31 @@ func BenchmarkIteratorSeekPrefixGE_Hit(b *testing.B) {
 
 	iterOpts := IterOptions{
 		Transforms:           NoTransforms,
-		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter
+		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter.
 		Env:                  ReadEnv{Block: block.ReadEnv{Stats: &stats, BufferPool: &bufferPool}},
 		ReaderProvider:       MakeTrivialReaderProvider(benchReader),
 	}
 
-	// Use existing prefix that will be found
+	// Use existing prefix that will be found.
 	prefix := []byte("key00005000")
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, iterOpts)
 		if err != nil {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed
+		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		require.NoError(b, iter.Close())
 	}
 }
 
-// BenchmarkIteratorSeekPrefixGE_NoHit measures first-access SeekPrefixGE() call performance with non-existing prefix
-// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_NoHit -run=^$ ./sstable
+// BenchmarkIteratorSeekPrefixGE_NoHit measures first-access SeekPrefixGE() call
+// performance with non-existing prefix.
+// How to: go test -bench=BenchmarkIteratorSeekPrefixGE_NoHit -run=^$ ./sstable.
 func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 	var stats base.InternalIteratorStats
 	var bufferPool block.BufferPool
@@ -165,24 +176,24 @@ func BenchmarkIteratorSeekPrefixGE_NoHit(b *testing.B) {
 
 	iterOpts := IterOptions{
 		Transforms:           NoTransforms,
-		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter
+		FilterBlockSizeLimit: AlwaysUseFilterBlock, // Enable bloom filter.
 		Env:                  ReadEnv{Block: block.ReadEnv{Stats: &stats, BufferPool: &bufferPool}},
 		ReaderProvider:       MakeTrivialReaderProvider(benchReader),
 	}
 
-	// Use non-existing prefix that will be rejected by bloom filter
+	// Use non-existing prefix that will be rejected by bloom filter.
 	prefix := []byte("notfound")
 
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		b.StopTimer()
 		iter, err := newRowBlockSingleLevelIterator(context.Background(), benchReader, iterOpts)
 		if err != nil {
 			b.Fatal(err)
 		}
 		b.StartTimer()
-		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed
+		_ = iter.SeekPrefixGE(prefix, prefix, base.SeekGEFlagsNone) // Only this is timed.
 		b.StopTimer()
-		iter.Close()
+		require.NoError(b, iter.Close())
 	}
 }

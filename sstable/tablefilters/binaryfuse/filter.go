@@ -15,12 +15,13 @@ import (
 	"github.com/FastFilter/xorfilter"
 	"github.com/cockroachdb/crlib/fifo"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/sstable/tablefilters/binaryfuse/bitpacking"
+
+	"github.com/quadrant-ch/pebble/v2/sstable/tablefilters/binaryfuse/bitpacking"
 )
 
 // Building a binary fuse filter requires non-trivial memory, about 24 bytes per
 // hash. We split into three regimes:
-//   - for small filters (<= maxSizeForPool), we reuse builder via a sync.Pool.
+//   - for small filters (<= maxSizeForPool), we reuse builder via a [sync.Pool].
 //   - for medium filters (<= maxSizeForReuse), we limit parallelism to GOMAXPROCS/4
 //     and reuse builders.
 //   - for larger filters (<= maxSize), we further limit parallelism (proportional to the ratio
@@ -49,7 +50,7 @@ func ensureInitialized() {
 }
 
 var builderPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		// Preallocate enough size to avoid allocations while ramping up.
 		b := &builder{
 			hashes: make([]uint64, maxSizeForPool),
@@ -64,6 +65,7 @@ func withBuilder(numHashes uint, fn func(bld *builder)) {
 
 	switch {
 	case numHashes <= maxSizeForPool:
+		//nolint:forcetypeassert // builderPool only holds *builder values.
 		bld = builderPool.Get().(*builder)
 		defer builderPool.Put(bld)
 
@@ -159,7 +161,7 @@ func mayContain(filter []byte, hash uint64) bool {
 	n := len(filter) - trailerLen
 	data, trailer := filter[:n], filter[n:]
 
-	seed := binary.LittleEndian.Uint64(trailer[:])
+	seed := binary.LittleEndian.Uint64(trailer)
 	segCount := binary.LittleEndian.Uint32(trailer[8:])
 	segShift := trailer[12]
 	fpBits := trailer[13]

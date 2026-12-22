@@ -17,8 +17,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
 	"github.com/spf13/cobra"
+
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 )
 
 // A note to the reader on nomenclature used in this command.
@@ -109,15 +112,15 @@ resulting top-level and per-run summary files are written to "write-throughput".
 Both locations can be overridden with the --data-dir and --summary-dir flags,
 respectively.
 `,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			dataDir, err := cmd.Flags().GetString("data-dir")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --data-dir")
 			}
 
 			summaryDir, err := cmd.Flags().GetString("summary-dir")
 			if err != nil {
-				return err
+				return errors.Wrap(err, "reading flag --summary-dir")
 			}
 
 			return parseWrite(dataDir, summaryDir)
@@ -154,7 +157,7 @@ func (p writePoint) formatCSV() string {
 // write-throughput benchmark).
 type rawWriteRun struct {
 	points []writePoint
-	split  int // memoized
+	split  int // memoized.
 }
 
 // opsPerSecSplit returns an optimal-split point that divides the passes and
@@ -189,10 +192,10 @@ func (r *rawWriteRun) writeAmp() float64 {
 // formatCSV returns a comma-separated string representation of the rawWriteRun.
 // The value itself is a newline-delimited string value comprised of the CSV
 // representation of the individual writePoints.
-func (r rawWriteRun) formatCSV() string {
+func (r *rawWriteRun) formatCSV() string {
 	var b bytes.Buffer
 	for _, p := range r.points {
-		_, _ = fmt.Fprintf(&b, "%s\n", p.formatCSV())
+		fmt.Fprintf(&b, "%s\n", p.formatCSV())
 	}
 	return b.String()
 }
@@ -284,7 +287,7 @@ type cookedWriteRun struct {
 //	    "raw": ...,
 //	  },
 //	}
-func (r writeRun) formatSummaryJSON() ([]byte, error) {
+func (r writeRun) formatSummaryJSON() []byte {
 	m := make(map[string]cookedWriteRun)
 	for name, data := range r.rawRuns {
 		m[name] = cookedWriteRun{
@@ -292,13 +295,13 @@ func (r writeRun) formatSummaryJSON() ([]byte, error) {
 			Raw:    data.formatCSV(),
 		}
 	}
-	return prettyJSON(&m), nil
+	return prettyJSON(&m)
 }
 
 // write workload is a map from "day" to corresponding writeRun, for a given
 // write-throughput benchmark workload (i.e. values=1024).
 type writeWorkload struct {
-	days map[string]*writeRun // map from day to runs for the given workload
+	days map[string]*writeRun // map from day to runs for the given workload.
 }
 
 // writeWorkloads is an alias for a map from workload name to its corresponding
@@ -311,6 +314,9 @@ type nameDay struct {
 }
 
 type writeLoader struct {
+	// stderr prints progress and skipped input.
+	stderr *errprint.Printer
+
 	// rootDir is the path to the root directory containing the data.
 	dataDir string
 
@@ -334,6 +340,7 @@ type writeLoader struct {
 // summary files for write-throughput benchmarking data.
 func newWriteLoader(dataDir, summaryDir string) *writeLoader {
 	return &writeLoader{
+		stderr:          errprint.New(os.Stderr),
 		dataDir:         dataDir,
 		summaryDir:      summaryDir,
 		workloads:       make(writeWorkloads),
@@ -351,14 +358,14 @@ func (l *writeLoader) loadCooked() error {
 		if oserror.IsNotExist(err) {
 			return nil
 		}
-		return err
+		return errors.Wrap(err, "reading summary")
 	}
 
 	// Reconstruct the summary.
 	summaries := make(map[string]writeWorkloadSummary)
 	err = json.Unmarshal(b, &summaries)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "decoding summary")
 	}
 
 	// Populate the cooked map.
@@ -376,12 +383,12 @@ func (l *writeLoader) loadCooked() error {
 
 // loadRaw loads the raw data from the root data directory.
 func (l *writeLoader) loadRaw() error {
-	walkFn := func(path, pathRel string, info os.FileInfo) error {
+	walkFn := func(path, pathRel string, _ os.FileInfo) error {
 		// The relative directory structure is of the form:
 		//   $day/pebble/write/$name/$run/$file
 		parts := strings.Split(pathRel, string(os.PathSeparator))
 		if len(parts) < 6 {
-			return nil // stumble forward on invalid paths
+			return nil // stumble forward on invalid paths.
 		}
 
 		// Filter out files that aren't in write benchmark directories.
@@ -392,8 +399,8 @@ func (l *writeLoader) loadRaw() error {
 
 		f, err := os.Open(path)
 		if err != nil {
-			_, _ = fmt.Fprintf(os.Stderr, "%+v\n", err)
-			return nil // stumble forward on error
+			l.stderr.Printf("%+v\n", err)
+			return nil // stumble forward on error.
 		}
 		defer func() { _ = f.Close() }()
 
@@ -404,8 +411,8 @@ func (l *writeLoader) loadRaw() error {
 			var err error
 			rd, err = gzip.NewReader(f)
 			if err != nil {
-				_, _ = fmt.Fprintf(os.Stderr, "%+v\n", err)
-				return nil // stumble forward on error
+				l.stderr.Printf("%+v\n", err)
+				return nil // stumble forward on error.
 			}
 		}
 
@@ -425,7 +432,7 @@ func (l *writeLoader) loadRaw() error {
 				&nameInner, &p.opsSec, &p.passed, &elapsed, &p.size, &p.levels, &p.writeAmp)
 			if err != nil || n != 7 {
 				// Stumble forward on error.
-				_, _ = fmt.Fprintf(os.Stderr, "%s: %v\n", s.Text(), err)
+				l.stderr.Printf("%s: %v\n", s.Text(), err)
 				continue
 			}
 
@@ -438,13 +445,13 @@ func (l *writeLoader) loadRaw() error {
 				// previously. Note that this relies on loadCooked having been
 				// called previously to seed the map with cooked data.
 				if ok := l.cooked[nameDay{name, day}]; ok {
-					_, _ = fmt.Fprintf(os.Stderr,
+					l.stderr.Printf(
 						"skipping previously cooked data in file %s (workload=%q, day=%q)\n",
 						pathRel, name, day)
 					return nil
 				}
 			} else if name != nameInner {
-				_, _ = fmt.Fprintf(os.Stderr,
+				l.stderr.Printf(
 					"WARN: benchmark name %q differs from previously seen name %q: %s",
 					nameInner, name, s.Text())
 			}
@@ -453,7 +460,7 @@ func (l *writeLoader) loadRaw() error {
 			secs, err := time.ParseDuration(elapsed)
 			if err != nil {
 				// Stumble forward on error.
-				_, _ = fmt.Fprintf(os.Stderr, "%s: %v\n", s.Text(), err)
+				l.stderr.Printf("%s: %v\n", s.Text(), err)
 				continue
 			}
 			p.elapsedSecs = int(secs.Seconds())
@@ -479,8 +486,8 @@ func (l *writeLoader) addRawRun(name, day, path string, raw rawWriteRun) {
 		return
 	}
 
-	_, _ = fmt.Fprintf(
-		os.Stderr, "adding raw run: (workload=%q, day=%q); nPoints=%d; file=%s\n",
+	l.stderr.Printf(
+		"adding raw run: (workload=%q, day=%q); nPoints=%d; file=%s\n",
 		name, day, len(raw.points), path)
 
 	w := l.workloads[name]
@@ -528,12 +535,9 @@ func (l *writeLoader) cookSummary() error {
 	b = append(b, '\n')
 
 	outputPath := filepath.Join(l.summaryDir, summaryFilename)
-	err := os.WriteFile(outputPath, b, 0644)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	//nolint:gosec // The benchmark site publishes this file, so other users must be able to read it.
+	err := os.WriteFile(outputPath, b, 0o644)
+	return errors.Wrap(err, "writing summary")
 }
 
 // cookWriteSummary is a helper that generates the summary for a write workload
@@ -545,7 +549,7 @@ func cookWriteSummary(w *writeWorkload) writeWorkloadSummary {
 	}
 	sort.Strings(days)
 
-	var summary writeWorkloadSummary
+	summary := make(writeWorkloadSummary, 0, len(days))
 	for _, day := range days {
 		r := w.days[day]
 		summary = append(summary, r.summarize())
@@ -572,20 +576,17 @@ func (l *writeLoader) cookWriteRunSummaries() error {
 // outputWriteRunSummary is a helper that generates the summary JSON for the
 // writeRun and writes it to the given output path.
 func outputWriteRunSummary(r *writeRun, outputPath string) error {
-	f, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
+	//nolint:gosec // The benchmark site publishes this file, so other users must be able to read it.
+	f, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "creating run summary")
 	}
 	defer func() { _ = f.Close() }()
 
-	b, err := r.formatSummaryJSON()
-	if err != nil {
-		return err
-	}
-	b = append(b, '\n')
+	b := append(r.formatSummaryJSON(), '\n')
 
 	_, err = f.Write(b)
-	return err
+	return errors.Wrap(err, "writing run summary")
 }
 
 // parseWrite parses the raw write-throughput benchmark data and writes out the
@@ -604,5 +605,5 @@ func parseWrite(dataDir, summaryDir string) error {
 		return err
 	}
 
-	return l.cookWriteRunSummaries()
+	return errors.CombineErrors(l.cookWriteRunSummaries(), l.stderr.Err())
 }

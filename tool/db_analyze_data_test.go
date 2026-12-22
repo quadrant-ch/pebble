@@ -11,9 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/vfs"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // TestFileSetSampling is a smoke test of the fileSet sampling implementation.
@@ -26,7 +27,7 @@ func TestFileSetSampling(t *testing.T) {
 		numSmallFiles = 10
 		iterations    = 10000
 	)
-	// The probability of choosing a small file should be ~0.001. Verify that it doesn't happen
+	// The probability of choosing a small file should be ~0.001. Verify that it doesn't happen.
 
 	// Create an in-memory filesystem.
 	memFS := vfs.NewMem()
@@ -42,12 +43,12 @@ func TestFileSetSampling(t *testing.T) {
 	// Create a large file.
 	largeFileName := fmt.Sprintf("%s.sst", base.DiskFileNum(123456))
 	createWithSize(largeFileName, largeFileSize)
-	for i := 0; i < numSmallFiles; i++ {
+	for i := range numSmallFiles {
 		createWithSize(fmt.Sprintf("%s.sst", base.DiskFileNum(i)), smallFileSize)
 	}
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	smallFileChosen := 0
-	for i := 0; i < iterations; i++ {
+	for range iterations {
 		dbStorage := newVFSStorage(fsWrapper{memFS}, "")
 		fs, err := makeFileSet(dbStorage, rng)
 		require.NoError(t, err)

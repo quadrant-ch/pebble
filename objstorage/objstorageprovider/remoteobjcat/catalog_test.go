@@ -15,13 +15,15 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/remoteobjcat"
-	"github.com/cockroachdb/pebble/vfs"
-	"github.com/cockroachdb/pebble/vfs/vfstest"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/remoteobjcat"
+	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/vfstest"
 )
 
+// TestCatalog runs data-driven tests of Catalog.
 func TestCatalog(t *testing.T) {
 	mem, dumpOpenFiles := vfstest.WithOpenFileTracking(vfs.NewMem())
 	var memLog base.InMemLogger
@@ -30,7 +32,7 @@ func TestCatalog(t *testing.T) {
 	datadriven.RunTest(t, "testdata/catalog", func(t *testing.T, td *datadriven.TestData) string {
 		toUInt64 := func(args ...string) []uint64 {
 			t.Helper()
-			var res []uint64
+			res := make([]uint64, 0, len(args))
 			for _, arg := range args {
 				n, err := strconv.Atoi(arg)
 				if err != nil {
@@ -75,7 +77,7 @@ func TestCatalog(t *testing.T) {
 				td.Fatalf(t, "open <dir>")
 			}
 			dirname := td.CmdArgs[0].String()
-			err := mem.MkdirAll(dirname, 0755)
+			err := mem.MkdirAll(dirname, 0o755)
 			if err != nil {
 				td.Fatalf(t, "%v", err)
 			}
@@ -148,9 +150,8 @@ func TestCatalog(t *testing.T) {
 				}
 			}
 			var b remoteobjcat.Batch
-			for batchIdx := 0; batchIdx < n; batchIdx++ {
-				for i := 0; i < size; i++ {
-
+			for range n {
+				for range size {
 					b.AddObject(remoteobjcat.RemoteObjectMetadata{
 						FileNum:        base.DiskFileNum(rand.Uint64()),
 						FileType:       supportedFileTypes[rand.IntN(len(supportedFileTypes))],
@@ -193,7 +194,7 @@ func TestCatalog(t *testing.T) {
 			return strings.Join(paths, "\n")
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }

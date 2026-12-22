@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
+// Package batchskl implements a skiplist that indexes the entries of a batch.
 package batchskl
 
-import "github.com/cockroachdb/pebble/internal/base"
+import "github.com/quadrant-ch/pebble/v2/internal/base"
 
 type splice struct {
 	prev uint32
@@ -191,6 +192,7 @@ func (it *Iterator) KeyInfo() (offset, keyStart, keyEnd uint32) {
 	return n.offset, n.keyStart, n.keyEnd
 }
 
+// String implements [fmt.Stringer].
 func (it *Iterator) String() string {
 	return "batch"
 }
@@ -214,5 +216,5 @@ func (it *Iterator) seekForBaseSplice(key []byte, abbreviatedKey uint64) (prev, 
 		}
 	}
 
-	return
+	return prev, next
 }

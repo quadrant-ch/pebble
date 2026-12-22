@@ -12,13 +12,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crmath"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/strparse"
-	"github.com/cockroachdb/pebble/sstable"
-	"github.com/cockroachdb/pebble/sstable/block"
-	"github.com/cockroachdb/pebble/sstable/virtual"
 	"github.com/cockroachdb/redact"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
+	"github.com/quadrant-ch/pebble/v2/sstable"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
+	"github.com/quadrant-ch/pebble/v2/sstable/virtual"
 )
 
 // TableMetadata is maintained for leveled-ssts, i.e., they belong to a level of
@@ -88,7 +89,7 @@ type TableMetadata struct {
 	// sstables.
 	TableBacking *TableBacking
 
-	// InitAllowedSeeks is the inital value of allowed seeks. This is used
+	// InitAllowedSeeks is the initial value of allowed seeks. This is used
 	// to re-set allowed seeks on a file once it hits 0.
 	InitAllowedSeeks int64
 	// TableNum is the table number, unique across the lifetime of a DB.
@@ -140,7 +141,7 @@ type TableMetadata struct {
 	// sstable. See the comment on the BlobReferenceDepth type for more details.
 	//
 	// INVARIANT: BlobReferenceDepth == 0 iff len(BlobReferences) == 0
-	// INVARIANT: BlobReferenceDepth <= len(BlobReferences)
+	// INVARIANT: BlobReferenceDepth <= len(BlobReferences).
 	BlobReferenceDepth BlobReferenceDepth
 
 	// refs is the reference count for the table, used to determine when a table
@@ -155,7 +156,7 @@ type TableMetadata struct {
 	// statsValid indicates if stats have been loaded for the table. The
 	// TableStats structure is populated only if valid is true.
 	statsValid atomic.Bool
-	// stats describe table statistics. Written only once, by the same process
+	// stats describe table statistics. Written only once, by the same process.
 	//
 	stats TableStats
 
@@ -220,7 +221,7 @@ const (
 	AnyRangeKeys
 )
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (r RangeKeyKinds) String() string {
 	switch r {
 	case NoRangeKeys:
@@ -259,7 +260,7 @@ func (m *TableMetadata) Unref(obsoleteFiles ObsoleteFilesSet) {
 }
 
 // InternalKeyBounds returns the set of overall table bounds.
-func (m *TableMetadata) InternalKeyBounds() (InternalKey, InternalKey) {
+func (m *TableMetadata) InternalKeyBounds() (smallest, largest InternalKey) {
 	return m.Smallest(), m.Largest()
 }
 
@@ -315,6 +316,8 @@ func (m *TableMetadata) FragmentIterTransforms() sstable.FragmentIterTransforms 
 	}
 }
 
+// PhysicalMeta returns the metadata for a physical table. It panics if the
+// table is virtual.
 func (m *TableMetadata) PhysicalMeta() *TableMetadata {
 	if m.Virtual {
 		panic(errors.AssertionFailedf("pebble: table metadata does not belong to a physical sstable"))
@@ -322,6 +325,8 @@ func (m *TableMetadata) PhysicalMeta() *TableMetadata {
 	return m
 }
 
+// VirtualMeta returns the metadata for a virtual table. It panics if the table
+// is not virtual.
 func (m *TableMetadata) VirtualMeta() *TableMetadata {
 	if !m.Virtual {
 		panic(errors.AssertionFailedf("pebble: table metadata does not belong to a virtual sstable"))
@@ -344,7 +349,7 @@ func (m *TableMetadata) EstimatedReferenceSize() uint64 {
 	return size
 }
 
-// ObjectInfo implements the base.ObjectInfo interface.
+// FileInfo implements the base.ObjectInfo interface.
 func (m *TableMetadata) FileInfo() (base.FileType, base.DiskFileNum) {
 	return base.FileTypeTable, m.TableBacking.DiskFileNum
 }
@@ -357,7 +362,7 @@ type TableBacking struct {
 	DiskFileNum base.DiskFileNum
 	Size        uint64
 
-	// ReferencedBlobValueSizeTotal is the the sum of the length of uncompressed
+	// ReferencedBlobValueSizeTotal is the sum of the length of uncompressed
 	// values in all blob files for which there exists a reference in the backing
 	// table.
 	ReferencedBlobValueSizeTotal uint64
@@ -402,7 +407,8 @@ func (b *TableBacking) IsUnused() bool {
 func (b *TableBacking) Unref() int32 {
 	v := b.refs.Add(-1)
 	if invariants.Enabled && v < 0 {
-		panic(errors.AssertionFailedf("pebble: invalid TableBacking refcounting: file %s has refcount %d", b.DiskFileNum, errors.Safe(v)))
+		panic(errors.AssertionFailedf("pebble: invalid TableBacking refcounting: file %s has refcount %d",
+			b.DiskFileNum, errors.Safe(v)))
 	}
 	return v
 }
@@ -502,7 +508,8 @@ func (b *TableBacking) PopulateProperties(props *sstable.Properties) *TableBacki
 	// to parse them back.
 	b.props.CompressionStats, err = block.ParseCompressionStats(props.CompressionStats)
 	if invariants.Enabled && err != nil {
-		panic(errors.AssertionFailedf("pebble: error parsing compression stats %q for table %s: %v", errors.Safe(b.props.CompressionStats), b.DiskFileNum, err))
+		panic(errors.AssertionFailedf("pebble: error parsing compression stats %q for table %s: %v",
+			errors.Safe(b.props.CompressionStats), b.DiskFileNum, err))
 	}
 	oldStatsValid := b.propsValid.Swap(true)
 	if invariants.Enabled && oldStatsValid {
@@ -593,7 +600,7 @@ func (m *TableMetadata) ValidateVirtual(createdFrom *TableMetadata) {
 func (m *TableMetadata) SetCompactionState(to CompactionState) {
 	if invariants.Enabled {
 		transitionErr := func() error {
-			return errors.Newf("pebble: invalid compaction state transition: %s -> %s", m.CompactionState, to)
+			return errors.AssertionFailedf("pebble: invalid compaction state transition: %s -> %s", m.CompactionState, to)
 		}
 		switch m.CompactionState {
 		case CompactionStateNotCompacting:
@@ -656,11 +663,12 @@ func (m *TableMetadata) ExtendPointKeyBounds(
 	} else {
 		isSmallestPoint := base.InternalCompare(cmp, smallest, m.PointKeyBounds.Smallest()) < 0
 		isLargestPoint := base.InternalCompare(cmp, largest, m.PointKeyBounds.Largest()) > 0
-		if isSmallestPoint && isLargestPoint {
+		switch {
+		case isSmallestPoint && isLargestPoint:
 			m.PointKeyBounds.SetInternalKeyBounds(smallest, largest)
-		} else if isSmallestPoint {
+		case isSmallestPoint:
 			m.PointKeyBounds.SetSmallest(smallest)
-		} else if isLargestPoint {
+		case isLargestPoint:
 			m.PointKeyBounds.SetLargest(largest)
 		}
 	}
@@ -698,11 +706,12 @@ func (m *TableMetadata) ExtendRangeKeyBounds(
 		}
 		isSmallestRange := base.InternalCompare(cmp, smallest, m.RangeKeyBounds.Smallest()) < 0
 		isLargestRange := base.InternalCompare(cmp, largest, m.RangeKeyBounds.Largest()) > 0
-		if isSmallestRange && isLargestRange {
+		switch {
+		case isSmallestRange && isLargestRange:
 			m.RangeKeyBounds.SetInternalKeyBounds(smallest, largest)
-		} else if isSmallestRange {
+		case isSmallestRange:
 			m.RangeKeyBounds.SetSmallest(smallest)
-		} else if isLargestRange {
+		case isLargestRange:
 			m.RangeKeyBounds.SetLargest(largest)
 		}
 	}
@@ -808,7 +817,7 @@ const (
 // information (in order from least significant bit):
 // - if the table contains point keys
 // - if the table's smallest key is a point key
-// - if the table's largest key is a point key
+// - if the table's largest key is a point key.
 func (m *TableMetadata) boundsMarker() (sentinel uint8, err error) {
 	if m.HasPointKeys {
 		sentinel |= maskContainsPointKeys
@@ -829,7 +838,7 @@ func (m *TableMetadata) boundsMarker() (sentinel uint8, err error) {
 	default:
 		return 0, base.CorruptionErrorf("file %s has neither point nor range key as largest key", m.TableNum)
 	}
-	return
+	return sentinel, err
 }
 
 // ScaleStatistic scales the given value by the table-size:backing-size ratio if
@@ -860,7 +869,7 @@ func (m *TableMetadata) ScaleStatisticFloat(value float64) float64 {
 	return value * float64(size) / float64(backingSize)
 }
 
-// String implements fmt.Stringer, printing the file number and the overall
+// String implements [fmt.Stringer], printing the file number and the overall
 // table bounds.
 func (m *TableMetadata) String() string {
 	return fmt.Sprintf("%s:[%s-%s]", m.TableNum, m.Smallest(), m.Largest())
@@ -1035,7 +1044,7 @@ func ParseTableMetadataDebug(s string) (_ *TableMetadata, err error) {
 	}
 
 	// By default, when the parser sees just the overall bounds, we set the point
-	// keys. This preserves backwards compatability with existing test cases that
+	// keys. This preserves backwards compatibility with existing test cases that
 	// specify only the overall bounds.
 	if !m.HasPointKeys && !m.HasRangeKeys {
 		m.PointKeyBounds.SetInternalKeyBounds(smallest, largest)
@@ -1077,26 +1086,10 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 	// Point key validation.
 
 	if m.HasPointKeys {
-		if base.InternalCompare(cmp, m.PointKeyBounds.Smallest(), m.PointKeyBounds.Largest()) > 0 {
-			return base.CorruptionErrorf("file %s has inconsistent point key bounds: %s vs %s",
-				errors.Safe(m.TableNum), m.PointKeyBounds.Smallest().Pretty(formatKey),
-				m.PointKeyBounds.Largest().Pretty(formatKey))
-		}
-		if base.InternalCompare(cmp, m.PointKeyBounds.Smallest(), m.Smallest()) < 0 ||
-			base.InternalCompare(cmp, m.PointKeyBounds.Largest(), m.Largest()) > 0 {
-			return base.CorruptionErrorf(
-				"file %s has inconsistent point key bounds relative to overall bounds: "+
-					"overall = [%s-%s], point keys = [%s-%s]",
-				errors.Safe(m.TableNum),
-				m.Smallest().Pretty(formatKey), m.Largest().Pretty(formatKey),
-				m.PointKeyBounds.Smallest().Pretty(formatKey), m.PointKeyBounds.Largest().Pretty(formatKey),
-			)
-		}
-		if !isValidPointBoundKeyKind[m.PointKeyBounds.Smallest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid smallest point key kind", m)
-		}
-		if !isValidPointBoundKeyKind[m.PointKeyBounds.Largest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid largest point key kind", m)
+		if err := m.validateKeyBounds(
+			cmp, formatKey, "point", &m.PointKeyBounds, &isValidPointBoundKeyKind,
+		); err != nil {
+			return err
 		}
 	}
 
@@ -1112,26 +1105,10 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 			errors.Safe(m.TableNum), m.HasRangeKeys, m.RangeKeyKinds)
 	}
 	if m.HasRangeKeys {
-		if base.InternalCompare(cmp, m.RangeKeyBounds.Smallest(), m.RangeKeyBounds.Largest()) > 0 {
-			return base.CorruptionErrorf("file %s has inconsistent range key bounds: %s vs %s",
-				errors.Safe(m.TableNum), m.RangeKeyBounds.Smallest().Pretty(formatKey),
-				m.RangeKeyBounds.Largest().Pretty(formatKey))
-		}
-		if base.InternalCompare(cmp, m.RangeKeyBounds.Smallest(), m.Smallest()) < 0 ||
-			base.InternalCompare(cmp, m.RangeKeyBounds.Largest(), m.Largest()) > 0 {
-			return base.CorruptionErrorf(
-				"file %s has inconsistent range key bounds relative to overall bounds: "+
-					"overall = [%s-%s], range keys = [%s-%s]",
-				errors.Safe(m.TableNum),
-				m.Smallest().Pretty(formatKey), m.Largest().Pretty(formatKey),
-				m.RangeKeyBounds.Smallest().Pretty(formatKey), m.RangeKeyBounds.Largest().Pretty(formatKey),
-			)
-		}
-		if !isValidRangeKeyBoundKeyKind[m.RangeKeyBounds.Smallest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid smallest range key kind", m)
-		}
-		if !isValidRangeKeyBoundKeyKind[m.RangeKeyBounds.Largest().Kind()] {
-			return base.CorruptionErrorf("file %s has invalid largest range key kind", m)
+		if err := m.validateKeyBounds(
+			cmp, formatKey, "range", m.RangeKeyBounds, &isValidRangeKeyBoundKeyKind,
+		); err != nil {
+			return err
 		}
 	}
 
@@ -1142,7 +1119,8 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 	// Assert that there's a nonzero blob reference depth if and only if the
 	// table has a nonzero count of blob references. Additionally, the file's
 	// blob reference depth should be bounded by the number of blob references.
-	if (len(m.BlobReferences) == 0) != (m.BlobReferenceDepth == 0) || m.BlobReferenceDepth > BlobReferenceDepth(len(m.BlobReferences)) {
+	if (len(m.BlobReferences) == 0) != (m.BlobReferenceDepth == 0) ||
+		m.BlobReferenceDepth > BlobReferenceDepth(len(m.BlobReferences)) {
 		return base.CorruptionErrorf("table %s with %d blob refs but %d blob ref depth",
 			m.TableNum, len(m.BlobReferences), m.BlobReferenceDepth)
 	}
@@ -1151,10 +1129,12 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 			return base.CorruptionErrorf("non-virtual file with synthetic prefix")
 		}
 		if !bytes.HasPrefix(m.Smallest().UserKey, m.SyntheticPrefixAndSuffix.Prefix()) {
-			return base.CorruptionErrorf("virtual file with synthetic prefix has smallest key with a different prefix: %s", m.Smallest().Pretty(formatKey))
+			return base.CorruptionErrorf(
+				"virtual file with synthetic prefix has smallest key with a different prefix: %s", m.Smallest().Pretty(formatKey))
 		}
 		if !bytes.HasPrefix(m.Largest().UserKey, m.SyntheticPrefixAndSuffix.Prefix()) {
-			return base.CorruptionErrorf("virtual file with synthetic prefix has largest key with a different prefix: %s", m.Largest().Pretty(formatKey))
+			return base.CorruptionErrorf(
+				"virtual file with synthetic prefix has largest key with a different prefix: %s", m.Largest().Pretty(formatKey))
 		}
 	}
 	if m.SyntheticPrefixAndSuffix.HasSuffix() {
@@ -1163,6 +1143,40 @@ func (m *TableMetadata) Validate(cmp Compare, formatKey base.FormatKey) error {
 		}
 	}
 
+	return nil
+}
+
+// validateKeyBounds checks that the bounds of one type of keys, "point" or
+// "range", are consistent, lie within the table's overall bounds, and start and
+// end with one of the valid key kinds.
+func (m *TableMetadata) validateKeyBounds(
+	cmp Compare,
+	formatKey base.FormatKey,
+	keyType redact.SafeString,
+	bounds *InternalKeyBounds,
+	validKinds *[base.InternalKeyKindMax + 1]bool,
+) error {
+	smallest, largest := bounds.Smallest(), bounds.Largest()
+	if base.InternalCompare(cmp, smallest, largest) > 0 {
+		return base.CorruptionErrorf("file %s has inconsistent %s key bounds: %s vs %s",
+			errors.Safe(m.TableNum), keyType, smallest.Pretty(formatKey), largest.Pretty(formatKey))
+	}
+	if base.InternalCompare(cmp, smallest, m.Smallest()) < 0 ||
+		base.InternalCompare(cmp, largest, m.Largest()) > 0 {
+		return base.CorruptionErrorf(
+			"file %s has inconsistent %s key bounds relative to overall bounds: "+
+				"overall = [%s-%s], %s keys = [%s-%s]",
+			errors.Safe(m.TableNum), keyType,
+			m.Smallest().Pretty(formatKey), m.Largest().Pretty(formatKey),
+			keyType, smallest.Pretty(formatKey), largest.Pretty(formatKey),
+		)
+	}
+	if !validKinds[smallest.Kind()] {
+		return base.CorruptionErrorf("file %s has invalid smallest %s key kind", m, keyType)
+	}
+	if !validKinds[largest.Kind()] {
+		return base.CorruptionErrorf("file %s has invalid largest %s key kind", m, keyType)
+	}
 	return nil
 }
 
@@ -1335,7 +1349,7 @@ func (s CompactionState) SafeFormat(w redact.SafePrinter, _ rune) {
 	w.Print(redact.SafeString(s.String()))
 }
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (s CompactionState) String() string {
 	switch s {
 	case CompactionStateNotCompacting:

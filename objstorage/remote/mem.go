@@ -44,7 +44,7 @@ func (s *inMemStore) Close() error {
 }
 
 func (s *inMemStore) ReadObject(
-	ctx context.Context, objName string,
+	_ context.Context, objName string,
 ) (_ ObjectReader, objSize int64, _ error) {
 	obj, err := s.getObj(objName)
 	if err != nil {
@@ -60,7 +60,7 @@ type inMemReader struct {
 
 var _ ObjectReader = (*inMemReader)(nil)
 
-func (r *inMemReader) ReadAt(ctx context.Context, p []byte, offset int64) error {
+func (r *inMemReader) ReadAt(_ context.Context, p []byte, offset int64) error {
 	// We don't just store obj.data in the inMemReader because we want to emit an
 	// error if the object is deleted from under us.
 	obj, err := r.store.getObj(r.objName)
@@ -98,7 +98,9 @@ func (o *inMemWriter) Write(p []byte) (n int, err error) {
 	if o.store == nil {
 		panic(errors.AssertionFailedf("Write after Close"))
 	}
-	return o.buf.Write(p)
+	// Writes to a bytes.Buffer never fail.
+	o.buf.Write(p)
+	return len(p), nil
 }
 
 func (o *inMemWriter) Close() error {
@@ -143,19 +145,19 @@ func (s *inMemStore) Size(objName string) (int64, error) {
 }
 
 func (s *inMemStore) IsNotExistError(err error) bool {
-	return errors.Is(err, inMemStoreNotExistErr)
+	return errors.Is(err, errInMemStoreNotExist)
 }
 
 // We use a custom "not exists" error to make sure that callers correctly use
 // IsNotExistError.
-var inMemStoreNotExistErr = errors.Newf("in-mem remote storage object does not exist")
+var errInMemStoreNotExist = errors.Newf("in-mem remote storage object does not exist")
 
 func (s *inMemStore) getObj(name string) (*inMemObj, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	obj, ok := s.mu.objects[name]
 	if !ok {
-		return nil, inMemStoreNotExistErr
+		return nil, errInMemStoreNotExist
 	}
 	return obj, nil
 }

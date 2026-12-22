@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// TestTreePrinter tests printing trees with the various node methods.
 func TestTreePrinter(t *testing.T) {
 	tree := func(n Node) {
 		r := n.Child("root")
@@ -158,6 +159,9 @@ root
 	}
 }
 
+// TestTreePrinterUTF tests printing trees with multi-line, non-ASCII text.
+//
+//nolint:gosmopolitan // The test checks the layout of multi-byte text.
 func TestTreePrinterUTF(t *testing.T) {
 	n := New()
 
@@ -166,6 +170,7 @@ func TestTreePrinterUTF(t *testing.T) {
 	r1.Child("日本語\n本語\n本語")
 	r.Child("日本語\n本語\n本語")
 	res := n.String()
+	//nolint:dupword // The repeated lines are the expected tree.
 	exp := `
 root
  ├── 日本語
@@ -185,6 +190,8 @@ root
 	}
 }
 
+// TestTreePrinterNested tests using the output of a tree printer as a node of
+// another tree.
 func TestTreePrinterNested(t *testing.T) {
 	// The output of a treeprinter can be used as a node inside a larger
 	// treeprinter. This is useful when formatting routines use treeprinter
@@ -228,6 +235,7 @@ tree of trees
 	}
 }
 
+// TestTreePrinterDotDotDot tests printing trees with omitted nodes.
 func TestTreePrinterDotDotDot(t *testing.T) {
 	tp := New()
 	r1 := tp.Child("root")

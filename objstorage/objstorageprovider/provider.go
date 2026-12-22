@@ -2,6 +2,8 @@
 // of this source code is governed by a BSD-style license that can be found in
 // the LICENSE file.
 
+// Package objstorageprovider implements objstorage.Provider on top of a local
+// filesystem and remote storage.
 package objstorageprovider
 
 import (
@@ -15,13 +17,14 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/cockroachdb/errors/oserror"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/objiotracing"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider/sharedcache"
-	"github.com/cockroachdb/pebble/objstorage/remote"
-	"github.com/cockroachdb/pebble/vfs"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/objiotracing"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider/sharedcache"
+	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
+	"github.com/quadrant-ch/pebble/v2/vfs"
 )
 
 // provider is the implementation of objstorage.Provider.
@@ -286,7 +289,7 @@ func (p *provider) OpenForReading(
 
 	var r objstorage.Readable
 	if !meta.IsRemote() {
-		r, err = p.localOpenForReading(ctx, meta, opts)
+		r, err = p.localOpenForReading(meta, opts)
 	} else {
 		r, err = p.remoteOpenForReading(ctx, meta, opts)
 		if err != nil && p.isNotExistError(meta, err) {
@@ -450,13 +453,14 @@ func (p *provider) LinkOrCopyFromLocal(
 	if err != nil {
 		return objstorage.ObjectMetadata{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	buf := make([]byte, 64*1024)
 	for {
 		n, readErr := f.Read(buf)
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if readErr != nil && readErr != io.EOF {
 			w.Abort()
-			return objstorage.ObjectMetadata{}, readErr
+			return objstorage.ObjectMetadata{}, errors.Wrapf(readErr, "reading %q", srcFilePath)
 		}
 
 		if n > 0 {
@@ -466,6 +470,7 @@ func (p *provider) LinkOrCopyFromLocal(
 			}
 		}
 
+		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
 		if readErr == io.EOF {
 			break
 		}
@@ -557,7 +562,7 @@ func (p *provider) CheckpointState(fs vfs.FS, dir string, fileNums []base.DiskFi
 			)
 		}
 		// Prevent this object from deletion, at least for the life of this instance.
-		p.mu.protectedObjects[fileNums[i]] = p.mu.protectedObjects[fileNums[i]] + 1
+		p.mu.protectedObjects[fileNums[i]]++
 	}
 
 	if p.remote.catalog != nil {
@@ -605,7 +610,7 @@ func (p *provider) removeMetadata(fileNum base.DiskFileNum) {
 func (p *provider) protectObject(fileNum base.DiskFileNum) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.mu.protectedObjects[fileNum] = p.mu.protectedObjects[fileNum] + 1
+	p.mu.protectedObjects[fileNum]++
 }
 
 func (p *provider) unprotectObject(fileNum base.DiskFileNum) {

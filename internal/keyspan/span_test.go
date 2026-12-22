@@ -12,11 +12,14 @@ import (
 
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/base"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
 // TODO(jackson): Add unit tests for all of the various Span methods.
 
+// TestSpan_ParseRoundtrip tests that formatting a parsed span returns the
+// original string.
 func TestSpan_ParseRoundtrip(t *testing.T) {
 	spans := []string{
 		"a-c:{(#5,RANGEDEL)}",
@@ -31,13 +34,14 @@ func TestSpan_ParseRoundtrip(t *testing.T) {
 	}
 }
 
+// TestSpan_Visible runs data-driven tests of Span.Visible.
 func TestSpan_Visible(t *testing.T) {
 	var s Span
-	datadriven.RunTest(t, "testdata/visible", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/visible", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
-			return fmt.Sprint(s)
+			return s.String()
 		case "visible":
 			var buf bytes.Buffer
 			for line := range crstrings.LinesSeq(d.Input) {
@@ -46,18 +50,19 @@ func TestSpan_Visible(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestSpan_VisibleAt runs data-driven tests of Span.VisibleAt.
 func TestSpan_VisibleAt(t *testing.T) {
 	var s Span
-	datadriven.RunTest(t, "testdata/visible_at", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/visible_at", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
-			return fmt.Sprint(s)
+			return s.String()
 		case "visible-at":
 			var buf bytes.Buffer
 			for line := range crstrings.LinesSeq(d.Input) {
@@ -66,29 +71,30 @@ func TestSpan_VisibleAt(t *testing.T) {
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }
 
+// TestSpan_CoversAt runs data-driven tests of Span.CoversAt.
 func TestSpan_CoversAt(t *testing.T) {
 	var s Span
-	datadriven.RunTest(t, "testdata/covers_at", func(t *testing.T, d *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/covers_at", func(_ *testing.T, d *datadriven.TestData) string {
 		switch d.Cmd {
 		case "define":
 			s = ParseSpan(d.Input)
-			return fmt.Sprint(s)
+			return s.String()
 		case "covers-at":
 			var buf bytes.Buffer
 			for line := range crstrings.LinesSeq(d.Input) {
 				fields := strings.Fields(line)
 				snapshot := base.ParseSeqNum(fields[0])
 				seqNum := base.ParseSeqNum(fields[1])
-				fmt.Fprintf(&buf, "%d %d : %t\n", snapshot, seqNum, s.CoversAt(base.SeqNum(snapshot), base.SeqNum(seqNum)))
+				fmt.Fprintf(&buf, "%d %d : %t\n", snapshot, seqNum, s.CoversAt(snapshot, seqNum))
 			}
 			return buf.String()
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

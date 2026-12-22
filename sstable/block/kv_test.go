@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/cockroachdb/pebble/internal/base"
 	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
 )
 
+// TestValuePrefix tests encoding and decoding value prefixes.
 func TestValuePrefix(t *testing.T) {
 	testCases := []struct {
 		isValueBlockHandle bool
@@ -56,11 +58,12 @@ func TestValuePrefix(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(fmt.Sprintf("%+v", tc), func(t *testing.T) {
 			var prefix ValuePrefix
-			if tc.isValueBlockHandle {
+			switch {
+			case tc.isValueBlockHandle:
 				prefix = ValueBlockHandlePrefix(tc.setHasSamePrefix, tc.attr)
-			} else if tc.isBlobHandle {
+			case tc.isBlobHandle:
 				prefix = BlobValueHandlePrefix(tc.setHasSamePrefix, tc.attr)
-			} else {
+			default:
 				prefix = InPlaceValuePrefix(tc.setHasSamePrefix)
 			}
 			require.Equal(t, tc.isValueBlockHandle, prefix.IsValueBlockHandle())

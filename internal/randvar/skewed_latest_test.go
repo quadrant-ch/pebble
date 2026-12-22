@@ -18,23 +18,25 @@ package randvar
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func dumpSamples(x []int) {
+func dumpSamples(tb testing.TB, x []int) {
+	tb.Helper()
 	sort.Ints(x)
 
-	max := x[len(x)-1]
-	step := max / 20
+	maxValue := x[len(x)-1]
+	step := maxValue / 20
 	if step == 0 {
 		step = 1
 	}
+	var buf strings.Builder
 	index := 0
-	count := 0
-	for i := 0; i <= max; i += step {
-		count = 0
+	for i := 0; i <= maxValue; i += step {
+		count := 0
 		for index < len(x) {
 			if x[index] >= i+step {
 				break
@@ -42,16 +44,19 @@ func dumpSamples(x []int) {
 			index++
 			count++
 		}
-		fmt.Printf("[%3d-%3d) ", i, i+step)
-		for j := 0; j < count; j++ {
+		fmt.Fprintf(&buf, "[%3d-%3d) ", i, i+step)
+		for j := range count {
 			if j%50 == 0 {
-				fmt.Printf("%c", '∎')
+				buf.WriteRune('∎')
 			}
 		}
-		fmt.Println()
+		buf.WriteByte('\n')
 	}
+	tb.Logf("distribution:\n%s", buf.String())
 }
 
+// TestSkewedLatest draws values from SkewedLatest and prints their distribution
+// in verbose mode.
 func TestSkewedLatest(t *testing.T) {
 	rng := NewRand()
 	z, err := NewSkewedLatest(0, 99, 0.99)
@@ -63,23 +68,24 @@ func TestSkewedLatest(t *testing.T) {
 	}
 
 	if testing.Verbose() {
-		dumpSamples(x)
+		dumpSamples(t, x)
 	}
 }
 
+// TestSkewedLatestMax tests increasing the maximum of SkewedLatest.
 func TestSkewedLatestMax(t *testing.T) {
-	const min, max uint64 = 10, 99
-	z, err := NewSkewedLatest(min, max, 0.99)
+	const minValue, maxValue uint64 = 10, 99
+	z, err := NewSkewedLatest(minValue, maxValue, 0.99)
 	require.NoError(t, err)
-	require.Equal(t, max, z.Max())
+	require.Equal(t, maxValue, z.Max())
 
 	z.IncMax(50)
-	require.Equal(t, max+50, z.Max())
+	require.Equal(t, maxValue+50, z.Max())
 
 	rng := NewRand()
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		v := z.Uint64(rng)
-		require.GreaterOrEqual(t, v, min)
+		require.GreaterOrEqual(t, v, minValue)
 		require.LessOrEqual(t, v, z.Max())
 	}
 }

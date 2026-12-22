@@ -9,9 +9,10 @@ import (
 
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/treesteps"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
 )
 
 // BoundaryTrigger is called when the TriggerIter fires. The key is the
@@ -38,11 +39,11 @@ type BoundaryTrigger interface {
 type TriggerIter struct {
 	cmp     base.Compare
 	tree    *regiontree.T[[]byte, int]
-	trigger BoundaryTrigger // set to nil after firing
+	trigger BoundaryTrigger // set to nil after firing.
 	lower   []byte
 	upper   []byte
 
-	noRegions bool // true if no regions exist within [lower, upper)
+	noRegions bool // true if no regions exist within [lower, upper).
 	dir       int8 // +1 forward, -1 backward, 0 unpositioned or exhausted.
 	// kv contains the closest boundary key in the iteration direction; empty if
 	// dir is 0.
@@ -322,7 +323,7 @@ func (t *TriggerIter) Close() error { return nil }
 // SetContext implements Iter.
 func (t *TriggerIter) SetContext(_ context.Context) {}
 
-// String implements fmt.Stringer.
+// String implements [fmt.Stringer].
 func (t *TriggerIter) String() string { return "trigger-iter" }
 
 // TreeStepsNode implements treesteps.Node.

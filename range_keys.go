@@ -6,14 +6,16 @@ package pebble
 
 import (
 	"context"
+	"slices"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/internal/keyspan"
-	"github.com/cockroachdb/pebble/internal/manifest"
-	"github.com/cockroachdb/pebble/internal/treesteps"
-	"github.com/cockroachdb/pebble/sstable"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/internal/keyspan"
+	"github.com/quadrant-ch/pebble/v2/internal/manifest"
+	"github.com/quadrant-ch/pebble/v2/internal/treesteps"
+	"github.com/quadrant-ch/pebble/v2/sstable"
 )
 
 // constructRangeKeyIter constructs the range-key iterator stack, populating
@@ -21,7 +23,7 @@ import (
 func (i *Iterator) constructRangeKeyIter() {
 	i.rangeKey.rangeKeyIter = i.rangeKey.iterConfig.Init(
 		i.comparer, i.seqNum, i.opts.LowerBound, i.opts.UpperBound,
-		&i.hasPrefix, &i.prefixOrFullSeekKey, false /* internalKeys */, &i.rangeKey.rangeKeyBuffers.internal)
+		&i.hasPrefix, &i.prefixOrFullSeekKey, false /* internalKeys */, &i.rangeKey.internal)
 
 	if i.opts.DebugRangeKeyStack {
 		// The default logger is preferable to i.opts.getLogger(), at least in the
@@ -34,23 +36,21 @@ func (i *Iterator) constructRangeKeyIter() {
 		if i.batch.batch.index == nil {
 			// This isn't an indexed batch. We shouldn't have gotten this far.
 			panic(errors.AssertionFailedf("creating an iterator over an unindexed batch"))
-		} else {
-			// Only include the batch's range key iterator if it has any keys.
-			// NB: This can force reconstruction of the rangekey iterator stack
-			// in SetOptions if subsequently range keys are added. See
-			// SetOptions.
-			if i.batch.batch.countRangeKeys > 0 {
-				i.batch.batch.initRangeKeyIter(&i.opts, &i.batch.rangeKeyIter, i.batch.batchSeqNum)
-				i.rangeKey.iterConfig.AddLevel(&i.batch.rangeKeyIter)
-			}
+		}
+		// Only include the batch's range key iterator if it has any keys.
+		// NB: This can force reconstruction of the rangekey iterator stack
+		// in SetOptions if subsequently range keys are added. See
+		// SetOptions.
+		if i.batch.batch.countRangeKeys > 0 {
+			i.batch.batch.initRangeKeyIter(&i.opts, &i.batch.rangeKeyIter, i.batch.batchSeqNum)
+			i.rangeKey.iterConfig.AddLevel(&i.batch.rangeKeyIter)
 		}
 	}
 
 	if !i.batchOnlyIter {
 		// Next are the flushables: memtables and large batches.
 		if i.readState != nil {
-			for j := len(i.readState.memtables) - 1; j >= 0; j-- {
-				mem := i.readState.memtables[j]
+			for _, mem := range slices.Backward(i.readState.memtables) {
 				// We only need to read from memtables which contain sequence numbers older
 				// than seqNum.
 				if logSeqNum := mem.logSeqNum; logSeqNum >= i.seqNum {
@@ -209,7 +209,7 @@ func containsAnyRangeKeys(iter manifest.LevelIterator) bool {
 // positioned within the range key. During forward iteration, this guarantees
 // that any block that a sstable reader might attempt to load contains only keys
 // greater than or equal to the range key's lower bound. During backward
-// iteration, it provides the analagous guarantee on the range key's upper
+// iteration, it provides the analogous guarantee on the range key's upper
 // bound.
 //
 // The above ensures that an sstable reader only needs to verify that a block
@@ -407,7 +407,7 @@ func (m *rangeKeyMasking) Intersects(prop []byte) (bool, error) {
 	return m.filter.Intersects(prop)
 }
 
-func (m *rangeKeyMasking) SyntheticSuffixIntersects(prop []byte, suffix []byte) (bool, error) {
+func (m *rangeKeyMasking) SyntheticSuffixIntersects(prop, suffix []byte) (bool, error) {
 	if m.maskSpan == nil {
 		// No span is actively masking.
 		return true, nil
@@ -477,7 +477,7 @@ type combinedIterState struct {
 // Trigger implements iterv2.BoundaryTrigger. It is invoked by an iterv2
 // TriggerIter at most once per iterator operation, so no key-merging logic
 // (cf. v1's levelIter.maybeTriggerCombinedIteration) is required here.
-func (c *combinedIterState) Trigger(key []byte, dir int8) {
+func (c *combinedIterState) Trigger(key []byte, _ int8) {
 	c.triggered = true
 	c.key = key
 }
@@ -565,6 +565,7 @@ func (i *lazyCombinedIter) initCombinedIteration(
 	// so we must switch to combined interleaving iteration. First, construct
 	// the range key iterator stack. It must not exist, otherwise we'd already
 	// be performing combined iteration.
+	//nolint:forcetypeassert // iterRangeKeyStateAllocPool only holds *iteratorRangeKeyState values.
 	i.parent.rangeKey = iterRangeKeyStateAllocPool.Get().(*iteratorRangeKeyState)
 	i.parent.constructRangeKeyIter()
 

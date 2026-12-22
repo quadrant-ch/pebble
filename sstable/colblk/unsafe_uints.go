@@ -9,7 +9,8 @@ import (
 	"unsafe"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // UnsafeUints exposes a read-only view of integers from a column, transparently
@@ -87,7 +88,8 @@ type UnsafeOffsets struct {
 func DecodeUnsafeOffsets(b []byte, off uint64, rows uint32) (_ UnsafeOffsets, endOffset uint64) {
 	ints, endOffset := DecodeUnsafeUints(b, off, rows)
 	if ints.base != 0 || ints.width == 8 {
-		panic(errors.AssertionFailedf("unexpected offsets encoding (base=%d, width=%d)", errors.Safe(ints.base), errors.Safe(ints.width)))
+		panic(errors.AssertionFailedf("unexpected offsets encoding (base=%d, width=%d)",
+			errors.Safe(ints.base), errors.Safe(ints.width)))
 	}
 	return UnsafeOffsets{
 		ptr:   ints.ptr,

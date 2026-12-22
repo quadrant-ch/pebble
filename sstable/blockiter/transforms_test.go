@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestTransforms tests the synthetic prefix and suffix of Transforms.
 func TestTransforms(t *testing.T) {
 	require.True(t, NoTransforms.NoTransforms())
 	var transforms Transforms
@@ -34,6 +35,8 @@ func TestTransforms(t *testing.T) {
 	require.False(t, transforms.NoTransforms())
 }
 
+// TestFragmentTransforms tests the synthetic prefix and suffix of
+// FragmentTransforms.
 func TestFragmentTransforms(t *testing.T) {
 	require.True(t, NoFragmentTransforms.NoTransforms())
 	var transforms FragmentTransforms
@@ -55,6 +58,8 @@ func TestFragmentTransforms(t *testing.T) {
 	require.False(t, transforms.NoTransforms())
 }
 
+// TestSyntheticPrefixAndSuffix tests SyntheticPrefixAndSuffix with various
+// prefixes and suffixes.
 func TestSyntheticPrefixAndSuffix(t *testing.T) {
 	var ps SyntheticPrefixAndSuffix
 

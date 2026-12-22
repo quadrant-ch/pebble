@@ -13,7 +13,9 @@ import (
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/datadriven"
-	"github.com/cockroachdb/pebble/internal/testkeys"
+	"github.com/stretchr/testify/require"
+
+	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 )
 
 // testTrigger records trigger events for testing.
@@ -40,6 +42,7 @@ func (tt *testTrigger) drain() string {
 	return s
 }
 
+// TestTriggerIter runs data-driven tests of TriggerIter.
 func TestTriggerIter(t *testing.T) {
 	cmp := testkeys.Comparer.Compare
 	var tree regiontree.T[[]byte, int]
@@ -67,7 +70,8 @@ func TestTriggerIter(t *testing.T) {
 				parts2 := strings.SplitN(rest, ")=", 2)
 				end := []byte(strings.TrimSpace(parts2[0]))
 				var count int
-				fmt.Sscanf(strings.TrimSpace(parts2[1]), "%d", &count)
+				_, err := fmt.Sscanf(strings.TrimSpace(parts2[1]), "%d", &count)
+				require.NoError(t, err)
 				for range count {
 					tree.Update(start, end, func(p int) int { return p + 1 })
 				}
@@ -107,7 +111,7 @@ func TestTriggerIter(t *testing.T) {
 			return RunIterOps(t, &iter, d.Input) + tt.drain()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", d.Cmd)
+			return "unknown command: " + d.Cmd
 		}
 	})
 }

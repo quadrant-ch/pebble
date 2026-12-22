@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+
+	"github.com/quadrant-ch/pebble/v2/internal/errprint"
 )
 
 // HexDump returns a string representation of the data in a hex dump format.
@@ -17,37 +19,39 @@ func HexDump(data []byte, width int, includeOffsets bool) string {
 
 // FHexDump writes a hex dump of the data to w.
 func FHexDump(w io.Writer, data []byte, width int, includeOffsets bool) {
+	p := errprint.New(w)
 	offsetFormatWidth := len(fmt.Sprintf("%x", max(1, len(data)-1)))
 	offsetFormatStr := "%0" + strconv.Itoa(offsetFormatWidth) + "x"
 	for i := 0; i < len(data); i += width {
 		if includeOffsets {
-			fmt.Fprintf(w, offsetFormatStr+": ", i)
+			p.Printf(offsetFormatStr+": ", i)
 		}
-		for j := 0; j < width; j++ {
+		for j := range width {
 			if j%4 == 0 {
-				fmt.Fprint(w, " ")
+				p.Print(" ")
 			}
 			if i+j >= len(data) {
-				fmt.Fprintf(w, "  ")
+				p.Printf("  ")
 			} else {
-				fmt.Fprintf(w, "%02x", data[i+j])
+				p.Printf("%02x", data[i+j])
 			}
 		}
 
-		fmt.Fprint(w, " | ")
-		for j := 0; j < width; j++ {
+		p.Print(" | ")
+		for j := range width {
 			if i+j >= len(data) {
 				break
 			}
 			if j%4 == 0 {
-				fmt.Fprint(w, " ")
+				p.Print(" ")
 			}
 			if data[i+j] < 32 || data[i+j] > 126 {
-				fmt.Fprint(w, ".")
+				p.Print(".")
 			} else {
-				fmt.Fprintf(w, "%c", data[i+j])
+				p.Printf("%c", data[i+j])
 			}
 		}
-		fmt.Fprintln(w)
+		p.Println()
 	}
+	_ = p.Err() // FHexDump has no way to return an error.
 }

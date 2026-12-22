@@ -9,9 +9,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/invariants"
 	"github.com/cockroachdb/swiss"
+
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
 
 // readShard coordinates the read of a block that will be put in the cache. It
@@ -150,19 +152,20 @@ type readEntry struct {
 		ch        chan struct{}
 		// Total duration of reads and semaphore waiting that resulted in error.
 		errorDuration time.Duration
-		readStart     time.Time
+		readStart     crtime.Mono
 	}
 	// Count of ReadHandles that refer to this readEntry. Protected by readShard.mu.
 	refCount int32
 }
 
 var readEntryPool = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &readEntry{}
 	},
 }
 
 func newReadEntry(rs *readShard, k key) *readEntry {
+	//nolint:forcetypeassert // readEntryPool only holds *readEntry values.
 	e := readEntryPool.Get().(*readEntry)
 	*e = readEntry{
 		readShard: rs,
@@ -209,7 +212,7 @@ func (e *readEntry) waitForReadPermissionOrHandle(
 			default:
 			}
 		}
-		e.mu.readStart = time.Now()
+		e.mu.readStart = crtime.NowMono()
 	}
 
 	for {
@@ -242,6 +245,7 @@ func (e *readEntry) waitForReadPermissionOrHandle(
 			e.mu.RLock()
 			errorDuration = e.mu.errorDuration
 			e.mu.RUnlock()
+			//nolint:wrapcheck // Callers of the iterators expect the bare context error.
 			return nil, errorDuration, ctx.Err()
 		case _, ok := <-ch:
 			if !ok {
@@ -322,7 +326,7 @@ func (e *readEntry) setReadValue(v *Value) {
 	e.unrefAndTryRemoveFromMap()
 }
 
-func (e *readEntry) setReadError(err error) {
+func (e *readEntry) setReadError() {
 	e.mu.Lock()
 	if !e.mu.isReading {
 		panic(errors.AssertionFailedf("isReading is false"))
@@ -335,7 +339,7 @@ func (e *readEntry) setReadError(err error) {
 			panic(errors.AssertionFailedf("channel is not empty"))
 		}
 	}
-	e.mu.errorDuration += time.Since(e.mu.readStart)
+	e.mu.errorDuration += e.mu.readStart.Elapsed()
 	e.mu.Unlock()
 	e.unrefAndTryRemoveFromMap()
 }
@@ -368,12 +372,12 @@ func (rh ReadHandle) Valid() bool {
 // The cache takes a reference on the Value and holds it until it is evicted and
 // no longer needed by other readers.
 //
-// REQUIRES: v.refs() == 1
+// REQUIRES: v.refs() == 1.
 func (rh ReadHandle) SetReadValue(v *Value) {
 	rh.entry.setReadValue(v)
 }
 
 // SetReadError specifies that the caller has encountered a read error.
-func (rh ReadHandle) SetReadError(err error) {
-	rh.entry.setReadError(err)
+func (rh ReadHandle) SetReadError(_ error) {
+	rh.entry.setReadError()
 }

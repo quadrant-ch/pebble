@@ -10,11 +10,12 @@ import (
 	"sync"
 
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/invariants"
-	"github.com/cockroachdb/pebble/objstorage"
-	"github.com/cockroachdb/pebble/objstorage/objstorageprovider"
-	"github.com/cockroachdb/pebble/sstable/block"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
+	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
+	"github.com/quadrant-ch/pebble/v2/sstable/block"
 )
 
 // A ValueReader is an interface defined over a file that can be used to read
@@ -30,12 +31,12 @@ type ValueReader interface {
 	// ReadValueBlock retrieves a value block described by the provided block
 	// handle from the block cache, or reads it from the blob file if it's not
 	// already cached.
-	ReadValueBlock(context.Context, block.ReadEnv, objstorage.ReadHandle,
-		block.Handle) (block.BufferHandle, error)
+	ReadValueBlock(ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle,
+		handle block.Handle) (block.BufferHandle, error)
 
 	// ReadIndexBlock retrieves the index block from the block cache, or reads
 	// it from the blob file if it's not already cached.
-	ReadIndexBlock(context.Context, block.ReadEnv, objstorage.ReadHandle) (block.BufferHandle, error)
+	ReadIndexBlock(ctx context.Context, env block.ReadEnv, rh objstorage.ReadHandle) (block.BufferHandle, error)
 }
 
 // A ReaderProvider is an interface that can be used to retrieve a ValueReader
@@ -57,8 +58,8 @@ func SuggestedCachedReaders(readAmp int) int {
 // []cachedReaders. Recycling is done explicitly via a pool, rather than
 // retaining a recycled iterator's pool, because not all iterators need to
 // retrieve separated values.
-var cachedReaderPool sync.Pool = sync.Pool{
-	New: func() interface{} {
+var cachedReaderPool = sync.Pool{
+	New: func() any {
 		return &cachedReaderSet{}
 	},
 }
@@ -114,7 +115,7 @@ func (r *ValueFetcher) Init(
 // FetchHandle returns the value, given the handle. FetchHandle must not be
 // called after Close.
 func (r *ValueFetcher) FetchHandle(
-	ctx context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, buf []byte,
+	ctx context.Context, handle []byte, blobFileID base.BlobFileID, valLen uint32, _ []byte,
 ) (val []byte, callerOwned bool, err error) {
 	handleSuffix := DecodeHandleSuffix(handle)
 	vh := Handle{
@@ -153,6 +154,7 @@ func (r *ValueFetcher) Fetch(
 
 func (r *ValueFetcher) retrieve(ctx context.Context, vh Handle) (val []byte, err error) {
 	if r.cached == nil {
+		//nolint:forcetypeassert // cachedReaderPool only holds *cachedReaderSet values.
 		r.cached = cachedReaderPool.Get().(*cachedReaderSet)
 		allocSize := max(minAllocedReaders, r.maxCachedReaders)
 		r.cached.readers = slices.Grow(r.cached.readers[:0], allocSize)[:r.maxCachedReaders]
@@ -179,7 +181,7 @@ func (r *ValueFetcher) retrieve(ctx context.Context, vh Handle) (val []byte, err
 		cr = &r.cached.readers[oldestFetchIndex]
 		// Release the previous reader, if any.
 		if cr.r != nil {
-			if err = cr.Close(); err != nil {
+			if err := cr.Close(); err != nil {
 				return nil, err
 			}
 		}
@@ -303,7 +305,7 @@ func (cr *cachedReader) GetUnsafeValue(
 		// the virtualBlocks column. We also retrieve a 'value ID offset' which
 		// should be added to the value handle's value ID to get the index of
 		// the value within the physical block.
-		var physicalBlockIndex int = int(vh.BlockID)
+		var physicalBlockIndex = int(vh.BlockID)
 		var valueIDOffset BlockValueID
 		if cr.indexBlock.dec.virtualBlockCount > 0 {
 			physicalBlockIndex, valueIDOffset = cr.indexBlock.dec.RemapVirtualBlockID(vh.BlockID)
@@ -360,19 +362,19 @@ func (cr *cachedReader) GetUnsafeValue(
 }
 
 // Close releases resources associated with the reader.
-func (cfr *cachedReader) Close() (err error) {
-	if cfr.rh != nil {
-		err = cfr.rh.Close()
+func (cr *cachedReader) Close() (err error) {
+	if cr.rh != nil {
+		err = cr.rh.Close()
 	}
 	// Nil out the decoders before releasing the buffers to ensure the Go GC
 	// doesn't misinterpret the freed memory backing the decoders.
-	cfr.indexBlock.dec = nil
-	cfr.currentValueBlock.dec = nil
-	cfr.indexBlock.buf.Release()
-	cfr.currentValueBlock.buf.Release()
+	cr.indexBlock.dec = nil
+	cr.currentValueBlock.dec = nil
+	cr.indexBlock.buf.Release()
+	cr.currentValueBlock.buf.Release()
 	// Release the cfg.Reader. closeFunc is provided by the file cache and
 	// decrements the refcount on the open file reader.
-	cfr.closeFunc()
-	*cfr = cachedReader{}
+	cr.closeFunc()
+	*cr = cachedReader{}
 	return err
 }

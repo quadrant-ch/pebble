@@ -17,8 +17,9 @@ import (
 	"github.com/RaduBerinde/axisds/v3/regiontree"
 	"github.com/cockroachdb/crlib/crstrings"
 	"github.com/cockroachdb/errors"
-	"github.com/cockroachdb/pebble/internal/base"
-	"github.com/cockroachdb/pebble/internal/strparse"
+
+	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/strparse"
 )
 
 // Compare exports the base.Compare type.
@@ -99,7 +100,7 @@ func NewVersionWithFiles(
 		for _, f := range files[l] {
 			if f.HasRangeKeys {
 				if err := v.RangeKeyLevels[l].insert(f); err != nil {
-					panic(err)
+					panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting table into B-tree"))
 				}
 				if f.RangeKeyKinds == AnyRangeKeys {
 					addToRangeKeySetRegions(&v.RangeKeySetRegions, f)
@@ -144,7 +145,7 @@ func NewVersionForTesting(
 			}
 			if f.HasRangeKeys {
 				if err := v.RangeKeyLevels[l].insert(f); err != nil {
-					panic(err)
+					panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting table into B-tree"))
 				}
 				if f.RangeKeyKinds == AnyRangeKeys {
 					addToRangeKeySetRegions(&v.RangeKeySetRegions, f)
@@ -220,6 +221,7 @@ type Version struct {
 	prev, next *Version
 }
 
+// Comparer returns the comparer used by the version.
 func (v *Version) Comparer() *base.Comparer {
 	return v.cmp
 }
@@ -257,7 +259,7 @@ func removeFromRangeKeySetRegions(tree *regiontree.T[[]byte, int], f *TableMetad
 	tree.Update(start, end, func(p int) int { return p - 1 })
 }
 
-// String implements fmt.Stringer, printing the TableMetadata for each level in
+// String implements [fmt.Stringer], printing the TableMetadata for each level in
 // the Version.
 func (v *Version) String() string {
 	return v.string(v.cmp.FormatKey, false)
@@ -277,9 +279,9 @@ func (v *Version) DebugStringFormatKey(fmtKey base.FormatKey) string {
 
 func describeSublevels(format base.FormatKey, verbose bool, sublevels []LevelSlice) string {
 	var buf bytes.Buffer
-	for sublevel := len(sublevels) - 1; sublevel >= 0; sublevel-- {
+	for sublevel, files := range slices.Backward(sublevels) {
 		fmt.Fprintf(&buf, "L0.%d:\n", sublevel)
-		for f := range sublevels[sublevel].All() {
+		for f := range files.All() {
 			fmt.Fprintf(&buf, "  %s\n", f.DebugString(format, verbose))
 		}
 	}
@@ -482,7 +484,7 @@ func (v *Version) CalculateInuseKeyRanges(
 	bounds := base.UserKeyBoundsInclusive(smallest, largest)
 	for ; level <= maxLevel; level++ {
 		overlaps := v.Overlaps(level, bounds)
-		iter := overlaps.Iter()
+		files := overlaps.Iter()
 
 		// We may already have in-use key ranges from higher levels. Iterate
 		// through both our accumulated in-use key ranges and this level's
@@ -503,9 +505,9 @@ func (v *Version) CalculateInuseKeyRanges(
 		// we can seek to the accumulated range's end. Otherwise, we need to
 		// start at the first overlapping file within the level.
 		if len(input) > 0 && cmp(input[0].Start, smallest) <= 0 {
-			currFile = seekGT(&iter, cmp, input[0].End)
+			currFile = seekGT(&files, cmp, input[0].End)
 		} else {
-			currFile = iter.First()
+			currFile = files.First()
 		}
 
 		for currFile != nil && inputIdx < len(input) {
@@ -515,7 +517,7 @@ func (v *Version) CalculateInuseKeyRanges(
 			case cmp(currFile.Largest().UserKey, input[inputIdx].Start) < 0:
 				// File is completely before input range.
 				output = append(output, currFile.UserKeyBounds())
-				currFile = iter.Next()
+				currFile = files.Next()
 
 			case cmp(input[inputIdx].End.Key, currFile.Smallest().UserKey) < 0:
 				// Input range is completely before the next file.
@@ -529,11 +531,12 @@ func (v *Version) CalculateInuseKeyRanges(
 				if cmp(input[inputIdx].Start, currAccum.Start) < 0 {
 					currAccum.Start = input[inputIdx].Start
 				}
-				currFile = iter.Next()
+				currFile = files.Next()
 
 				// Extend curAccum with any overlapping (or touching) input intervals or
 				// files. Note that we will always consume at least input[inputIdx].
 				for {
+					//nolint:gocritic // ifElseChain: the last branch breaks out of the for loop, which a switch would capture.
 					if inputIdx < len(input) && cmp(input[inputIdx].Start, currAccum.End.Key) <= 0 {
 						if currAccum.End.CompareUpperBounds(cmp, input[inputIdx].End) < 0 {
 							currAccum.End = input[inputIdx].End
@@ -541,14 +544,14 @@ func (v *Version) CalculateInuseKeyRanges(
 							// accumulated range; we expect ranges to be wider in levels that
 							// are higher up so this might skip over a non-trivial number of
 							// files.
-							currFile = seekGT(&iter, cmp, currAccum.End)
+							currFile = seekGT(&files, cmp, currAccum.End)
 						}
 						inputIdx++
 					} else if currFile != nil && cmp(currFile.Smallest().UserKey, currAccum.End.Key) <= 0 {
 						if b := currFile.UserKeyBounds(); currAccum.End.CompareUpperBounds(cmp, b.End) < 0 {
 							currAccum.End = b.End
 						}
-						currFile = iter.Next()
+						currFile = files.Next()
 					} else {
 						// No overlaps remaining.
 						break
@@ -560,7 +563,7 @@ func (v *Version) CalculateInuseKeyRanges(
 		// If we have either files or input ranges left over, add them to the
 		// output.
 		output = append(output, input[inputIdx:]...)
-		for ; currFile != nil; currFile = iter.Next() {
+		for ; currFile != nil; currFile = files.Next() {
 			output = append(output, currFile.UserKeyBounds())
 		}
 	}
@@ -573,8 +576,8 @@ func (v *Version) CalculateInuseKeyRanges(
 //     greater than boundary.End.Key
 //   - if boundary.End is exclusive, the returned file ending boundary is either
 //     greater than boundary.End.Key, or it's inclusive at boundary.End.Key.
-func seekGT(iter *LevelIterator, cmp base.Compare, boundary base.UserKeyBoundary) *TableMetadata {
-	f := iter.SeekGE(cmp, boundary.Key)
+func seekGT(levelIter *LevelIterator, cmp base.Compare, boundary base.UserKeyBoundary) *TableMetadata {
+	f := levelIter.SeekGE(cmp, boundary.Key)
 	if f == nil {
 		return nil
 	}
@@ -582,8 +585,9 @@ func seekGT(iter *LevelIterator, cmp base.Compare, boundary base.UserKeyBoundary
 	// tolerate an equal largest key.
 	// Note: we know f.Largest.UserKey >= boundary.End.Key so this condition is
 	// equivalent to boundary.End.IsUpperBoundForInternalKey(cmp, f.Largest).
-	if (boundary.Kind == base.Inclusive || f.Largest().IsExclusiveSentinel()) && cmp(boundary.Key, f.Largest().UserKey) == 0 {
-		return iter.Next()
+	if (boundary.Kind == base.Inclusive || f.Largest().IsExclusiveSentinel()) &&
+		cmp(boundary.Key, f.Largest().UserKey) == 0 {
+		return levelIter.Next()
 	}
 	return f
 }
@@ -662,7 +666,7 @@ func (v *Version) Overlaps(level int, bounds base.UserKeyBounds) LevelSlice {
 					if selectedIndices[i] {
 						err := tr.Insert(meta)
 						if err != nil {
-							panic(err)
+							panic(errors.NewAssertionErrorWithWrappedErrf(err, "pebble: inserting table into B-tree"))
 						}
 					}
 				}
@@ -699,6 +703,7 @@ func (v *Version) HasOverlap(level int, bounds base.UserKeyBounds) bool {
 // pair for each L0 sublevel (from top to bottom) and each level below L0.
 func (v *Version) AllLevelsAndSublevels() iter.Seq2[Layer, LevelSlice] {
 	return func(yield func(Layer, LevelSlice) bool) {
+		//nolint:modernize // Yielding inside slices.Backward would add a heap allocation per call.
 		for sublevel := len(v.L0SublevelFiles) - 1; sublevel >= 0; sublevel-- {
 			if !yield(L0Sublevel(sublevel), v.L0SublevelFiles[sublevel]) {
 				return
@@ -754,7 +759,7 @@ func (v *Version) validateBlobFileInvariants() error {
 	var referencedFileIDs []base.BlobFileID
 	{
 		referencedFileIDsMap := make(map[base.BlobFileID]struct{}, v.BlobFiles.tree.Count())
-		for i := 0; i < len(v.Levels); i++ {
+		for i := range len(v.Levels) {
 			for table := range v.Levels[i].All() {
 				for _, br := range table.BlobReferences {
 					referencedFileIDsMap[br.FileID] = struct{}{}
@@ -838,9 +843,9 @@ func (l *VersionList) Remove(v *Version) {
 	}
 	v.prev.next = v.next
 	v.next.prev = v.prev
-	v.next = nil // avoid memory leaks
-	v.prev = nil // avoid memory leaks
-	v.list = nil // avoid memory leaks
+	v.next = nil // avoid memory leaks.
+	v.prev = nil // avoid memory leaks.
+	v.list = nil // avoid memory leaks.
 }
 
 // CheckOrdering checks that the files are consistent with respect to
@@ -903,10 +908,10 @@ func CheckOrdering(comparer *base.Comparer, level Layer, files LevelIterator) er
 			if prev == nil {
 				continue
 			}
-			// Validate that the sorting is sane.
-			if prev.SeqNums.High == 0 && f.SeqNums.High == prev.SeqNums.High {
-				// Multiple files satisfying case 2 mentioned above.
-			} else if prev.cmpSeqNum(f) >= 0 {
+			// Validate that the sorting is sane. Multiple files can satisfy case 2
+			// mentioned above.
+			bothZero := prev.SeqNums.High == 0 && f.SeqNums.High == 0
+			if !bothZero && prev.cmpSeqNum(f) >= 0 {
 				return base.CorruptionErrorf("L0 files %s and %s are not properly ordered: %s vs %s",
 					errors.Safe(prev.TableNum), errors.Safe(f.TableNum),
 					errors.Safe(prev.SeqNums), errors.Safe(f.SeqNums))
@@ -930,7 +935,8 @@ func CheckOrdering(comparer *base.Comparer, level Layer, files LevelIterator) er
 				// prohibited, so both files cannot contain keys with the same user
 				// keys. If the bounds have the same user key, the previous file's
 				// boundary must have a InternalKeyTrailer indicating that it's exclusive.
-				if v := cmp(prev.Largest().UserKey, f.Smallest().UserKey); v > 0 || (v == 0 && !prev.Largest().IsExclusiveSentinel()) {
+				if v := cmp(prev.Largest().UserKey, f.Smallest().UserKey); v > 0 ||
+					(v == 0 && !prev.Largest().IsExclusiveSentinel()) {
 					return base.CorruptionErrorf("%s files %s and %s have overlapping ranges: [%s-%s] vs [%s-%s]",
 						errors.Safe(level), errors.Safe(prev.TableNum), errors.Safe(f.TableNum),
 						prev.Smallest().Pretty(format), prev.Largest().Pretty(format),

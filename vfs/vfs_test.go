@@ -56,7 +56,7 @@ func (fs vfsTestFS) stripBase(path string) string {
 
 func (fs vfsTestFS) Create(name string, category DiskWriteCategory) (File, error) {
 	f, err := fs.FS.Create(name, category)
-	fmt.Fprintf(fs.w, "create: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "create: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return vfsTestFSFile{f, fs.PathBase(name), fs.w}, err
 }
 
@@ -65,7 +65,7 @@ func (fs vfsTestFS) Link(oldname, newname string) error {
 	if err == nil {
 		err = fs.FS.Link(oldname, newname)
 	}
-	fmt.Fprintf(fs.w, "link: %s -> %s [%v]\n",
+	_, _ = fmt.Fprintf(fs.w, "link: %s -> %s [%v]\n",
 		fs.stripBase(oldname), fs.stripBase(newname), normalizeError(err))
 	return err
 }
@@ -77,32 +77,32 @@ func (fs vfsTestFS) ReuseForWrite(
 	if err == nil {
 		f = vfsTestFSFile{f, fs.PathBase(newname), fs.w}
 	}
-	fmt.Fprintf(fs.w, "reuseForWrite: %s -> %s [%v]\n",
+	_, _ = fmt.Fprintf(fs.w, "reuseForWrite: %s -> %s [%v]\n",
 		fs.stripBase(oldname), fs.stripBase(newname), normalizeError(err))
 	return f, err
 }
 
 func (fs vfsTestFS) MkdirAll(dir string, perm os.FileMode) error {
 	err := fs.FS.MkdirAll(dir, perm)
-	fmt.Fprintf(fs.w, "mkdir: %s [%v]\n", fs.stripBase(dir), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "mkdir: %s [%v]\n", fs.stripBase(dir), normalizeError(err))
 	return err
 }
 
 func (fs vfsTestFS) Open(name string, opts ...OpenOption) (File, error) {
 	f, err := fs.FS.Open(name, opts...)
-	fmt.Fprintf(fs.w, "open: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "open: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return vfsTestFSFile{f, fs.stripBase(name), fs.w}, err
 }
 
 func (fs vfsTestFS) Remove(name string) error {
 	err := fs.FS.Remove(name)
-	fmt.Fprintf(fs.w, "remove: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "remove: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return err
 }
 
 func (fs vfsTestFS) RemoveAll(name string) error {
 	err := fs.FS.RemoveAll(name)
-	fmt.Fprintf(fs.w, "remove-all: %s [%v]\n", fs.stripBase(name), normalizeError(err))
+	_, _ = fmt.Fprintf(fs.w, "remove-all: %s [%v]\n", fs.stripBase(name), normalizeError(err))
 	return err
 }
 
@@ -114,31 +114,31 @@ type vfsTestFSFile struct {
 
 func (f vfsTestFSFile) Close() error {
 	err := f.File.Close()
-	fmt.Fprintf(f.w, "close: %s [%v]\n", f.name, err)
+	_, _ = fmt.Fprintf(f.w, "close: %s [%v]\n", f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) Preallocate(off, n int64) error {
 	err := f.File.Preallocate(off, n)
-	fmt.Fprintf(f.w, "preallocate(off=%d,n=%d): %s [%v]\n", off, n, f.name, err)
+	_, _ = fmt.Fprintf(f.w, "preallocate(off=%d,n=%d): %s [%v]\n", off, n, f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) Sync() error {
 	err := f.File.Sync()
-	fmt.Fprintf(f.w, "sync: %s [%v]\n", f.name, err)
+	_, _ = fmt.Fprintf(f.w, "sync: %s [%v]\n", f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) SyncData() error {
 	err := f.File.SyncData()
-	fmt.Fprintf(f.w, "sync-data: %s [%v]\n", f.name, err)
+	_, _ = fmt.Fprintf(f.w, "sync-data: %s [%v]\n", f.name, err)
 	return err
 }
 
 func (f vfsTestFSFile) SyncTo(length int64) (fullSync bool, err error) {
 	fullSync, err = f.File.SyncTo(length)
-	fmt.Fprintf(f.w, "sync-to(%d): %s [%t,%v]\n", length, f.name, fullSync, err)
+	_, _ = fmt.Fprintf(f.w, "sync-to(%d): %s [%t,%v]\n", length, f.name, fullSync, err)
 	return fullSync, err
 }
 
@@ -146,7 +146,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 	var buf bytes.Buffer
 	fs := vfsTestFS{FS: baseFS, base: dir, w: &buf}
 
-	datadriven.RunTest(t, "testdata/vfs", func(t *testing.T, td *datadriven.TestData) string {
+	datadriven.RunTest(t, "testdata/vfs", func(_ *testing.T, td *datadriven.TestData) string {
 		switch td.Cmd {
 		case "define":
 			buf.Reset()
@@ -207,7 +207,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 						return "create <name>"
 					}
 					f, _ := fs.Create(fs.PathJoin(dir, parts[1]), WriteCategoryUnspecified)
-					f.Close()
+					require.NoError(t, f.Close())
 
 				case "link":
 					if len(parts) != 3 {
@@ -241,7 +241,7 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 					if len(parts) != 2 {
 						return "mkdir <dir>"
 					}
-					_ = fs.MkdirAll(fs.PathJoin(dir, parts[1]), 0755)
+					_ = fs.MkdirAll(fs.PathJoin(dir, parts[1]), 0o755)
 
 				case "remove":
 					if len(parts) != 2 {
@@ -260,41 +260,33 @@ func runTestVFS(t *testing.T, baseFS FS, dir string) {
 			return buf.String()
 
 		default:
-			return fmt.Sprintf("unknown command: %s", td.Cmd)
+			return "unknown command: " + td.Cmd
 		}
 	})
 }
 
+// TestVFS runs data-driven tests of the in-memory and default filesystems.
 func TestVFS(t *testing.T) {
 	t.Run("mem", func(t *testing.T) {
 		runTestVFS(t, NewMem(), "")
 	})
 	if runtime.GOOS != "windows" {
 		t.Run("disk", func(t *testing.T) {
-			dir, err := os.MkdirTemp("", "test-vfs")
-			require.NoError(t, err)
-			defer func() {
-				_ = os.RemoveAll(dir)
-			}()
-			runTestVFS(t, Default, dir)
+			runTestVFS(t, Default, t.TempDir())
 		})
 	}
 }
 
+// TestVFSGetDiskUsage tests that the default filesystem can report disk usage.
 func TestVFSGetDiskUsage(t *testing.T) {
-	dir, err := os.MkdirTemp("", "test-free-space")
+	_, err := Default.GetDiskUsage(t.TempDir())
 	require.NoError(t, err)
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-	_, err = Default.GetDiskUsage(dir)
-	require.Nil(t, err)
 }
 
+// TestVFSCreateLinkSemantics tests that creating a file does not modify other
+// links to the file that it replaces.
 func TestVFSCreateLinkSemantics(t *testing.T) {
-	dir, err := os.MkdirTemp("", "test-create-link")
-	require.NoError(t, err)
-	defer func() { _ = os.RemoveAll(dir) }()
+	dir := t.TempDir()
 
 	for _, fs := range []FS{Default, NewMem()} {
 		t.Run(fmt.Sprintf("%T", fs), func(t *testing.T) {
@@ -315,7 +307,7 @@ func TestVFSCreateLinkSemantics(t *testing.T) {
 				require.NoError(t, f.Close())
 				return string(b)
 			}
-			require.NoError(t, fs.MkdirAll(dir, 0755))
+			require.NoError(t, fs.MkdirAll(dir, 0o755))
 
 			// Write a file 'foo' and create a hardlink at 'bar'.
 			writeFile("foo", "foo")
@@ -356,7 +348,7 @@ func TestVFSRootDirName(t *testing.T) {
 // TestOpType is intended to catch operations that have been added without an
 // associated string, which could result in a runtime panic.
 func TestOpType(t *testing.T) {
-	for i := 0; i < int(opTypeMax); i++ {
+	for i := range int(opTypeMax) {
 		require.NotPanics(t, func() {
 			_ = OpType(i).String()
 		})
