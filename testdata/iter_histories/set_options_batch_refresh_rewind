@@ -1,0 +1,38 @@
+# After an indexed batch is refreshed, a seek must not reuse the position of an
+# internal iterator that has moved past the key the seek must return.
+#
+# The refreshed batch holds a key before the internal iterator's position. The
+# first seek skips the deleted "c" and stops at "d". The seek to "b" then finds
+# the new MERGE at "b", and prev must move before it.
+
+reset
+----
+
+batch commit
+set d vd
+del c
+----
+committed 2 keys
+
+batch name=b
+set z vz
+----
+wrote 1 keys to batch "b"
+
+combined-iter name=i reader=b key-types=point
+seek-ge a
+----
+d: (vd, .)
+
+mutate batch=b
+merge b vb
+----
+
+iter iter=i
+set-options
+seek-ge b
+prev
+----
+.
+b: (vb, .)
+.

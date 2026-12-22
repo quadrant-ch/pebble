@@ -1,0 +1,35 @@
+# After an indexed batch is refreshed, a seek must not reuse the position of an
+# internal iterator that has moved past the key the seek must return.
+#
+# The internal iterator is on the next user key. Resolving the MERGE at "c"
+# advances it to "e". The seek to "b" must find "c" again.
+
+reset
+----
+
+batch commit
+merge c v1
+set e ve
+----
+committed 2 keys
+
+batch name=b
+set z vz
+----
+wrote 1 keys to batch "b"
+
+combined-iter name=i reader=b key-types=point
+seek-ge a
+----
+c: (v1, .)
+
+mutate batch=b
+set y vy
+----
+
+iter iter=i
+set-options
+seek-ge b
+----
+.
+c: (v1, .)

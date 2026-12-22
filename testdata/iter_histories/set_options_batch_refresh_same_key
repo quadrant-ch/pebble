@@ -1,0 +1,46 @@
+# After an indexed batch is refreshed, a seek must not reuse the position of an
+# internal iterator that has moved past the key the seek must return.
+#
+# The internal iterator is on an older record of the same user key. Resolving
+# the MERGE at "m" advances it to the SET at "m". The seek to "b" must return
+# both operands.
+
+reset
+----
+
+batch commit
+set m x
+----
+committed 1 keys
+
+flush
+----
+
+batch commit
+merge m y
+----
+committed 1 keys
+
+flush
+----
+
+batch name=b
+set z vz
+----
+wrote 1 keys to batch "b"
+
+combined-iter name=i reader=b key-types=point
+seek-ge a
+----
+m: (xy, .)
+
+mutate batch=b
+set y vy
+----
+
+iter iter=i
+set-options
+seek-ge b
+----
+.
+m: (xy, .)
