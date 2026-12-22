@@ -144,6 +144,42 @@ func openExternalTable(
 	return r
 }
 
+// TestEmptyExternalTable checks that a table without keys can be read through
+// an external iterator and ingested in every table format that a store accepts.
+func TestEmptyExternalTable(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for format := internalFormatNewest.MinTableFormat(); format <= internalFormatNewest.MaxTableFormat(); format++ {
+		t.Run(format.String(), func(t *testing.T) {
+			opts := &Options{FS: vfs.NewMem(), FormatMajorVersion: internalFormatNewest}
+			opts.EnsureDefaults()
+			file := openExternalTable(t, opts, "empty", format, func(*sstable.Writer) {})
+			it, err := NewExternalIter(opts, &IterOptions{}, [][]objstorage.ReadableFile{{file}})
+			require.NoError(t, err)
+			// Repeat the calls, because each one leaves the iterator exhausted.
+			for range 2 {
+				for _, valid := range []func() bool{
+					func() bool { return it.SeekGE([]byte("a")) },
+					func() bool { return it.SeekLT([]byte("a")) },
+					it.First,
+					it.Last,
+				} {
+					require.False(t, valid())
+					// Check at once, because the next call clears the error.
+					require.NoError(t, it.Error())
+				}
+			}
+			require.NoError(t, it.Close())
+
+			d, err := Open("db", opts)
+			require.NoError(t, err)
+			require.NoError(t, d.Ingest(t.Context(), []string{"empty"}))
+			require.Empty(t, readKeys(t, d))
+			require.NoError(t, d.Close())
+		})
+	}
+}
+
 // TestExternalIteratorSyntheticSeqNums checks that the point keys and range
 // deletions of an external table get the same sequence number, and that earlier
 // tables get higher ones.
