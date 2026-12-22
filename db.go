@@ -435,6 +435,12 @@ type DB struct {
 			cond sync.Cond
 			// True when a flush is in progress.
 			flushing bool
+			// flushRetryPending is true while a failed flush waits for its retry.
+			// No flush is in progress then.
+			flushRetryPending bool
+			// flushRetryDelay is the delay before the last retry, or zero if the
+			// last flush succeeded.
+			flushRetryDelay time.Duration
 			// The number of ongoing non-download compactions.
 			compactingCount int
 			// The number of calls to compact that have not yet finished. This is different

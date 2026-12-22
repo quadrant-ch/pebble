@@ -7,7 +7,11 @@ package pebble
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -17,9 +21,11 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 
+	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
+	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
 // TestManualFlush runs data-driven tests of manual flushes.
@@ -294,4 +300,138 @@ func testFlushWaitsForPublish(
 		require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("z"), false))
 		require.Equal(t, want, get(r))
 	}
+}
+
+// flushRetryTest is a store on a file system that can refuse to create
+// sstables. It records when each flush fails.
+type flushRetryTest struct {
+	d       *DB
+	fs      vfs.FS
+	failing atomic.Bool
+
+	mu       sync.Mutex
+	failures []time.Time
+}
+
+// newFlushRetryTest opens a store. Call it in a synctest bubble, so that the
+// recorded times are exact.
+func newFlushRetryTest(t *testing.T) *flushRetryTest {
+	t.Helper()
+	r := &flushRetryTest{fs: vfs.NewMem()}
+	fs := errorfs.Wrap(r.fs, errorfs.InjectorFunc(func(op errorfs.Op) error {
+		if r.failing.Load() && op.Kind == errorfs.OpCreate && filepath.Ext(op.Path) == ".sst" {
+			return errorfs.ErrInjected
+		}
+		return nil
+	}))
+	d, err := Open("", &Options{
+		FS:     fs,
+		Logger: testutils.Logger{T: t},
+		EventListener: &EventListener{BackgroundError: func(error) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.failures = append(r.failures, time.Now())
+			// Retries without a delay would keep the fake clock from advancing.
+			if len(r.failures) == 1000 {
+				r.failing.Store(false)
+			}
+		}},
+	})
+	require.NoError(t, err)
+	r.d = d
+	return r
+}
+
+// failFor starts a flush of a synced key, makes flushes fail for the duration,
+// and waits until the flush succeeds. It returns the delay after each failure.
+func (r *flushRetryTest) failFor(t *testing.T, key string, fault time.Duration) []time.Duration {
+	t.Helper()
+	r.mu.Lock()
+	r.failures = nil
+	r.mu.Unlock()
+	require.NoError(t, r.d.Set([]byte(key), []byte("v"), Sync))
+	r.failing.Store(true)
+	flushed, err := r.d.AsyncFlush()
+	require.NoError(t, err)
+	synctest.Sleep(fault)
+	r.failing.Store(false)
+	<-flushed
+	done := time.Now()
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delays := make([]time.Duration, len(r.failures))
+	for i, failure := range r.failures {
+		next := done
+		if i+1 < len(r.failures) {
+			next = r.failures[i+1]
+		}
+		delays[i] = next.Sub(failure)
+	}
+	return delays
+}
+
+// TestFlushRetryDelay checks that failed flushes are retried after a delay that
+// doubles up to a limit, and that a successful flush resets the delay.
+func TestFlushRetryDelay(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	synctest.Test(t, func(t *testing.T) {
+		r := newFlushRetryTest(t)
+		var want []time.Duration
+		var fault time.Duration
+		for delay := flushRetryMinDelay; delay < flushRetryMaxDelay; delay *= 2 {
+			want = append(want, delay)
+			fault += delay
+		}
+		want = append(want, flushRetryMaxDelay, flushRetryMaxDelay)
+		fault += flushRetryMaxDelay + flushRetryMaxDelay/2
+		require.Equal(t, want, r.failFor(t, "a", fault))
+		require.Equal(t, want[:1], r.failFor(t, "b", flushRetryMinDelay/2))
+		require.NoError(t, r.d.Close())
+	})
+}
+
+// TestFlushRetrySingle checks that requests for a flush during the delay do not
+// start another attempt.
+func TestFlushRetrySingle(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	synctest.Test(t, func(t *testing.T) {
+		r := newFlushRetryTest(t)
+		require.NoError(t, r.d.Set([]byte("a"), []byte("v"), Sync))
+		r.failing.Store(true)
+		for range 3 {
+			_, err := r.d.AsyncFlush()
+			require.NoError(t, err)
+			synctest.Wait()
+		}
+		r.mu.Lock()
+		failures := len(r.failures)
+		r.mu.Unlock()
+		require.Equal(t, 1, failures)
+		r.failing.Store(false)
+		require.NoError(t, r.d.Flush())
+		require.NoError(t, r.d.Close())
+	})
+}
+
+// TestCloseCancelsFlushRetry checks that Close does not wait for a delayed
+// flush, and that the unflushed write is recovered.
+func TestCloseCancelsFlushRetry(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	synctest.Test(t, func(t *testing.T) {
+		r := newFlushRetryTest(t)
+		require.NoError(t, r.d.Set([]byte("k"), []byte("v"), Sync))
+		r.failing.Store(true)
+		_, err := r.d.AsyncFlush()
+		require.NoError(t, err)
+		synctest.Wait()
+		start := time.Now()
+		require.NoError(t, r.d.Close())
+		require.WithinDuration(t, start, time.Now(), 0)
+
+		d, err := Open("", &Options{FS: r.fs, Logger: testutils.Logger{T: t}})
+		require.NoError(t, err)
+		require.Equal(t, "v", readValue(t, d))
+		require.NoError(t, d.Close())
+	})
 }

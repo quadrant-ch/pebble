@@ -1390,11 +1390,20 @@ func (d *DB) calculateDiskAvailableBytes() uint64 {
 	return space.AvailBytes
 }
 
+const (
+	// flushRetryMinDelay is the delay after the first of a series of failed
+	// flushes. Each further failure doubles it.
+	flushRetryMinDelay = 10 * time.Millisecond
+	// flushRetryMaxDelay limits the delay, and so the time from the end of a
+	// fault to the next flush.
+	flushRetryMaxDelay = time.Second
+)
+
 // maybeScheduleFlush schedules a flush if necessary.
 //
 // d.mu must be held when calling this.
 func (d *DB) maybeScheduleFlush() {
-	if d.mu.compact.flushing || d.closed.Load() != nil || d.opts.ReadOnly {
+	if d.mu.compact.flushing || d.mu.compact.flushRetryPending || d.closed.Load() != nil || d.opts.ReadOnly {
 		return
 	}
 	if len(d.mu.mem.queue) <= 1 {
@@ -1407,6 +1416,53 @@ func (d *DB) maybeScheduleFlush() {
 
 	d.mu.compact.flushing = true
 	go d.flush()
+}
+
+// scheduleNextFlush schedules the flush that follows one that returned err. A
+// failed flush is retried after a delay, during which maybeScheduleFlush starts
+// no flush.
+//
+// d.mu must be held when calling this.
+func (d *DB) scheduleNextFlush(err error) {
+	if err == nil {
+		d.mu.compact.flushRetryDelay = 0
+		// More flush work may have arrived during the flush.
+		d.maybeScheduleFlush()
+		return
+	}
+	// The failed flush leaves its work queued, so an immediate attempt would
+	// fail again for as long as the fault lasts.
+	delay := min(max(2*d.mu.compact.flushRetryDelay, flushRetryMinDelay), flushRetryMaxDelay)
+	d.mu.compact.flushRetryDelay = delay
+	d.mu.compact.flushRetryPending = true
+	go func() {
+		if !d.waitUnlessClosed(delay, nil) {
+			return
+		}
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.mu.compact.flushRetryPending = false
+		// Close does not wait for this goroutine. If it ran first,
+		// maybeScheduleFlush finds the DB closed.
+		d.maybeScheduleFlush()
+		d.mu.compact.cond.Broadcast()
+	}()
+}
+
+// waitUnlessClosed waits for dur. It returns false if the DB is closed or done
+// is closed first.
+func (d *DB) waitUnlessClosed(dur time.Duration, done <-chan struct{}) bool {
+	//nolint:forbidigo // The delays of flushes elapse in real time; timeNow has no timers.
+	timer := time.NewTimer(dur)
+	defer timer.Stop()
+	select {
+	case <-d.closedCh:
+		return false
+	case <-done:
+		return false
+	case <-timer.C:
+		return true
+	}
 }
 
 // readyFlushablesLocked returns the number of flushables at the front of the
@@ -1540,38 +1596,30 @@ func (d *DB) maybeScheduleDelayedFlush(tbl *memTable, dur time.Duration) {
 	}
 	mem.delayedFlushForcedAt = deadline
 	go func() {
-		//nolint:forbidigo // The delay bounds how long real memory stays unflushed; timeNow has no timers.
-		timer := time.NewTimer(dur)
-		defer timer.Stop()
-
-		select {
-		case <-d.closedCh:
+		if !d.waitUnlessClosed(dur, mem.flushed) {
 			return
-		case <-mem.flushed:
-			return
-		case <-timer.C:
-			d.commit.mu.Lock()
-			defer d.commit.mu.Unlock()
-			d.mu.Lock()
-			defer d.mu.Unlock()
-
-			// NB: The timer may fire concurrently with a call to Close.  If a
-			// Close call beat us to acquiring d.mu, d.closed holds ErrClosed,
-			// and it's too late to flush anything. Otherwise, the Close call
-			// will block on locking d.mu until we've finished scheduling the
-			// flush and set `d.mu.compact.flushing` to true. Close will wait
-			// for the current flush to complete.
-			if d.closed.Load() != nil {
-				return
-			}
-
-			if d.mu.mem.mutable == tbl {
-				_ = d.makeRoomForWrite(nil)
-			} else {
-				mem.flushForced = true
-			}
-			d.maybeScheduleFlush()
 		}
+		d.commit.mu.Lock()
+		defer d.commit.mu.Unlock()
+		d.mu.Lock()
+		defer d.mu.Unlock()
+
+		// NB: The timer may fire concurrently with a call to Close.  If a
+		// Close call beat us to acquiring d.mu, d.closed holds ErrClosed,
+		// and it's too late to flush anything. Otherwise, the Close call
+		// will block on locking d.mu until we've finished scheduling the
+		// flush and set `d.mu.compact.flushing` to true. Close will wait
+		// for the current flush to complete.
+		if d.closed.Load() != nil {
+			return
+		}
+
+		if d.mu.mem.mutable == tbl {
+			_ = d.makeRoomForWrite(nil)
+		} else {
+			mem.flushForced = true
+		}
+		d.maybeScheduleFlush()
 	}()
 }
 
@@ -1585,7 +1633,6 @@ func (d *DB) flush() {
 		var err error
 		//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
 		if bytesFlushed, err = d.flush1(); err != nil {
-			// TODO(peter): count consecutive flush errors and backoff.
 			d.opts.EventListener.BackgroundError(err)
 		}
 		d.mu.compact.flushing = false
@@ -1594,10 +1641,8 @@ func (d *DB) flush() {
 		d.mu.compact.flushWriteThroughput.Bytes += int64(bytesFlushed)
 		d.mu.compact.flushWriteThroughput.WorkDuration += workDuration
 		d.mu.compact.flushWriteThroughput.IdleDuration += idleDuration
-		// More flush work may have arrived while we were flushing, so schedule
-		// another flush if needed.
 		//nolint:contextcheck // A flush runs in the background and outlives the caller's context.
-		d.maybeScheduleFlush()
+		d.scheduleNextFlush(err)
 		// Let the CompactionScheduler know, so that it can react immediately to
 		// an increase in DB.GetAllowedWithoutPermission.
 		d.compactionScheduler.UpdateGetAllowedWithoutPermission()
