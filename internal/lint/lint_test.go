@@ -29,11 +29,16 @@ const (
 	roachvet    = "github.com/quadrant-ch/pebble/v2/internal/devtools/roachvet"
 )
 
-func dirCmd(t *testing.T, dir, name string, args ...string) stream.Filter {
+// lintCommand runs a tool in the source directory and captures its diagnostics.
+func lintCommand(t *testing.T, dir, name string, args ...string) ([]byte, error) {
 	//nolint:gosec // The linters run fixed commands on the repository's own packages.
 	cmd := exec.CommandContext(t.Context(), name, args...)
 	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	return cmd.CombinedOutput()
+}
+
+func dirCmd(t *testing.T, dir, name string, args ...string) stream.Filter {
+	out, err := lintCommand(t, dir, name, args...)
 	// Non-zero exit is expected.
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) {
@@ -368,13 +373,19 @@ func TestLint(t *testing.T) {
 	t.Run("TestGofmt", func(t *testing.T) {
 		t.Parallel()
 
-		if err := stream.ForEach(
-			dirCmd(t, pkg.Dir, "gofmt", "-l", "."),
-			func(s string) {
-				t.Errorf("\n%s <- run gofmt -w on this file", s)
-			}); err != nil {
-			t.Error(err)
-		}
+		// A recursive gofmt walk races with metamorphic tests removing their
+		// temporary databases. Include tracked and new, non-ignored Go files.
+		list := exec.CommandContext(t.Context(), "git", "ls-files", "-z",
+			"--cached", "--others", "--exclude-standard", "--", "*.go")
+		list.Dir = pkg.Dir
+		files, err := list.Output()
+		require.NoError(t, err)
+		require.NotEmpty(t, files)
+
+		args := append([]string{"-l", "--"}, strings.Split(strings.TrimSuffix(string(files), "\x00"), "\x00")...)
+		out, err := lintCommand(t, pkg.Dir, "gofmt", args...)
+		require.NoError(t, err, "%s", out)
+		require.Empty(t, string(out), "run gofmt -w on these files")
 	})
 }
 
