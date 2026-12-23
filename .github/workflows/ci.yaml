@@ -37,6 +37,9 @@ jobs:
             command: just testnocgo
           - name: linux-race
             command: just TAGS= testrace
+          - name: linux-race-arm64
+            os: ubuntu-26.04-arm
+            command: just TAGS= testrace
           - name: go-macos
             os: macos-latest
             command: just test
