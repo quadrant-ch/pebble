@@ -26,6 +26,9 @@ jobs:
         include:
           - name: go-linux
             command: just test testobjiotracing generate
+          - name: go-linux-arm64
+            os: ubuntu-26.04-arm
+            command: just test testobjiotracing generate
           - name: go-lint-checks
             command: just mod-tidy-check format-check
           - name: go-linux-no-invariants
