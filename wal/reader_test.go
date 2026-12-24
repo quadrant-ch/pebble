@@ -361,3 +361,70 @@ func TestCopyClosesWriterOnError(t *testing.T) {
 		t.Fatalf("leaked open files after Copy error:\n%s", buf.String())
 	}
 }
+
+// TestCopyLimitInsideARecordIsRefused shows, without any timing, why a
+// checkpoint must take its copy limit at a record boundary. A healthy log holds
+// one record that crosses a block: its first chunk fills block 0 and its tail
+// continues in block 1. The block boundary at blockSize lies inside the record.
+//
+// Copied with the limit at that inside boundary -- the flushed length a writer
+// can be at while a record is only half on disk, which is what a checkpoint
+// read without the record boundary could pass -- the copy must be refused,
+// because the record has no end before the limit. Copied with the limit at the
+// record's own boundary, the copy must succeed and read back whole. The repair
+// makes the checkpoint pass the second limit, never the first.
+func TestCopyLimitInsideARecordIsRefused(t *testing.T) {
+	const blockSize = 32 << 10
+	fs := vfs.NewMem()
+	const logNum = 1
+	filename := makeLogFilename(NumWAL(logNum), 0)
+	f, err := fs.Create(filename, vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := record.NewLogWriter(f, base.DiskFileNum(logNum), record.LogWriterConfig{
+		WriteWALSyncOffsets: func() bool { return false },
+	})
+	// A batch larger than a block, so its first chunk fills block 0 and its tail
+	// continues into block 1. The block boundary at blockSize is inside it.
+	repr := make([]byte, blockSize+4096)
+	batchrepr.SetSeqNum(repr, base.SeqNum(10))
+	batchrepr.SetCount(repr, 1)
+	var wg sync.WaitGroup
+	var syncErr error
+	wg.Add(1)
+	boundary, err := w.SyncRecord(repr, &wg, &syncErr)
+	require.NoError(t, err)
+	wg.Wait()
+	require.NoError(t, syncErr)
+	require.NoError(t, w.Close())
+	require.Greater(t, boundary, int64(blockSize), "the record must cross a block")
+
+	logs, err := Scan(Dir{FS: fs})
+	require.NoError(t, err)
+	ll, ok := logs.Get(NumWAL(logNum))
+	require.True(t, ok)
+	cfg := record.LogWriterConfig{WriteWALSyncOffsets: func() bool { return false }}
+
+	// A limit inside the record: the copy is refused, it must not report success
+	// with a short log that drops the record.
+	require.NoError(t, fs.MkdirAll("inside", os.ModePerm))
+	err = Copy(fs, "inside", ll, int64(blockSize), base.SeqNum(100), cfg)
+	require.Error(t, err, "a copy cut inside a record must be refused")
+
+	// A limit at the record boundary: the copy succeeds and reads back whole.
+	require.NoError(t, fs.MkdirAll("boundary", os.ModePerm))
+	err = Copy(fs, "boundary", ll, boundary, base.SeqNum(100), cfg)
+	require.NoError(t, err)
+	copied, err := Scan(Dir{Dirname: "boundary", FS: fs})
+	require.NoError(t, err)
+	cl, ok := copied.Get(NumWAL(logNum))
+	require.True(t, ok)
+	r := cl.OpenForRead()
+	defer func() { require.NoError(t, r.Close()) }()
+	rr, _, err := r.NextRecord()
+	require.NoError(t, err)
+	got, err := io.ReadAll(rr)
+	require.NoError(t, err)
+	require.Equal(t, len(repr), len(got), "the copied record must be whole")
+	_, _, err = r.NextRecord()
+	require.ErrorIs(t, err, io.EOF, "the copy holds exactly one record")
+}
