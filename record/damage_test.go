@@ -9,9 +9,11 @@ import (
 	"encoding/binary"
 	"io"
 	"math/rand/v2"
+	"sync"
 	"testing"
 
 	"github.com/cockroachdb/errors"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -180,6 +182,57 @@ func TestSyncedReaderTornRecord(t *testing.T) {
 				checkEnd(t, n, err, len(lengths)-1, false, len(buf))
 			}
 		})
+	}
+}
+
+// syncedBuffer is a log file in memory. The writer keeps no synced offset for a
+// file without Sync.
+type syncedBuffer struct{ bytes.Buffer }
+
+// Sync does nothing.
+func (*syncedBuffer) Sync() error { return nil }
+
+// writeLog returns a log with one synced record for each length, and the
+// offset of each record. Without a close, the log has no trailer.
+func writeLog(t *testing.T, offsets, closed bool, lengths []int) (log []byte, starts []int, records [][]byte) {
+	t.Helper()
+	var buf syncedBuffer
+	config := LogWriterConfig{
+		WALFileOpHistogram:  prometheus.NewHistogram(prometheus.HistogramOpts{}),
+		WriteWALSyncOffsets: func() bool { return offsets },
+	}
+	w := NewLogWriter(&buf, 1, config)
+	end := int64(0)
+	for i, length := range lengths {
+		record := bytes.Repeat([]byte{byte(i + 100)}, length)
+		var synced sync.WaitGroup
+		var syncErr, err error
+		synced.Add(1)
+		starts = append(starts, int(end))
+		end, err = w.SyncRecord(record, &synced, &syncErr)
+		require.NoError(t, err)
+		synced.Wait()
+		require.NoError(t, syncErr)
+		records = append(records, record)
+	}
+	log = bytes.Clone(buf.Bytes())
+	require.NoError(t, w.Close())
+	if closed {
+		log = bytes.Clone(buf.Bytes())
+	}
+	return log, starts, records
+}
+
+// TestLogNumberDamage checks that a damaged log number is not the trailer of
+// the log.
+func TestLogNumberDamage(t *testing.T) {
+	for _, offsets := range []bool{false, true} {
+		log, starts, records := writeLog(t, offsets, true, []int{10, 20, 30})
+		// The log number 1 becomes 2, which is the number of the trailer.
+		log[starts[1]+legacyHeaderSize] ^= 3
+		n, err := readRecords(NewReader(bytes.NewReader(log), 1), records)
+		require.Equal(t, 1, n)
+		require.False(t, errors.Is(err, io.EOF), "%v", err)
 	}
 }
 

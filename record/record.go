@@ -374,8 +374,9 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				logNum := binary.LittleEndian.Uint32(r.buf[r.end+7 : r.end+11])
 				if logNum != r.logNum {
 					// An EOF trailer encodes a log number that is 1 more than the
-					// current log number.
-					if logNum == 1+r.logNum && wantFirst {
+					// current log number. Its checksum and its length are zero, so a
+					// damaged log number is not taken for a trailer.
+					if logNum == 1+r.logNum && wantFirst && checksum == 0 && length == 0 {
 						return io.EOF
 					}
 					// Otherwise, treat this chunk as invalid in order to prevent reading
