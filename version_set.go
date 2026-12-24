@@ -603,6 +603,9 @@ func (vs *versionSet) UpdateVersionLocked(
 		if err := vs.manifestFile.Sync(); err != nil {
 			return errors.Wrap(err, "MANIFEST sync failed")
 		}
+		if err := vs.protectLastRecord(ve.NextFileNum); err != nil {
+			return err
+		}
 		if newManifestFileNum != 0 {
 			// NB: Move() syncs the directory again after creating the marker file,
 			// making the marker itself durable. The two directory syncs ensure that
@@ -869,6 +872,24 @@ func (vs *versionSet) incrementCompactions(
 
 func (vs *versionSet) incrementCompactionBytes(numBytes int64) {
 	vs.atomicInProgressBytes.Add(numBytes)
+}
+
+// protectLastRecord writes a record that changes nothing behind the version
+// edit that was just synced. Damage of that edit is then in front of a valid
+// record, so the next Open reports it in place of taking it for a torn write.
+// It must be synced before the files that the edit made obsolete are deleted.
+func (vs *versionSet) protectLastRecord(nextFileNum uint64) error {
+	w, err := vs.manifest.Next()
+	if err != nil {
+		return errors.Wrap(err, "MANIFEST next record write failed")
+	}
+	if err := (&manifest.VersionEdit{NextFileNum: nextFileNum}).Encode(w); err != nil {
+		return errors.Wrap(err, "MANIFEST write failed")
+	}
+	if err := vs.manifest.Flush(); err != nil {
+		return errors.Wrap(err, "MANIFEST flush failed")
+	}
+	return errors.Wrap(vs.manifestFile.Sync(), "MANIFEST sync failed")
 }
 
 // createManifest creates a manifest file that contains a snapshot of vs.

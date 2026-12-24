@@ -388,7 +388,7 @@ func collectCorpus(t *testing.T, fs *vfs.MemFS, name string) {
 				DisableAutomaticCompactions: true,
 				FormatMajorVersion:          pebble.FormatExciseBoundsRecord,
 				FS:                          fs,
-				MaxManifestFileSize:         156,
+				MaxManifestFileSize:         165,
 			}
 			setDefaultTestOpts(opts)
 			wc.Attach(opts)

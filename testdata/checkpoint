@@ -133,6 +133,7 @@ close: db/000005.sst
 sync: db
 get-disk-usage: db
 sync: db/MANIFEST-000001
+sync: db/MANIFEST-000001
 
 batch db
 set b 5
@@ -152,6 +153,7 @@ sync-data: db/000007.sst
 close: db/000007.sst
 sync: db
 get-disk-usage: db
+sync: db/MANIFEST-000001
 sync: db/MANIFEST-000001
 
 batch db
@@ -300,6 +302,7 @@ close: db/000009.sst
 sync: db
 get-disk-usage: db
 sync: db/MANIFEST-000001
+sync: db/MANIFEST-000001
 open: db/000005.sst (options: *vfs.randomReadsOption)
 read-at(641, 61): db/000005.sst
 read-at(590, 51): db/000005.sst
@@ -329,6 +332,7 @@ sync-data: db/000010.sst
 close: db/000010.sst
 sync: db
 get-disk-usage: db
+sync: db/MANIFEST-000001
 sync: db/MANIFEST-000001
 close: db/000005.sst
 close: db/000007.sst
@@ -760,6 +764,7 @@ sync: checkpoints/checkpoint5
 create: checkpoints/checkpoint5/MANIFEST-000019
 sync: checkpoints/checkpoint5
 sync: checkpoints/checkpoint5/MANIFEST-000019
+sync: checkpoints/checkpoint5/MANIFEST-000019
 create: checkpoints/checkpoint5/marker.manifest.000002.MANIFEST-000019
 sync: checkpoints/checkpoint5/marker.manifest.000002.MANIFEST-000019
 close: checkpoints/checkpoint5/marker.manifest.000002.MANIFEST-000019
@@ -771,6 +776,7 @@ sync-data: checkpoints/checkpoint5/000020.sst
 close: checkpoints/checkpoint5/000020.sst
 sync: checkpoints/checkpoint5
 get-disk-usage: checkpoints/checkpoint5
+sync: checkpoints/checkpoint5/MANIFEST-000019
 sync: checkpoints/checkpoint5/MANIFEST-000019
 remove: checkpoints/checkpoint5/000008.log
 create: checkpoints/checkpoint5/000021.log
@@ -868,6 +874,7 @@ sync: checkpoints/checkpoint6
 create: checkpoints/checkpoint6/MANIFEST-000019
 sync: checkpoints/checkpoint6
 sync: checkpoints/checkpoint6/MANIFEST-000019
+sync: checkpoints/checkpoint6/MANIFEST-000019
 create: checkpoints/checkpoint6/marker.manifest.000002.MANIFEST-000019
 sync: checkpoints/checkpoint6/marker.manifest.000002.MANIFEST-000019
 close: checkpoints/checkpoint6/marker.manifest.000002.MANIFEST-000019
@@ -879,6 +886,7 @@ sync-data: checkpoints/checkpoint6/000020.sst
 close: checkpoints/checkpoint6/000020.sst
 sync: checkpoints/checkpoint6
 get-disk-usage: checkpoints/checkpoint6
+sync: checkpoints/checkpoint6/MANIFEST-000019
 sync: checkpoints/checkpoint6/MANIFEST-000019
 remove: checkpoints/checkpoint6/000008.log
 create: checkpoints/checkpoint6/000021.log
@@ -1075,6 +1083,7 @@ close: valsepdb/000005.sst
 sync: valsepdb
 get-disk-usage: valsepdb
 sync: valsepdb/MANIFEST-000001
+sync: valsepdb/MANIFEST-000001
 
 # Perform a checkpoint. It should include the blob file.
 
@@ -1188,6 +1197,7 @@ sync-data: valsepdb/000008.sst
 close: valsepdb/000008.sst
 sync: valsepdb
 get-disk-usage: valsepdb
+sync: valsepdb/MANIFEST-000001
 sync: valsepdb/MANIFEST-000001
 
 

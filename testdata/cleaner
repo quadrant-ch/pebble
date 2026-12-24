@@ -60,6 +60,7 @@ close: db/000005.sst
 sync: db
 get-disk-usage: db
 sync: db/MANIFEST-000001
+sync: db/MANIFEST-000001
 mkdir-all: db_wal/archive 0755
 rename: db_wal/000003.log -> db_wal/archive/000003.log
 
@@ -79,6 +80,7 @@ sync-data: db/000007.sst
 close: db/000007.sst
 sync: db
 get-disk-usage: db
+sync: db/MANIFEST-000001
 sync: db/MANIFEST-000001
 mkdir-all: db_wal/archive 0755
 rename: db_wal/000004.log -> db_wal/archive/000004.log
@@ -103,6 +105,7 @@ sync-data: db/000008.sst
 close: db/000008.sst
 sync: db
 get-disk-usage: db
+sync: db/MANIFEST-000001
 sync: db/MANIFEST-000001
 close: db/000005.sst
 close: db/000007.sst
@@ -199,6 +202,7 @@ close: db1/000005.sst
 sync: db1
 get-disk-usage: db1
 sync: db1/MANIFEST-000001
+sync: db1/MANIFEST-000001
 
 close db1
 ----
@@ -261,6 +265,7 @@ close: db1/MANIFEST-000001
 open: db1/OPTIONS-000002
 close: db1/OPTIONS-000002
 sync: db1
+remove: db1_wal/000003.log
 open-dir: db1_wal
 open: db1_wal/000004.log (options: *vfs.sequentialReadsOption)
 close: db1_wal/000004.log
@@ -272,12 +277,12 @@ sync: db1
 create: db1/MANIFEST-000459
 sync: db1
 sync: db1/MANIFEST-000459
+sync: db1/MANIFEST-000459
 create: db1/marker.manifest.000002.MANIFEST-000459
 sync: db1/marker.manifest.000002.MANIFEST-000459
 close: db1/marker.manifest.000002.MANIFEST-000459
 sync: db1
 remove: db1/marker.manifest.000001.MANIFEST-000001
-remove: db1_wal/000003.log
 remove: db1/OPTIONS-000002
 remove: db1/000123.sst
 remove: db1/000456.sst
@@ -285,6 +290,7 @@ remove: db1/000234.blob
 remove: db1/000345.blob
 sync: db1
 get-disk-usage: db1
+sync: db1/MANIFEST-000459
 sync: db1/MANIFEST-000459
 remove: db1_wal/000004.log
 create: db1_wal/000460.log

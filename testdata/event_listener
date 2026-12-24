@@ -158,6 +158,7 @@ create: db/MANIFEST-000006
 close: db/MANIFEST-000001
 sync: db
 sync: db/MANIFEST-000006
+sync: db/MANIFEST-000006
 create: db/marker.manifest.000002.MANIFEST-000006
 sync: db/marker.manifest.000002.MANIFEST-000006
 close: db/marker.manifest.000002.MANIFEST-000006
@@ -184,6 +185,7 @@ get-disk-usage: db
 create: db/MANIFEST-000009
 close: db/MANIFEST-000006
 sync: db
+sync: db/MANIFEST-000009
 sync: db/MANIFEST-000009
 create: db/marker.manifest.000003.MANIFEST-000009
 sync: db/marker.manifest.000003.MANIFEST-000009
@@ -220,6 +222,7 @@ get-disk-usage: db
 create: db/MANIFEST-000011
 close: db/MANIFEST-000009
 sync: db
+sync: db/MANIFEST-000011
 sync: db/MANIFEST-000011
 create: db/marker.manifest.000004.MANIFEST-000011
 sync: db/marker.manifest.000004.MANIFEST-000011
@@ -259,6 +262,7 @@ create: db/MANIFEST-000014
 close: db/MANIFEST-000011
 sync: db
 sync: db/MANIFEST-000014
+sync: db/MANIFEST-000014
 create: db/marker.manifest.000005.MANIFEST-000014
 sync: db/marker.manifest.000005.MANIFEST-000014
 close: db/marker.manifest.000005.MANIFEST-000014
@@ -288,6 +292,7 @@ sync: db
 create: db/MANIFEST-000016
 close: db/MANIFEST-000014
 sync: db
+sync: db/MANIFEST-000016
 sync: db/MANIFEST-000016
 create: db/marker.manifest.000006.MANIFEST-000016
 sync: db/marker.manifest.000006.MANIFEST-000016
@@ -452,11 +457,13 @@ close: db/000022.sst
 sync: db
 get-disk-usage: db
 sync: db/MANIFEST-000016
+sync: db/MANIFEST-000016
 [JOB 16] flushed 1 memtable (100B) to L0 [000022] (688B), in 1.0s (3.0s total), output rate 688B/s
 [JOB 17] flushing 2 ingested tables
 create: db/MANIFEST-000023
 close: db/MANIFEST-000016
 sync: db
+sync: db/MANIFEST-000023
 sync: db/MANIFEST-000023
 create: db/marker.manifest.000007.MANIFEST-000023
 sync: db/marker.manifest.000007.MANIFEST-000023
@@ -469,6 +476,7 @@ remove: db/MANIFEST-000014
 [JOB 17] MANIFEST deleted 000014
 [JOB 18] flushing 1 memtable (100B) to L0
 get-disk-usage: db
+sync: db/MANIFEST-000023
 sync: db/MANIFEST-000023
 [JOB 18] flush error: pebble: empty table
 

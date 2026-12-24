@@ -123,6 +123,7 @@ sync: db
 sync: db/REMOTE-OBJ-CATALOG-000001
 get-disk-usage: db
 sync: db/MANIFEST-000001
+sync: db/MANIFEST-000001
 
 batch db
 set b 5
@@ -139,6 +140,7 @@ reuseForWrite: db/000003.log -> db/000006.log
 sync: db
 sync: db/REMOTE-OBJ-CATALOG-000001
 get-disk-usage: db
+sync: db/MANIFEST-000001
 sync: db/MANIFEST-000001
 
 batch db
@@ -315,8 +317,10 @@ sync: db
 sync: db/REMOTE-OBJ-CATALOG-000001
 get-disk-usage: db
 sync: db/MANIFEST-000001
+sync: db/MANIFEST-000001
 sync: db/REMOTE-OBJ-CATALOG-000001
 get-disk-usage: db
+sync: db/MANIFEST-000001
 sync: db/MANIFEST-000001
 
 batch db

@@ -97,6 +97,23 @@ A write that waits for L0 also picks compactions. After a failed compaction its
 key range is blocked for some time, and nothing else picked a compaction when
 that time was over, so every write waited until a restart. Upstream still has this.
 
+### Damaged manifests
+
+Open returns a corruption error for a damaged manifest record that has a later
+record behind it. Upstream takes each damaged record of a manifest for its end and
+drops the edits behind it. The fork uses that each record of a manifest is synced
+before the next one. A small record behind each version edit protects the last
+edit too. Most of the code is in `record/damage.go`. Zeros or noise over the header
+of a record are still not found if no later block of the manifest has a record.
+
+### Logs
+
+The reader of a log no longer takes a damaged log number for the end of the log.
+
+`Checkpoint` copies only the bytes of the live log that were written when it
+started. Upstream reads behind them, where commits of the same moment can look like
+damage in a log with synced offsets.
+
 ## Left out
 
 | Upstream change | Reason |
