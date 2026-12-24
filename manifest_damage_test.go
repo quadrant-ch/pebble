@@ -39,22 +39,31 @@ func manifestRecordStarts(t *testing.T, manifest []byte) []int {
 	}
 }
 
-// TestManifestEditDamageIsNeverHidden sweeps the size of the last version edit
-// across one sector. The guard record behind the edit then begins at every
-// offset in a sector. With the sector padding, that guard always starts with a
-// chunk header that a reader can follow, so one changed bit in the edit's data
-// is always reported as corruption, never hidden by a torn straddling header.
+// TestManifestEditDamageIsNeverHidden sweeps the size of the first edit so the
+// guard record behind the last edit begins at every offset in a sector, then
+// damages the last edit and checks that the damage is never hidden.
+//
+// The first table holds two keys, a fixed smallest and a largest that grows by
+// one byte per step. A single key is both bounds of its table and would grow
+// the edit by two bytes a step, so the sweep would reach only every second
+// offset and miss three of the six sector-border offsets (506..511). With the
+// sector padding, no guard header lands on a border, so a reader can always
+// follow it to the record behind the damaged edit; both the border count and
+// the hidden count must be zero. Without the padding the same sweep lands guard
+// headers on all six border offsets and hides edits there.
 func TestManifestEditDamageIsNeverHidden(t *testing.T) {
 	t.Parallel()
 	const sector = 512
-	const headerSize = 7 // a legacy chunk header
+	const headerSize = 7                   // a legacy chunk header
+	const border = sector - headerSize + 1 // 506: a header here crosses the border
+	const sweep = 576                      // more than a sector, so every offset is reached
 	hidden := 0
-	for pad := 0; pad < sector; pad++ {
+	var onBorder [headerSize - 1]int // how often a guard header starts at 506..511
+	for pad := 0; pad < sweep; pad++ {
 		fs := vfs.NewMem()
 		d := openAtFormat(t, fs, pebble.FormatMinSupported)
-		// A key of pad bytes shifts the size of the first edit, so the following
-		// records land at each offset in a sector as pad grows.
-		require.NoError(t, d.Set(bytes.Repeat([]byte("p"), pad), []byte("x"), pebble.Sync))
+		require.NoError(t, d.Set([]byte("a"), []byte("x"), pebble.Sync))
+		require.NoError(t, d.Set(append([]byte("z"), bytes.Repeat([]byte("p"), pad)...), []byte("x"), pebble.Sync))
 		require.NoError(t, d.Flush())
 		require.NoError(t, d.Set([]byte("last"), bytes.Repeat([]byte("v"), 400), pebble.Sync))
 		require.NoError(t, d.Flush())
@@ -67,6 +76,10 @@ func TestManifestEditDamageIsNeverHidden(t *testing.T) {
 		require.GreaterOrEqual(t, len(starts), 2, "an edit and its guard")
 		// The last record is the guard; the one before it is the last edit.
 		editStart := starts[len(starts)-2]
+		guardStart := starts[len(starts)-1]
+		if r := guardStart % sector; r >= border {
+			onBorder[r-border]++
+		}
 
 		// Flip one bit in the data of the last edit, just past its header.
 		damaged := bytes.Clone(man)
@@ -84,8 +97,10 @@ func TestManifestEditDamageIsNeverHidden(t *testing.T) {
 		require.NoError(t, d2.Close())
 		hidden++ // opened with no error: the damaged edit was dropped
 	}
-	t.Logf("swept %d edit sizes, %d hidden", sector, hidden)
-	require.Zero(t, hidden, "a damaged edit was hidden at %d sizes", hidden)
+	t.Logf("swept %d edit sizes; guard header on each border offset 506..511 = %v; hidden %d",
+		sweep, onBorder, hidden)
+	require.Zero(t, hidden, "a damaged edit was hidden")
+	require.Equal(t, [headerSize - 1]int{}, onBorder, "the padding left a guard header on a sector border")
 }
 
 // TestManifestDamage checks that Open reports damage at each byte of a
