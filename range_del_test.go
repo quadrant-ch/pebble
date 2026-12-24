@@ -727,6 +727,41 @@ func TestRangeDelFromEmptyKey(t *testing.T) {
 	}
 }
 
+// TestCompactRangeDelFromEmptyKey proves that a compaction applies each range
+// deletion after one from the empty key.
+func TestCompactRangeDelFromEmptyKey(t *testing.T) {
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatValueSeparation} {
+		t.Run(fmv.String(), func(t *testing.T) {
+			// A build with invariants copies the start key of a span at random.
+			for range 100 {
+				d, err := Open("", &Options{
+					FS: vfs.NewMem(), Logger: testutils.Logger{T: t}, FormatMajorVersion: fmv,
+					DisableAutomaticCompactions: true,
+				})
+				require.NoError(t, err)
+				for _, key := range []string{"a", "c", "e"} {
+					require.NoError(t, d.Set([]byte(key), nil, nil))
+				}
+				require.NoError(t, d.Flush())
+				// Each table has one sequence number, which is a transform of its keys.
+				require.NoError(t, d.DeleteRange([]byte(""), []byte("b"), nil))
+				require.NoError(t, d.Flush())
+				require.NoError(t, d.DeleteRange([]byte("d"), []byte("f"), nil))
+				require.NoError(t, d.Flush())
+				require.NoError(t, d.Compact(t.Context(), []byte("a"), []byte("z"), false))
+
+				iter, err := d.NewIter(nil)
+				require.NoError(t, err)
+				require.True(t, iter.First())
+				require.Equal(t, "c", string(iter.Key()))
+				require.False(t, iter.Next())
+				require.NoError(t, iter.Close())
+				require.NoError(t, d.Close())
+			}
+		})
+	}
+}
+
 // TestDeleteRangeFromEmptyKeyModel compares random histories with many range
 // deletions from the empty key with a model. An empty start key must stay a key
 // in each step: several places take a nil start for the end of an iteration.
