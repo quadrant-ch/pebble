@@ -344,7 +344,7 @@ func recoverVersion(
 			errors.Safe(manifestFilename), dirname)
 	}
 	defer func() { _ = manifestFile.Close() }()
-	rr := record.NewReader(manifestFile, 0 /* logNum */)
+	rr := record.NewSyncedReader(manifestFile)
 	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
 	for {
 		r, err := rr.Next()

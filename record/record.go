@@ -275,6 +275,13 @@ type Reader struct {
 	// encountered during WAL replay was the logical EOF or confirmed corruption.
 	invalidOffset uint64
 
+	// chunkStart is the offset in buf at which nextChunk last looked for a chunk.
+	chunkStart int
+
+	// syncedRecords is whether the writer synced each record before it wrote the
+	// next one. See NewSyncedReader.
+	syncedRecords bool
+
 	// loggerForTesting is a logging helper used by the Reader to accumulate log messages.
 	loggerForTesting loggerForTesting
 }
@@ -301,6 +308,7 @@ func NewReader(r io.Reader, logNum base.DiskFileNum) *Reader {
 // reading the next block into the buffer if necessary.
 func (r *Reader) nextChunk(wantFirst bool) error {
 	for {
+		r.chunkStart = r.end
 		if r.end+legacyHeaderSize <= r.n {
 			checksum := binary.LittleEndian.Uint32(r.buf[r.end+0 : r.end+4])
 			length := binary.LittleEndian.Uint16(r.buf[r.end+4 : r.end+6])
@@ -473,6 +481,10 @@ func (r *Reader) readAheadForCorruption() error {
 	if r.loggerForTesting != nil {
 		r.loggerForTesting.logf("Starting read ahead for corruption. Block corrupted %d.\n", r.blockNum)
 	}
+	// The rest of the current block can already hold the proof.
+	if r.syncedRecords && r.blockNum >= 0 && r.hasLaterRecord(r.chunkStart) {
+		return r.syncedCorruption()
+	}
 
 	for {
 		// Load the next block into r.buf.
@@ -596,6 +608,9 @@ func (r *Reader) readAheadForCorruption() error {
 					return r.err
 				}
 			}
+		}
+		if r.syncedRecords && r.hasLaterRecord(0) {
+			return r.syncedCorruption()
 		}
 	}
 }
