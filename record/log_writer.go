@@ -1087,7 +1087,7 @@ func (w *LogWriter) emitFragmentRecyclable(n int, p []byte) (remainingP []byte) 
 	b := w.block
 	i := b.written.Load()
 	first := n == 0
-	last := blockSize-i-recyclableHeaderSize >= int32(len(p))
+	last := len(p) <= int(blockSize-i-recyclableHeaderSize)
 
 	if last {
 		if first {
@@ -1124,7 +1124,7 @@ func (w *LogWriter) emitFragmentSyncOffsets(n int, p []byte) (remainingP []byte)
 	b := w.block
 	i := b.written.Load()
 	first := n == 0
-	last := blockSize-i-walSyncHeaderSize >= int32(len(p))
+	last := len(p) <= int(blockSize-i-walSyncHeaderSize)
 
 	if last {
 		if first {
