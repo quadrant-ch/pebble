@@ -1603,6 +1603,154 @@ type blockedCompaction struct {
 	startBlock, unblock chan struct{}
 }
 
+// TestIngestLocalOverRemote proves that a local table hides the older keys of an
+// external table from the same ingest, for each way the two get their levels.
+func TestIngestLocalOverRemote(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	locator := remote.MakeLocator("external")
+	for _, tc := range []struct {
+		name string
+		// level is the fixed level of the external table, or 0 for none.
+		level uint8
+		// otherLevel is the level of a table outside the excise span, or 0 for none.
+		// The base level is not below it.
+		otherLevel uint8
+		// flushed is a key in L0 that only the external table reaches.
+		flushed string
+		// localFirst is the first key of the local table.
+		localFirst string
+	}{
+		{name: "local crosses the span", level: 5, localFirst: "a"},
+		{name: "external in L3", level: 3, otherLevel: 3, localFirst: "k"},
+		{name: "external in L4", level: 4, otherLevel: 3, localFirst: "k"},
+		{name: "external without a level in L0", flushed: "a", localFirst: "k"},
+		{name: "external without a level in L6", localFirst: "a"},
+	} {
+		for _, write := range []struct {
+			name string
+			do   func(w *sstable.Writer) error
+			want string
+		}{
+			{name: "set", do: func(w *sstable.Writer) error { return w.Set([]byte("k"), []byte("new")) }, want: "new"},
+			{name: "delete", do: func(w *sstable.Writer) error { return w.Delete([]byte("k")) }},
+			{name: "range delete", do: func(w *sstable.Writer) error { return w.DeleteRange([]byte("k"), []byte("l")) }},
+		} {
+			t.Run(tc.name+"/"+write.name, func(t *testing.T) {
+				storage, fs := remote.NewInMem(), vfs.NewMem()
+				d, err := Open("", &Options{
+					DisableAutomaticCompactions: true,
+					FormatMajorVersion:          FormatNewest,
+					FS:                          fs,
+					IteratorStack:               IteratorStackV1,
+					Logger:                      testutils.Logger{T: t},
+					RemoteStorage:               remote.MakeSimpleFactory(map[remote.Locator]remote.Storage{locator: storage}),
+				})
+				require.NoError(t, err)
+				defer func() { require.NoError(t, d.Close()) }()
+				require.NoError(t, d.SetCreatorID(1))
+
+				external := func(level uint8, first, end string, keys ...string) ExternalFile {
+					object, err := storage.CreateObject(first)
+					require.NoError(t, err)
+					w := sstable.NewWriter(objstorageprovider.NewRemoteWritable(object), d.opts.MakeWriterOptions(0, d.TableFormat()))
+					for _, k := range keys {
+						require.NoError(t, w.Set([]byte(k), []byte("old")))
+					}
+					require.NoError(t, w.Close())
+					size, err := storage.Size(first)
+					require.NoError(t, err)
+					return ExternalFile{
+						Locator: locator, ObjName: first, Size: uint64(size), Level: level,
+						StartKey: []byte(first), EndKey: []byte(end), HasPointKey: true,
+					}
+				}
+				ingest := func(paths []string, file ExternalFile, start, end string) {
+					_, err := d.IngestAndExcise(context.Background(), paths, nil, /* shared */
+						[]ExternalFile{file}, KeyRange{Start: []byte(start), End: []byte(end)})
+					require.NoError(t, err)
+				}
+
+				if tc.otherLevel != 0 {
+					ingest(nil, external(tc.otherLevel, "x", "y", "x"), "x", "y")
+				}
+				first, keys := "k", []string{"k"}
+				if tc.flushed != "" {
+					require.NoError(t, d.Set([]byte(tc.flushed), []byte("v"), nil))
+					require.NoError(t, d.Flush())
+					first, keys = tc.flushed, []string{tc.flushed, "k"}
+				}
+				file, err := fs.Create("local", vfs.WriteCategoryUnspecified)
+				require.NoError(t, err)
+				w := sstable.NewWriter(objstorageprovider.NewFileWritable(file), d.opts.MakeWriterOptions(0, d.TableFormat()))
+				if tc.localFirst != "k" {
+					require.NoError(t, w.Set([]byte(tc.localFirst), []byte("v")))
+				}
+				require.NoError(t, write.do(w))
+				require.NoError(t, w.Close())
+				ingest([]string{"local"}, external(tc.level, first, "l", keys...), "j", "m")
+
+				require.NoError(t, d.CheckLevels(nil))
+				if write.want == "" {
+					_, _, err := d.Get([]byte("k"))
+					require.ErrorIs(t, err, ErrNotFound)
+					require.NotContains(t, readKeys(t, d), "k")
+					return
+				}
+				require.Equal(t, write.want, readValue(t, d))
+			})
+		}
+	}
+}
+
+// ingestTestTable returns the metadata of a table with SETs from first to last.
+func ingestTestTable(first, last string) *manifest.TableMetadata {
+	m := &manifest.TableMetadata{}
+	m.ExtendPointKeyBounds(DefaultComparer.Compare,
+		base.MakeInternalKey([]byte(first), 0, InternalKeyKindSet),
+		base.MakeInternalKey([]byte(last), 0, InternalKeyKindSet))
+	return m
+}
+
+// TestIngestLocalOverShared proves that a local table must leave a level only if
+// a shared table that it overlaps goes to that level or above it.
+func TestIngestLocalOverShared(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	r := ingestLoadResult{shared: []ingestSharedMeta{
+		{TableMetadata: ingestTestTable("k", "m"), shared: SharedSSTMeta{Level: 5}},
+	}}
+	for _, tc := range []struct {
+		first, last string
+		level       int
+		want        bool
+	}{
+		{first: "a", last: "k", level: 4, want: false},
+		{first: "a", last: "k", level: 5, want: true},
+		{first: "a", last: "k", level: 6, want: true},
+		{first: "a", last: "j", level: 6, want: false},
+	} {
+		got := r.hasRemoteOverlap(DefaultComparer.Compare, ingestTestTable(tc.first, tc.last), tc.level)
+		require.Equal(t, tc.want, got, "local table [%s, %s] in L%d", tc.first, tc.last, tc.level)
+	}
+}
+
+// TestIngestOverlappingLocalTables proves that an ingest refuses local tables
+// that overlap, also beside an external table.
+func TestIngestOverlappingLocalTables(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for _, external := range [][]ingestExternalMeta{nil, {{TableMetadata: ingestTestTable("j", "j")}}} {
+		t.Run(fmt.Sprintf("external=%d", len(external)), func(t *testing.T) {
+			err := ingestSortAndVerify(DefaultComparer.Compare, ingestLoadResult{
+				local:    []ingestLocalMeta{{TableMetadata: ingestTestTable("j", "k")}, {TableMetadata: ingestTestTable("k", "k")}},
+				external: external,
+			}, KeyRange{Start: []byte("j"), End: []byte("m")})
+			require.ErrorContains(t, err, "local ingestion sstables have overlapping ranges")
+		})
+	}
+}
+
 // TestIngestExternal runs data-driven tests of ingesting external files.
 func TestIngestExternal(t *testing.T) {
 	defer leaktest.AfterTest(t)()

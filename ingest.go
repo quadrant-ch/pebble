@@ -764,6 +764,28 @@ func ingestLoad(
 	return result, nil
 }
 
+// hasRemoteOverlap returns true if m overlaps a shared or external table of the
+// ingest that can go to level or above it.
+func (r *ingestLoadResult) hasRemoteOverlap(cmp Compare, m *manifest.TableMetadata, level int) bool {
+	bounds := m.UserKeyBounds()
+	overlaps := func(remote *manifest.TableMetadata) bool {
+		remoteBounds := remote.UserKeyBounds()
+		return bounds.Overlaps(cmp, remoteBounds)
+	}
+	for i := range r.shared {
+		if int(r.shared[i].shared.Level) <= level && overlaps(r.shared[i].TableMetadata) {
+			return true
+		}
+	}
+	for i := range r.external {
+		// Without a fixed level, the level is 0 here and is chosen later.
+		if int(r.external[i].external.Level) <= level && overlaps(r.external[i].TableMetadata) {
+			return true
+		}
+	}
+	return false
+}
+
 func ingestSortAndVerify(cmp Compare, lr ingestLoadResult, exciseSpan KeyRange) error {
 	// Verify that all the shared files (i.e. files in sharedMeta)
 	// fit within the exciseSpan.
@@ -803,7 +825,6 @@ func ingestSortAndVerify(cmp Compare, lr ingestLoadResult, exciseSpan KeyRange) 
 				return errors.Newf("pebble: external sstables have overlapping ranges")
 			}
 		}
-		return nil
 	}
 	if len(lr.local) <= 1 {
 		return nil
@@ -2438,6 +2459,12 @@ func (d *DB) ingestApply(
 							d.cmp, lsmOverlap, baseLevel, d.mu.compact.inProgress, m, shouldIngestSplit,
 						)
 					}
+				}
+
+				// The checks above do not see the shared and external tables of this
+				// ingest. The local table is newer, so it must not go below them.
+				if err == nil && i < len(lr.local) && lr.hasRemoteOverlap(d.cmp, m, f.Level) {
+					f.Level, splitTable = 0, nil
 				}
 
 				if splitTable != nil {
