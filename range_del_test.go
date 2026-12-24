@@ -691,3 +691,36 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 		}
 	}
 }
+
+// TestRangeDelFromEmptyKey proves that a range deletion from the empty key hides
+// only its own range, also in a build with invariants, whose test iterators copy
+// each span.
+func TestRangeDelFromEmptyKey(t *testing.T) {
+	d, err := Open("", &Options{FS: vfs.NewMem(), Logger: testutils.Logger{T: t}})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+	for _, key := range []string{"a", "c", "e"} {
+		require.NoError(t, d.Set([]byte(key), nil, nil))
+	}
+	require.NoError(t, d.Flush())
+	require.NoError(t, d.DeleteRange([]byte(""), []byte("b"), nil))
+	require.NoError(t, d.DeleteRange([]byte("d"), []byte("f"), nil))
+	require.NoError(t, d.Flush())
+
+	// The test iterators copy a span at random.
+	for range 100 {
+		for key, want := range map[string]error{"a": ErrNotFound, "c": nil, "e": ErrNotFound} {
+			_, closer, err := d.Get([]byte(key))
+			require.ErrorIs(t, err, want, key)
+			if err == nil {
+				require.NoError(t, closer.Close())
+			}
+		}
+		iter, err := d.NewIter(nil)
+		require.NoError(t, err)
+		require.True(t, iter.SeekGE([]byte("b")))
+		require.Equal(t, "c", string(iter.Key()))
+		require.False(t, iter.Next())
+		require.NoError(t, iter.Close())
+	}
+}
