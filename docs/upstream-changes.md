@@ -53,6 +53,7 @@ iterator stack. On the V2 stack, `Get` seeks in every level.
 
 | Upstream commit | Upstream subject | Adaptation |
 | --- | --- | --- |
+| `1d3c2c48958ee5779225f7728750fa9c367b6171` (`crl-release-26.2`) | db, sstable: clear pooled iterator fields with typed stores | The change of the old `getIter` is not needed. Not in `master` at the mirror base. |
 | `33618aa8d458670214d4089c83b4d3a0aecc6af3` (#6231, `crl-release-26.2`) | wal: fix recordQueue.push zeroing its own entry | None. The fork wrote its own regression test. |
 | `cc74a0dc6fc2cc5f6009e608d2debcc4f0c1ae8d` (#6272, `master`) | db: use matching synthetic seqnum for external iter rangedels | None. The fork wrote a shorter regression test. |
 
