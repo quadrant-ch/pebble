@@ -2647,6 +2647,7 @@ func (i *Iterator) Close() error {
 	if allocV1 != nil {
 		mergingIterHeapItems := allocV1.merging.heap.items
 		allocV1.merging = mergingIter{}
+		allocV1.get = getIter{}
 		clear(mergingIterHeapItems[:cap(mergingIterHeapItems)])
 		allocV1.merging.heap.items = mergingIterHeapItems
 		clear(allocV1.mlevels[:])

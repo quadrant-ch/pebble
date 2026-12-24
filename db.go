@@ -993,6 +993,7 @@ type iterAllocCommon struct {
 type iterAlloc struct {
 	iterAllocCommon
 	merging          mergingIter
+	get              getIter
 	mlevels          [3 + numLevels]mergingIterLevel
 	levels           [3 + numLevels]levelIter
 	levelsPositioned [3 + numLevels]bool
