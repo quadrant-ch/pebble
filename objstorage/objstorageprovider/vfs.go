@@ -149,7 +149,7 @@ func (p *provider) localOpenForReading(
 	}
 	r, err := newFileReadable(file, fs, p.st.Local.ReadaheadConfig, filename)
 	if err != nil {
-		return nil, err
+		return nil, errors.CombineErrors(err, file.Close())
 	}
 	if meta.Local.Tier == base.ColdTier {
 		if startOffset, ok := p.getColdObjectMetaFile(meta.FileType, meta.DiskFileNum); ok {
