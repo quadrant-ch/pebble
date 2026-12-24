@@ -597,6 +597,16 @@ func (vs *versionSet) UpdateVersionLocked(
 		if err := ve.Encode(w); err != nil {
 			return errors.Wrap(err, "MANIFEST write failed")
 		}
+		// Pad this edit so the guard record behind it begins with a chunk header
+		// that does not straddle a sector boundary, where a crash could tear the
+		// header and hide damage of this edit. The repeated NextFileNum field
+		// decodes to the same value, so the edit is unchanged.
+		pad := manifest.VersionEdit{NextFileNum: ve.NextFileNum}
+		for ve.NextFileNum != 0 && vs.manifest.NextHeaderStraddlesSector() {
+			if err := pad.Encode(w); err != nil {
+				return errors.Wrap(err, "MANIFEST pad failed")
+			}
+		}
 		if err := vs.manifest.Flush(); err != nil {
 			return errors.Wrap(err, "MANIFEST flush failed")
 		}
@@ -883,8 +893,17 @@ func (vs *versionSet) protectLastRecord(nextFileNum uint64) error {
 	if err != nil {
 		return errors.Wrap(err, "MANIFEST next record write failed")
 	}
-	if err := (&manifest.VersionEdit{NextFileNum: nextFileNum}).Encode(w); err != nil {
+	pad := manifest.VersionEdit{NextFileNum: nextFileNum}
+	if err := pad.Encode(w); err != nil {
 		return errors.Wrap(err, "MANIFEST write failed")
+	}
+	// Pad the guard so the next edit's chunk header does not straddle a sector
+	// boundary, where a crash could tear it and hide damage of that edit. So
+	// every record starts with a header a reader can follow to the one behind it.
+	for nextFileNum != 0 && vs.manifest.NextHeaderStraddlesSector() {
+		if err := pad.Encode(w); err != nil {
+			return errors.Wrap(err, "MANIFEST pad failed")
+		}
 	}
 	if err := vs.manifest.Flush(); err != nil {
 		return errors.Wrap(err, "MANIFEST flush failed")
@@ -961,6 +980,14 @@ func (vs *versionSet) createManifest(
 	}
 	if err := snapshot.Encode(w); err != nil {
 		return err
+	}
+	// Pad the snapshot so the edit that follows it begins with a chunk header
+	// that does not straddle a sector boundary; see UpdateVersionLocked.
+	snapPad := manifest.VersionEdit{NextFileNum: nextFileNum}
+	for nextFileNum != 0 && manifestWriter.NextHeaderStraddlesSector() {
+		if err := snapPad.Encode(w); err != nil {
+			return err
+		}
 	}
 
 	if vs.manifest != nil {

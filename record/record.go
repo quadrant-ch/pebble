@@ -887,6 +887,20 @@ func (w *Writer) Size() int64 {
 	return w.blockNumber*blockSize + int64(w.j)
 }
 
+// NextHeaderStraddlesSector reports whether the chunk header that the next Next
+// call would write starts across a 512-byte sector boundary. A crash can tear
+// such a header, so a reader cannot use the record as proof of a later write. A
+// file whose last record must prove the one before it (a synced MANIFEST) pads
+// the record in front until this returns false.
+func (w *Writer) NextHeaderStraddlesSector() bool {
+	rel := int((w.baseOffset + w.blockNumber*blockSize + int64(w.j)) % blockSize)
+	if rel+legacyHeaderSize > blockSize {
+		// No room for the header; the next record starts a fresh, aligned block.
+		return false
+	}
+	return !headerInSector(rel)
+}
+
 // LastRecordOffset returns the offset in the underlying [io.Writer] of the last
 // record so far - the one created by the most recent Next call. It is the
 // offset of the first chunk header.

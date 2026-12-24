@@ -22,6 +22,72 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
 
+// manifestRecordStarts returns the start offset of every record in a MANIFEST.
+func manifestRecordStarts(t *testing.T, manifest []byte) []int {
+	t.Helper()
+	var starts []int
+	for rr := record.NewReader(bytes.NewReader(manifest), 0); ; {
+		at := rr.Offset()
+		r, err := rr.Next()
+		if errors.Is(err, io.EOF) {
+			return starts
+		}
+		require.NoError(t, err)
+		_, err = io.Copy(io.Discard, r)
+		require.NoError(t, err)
+		starts = append(starts, int(at))
+	}
+}
+
+// TestManifestEditDamageIsNeverHidden sweeps the size of the last version edit
+// across one sector. The guard record behind the edit then begins at every
+// offset in a sector. With the sector padding, that guard always starts with a
+// chunk header that a reader can follow, so one changed bit in the edit's data
+// is always reported as corruption, never hidden by a torn straddling header.
+func TestManifestEditDamageIsNeverHidden(t *testing.T) {
+	t.Parallel()
+	const sector = 512
+	const headerSize = 7 // a legacy chunk header
+	hidden := 0
+	for pad := 0; pad < sector; pad++ {
+		fs := vfs.NewMem()
+		d := openAtFormat(t, fs, pebble.FormatMinSupported)
+		// A key of pad bytes shifts the size of the first edit, so the following
+		// records land at each offset in a sector as pad grows.
+		require.NoError(t, d.Set(bytes.Repeat([]byte("p"), pad), []byte("x"), pebble.Sync))
+		require.NoError(t, d.Flush())
+		require.NoError(t, d.Set([]byte("last"), bytes.Repeat([]byte("v"), 400), pebble.Sync))
+		require.NoError(t, d.Flush())
+		require.NoError(t, d.Close())
+
+		desc, err := pebble.Peek("", fs)
+		require.NoError(t, err)
+		man := readFile(t, fs, desc.ManifestFilename)
+		starts := manifestRecordStarts(t, man)
+		require.GreaterOrEqual(t, len(starts), 2, "an edit and its guard")
+		// The last record is the guard; the one before it is the last edit.
+		editStart := starts[len(starts)-2]
+
+		// Flip one bit in the data of the last edit, just past its header.
+		damaged := bytes.Clone(man)
+		damaged[editStart+headerSize+2] ^= 1
+		writeFile(t, fs, desc.ManifestFilename, damaged)
+
+		opts := new(pebble.Options)
+		opts.FS = fs
+		opts.ReadOnly = true
+		d2, err := pebble.Open("", opts)
+		if errors.Is(err, pebble.ErrCorruption) {
+			continue // detected, good
+		}
+		require.NoError(t, err)
+		require.NoError(t, d2.Close())
+		hidden++ // opened with no error: the damaged edit was dropped
+	}
+	t.Logf("swept %d edit sizes, %d hidden", sector, hidden)
+	require.Zero(t, hidden, "a damaged edit was hidden at %d sizes", hidden)
+}
+
 // TestManifestDamage checks that Open reports damage at each byte of a
 // MANIFEST in front of its last record in place of dropping tables, and that
 // the last record holds nothing that damage can lose.
