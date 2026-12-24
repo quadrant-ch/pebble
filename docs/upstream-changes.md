@@ -41,14 +41,6 @@ three changes.
 | `aa9dc27c8e93ad635f586243e392a17832192d11` | pebble: fix TrySeekUsingNext merge-drop across an indexed-batch refresh | Shorter comments. |
 | `a476aa13e41337e4152ef5817cc6f4b18f39cce2` | pebble: disable TrySeekUsingNext when a refreshed batch may rewind | The check applies only to the V1 iterator stack, because V2 handles the case itself. The fork wrote its own regression test. |
 
-### Point reads stop early
-
-Upstream `e39ebe210d372cd68a69db2c256e8bebc6285916` made `Get` seek in every
-level. The fork keeps that commit, but `getIter` in `get.go` reads the levels
-from the newest and stops when older versions can no longer change the result.
-Only a merge operand needs older versions. This uses the levels of the V1
-iterator stack. On the V2 stack, `Get` seeks in every level.
-
 ### Other merged fixes
 
 | Upstream commit | Upstream subject | Adaptation |
