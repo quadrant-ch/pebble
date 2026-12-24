@@ -77,6 +77,20 @@ after it reviewed #6166 `29e854f1fffa049e5fe99da64976f9ec112eee5c`, which does
 not apply to the fork's flush scheduling. The fork chose its own limits for the
 delay, and Close does not have to wait for the goroutine that delays the retry.
 
+### Deletions in Open
+
+Upstream `8c6f425c9bfcd412b8523325334f0d0c4c382135` and
+`7cb70d4224deaceabd917d1b98357e7874beefa7` moved the deletions of Open before its
+first flush, which used to write a new manifest first. A process that ended
+between the write and the sync of a version edit, or because that sync failed,
+followed by a power loss during the next Open, then lost synced writes. The fork
+writes the recovered version into a new manifest before it deletes a file that
+the last version edit made obsolete. Older WAL files still go first, because they
+can free the space that Open needs. If the disk has no room for the new manifest,
+Open returns an error and an operator must free space.
+
+A marker file also stays until the directory entry of the next one is synced.
+
 ## Left out
 
 | Upstream change | Reason |

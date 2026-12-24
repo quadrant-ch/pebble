@@ -89,7 +89,7 @@ delete-all build/MANIFEST-000007
 
 find-manifest-start build
 ----
-index: 1, offset: 87, error: nil
+index: 1, offset: 98, error: nil
 
 make-file build manifest 7
 bf13d7161a00010114636f636b726f6163685f636f6d70617261746f7203
@@ -122,4 +122,4 @@ created
 
 find-manifest-start build
 ----
-index: 2, offset: 87, error: nil
+index: 2, offset: 98, error: nil

@@ -443,10 +443,10 @@ func TestCheckpointFlushWAL(t *testing.T) {
 	}
 }
 
-// TestCheckpointNoVersionEdit tests a checkpoint taken after an Open that
-// replays no WAL and makes no version edit, both with a clean manifest and with
-// a torn trailing record that Open ignores.
-func TestCheckpointNoVersionEdit(t *testing.T) {
+// TestCheckpointAfterOpenWithoutWAL tests a checkpoint taken after an Open that
+// replays no WAL, both with a clean manifest and with a torn trailing record that
+// Open ignores.
+func TestCheckpointAfterOpenWithoutWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
 		name string
@@ -479,7 +479,7 @@ func TestCheckpointNoVersionEdit(t *testing.T) {
 
 			// Remove the WAL, as a crash that lost the creation of an empty WAL
 			// would. The reopen then replays nothing: replaying a WAL is what
-			// flushes and makes the first version edit after Open.
+			// flushes and makes the first version edit with a table after Open.
 			files, err := fs.List("db")
 			require.NoError(t, err)
 			var manifestPath string
@@ -510,8 +510,7 @@ func TestCheckpointNoVersionEdit(t *testing.T) {
 
 			d, err = Open("db", opts)
 			require.NoError(t, err)
-			require.Nil(t, d.mu.versions.manifest, "expected no version edit since open")
-			require.Equal(t, uint64(validManifestSize), d.Metrics().private.manifestFileSize)
+			require.NotNil(t, d.mu.versions.manifest, "Open writes the recovered version into a new manifest")
 
 			require.NoError(t, d.Checkpoint(checkpointPath))
 			require.NoError(t, d.Close())

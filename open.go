@@ -134,6 +134,14 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	}
 
 	if !opts.ReadOnly {
+		// The process before may have ended between the creation of a marker and the
+		// sync of the directory. Nothing goes before the markers that Open read are
+		// on stable storage. The manifest of such a marker is synced already. This
+		// does not cover a directory whose sync failed in that process, because a
+		// filesystem with a journal stops after that.
+		if err := rs.dirs.DataDir.Sync(); err != nil {
+			return nil, errors.Wrap(err, "syncing the data directory")
+		}
 		if err := rs.RemoveObsolete(opts); err != nil {
 			return nil, err
 		}
@@ -474,6 +482,25 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 		}
 		if err := d.dirs.DataDir.Sync(); err != nil {
 			return nil, err
+		}
+
+		if rs.recoveredVersion != nil {
+			// The last version edit of the recovered manifest may be readable and not
+			// on stable storage: the process ended before it synced the edit, or its
+			// sync failed. Another sync of that file proves nothing after a failed one.
+			// So write the recovered version into a new manifest before the files go
+			// that only an earlier version needs.
+			if _, err := d.mu.versions.UpdateVersionLocked(func() (versionUpdate, error) {
+				return versionUpdate{
+					VE:                      &manifest.VersionEdit{},
+					JobID:                   jobID,
+					InProgressCompactionsFn: func() []compactionInfo { return nil },
+					ReturnError:             true,
+				}, nil
+			}); err != nil {
+				return nil, err
+			}
+			rs.RemoveObsoleteWALs(opts, rs.recoveredVersion.minUnflushedLogNum)
 		}
 
 		// Delete any obsolete files.

@@ -221,6 +221,15 @@ func (a *Marker) Move(newValue string) error {
 		return errors.Wrapf(err, "closing marker %q", dstPath)
 	}
 
+	// Sync the directory to ensure marker movement is synced. The old marker file
+	// goes after that, so that one of the two is on stable storage at each moment.
+	if err := a.dirFD.Sync(); err != nil {
+		// Fsync errors are unrecoverable.
+		// See https://wiki.postgresql.org/wiki/Fsync_Errors and
+		// https://danluu.com/fsyncgate.
+		panic(errors.WithStack(err))
+	}
+
 	// Remove the now defunct file. If an error is surfaced, we record
 	// the file as an obsolete file.  The file's presence does not
 	// affect correctness, and it will be cleaned up the next time
@@ -229,14 +238,6 @@ func (a *Marker) Move(newValue string) error {
 		if err := a.fs.Remove(a.fs.PathJoin(a.dir, oldFilename)); err != nil && !oserror.IsNotExist(err) {
 			a.obsoleteFiles = append(a.obsoleteFiles, oldFilename)
 		}
-	}
-
-	// Sync the directory to ensure marker movement is synced.
-	if err := a.dirFD.Sync(); err != nil {
-		// Fsync errors are unrecoverable.
-		// See https://wiki.postgresql.org/wiki/Fsync_Errors and
-		// https://danluu.com/fsyncgate.
-		panic(errors.WithStack(err))
 	}
 	return nil
 }
