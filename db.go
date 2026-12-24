@@ -2762,6 +2762,22 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 	// it does call it, it will call EventListener.WriteStallEnd once before
 	// returning.
 	var timer *time.Timer
+	// wait waits for the condition variable, at most for about a second.
+	wait := func() {
+		if timer == nil {
+			//nolint:forbidigo // A stalled writer must wake up in real time; timeNow has no timers.
+			timer = time.AfterFunc(time.Second, func() {
+				// With the lock, the call can not come before the writer waits.
+				d.mu.Lock()
+				defer d.mu.Unlock()
+				d.mu.compact.cond.Broadcast()
+			})
+		} else {
+			timer.Reset(time.Second)
+		}
+		d.mu.compact.cond.Wait()
+		timer.Stop()
+	}
 	for {
 		var size uint64
 		for i := range d.mu.mem.queue {
@@ -2783,14 +2799,7 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 			// ElevateWriteStallThresholdForFailover returning true. So we want to
 			// recheck the predicate periodically, which we do by signaling the
 			// condition variable.
-			if timer == nil {
-				//nolint:forbidigo // A stalled writer must wake up in real time; timeNow has no timers.
-				timer = time.AfterFunc(time.Second, d.mu.compact.cond.Broadcast)
-			} else {
-				timer.Reset(time.Second)
-			}
-			d.mu.compact.cond.Wait()
-			timer.Stop()
+			wait()
 			if b != nil {
 				b.commitStats.MemTableWriteStallDuration += beforeWait.Elapsed()
 			}
@@ -2806,10 +2815,14 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 				})
 			}
 			beforeWait := crtime.NowMono()
-			d.mu.compact.cond.Wait()
+			wait()
 			if b != nil {
 				b.commitStats.L0ReadAmpWriteStallDuration += beforeWait.Elapsed()
 			}
+			// A failed compaction blocks its key range for some time, see
+			// problemSpans. When that time is over, no flush and no compaction may be
+			// left that picks the next compaction, so the waiting writer does it.
+			d.maybeScheduleCompaction()
 			continue
 		}
 		// Not stalled.

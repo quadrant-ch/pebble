@@ -3965,3 +3965,59 @@ func TestTombstoneDensityCompactionMoveOptimization_InvalidStats(t *testing.T) {
 	pc := vs.picker.pickAutoNonScore(compactionEnv{diskAvailBytes: 1 << 30})
 	require.Nil(t, pc, "no compaction should be picked if stats are missing or invalid")
 }
+
+// TestWriteStallEndsAfterProblemSpans proves that a write that waits for L0
+// continues when the key ranges of a failed compaction are free again, although
+// no flush and no compaction runs that could pick the next compaction.
+func TestWriteStallEndsAfterProblemSpans(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	stalled := make(chan struct{})
+	d, err := Open("", &Options{
+		FS: vfs.NewMem(), Logger: testutils.Logger{T: t},
+		L0CompactionThreshold: 1, L0StopWritesThreshold: 2,
+		EventListener: &EventListener{WriteStallBegin: func(WriteStallBeginInfo) { close(stalled) }},
+	})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	var now atomic.Int64
+	d.mu.Lock()
+	d.problemSpans.InitForTesting(manifest.NumLevels, d.cmp, func() crtime.Mono { return crtime.Mono(now.Load()) })
+	for level := range manifest.NumLevels {
+		d.problemSpans.Add(level, base.UserKeyBoundsInclusive([]byte("a"), []byte("z")), 30*time.Second)
+	}
+	d.mu.Unlock()
+
+	written := make(chan error, 1)
+	go func() {
+		for range 3 {
+			if err := errors.CombineErrors(d.Set([]byte("k"), nil, nil), d.Flush()); err != nil {
+				written <- err
+				return
+			}
+		}
+		written <- nil
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	select {
+	case <-stalled:
+	case err := <-written:
+		t.Fatalf("the writes ended without a stall: %v", err)
+	case <-ctx.Done():
+		// The clock below frees the key ranges, so the writer can end.
+		t.Error("no stall began")
+	}
+	now.Store(int64(31 * time.Second))
+	select {
+	case err := <-written:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		// The next compaction lets Close return.
+		d.mu.Lock()
+		d.maybeScheduleCompaction()
+		d.mu.Unlock()
+		require.NoError(t, <-written)
+		t.Fatal("the write waited until the test picked a compaction")
+	}
+}

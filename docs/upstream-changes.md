@@ -91,6 +91,12 @@ Open returns an error and an operator must free space.
 
 A marker file also stays until the directory entry of the next one is synced.
 
+### Write stalls on L0
+
+A write that waits for L0 also picks compactions. After a failed compaction its
+key range is blocked for some time, and nothing else picked a compaction when
+that time was over, so every write waited until a restart. Upstream still has this.
+
 ## Left out
 
 | Upstream change | Reason |
