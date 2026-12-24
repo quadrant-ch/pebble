@@ -431,8 +431,23 @@ func Copy(
 		}
 	}()
 	for {
-		rec, h, _, err := r.nextRecord()
-		if errors.Is(err, io.EOF) || errors.Is(err, record.ErrUnexpectedEOF) {
+		rec, h, off, err := r.nextRecord()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if errors.Is(err, record.ErrUnexpectedEOF) {
+			// written is a record boundary: for the active log the offset just
+			// past the last record the live store had written when the snapshot
+			// was taken, with every visible record below it. An unclean end is
+			// the torn last write of a crash only at or beyond that boundary. A
+			// stop before it, or any stop in a log that is not the active one
+			// (written < 0), where the record boundary is the clean end of the
+			// log, is damage of the disk that would drop synced commits from the
+			// copy without an error.
+			if written < 0 || off.Physical < written {
+				return errors.Wrapf(err, "copying WAL file %s: it ends at offset %d, short of the record boundary at %d",
+					ll.Num, errors.Safe(off.Physical), errors.Safe(written))
+			}
 			break
 		}
 		if err != nil {

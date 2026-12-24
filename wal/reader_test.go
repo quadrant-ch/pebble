@@ -233,6 +233,13 @@ func TestReader(t *testing.T) {
 			td.ScanArgs(t, "logNum", &logNum)
 			td.ScanArgs(t, "copyDir", &copyDir)
 			td.ScanArgs(t, "visibleSeqNum", &visibleSeqNum)
+			// written is the record-boundary limit the live store had reached
+			// when the snapshot was taken, as the checkpoint passes it. The most
+			// recent log, which can have a crash-torn tail beyond the boundary,
+			// is copied with its boundary; an older log, which must close
+			// cleanly, is copied with -1 (the default).
+			written := int64(-1)
+			td.MaybeScanArgs(t, "written", &written)
 			logs, err := Scan(Dir{FS: fs})
 			require.NoError(t, err)
 			log, ok := logs.Get(NumWAL(logNum))
@@ -243,7 +250,7 @@ func TestReader(t *testing.T) {
 			cfg := record.LogWriterConfig{
 				WriteWALSyncOffsets: func() bool { return false },
 			}
-			err = Copy(fs, copyDir, log, -1, base.SeqNum(visibleSeqNum), cfg)
+			err = Copy(fs, copyDir, log, written, base.SeqNum(visibleSeqNum), cfg)
 			if err != nil {
 				return err.Error()
 			}
