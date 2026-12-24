@@ -108,7 +108,10 @@ of a record are still not found if no later block of the manifest has a record.
 
 ### Logs
 
-The reader of a log no longer takes a damaged log number for the end of the log.
+The reader of a log no longer takes a damaged log number for the end of the log. It
+also stops at a record that a crash lost in the last bytes of a block. Upstream
+goes on with the next block there, so it can keep a later write without an earlier
+one if neither was synced.
 
 `Checkpoint` copies only the bytes of the live log that were written when it
 started. Upstream reads behind them, where commits of the same moment can look like

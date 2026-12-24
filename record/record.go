@@ -278,6 +278,9 @@ type Reader struct {
 	// chunkStart is the offset in buf at which nextChunk last looked for a chunk.
 	chunkStart int
 
+	// format is the wire format of the last valid chunk.
+	format wireFormat
+
 	// syncedRecords is whether the writer synced each record before it wrote the
 	// next one. See NewSyncedReader.
 	syncedRecords bool
@@ -342,7 +345,11 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				// the next block. However, if there was non-zero content in the remaining chunk,
 				// then was possibly an artifact of corruption found and ErrZeroedChunk should be
 				// returned.
-				if r.end+walSyncHeaderSize > r.n {
+				//
+				// A writer of recyclable chunks would have used this space for the next
+				// record. So zeros behind such a chunk are the end of the log, and a
+				// record in the next block follows one that is lost.
+				if r.end+walSyncHeaderSize > r.n && r.format != recyclableWireFormat {
 					// Check that the remainder of the chunk is all zeroes.
 					for i := r.end; i < r.n; i++ {
 						if r.buf[i] != 0 {
@@ -411,6 +418,7 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				r.invalidOffset = uint64(r.blockNum)*blockSize + uint64(r.begin)
 				return err
 			}
+			r.format = wireFormat
 			if wantFirst {
 				if chunkPosition != fullChunkPosition && chunkPosition != firstChunkPosition {
 					continue

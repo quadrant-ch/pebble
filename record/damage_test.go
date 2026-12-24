@@ -223,6 +223,31 @@ func writeLog(t *testing.T, offsets, closed bool, lengths []int) (log []byte, st
 	return log, starts, records
 }
 
+// TestLostRecordAtBlockEnd checks that the reader does not go on behind a record
+// that starts in the last bytes of a block and that a crash lost. The record
+// behind it is whole, but it was not synced either.
+func TestLostRecordAtBlockEnd(t *testing.T) {
+	for rest := 0; rest <= 2*walSyncHeaderSize; rest++ {
+		for _, offsets := range []bool{false, true} {
+			header := recyclableHeaderSize
+			if offsets {
+				header = walSyncHeaderSize
+			}
+			log, starts, records := writeLog(t, offsets, false, []int{blockSize - header - rest, 300, 40})
+			n, err := readRecords(NewReader(bytes.NewReader(log), 1), records)
+			require.Equal(t, 3, n, "%d bytes: %v", rest, err)
+			if rest < header {
+				// The second record starts in the next block.
+				continue
+			}
+			clear(log[starts[1]:blockSize])
+			n, err = readRecords(NewReader(bytes.NewReader(log), 1), records)
+			require.Equal(t, 1, n, "%d bytes: %v", rest, err)
+			require.True(t, IsInvalidRecord(err), "%d bytes: %v", rest, err)
+		}
+	}
+}
+
 // TestLogNumberDamage checks that a damaged log number is not the trailer of
 // the log.
 func TestLogNumberDamage(t *testing.T) {
