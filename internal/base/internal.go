@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -569,6 +570,9 @@ func (k InternalKey) Valid() bool {
 // Clone clones the storage for the UserKey component of the key.
 func (k InternalKey) Clone() InternalKey {
 	if len(k.UserKey) == 0 {
+		// Without its capacity, an append to the clone can not write into the
+		// memory of k.
+		k.UserKey = slices.Clip(k.UserKey)
 		return k
 	}
 	return InternalKey{
