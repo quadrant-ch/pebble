@@ -118,6 +118,14 @@ one if neither was synced.
 started. Upstream reads behind them, where commits of the same moment can look like
 damage in a log with synced offsets.
 
+### Memory without cgo
+
+Upstream `6e11586b0c15fd29b9e410b16666ca4b6eca3bba` made builds without cgo take the memory of blocks and
+memtables from pools. It rounds each size up to a power of two, and a released
+buffer goes to the next user at once. The fork allocates the exact size, and the
+garbage collector takes the memory back. A cache then needs less memory for the
+same blocks, and a wrong use after a release cannot read or change another block.
+
 ## Left out
 
 | Upstream change | Reason |
