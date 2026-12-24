@@ -630,7 +630,10 @@ func TestFailoverWriterFlush(t *testing.T) {
 		startFlush := func() <-chan error {
 			t.Helper()
 			result := make(chan error, 1)
-			go func() { result <- writer.Flush() }()
+			go func() {
+				_, err := writer.Flush()
+				result <- err
+			}()
 			synctest.Wait()
 			assert.Empty(t, result, "Flush returned while primary I/O was blocked")
 			return result
@@ -662,7 +665,8 @@ func TestFailoverWriterFlush(t *testing.T) {
 		_, closeErr := writer.Close()
 		stopper.stop()
 		require.EqualError(t, closeErr, errorfs.ErrInjected.Error())
-		require.ErrorIs(t, writer.Flush(), closeErr)
+		_, err = writer.Flush()
+		require.ErrorIs(t, err, closeErr)
 	})
 }
 

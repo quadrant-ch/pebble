@@ -971,7 +971,12 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 }
 
 // Flush implements Writer.
-func (ww *failoverWriter) Flush() error {
+func (ww *failoverWriter) Flush() (written int64, err error) {
+	return -1, ww.flush()
+}
+
+// flush waits until all records written so far are in a log file.
+func (ww *failoverWriter) flush() error {
 	targetHead, _ := unpackHeadTail(ww.q.headTail.Load())
 	ww.mu.Lock()
 	defer ww.mu.Unlock()
@@ -993,7 +998,7 @@ func (ww *failoverWriter) Flush() error {
 			if writer != flushing {
 				flushing, flushErr = writer, nil
 				ww.opts.stopper.runAsync(func() {
-					err := writer.Flush()
+					_, err := writer.Flush()
 					ww.mu.Lock()
 					defer ww.mu.Unlock()
 					if err == nil {

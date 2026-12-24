@@ -208,6 +208,7 @@ func newVirtualWALReader(wal LogicalLog) *virtualWALReader {
 	return &virtualWALReader{
 		LogicalLog: wal,
 		currIndex:  -1,
+		limit:      -1,
 	}
 }
 
@@ -227,6 +228,8 @@ type virtualWALReader struct {
 	currReader *record.Reader
 	// off describes the current Offset within the WAL.
 	off Offset
+	// limit is the number of bytes of a segment to read, or -1 for all.
+	limit int64
 	// lastSeqNum is the sequence number of the batch contained within the last
 	// record returned to the user. A virtual WAL may be split across a sequence
 	// of several physical WAL files. The tail of one physical WAL may be
@@ -381,7 +384,11 @@ func (r *virtualWALReader) nextFile() error {
 	if r.currFile, err = fs.Open(path, vfs.SequentialReadsOption); err != nil {
 		return errors.Wrapf(err, "opening WAL file segment %q", path)
 	}
-	r.currReader = record.NewReader(r.currFile, base.DiskFileNum(r.Num))
+	var file io.Reader = r.currFile
+	if r.limit >= 0 {
+		file = io.LimitReader(file, r.limit)
+	}
+	r.currReader = record.NewReader(file, base.DiskFileNum(r.Num))
 	return nil
 }
 
@@ -393,9 +400,12 @@ func (r *virtualWALReader) nextFile() error {
 // Copy does NOT sync the destination directory, and the caller must explicitly
 // sync it if they require the new WAL file to be durably linked.
 //
-// The WAL file identified by ll may be written concurrently.
+// The WAL file identified by ll may be written concurrently. For such a file,
+// written is the result of Writer.Flush. Copy reads no byte behind it, because
+// records that arrive during the copy can make the bytes in front of them look
+// like corruption. A written of -1 sets no limit.
 func Copy(
-	fs vfs.FS, dstDir string, ll LogicalLog, visibleSeqNum base.SeqNum, cfg record.LogWriterConfig,
+	fs vfs.FS, dstDir string, ll LogicalLog, written int64, visibleSeqNum base.SeqNum, cfg record.LogWriterConfig,
 ) (err error) {
 	dstPath := fs.PathJoin(dstDir, makeLogFilename(ll.Num, 0))
 	var dstFile vfs.File
@@ -412,6 +422,7 @@ func Copy(
 	var penultimate, last []byte
 
 	r := newVirtualWALReader(ll)
+	r.limit = written
 	defer func() {
 		err = errors.CombineErrors(err, r.Close())
 		// Ensure w is closed (w == nil is the case where it was already closed).

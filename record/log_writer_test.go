@@ -396,7 +396,10 @@ func TestLogWriterFlush(t *testing.T) {
 		offset, err := writer.WriteRecord([]byte("buffered"))
 		require.NoError(t, err)
 		result := make(chan error, 1)
-		go func() { result <- writer.Flush() }()
+		go func() {
+			_, err := writer.Flush()
+			result <- err
+		}()
 		synctest.Wait()
 		if len(result) != 0 {
 			t.Error("Flush returned before the underlying write")
@@ -1144,7 +1147,9 @@ func TestWALSyncedOffsetAfterUnsyncedBlocks(t *testing.T) {
 	// Two full blocks and a partial block, flushed without a sync.
 	unsyncedEnd, err := w.WriteRecord(bytes.Repeat([]byte{'x'}, 2*blockSize+100))
 	require.NoError(t, err)
-	require.NoError(t, w.Flush())
+	written, err := w.Flush()
+	require.NoError(t, err)
+	require.Equal(t, unsyncedEnd, written)
 	require.Equal(t, unsyncedEnd, f.writePos.Load())
 	require.Zero(t, w.syncedOffset.Load())
 

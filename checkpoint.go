@@ -262,8 +262,10 @@ func (d *DB) Checkpoint(
 	// including ones committed before an ingest that is already in current).
 	// Flush logWriter before copying the WALs so every record below
 	// visibleSeqNum has been written to its WAL file.
+	written := int64(-1)
 	if !d.opts.DisableWAL && logWriter != nil {
-		if err := logWriter.Flush(); err != nil {
+		var err error
+		if written, err = logWriter.Flush(); err != nil {
 			return err
 		}
 	}
@@ -485,7 +487,11 @@ func (d *DB) Checkpoint(
 	// TODO(jackson): It would be desirable to copy all recycling and obsolete
 	// WALs to aid corruption postmortem debugging should we need them.
 	for _, log := range allLogicalLogs {
-		ckErr = wal.Copy(fs, destDir, log, visibleSeqNum, record.LogWriterConfig{
+		limit := written
+		if log.Num != maxWALNum {
+			limit = -1
+		}
+		ckErr = wal.Copy(fs, destDir, log, limit, visibleSeqNum, record.LogWriterConfig{
 			WriteWALSyncOffsets: func() bool { return formatVers >= FormatWALSyncChunks },
 		})
 		if ckErr != nil {

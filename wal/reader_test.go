@@ -243,7 +243,7 @@ func TestReader(t *testing.T) {
 			cfg := record.LogWriterConfig{
 				WriteWALSyncOffsets: func() bool { return false },
 			}
-			err = Copy(fs, copyDir, log, base.SeqNum(visibleSeqNum), cfg)
+			err = Copy(fs, copyDir, log, -1, base.SeqNum(visibleSeqNum), cfg)
 			if err != nil {
 				return err.Error()
 			}
@@ -341,7 +341,7 @@ func TestCopyClosesWriterOnError(t *testing.T) {
 	require.True(t, ok)
 	copyDir := "copy"
 	require.NoError(t, fs.MkdirAll(copyDir, os.ModePerm))
-	err = Copy(fs, copyDir, ll, base.SeqNum(100), record.LogWriterConfig{
+	err = Copy(fs, copyDir, ll, -1, base.SeqNum(100), record.LogWriterConfig{
 		WriteWALSyncOffsets: func() bool { return false },
 	})
 	require.Error(t, err)
