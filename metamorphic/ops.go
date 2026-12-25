@@ -1854,7 +1854,8 @@ func (o *iterPrevOp) rewriteKeys(func(UserKey) UserKey)    {}
 func (o *iterPrevOp) treeStepsNode(t *Test) treesteps.Node { return t.getIter(o.iterID).iter }
 func (o *iterPrevOp) diagramKeyRanges() []pebble.KeyRange  { return nil }
 
-// newSnapshotOp models a DB.NewSnapshot operation.
+// newSnapshotOp models a DB.NewSnapshot operation. Some runs create an
+// EventuallyFileOnlySnapshot or a ReadView instead, which must read the same.
 type newSnapshotOp struct {
 	dbID   objID
 	snapID objID
@@ -1869,16 +1870,22 @@ func (o *newSnapshotOp) run(t *Test, h historyRecorder) {
 	if len(bounds) == 0 {
 		panic(errors.AssertionFailedf("bounds unexpectedly unset for newSnapshotOp"))
 	}
-	createEfos := ((fibonacciHash(mustConvert[uint64](t.idx)) * t.testOpts.seedEFOS) >> 63) == 1
-	// If either of these options is true, an EFOS _must_ be created, regardless
-	// of what the fibonacci hash returned.
+	hash := fibonacciHash(mustConvert[uint64](t.idx)) * t.testOpts.seedEFOS
+	// If any of these options is true, a plain Snapshot must not be created,
+	// regardless of the hash, because it does not hide a later excise.
 	excisePossible := t.testOpts.useSharedReplicate || t.testOpts.useExternalReplicate || t.testOpts.useExcise
-	if createEfos || excisePossible {
-		s := t.getDB(o.dbID).NewEventuallyFileOnlySnapshot(bounds)
-		t.setSnapshot(o.snapID, s)
-	} else {
-		s := t.getDB(o.dbID).NewSnapshot()
-		t.setSnapshot(o.snapID, s)
+	db := t.getDB(o.dbID)
+	switch {
+	case hash>>62 == 1:
+		view, err := db.NewReadView()
+		if err != nil {
+			panic(err)
+		}
+		t.setSnapshot(o.snapID, view)
+	case hash>>63 == 1 || excisePossible:
+		t.setSnapshot(o.snapID, db.NewEventuallyFileOnlySnapshot(bounds))
+	default:
+		t.setSnapshot(o.snapID, db.NewSnapshot())
 	}
 	h.Recordf("%s", o.formattedString(t.testOpts.KeyFormat))
 }
