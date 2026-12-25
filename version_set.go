@@ -597,10 +597,11 @@ func (vs *versionSet) UpdateVersionLocked(
 		if err := ve.Encode(w); err != nil {
 			return errors.Wrap(err, "MANIFEST write failed")
 		}
-		// Pad this edit so the guard record behind it begins with a chunk header
-		// that does not straddle a sector boundary, where a crash could tear the
-		// header and hide damage of this edit. The repeated NextFileNum field
-		// decodes to the same value, so the edit is unchanged.
+		// The reader follows the header of a damaged record to the next record only
+		// if the header is in one sector, because a crash can tear it otherwise. So
+		// each record keeps the header behind it off the sector border. Behind this
+		// edit is the guard record, whose damage would hide later edits. A repeated
+		// NextFileNum has the same value, so the edit is unchanged.
 		pad := manifest.VersionEdit{NextFileNum: ve.NextFileNum}
 		for ve.NextFileNum != 0 && vs.manifest.NextHeaderStraddlesSector() {
 			if err := pad.Encode(w); err != nil {
@@ -897,9 +898,8 @@ func (vs *versionSet) protectLastRecord(nextFileNum uint64) error {
 	if err := pad.Encode(w); err != nil {
 		return errors.Wrap(err, "MANIFEST write failed")
 	}
-	// Pad the guard so the next edit's chunk header does not straddle a sector
-	// boundary, where a crash could tear it and hide damage of that edit. So
-	// every record starts with a header a reader can follow to the one behind it.
+	// Damage of the next edit is found only if its header is in one sector (see
+	// UpdateVersionLocked).
 	for nextFileNum != 0 && vs.manifest.NextHeaderStraddlesSector() {
 		if err := pad.Encode(w); err != nil {
 			return errors.Wrap(err, "MANIFEST pad failed")
@@ -981,8 +981,8 @@ func (vs *versionSet) createManifest(
 	if err := snapshot.Encode(w); err != nil {
 		return err
 	}
-	// Pad the snapshot so the edit that follows it begins with a chunk header
-	// that does not straddle a sector boundary; see UpdateVersionLocked.
+	// Damage of the edit behind the snapshot is found only if its header is in one
+	// sector (see UpdateVersionLocked).
 	snapPad := manifest.VersionEdit{NextFileNum: nextFileNum}
 	for nextFileNum != 0 && manifestWriter.NextHeaderStraddlesSector() {
 		if err := snapPad.Encode(w); err != nil {

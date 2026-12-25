@@ -96,10 +96,12 @@ Open returns a corruption error for a damaged manifest record that has a later
 record behind it. Upstream takes each damaged record of a manifest for its end and
 drops the edits behind it. The fork uses that each record of a manifest is synced
 before the next one. A small record behind each version edit protects the last
-edit too, and each record is padded so the next record's header stays inside one
-512-byte sector, where a crash writes the header whole or leaves it as zeros and so
-cannot tear it. A reader can then always follow a header to the record behind a
-damaged one. Most of the code is in `record/damage.go` and `version_set.go`.
+edit too. The reader follows the length in the header of the damaged record to the
+record behind it. It can trust that length only if the header is in one 512-byte
+sector, because a crash leaves such a header whole or as zeros. So each record is
+padded until the header of the next record does not cross a sector border. A manifest
+of an older version has no padding and no small records, until Open writes the first
+new one. Most of the code is in `record/damage.go` and `version_set.go`.
 
 Some damage in the last block of a manifest is still not found:
 

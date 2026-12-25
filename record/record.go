@@ -887,11 +887,9 @@ func (w *Writer) Size() int64 {
 	return w.blockNumber*blockSize + int64(w.j)
 }
 
-// NextHeaderStraddlesSector reports whether the chunk header that the next Next
-// call would write starts across a 512-byte sector boundary. A crash can tear
-// such a header, so a reader cannot use the record as proof of a later write. A
-// file whose last record must prove the one before it (a synced MANIFEST) pads
-// the record in front until this returns false.
+// NextHeaderStraddlesSector reports whether the header of the next record would
+// cross the border of a 512-byte sector. If that record is damaged, a reader of
+// [NewSyncedReader] cannot follow its header to the record behind it.
 func (w *Writer) NextHeaderStraddlesSector() bool {
 	rel := int((w.baseOffset + w.blockNumber*blockSize + int64(w.j)) % blockSize)
 	if rel+legacyHeaderSize > blockSize {
