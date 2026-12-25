@@ -167,6 +167,8 @@ func createExternalPointIter(
 	for _, readers := range it.externalIter.readers {
 		seqNum += len(readers)
 	}
+	// Each reader is one level.
+	it.alloc.useLevels(seqNum)
 	for _, readers := range it.externalIter.readers {
 		for _, r := range readers {
 			var (

@@ -1000,11 +1000,31 @@ const iterAllocLevels = 24
 
 type iterAlloc struct {
 	iterAllocCommon
+	// usedLevels is the highest number of slots that an Iterator used in each of
+	// the arrays below since the iterAlloc left the pool. Iterator.Close clears
+	// only these slots.
+	usedLevels       int
 	merging          mergingIter
 	get              getIter
 	mlevels          [iterAllocLevels]mergingIterLevel
 	levels           [iterAllocLevels]levelIter
 	levelsPositioned [iterAllocLevels]bool
+}
+
+// useLevels records that an Iterator is about to use n levels. It must run before
+// the first write to a slot.
+func (i *iterAlloc) useLevels(n int) {
+	// New options can build the levels again with fewer of them. The slots above
+	// still hold the old pointers, so the count never goes down.
+	i.usedLevels = max(i.usedLevels, min(n, iterAllocLevels))
+}
+
+// clearLevels clears the slots that were used.
+func (i *iterAlloc) clearLevels() {
+	clear(i.mlevels[:i.usedLevels])
+	clear(i.levels[:i.usedLevels])
+	clear(i.levelsPositioned[:i.usedLevels])
+	i.usedLevels = 0
 }
 
 // assertZeroed asserts that i is a "zeroed" value. See assertZeroed for the
@@ -1457,6 +1477,8 @@ func (i *Iterator) constructPointIter(
 		numLevelIters += maxReadAmp
 	}
 
+	// There are never more level iterators than merging levels.
+	buf.useLevels(numMergingLevels)
 	if numMergingLevels > cap(mlevels) {
 		mlevels = make([]mergingIterLevel, 0, numMergingLevels)
 	}

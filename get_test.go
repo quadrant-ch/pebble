@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
+	"github.com/quadrant-ch/pebble/v2/objstorage"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
 	"github.com/quadrant-ch/pebble/v2/objstorage/remote"
 	"github.com/quadrant-ch/pebble/v2/sstable"
@@ -463,6 +465,79 @@ func TestReadsWithManyLevels(t *testing.T) {
 			continue
 		}
 		require.Less(t, bytesPerGet(t, d, "a"), uint64(4<<10), "with %d levels", l0+2)
+	}
+}
+
+// TestClosedIteratorLeavesNoLevels proves that the memory of a closed iterator
+// holds nothing of the levels that the iterator used at any time. It must not run in
+// parallel with other tests, because it looks at the memory after the pool got it.
+func TestClosedIteratorLeavesNoLevels(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	opts := &Options{
+		DisableAutomaticCompactions: true,
+		DisableTableStats:           true,
+		FS:                          vfs.NewMem(),
+		IteratorStack:               IteratorStackV1,
+		L0StopWritesThreshold:       1000,
+		Logger:                      testutils.Logger{T: t},
+	}
+	opts.EnsureDefaults()
+	d, err := Open("", opts)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	// check calls use between the build and the close of an iterator.
+	check := func(it *Iterator, err error, use func(it *Iterator)) {
+		t.Helper()
+		require.NoError(t, err)
+		alloc := it.alloc
+		it.First()
+		it.NextPrefix()
+		use(it)
+		it.First()
+		it.NextPrefix()
+		require.NoError(t, it.Close())
+		require.True(t, reflect.ValueOf(&alloc.mlevels).Elem().IsZero(), "merging levels")
+		require.True(t, reflect.ValueOf(&alloc.levels).Elem().IsZero(), "level iterators")
+		require.True(t, reflect.ValueOf(&alloc.levelsPositioned).Elem().IsZero(), "positioned levels")
+	}
+
+	// With 23 levels or fewer in L0, all levels have room. With 24, only the level
+	// iterators have it. With 25, none has.
+	for l0 := 1; l0 <= 25; l0++ {
+		require.NoError(t, d.Set([]byte("a"), []byte("v"), NoSync))
+		require.NoError(t, d.Set([]byte("b"), []byte("v"), NoSync))
+		require.NoError(t, d.Flush())
+		// An iterator leaves out an empty memtable.
+		require.NoError(t, d.Set([]byte("a"), []byte("v"), NoSync))
+
+		it, err := d.NewIter(nil)
+		check(it, err, func(it *Iterator) { require.Len(t, it.merging.levels, l0+1) })
+		it, err = d.NewIter(nil)
+		check(it, err, func(it *Iterator) {
+			it.SetOptions(&IterOptions{OnlyReadGuaranteedDurable: true})
+			require.Len(t, it.merging.levels, l0)
+		})
+		it, err = d.NewIter(&IterOptions{OnlyReadGuaranteedDurable: true})
+		check(it, err, func(it *Iterator) {
+			it.SetOptions(&IterOptions{})
+			require.Len(t, it.merging.levels, l0+1)
+		})
+	}
+
+	// One group of external tables has a level for each table.
+	for _, tables := range []int{2, 24, 25} {
+		group := make([]objstorage.ReadableFile, tables)
+		for i := range group {
+			key := fmt.Appendf(nil, "k%02d", i)
+			name := fmt.Sprintf("external-%d-%d", tables, i)
+			group[i] = openExternalTable(t, opts, name, sstable.TableFormatPebblev2, func(w *sstable.Writer) {
+				require.NoError(t, w.Set(key, []byte("v")))
+			})
+		}
+		it, err := NewExternalIter(opts, &IterOptions{}, [][]objstorage.ReadableFile{group})
+		check(it, err, func(it *Iterator) { require.Len(t, it.alloc.merging.levels, tables) })
 	}
 }
 

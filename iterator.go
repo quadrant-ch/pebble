@@ -2652,9 +2652,10 @@ func (i *Iterator) Close() error {
 		allocV1.get = getIter{}
 		clear(mergingIterHeapItems[:cap(mergingIterHeapItems)])
 		allocV1.merging.heap.items = mergingIterHeapItems
-		clear(allocV1.mlevels[:])
-		clear(allocV1.levels[:])
-		clear(allocV1.levelsPositioned[:])
+		allocV1.clearLevels()
+		if invariants.Enabled {
+			allocV1.assertZeroed()
+		}
 		iterAllocPool.Put(allocV1)
 	} else {
 		allocV2.merging.PrepareForReuse()
