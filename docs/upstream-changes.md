@@ -144,6 +144,13 @@ buffer goes to the next user at once. The fork allocates the exact size, and the
 garbage collector takes the memory back. A cache then needs less memory for the
 same blocks, and a wrong use after a release cannot read or change another block.
 
+### Iterators over many levels
+
+With the default iterator stack, an iterator, and so each `Get`, has built-in room
+for 24 levels. Upstream has room for 10 and allocates memory for all levels again
+above that, which is common while L0 grows. An iterator over 10 levels or fewer needs
+about 16 KB more memory than upstream.
+
 ## Left out
 
 | Upstream change | Reason |

@@ -992,12 +992,18 @@ type iterAllocCommon struct {
 	dbi                 Iterator
 }
 
+// iterAllocLevels is the number of levels that an iterAlloc has room for. By
+// default, writes stop at 12 levels in L0. With 6 lower levels, 2 memtables and
+// an indexed batch, that makes 21. L0 can grow above 12 and small memtables can
+// queue up, so there is some room for more.
+const iterAllocLevels = 24
+
 type iterAlloc struct {
 	iterAllocCommon
 	merging          mergingIter
-	mlevels          [3 + numLevels]mergingIterLevel
-	levels           [3 + numLevels]levelIter
-	levelsPositioned [3 + numLevels]bool
+	mlevels          [iterAllocLevels]mergingIterLevel
+	levels           [iterAllocLevels]levelIter
+	levelsPositioned [iterAllocLevels]bool
 }
 
 // assertZeroed asserts that i is a "zeroed" value. See assertZeroed for the

@@ -192,8 +192,7 @@ type MergingIter struct {
 	// alloc preallocates mergingIterLevel and mergingIterItems for use by the
 	// merging iterator. As long as the merging iterator is used with
 	// manifest.NumLevels+3 and fewer fragment iterators, the merging iterator
-	// will not need to allocate upon initialization. The value NumLevels+3
-	// mirrors the preallocated levels in iterAlloc used for point iterators.
+	// will not need to allocate upon initialization.
 	// Invariant: cap(levels) == cap(items).
 	alloc struct {
 		levels [manifest.NumLevels + 3]mergingIterLevel

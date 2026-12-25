@@ -7,8 +7,10 @@ package pebble
 import (
 	"context"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -18,6 +20,7 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 	"github.com/quadrant-ch/pebble/v2/objstorage/objstorageprovider"
@@ -342,7 +345,8 @@ func layeredStore(t *testing.T, l0 func(w Writer) error, onRead func() error) *D
 }
 
 // TestReadsWithManyLevels proves that Get and iterators return the right records
-// for up to 28 levels, also when new options add a level.
+// for up to 28 levels, also when new options add a level, and that a Get allocates
+// no memory for its levels if there are 24 or fewer.
 func TestReadsWithManyLevels(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -440,7 +444,33 @@ func TestReadsWithManyLevels(t *testing.T) {
 		require.Len(t, it.merging.levels, l0+2)
 		scan(it)
 		require.NoError(t, it.Close())
+
+		// The pools drop objects at random in race builds, and the checks of
+		// invariants builds allocate.
+		if invariants.Enabled || l0+2 > 24 {
+			continue
+		}
+		require.Less(t, bytesPerGet(t, d, "a"), uint64(4<<10), "with %d levels", l0+2)
 	}
+}
+
+// bytesPerGet returns the bytes that one Get of an existing key allocates. It is
+// the smallest of some samples, because other goroutines allocate too.
+func bytesPerGet(t *testing.T, d *DB, key string) uint64 {
+	const samples, gets = 5, 20
+	smallest := uint64(math.MaxUint64)
+	for range samples {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		for range gets {
+			_, closer, err := d.Get([]byte(key))
+			require.NoError(t, err)
+			require.NoError(t, closer.Close())
+		}
+		runtime.ReadMemStats(&after)
+		smallest = min(smallest, (after.TotalAlloc-before.TotalAlloc)/gets)
+	}
+	return smallest
 }
 
 // operand is larger than a block, so the step to the next key reads a block.
