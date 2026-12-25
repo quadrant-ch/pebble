@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -86,9 +87,18 @@ func (h *getHistory) write(w Writer) {
 		require.NoError(h.t, w.Merge([]byte(k), h.value(), nil))
 	case p < 92:
 		require.NoError(h.t, w.Delete([]byte(k), nil))
-	default:
+	case p < 97:
 		start, end := h.span()
 		require.NoError(h.t, w.DeleteRange([]byte(start), []byte(end), nil))
+	default:
+		// A range key must not change what a Get of a point key returns. Its bounds
+		// must be prefixes.
+		start, end := h.span()
+		start, _, _ = strings.Cut(start, "@")
+		end, _, _ = strings.Cut(end, "@")
+		if start != end {
+			require.NoError(h.t, w.RangeKeySet([]byte(start), []byte(end), []byte("@5"), h.value(), nil))
+		}
 	}
 }
 
@@ -311,12 +321,13 @@ func TestGetMatchesIterator(t *testing.T) {
 }
 
 // layeredStore opens a store with an older version of key "k" in the lowest
-// level. Then l0 writes to a memtable that is flushed to L0. The block cache
-// holds nothing, and onRead runs before each read of a table.
-func layeredStore(t *testing.T, l0 func(w Writer) error, onRead func() error) *DB {
+// level. Then l0 writes to a memtable that is flushed to L0, and mem to the
+// next memtable. The block cache holds nothing, and onRead runs before each read
+// of a table with the number of its file.
+func layeredStore(t *testing.T, l0, mem func(w Writer) error, onRead func(table string) error) *DB {
 	inject := errorfs.InjectorFunc(func(op errorfs.Op) error {
-		if op.Kind == errorfs.OpFileReadAt && strings.HasSuffix(filepath.Base(op.Path), ".sst") {
-			return onRead()
+		if name, ok := strings.CutSuffix(filepath.Base(op.Path), ".sst"); ok && op.Kind == errorfs.OpFileReadAt {
+			return onRead(name)
 		}
 		return nil
 	})
@@ -341,6 +352,7 @@ func layeredStore(t *testing.T, l0 func(w Writer) error, onRead func() error) *D
 	fill()
 	require.NoError(t, l0(d))
 	require.NoError(t, d.Flush())
+	require.NoError(t, mem(d))
 	return d
 }
 
@@ -476,9 +488,47 @@ func bytesPerGet(t *testing.T, d *DB, key string) uint64 {
 // operand is larger than a block, so the step to the next key reads a block.
 var operand = strings.Repeat("+", 8<<10)
 
-// setK and mergeK are the writes of a layeredStore to key "k".
+// setK, mergeK and keepK are the writes of a layeredStore to key "k".
 func setK(w Writer) error   { return w.Set([]byte("k"), []byte("new"), NoSync) }
 func mergeK(w Writer) error { return w.Merge([]byte("k"), []byte(operand), NoSync) }
+func keepK(Writer) error    { return nil }
+
+// TestGetStopsAtNewestVersion proves that Get reads no table that holds only
+// older versions of the key, and that it reads such a table for a merge.
+func TestGetStopsAtNewestVersion(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for _, tc := range []struct {
+		name    string
+		l0, mem func(Writer) error
+		want    string
+		tables  int
+	}{
+		{name: "newest in memory", l0: setK, mem: setK, want: "new", tables: 0},
+		{name: "newest in L0", l0: setK, mem: keepK, want: "new", tables: 1},
+		{name: "merge", l0: mergeK, mem: mergeK, want: "old" + operand + operand, tables: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			read := map[string]bool{}
+			d := layeredStore(t, tc.l0, tc.mem, func(table string) error {
+				mu.Lock()
+				defer mu.Unlock()
+				read[table] = true
+				return nil
+			})
+			defer func() { require.NoError(t, d.Close()) }()
+
+			mu.Lock()
+			clear(read)
+			mu.Unlock()
+			require.Equal(t, tc.want, readValue(t, d))
+			mu.Lock()
+			defer mu.Unlock()
+			require.Len(t, read, tc.tables)
+		})
+	}
+}
 
 // TestGetReportsReadErrors proves that Get returns the error of any failed
 // table read, and neither an older version, a part of a merge nor ErrNotFound.
@@ -496,7 +546,7 @@ func TestGetReportsReadErrors(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var failAt atomic.Int64
-			d := layeredStore(t, tc.l0, func() error {
+			d := layeredStore(t, tc.l0, keepK, func(string) error {
 				if failAt.Add(-1) == 0 {
 					return errRead
 				}

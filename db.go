@@ -1001,6 +1001,7 @@ const iterAllocLevels = 24
 type iterAlloc struct {
 	iterAllocCommon
 	merging          mergingIter
+	get              getIter
 	mlevels          [iterAllocLevels]mergingIterLevel
 	levels           [iterAllocLevels]levelIter
 	levelsPositioned [iterAllocLevels]bool
