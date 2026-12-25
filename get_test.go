@@ -216,7 +216,7 @@ func (h *getHistory) check(name string, r Reader) {
 }
 
 // TestGetMatchesIterator proves that Get returns what an iterator returns, for
-// a database, its snapshots and indexed batches, over random histories.
+// a database, its snapshots, read views and indexed batches, over random histories.
 func TestGetMatchesIterator(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
@@ -268,6 +268,8 @@ func TestGetMatchesIterator(t *testing.T) {
 				}
 			}
 
+			view, err := d.NewReadView()
+			require.NoError(t, err)
 			var snapshots []*Snapshot
 			for step := range steps {
 				switch p := rng.IntN(1000); {
@@ -301,6 +303,12 @@ func TestGetMatchesIterator(t *testing.T) {
 				for i, s := range snapshots {
 					h.check(fmt.Sprintf("snapshot %d", i), s)
 				}
+				h.check("view", view)
+				if rng.IntN(3) == 0 {
+					require.NoError(t, view.Close())
+					view, err = d.NewReadView()
+					require.NoError(t, err)
+				}
 				// The batch is dropped, so its writes must not count for the keys
 				// of SingleDelete.
 				b, single := d.NewIndexedBatch(), h.single
@@ -315,6 +323,7 @@ func TestGetMatchesIterator(t *testing.T) {
 				h.single = single
 				require.NoError(t, b.Close())
 			}
+			require.NoError(t, view.Close())
 			for _, s := range snapshots {
 				require.NoError(t, s.Close())
 			}

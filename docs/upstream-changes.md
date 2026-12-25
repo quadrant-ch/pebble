@@ -159,6 +159,20 @@ for 24 levels. Upstream has room for 10 and allocates memory for all levels agai
 above that, which is common while L0 grows. An iterator over 10 levels or fewer needs
 about 16 KB more memory than upstream.
 
+### A view for short reads
+
+`DB.NewReadView` returns a `ReadView`, which upstream does not have. It reads one
+state with several calls, like a `Snapshot`, but its open and its reads take no main
+lock, and its close starts no compaction. Only the release of the last reference on
+an old state takes the main lock, as it does for an iterator. An excise does not change what it reads. After its close, it
+returns `ErrClosed` and does not panic.
+
+A view shows commits whose sync still runs. If a power loss must not take back what
+a caller reads, the caller opens the view first and then waits for these syncs. A
+view has no time limit. Until it closes, it holds its memtables, their reservation in
+the block cache and the files that compactions replaced, as an open iterator does.
+The code is in `read_view.go`.
+
 ## Left out
 
 | Upstream change | Reason |

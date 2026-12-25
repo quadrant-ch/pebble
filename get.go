@@ -22,24 +22,24 @@ import (
 // slice will remain valid until the returned Closer is closed. On success, the
 // caller MUST call closer.Close() or a memory leak will occur.
 func (d *DB) Get(key []byte) ([]byte, io.Closer, error) {
-	return d.getInternal(key, nil /* batch */, nil /* snapshot */)
+	return d.getInternal(key, nil /* batch */, 0 /* seqNum */, nil /* state */)
 }
 
-func (d *DB) getInternal(key []byte, b *Batch, s *Snapshot) ([]byte, io.Closer, error) {
+// getInternal implements Get. Without a snapshot, seqNum is 0. A state is only for a
+// ReadView, and the caller holds a reference on it.
+func (d *DB) getInternal(
+	key []byte, b *Batch, seqNum base.SeqNum, state *readState,
+) ([]byte, io.Closer, error) {
 	if err := d.closed.Load(); err != nil {
 		panic(err)
 	}
-	// Without a snapshot, leave the seqnum unset so that newIter loads it after
+	// Without a snapshot, the seqnum stays unset so that newIter loads it after
 	// pinning the read state. See the comment in newIter for why the order
 	// matters.
-	var seqNum base.SeqNum
-	if s != nil {
-		seqNum = s.seqNum
-	}
 	iter := d.newIter(
 		context.Background(),
 		b,
-		newIterOpts{snapshot: snapshotIterOpts{seqNum: seqNum}},
+		newIterOpts{snapshot: snapshotIterOpts{seqNum: seqNum, readState: state}},
 		&IterOptions{Category: categoryGet},
 	)
 	// Read sampling counts only the levels that a Get opens. The V2 stack keeps

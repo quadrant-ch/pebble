@@ -1138,6 +1138,9 @@ var iterV2AllocPool = sync.Pool{
 //     EFOS still protected seqNum from compactions (see
 //     EventuallyFileOnlySnapshot.acquireIterState); it is referenced again by
 //     the iterator.
+//   - ReadView: Only `seqNum` and `readState` are set, loaded as an exact pair
+//     (see loadReadStateAndSeqNum). The caller holds a reference on the readState
+//     until the iterator has its own.
 //   - EFOS in file-only state: Only `seqNum` and `vers` are set. All the
 //     relevant SSTs are referenced by the *version.
 type snapshotIterOpts struct {
