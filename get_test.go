@@ -341,6 +341,108 @@ func layeredStore(t *testing.T, l0 func(w Writer) error, onRead func() error) *D
 	return d
 }
 
+// TestReadsWithManyLevels proves that Get and iterators return the right records
+// for up to 28 levels, also when new options add a level.
+func TestReadsWithManyLevels(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	d, err := Open("", &Options{
+		DisableAutomaticCompactions: true,
+		DisableTableStats:           true,
+		FS:                          vfs.NewMem(),
+		IteratorStack:               IteratorStackV1,
+		L0StopWritesThreshold:       1000,
+		Logger:                      testutils.Logger{T: t},
+	})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+
+	rng := rand.New(rand.NewPCG(1, 0))
+	key := func(i int) string { return fmt.Sprintf("k%03d", i) }
+	want := map[string]string{}
+	set := func(k, v string) {
+		require.NoError(t, d.Set([]byte(k), []byte(v), NoSync))
+		want[k] = v
+	}
+	// write writes a table that covers all keys, so each flush adds a level to L0.
+	write := func(version int) {
+		value := fmt.Sprintf("v%d", version)
+		set("a", value)
+		start := rng.IntN(100)
+		end := start + 1 + rng.IntN(5)
+		require.NoError(t, d.DeleteRange([]byte(key(start)), []byte(key(end)), NoSync))
+		for i := start; i < end; i++ {
+			delete(want, key(i))
+		}
+		for range 20 {
+			k := key(rng.IntN(100))
+			if rng.IntN(4) != 0 {
+				set(k, value)
+				continue
+			}
+			require.NoError(t, d.Delete([]byte(k), NoSync))
+			delete(want, k)
+		}
+		set("z", value)
+		require.NoError(t, d.Flush())
+		// An iterator leaves out an empty memtable.
+		set("m", value)
+	}
+	scan := func(it *Iterator) {
+		forward, backward := map[string]string{}, map[string]string{}
+		for valid := it.First(); valid; valid = it.NextPrefix() {
+			forward[string(it.Key())] = string(it.Value())
+		}
+		require.NoError(t, it.Error())
+		require.Equal(t, want, forward)
+		for valid := it.Last(); valid; valid = it.Prev() {
+			backward[string(it.Key())] = string(it.Value())
+		}
+		require.NoError(t, it.Error())
+		require.Equal(t, want, backward)
+	}
+
+	write(0)
+	require.NoError(t, d.Compact(context.Background(), []byte("a"), []byte("zz"), false))
+	// The memtable and the lowest level are two levels more.
+	for l0 := 1; l0+2 <= 28; l0++ {
+		write(l0)
+		for i := range 100 {
+			value, exists := want[key(i)]
+			got, closer, err := d.Get([]byte(key(i)))
+			if !exists {
+				require.ErrorIs(t, err, ErrNotFound, "%s with %d levels in L0", key(i), l0)
+				continue
+			}
+			require.NoError(t, err)
+			require.Equal(t, value, string(got), "%s with %d levels in L0", key(i), l0)
+			require.NoError(t, closer.Close())
+		}
+
+		it, err := d.NewIter(nil)
+		require.NoError(t, err)
+		require.Len(t, it.merging.levels, l0+2)
+		scan(it)
+		// A new filter makes the iterator build its levels again.
+		it.SetOptions(&IterOptions{SkipPoint: func([]byte) bool { return false }})
+		scan(it)
+		clone, err := it.Clone(CloneOptions{})
+		require.NoError(t, err)
+		require.NoError(t, it.Close())
+		scan(clone)
+		require.NoError(t, clone.Close())
+
+		// The new options add the memtable to the levels.
+		it, err = d.NewIter(&IterOptions{OnlyReadGuaranteedDurable: true})
+		require.NoError(t, err)
+		require.Len(t, it.merging.levels, l0+1)
+		it.SetOptions(&IterOptions{})
+		require.Len(t, it.merging.levels, l0+2)
+		scan(it)
+		require.NoError(t, it.Close())
+	}
+}
+
 // operand is larger than a block, so the step to the next key reads a block.
 var operand = strings.Repeat("+", 8<<10)
 
