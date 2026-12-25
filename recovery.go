@@ -448,6 +448,19 @@ func recoverVersion(
 	if err != nil {
 		return nil, err
 	}
+	for _, level := range newVersion.Levels {
+		for m := range level.All() {
+			// The snapshot in front of a manifest has no LastSeqNum. If damage hides
+			// the edits behind it, the records of its tables would be invisible, and new
+			// writes would be older than they are.
+			if m.SeqNums.High >= rv.logSeqNum {
+				return nil, base.CorruptionErrorf(
+					"pebble: manifest file %q for DB %q lost its last changes: table %s has sequence number %d, above %d. "+
+						"Copy the directory before any change, its tables can still hold the records",
+					errors.Safe(manifestFilename), dirname, m.TableNum, m.SeqNums.High, rv.logSeqNum-1)
+			}
+		}
+	}
 	rv.latest.l0Organizer.PerformUpdate(rv.latest.l0Organizer.PrepareUpdate(&bve, newVersion), newVersion)
 	rv.latest.l0Organizer.InitCompactingFileInfo(nil /* in-progress compactions */)
 	rv.latest.blobFiles.Init(&bve, manifest.BlobRewriteHeuristic{

@@ -165,6 +165,76 @@ func TestManifestEditDamageIsNeverHidden(t *testing.T) {
 	require.Equal(t, manifestSweep{}, s)
 }
 
+// manifestPayloads returns the contents of the records of the newest manifest.
+func manifestPayloads(t *testing.T, fs vfs.FS) (name string, payloads [][]byte) {
+	t.Helper()
+	desc, err := pebble.Peek("", fs)
+	require.NoError(t, err)
+	for rr := record.NewReader(bytes.NewReader(readFile(t, fs, desc.ManifestFilename)), 0); ; {
+		r, err := rr.Next()
+		if errors.Is(err, io.EOF) {
+			return desc.ManifestFilename, payloads
+		}
+		require.NoError(t, err)
+		payload, err := io.ReadAll(r)
+		require.NoError(t, err)
+		payloads = append(payloads, payload)
+	}
+}
+
+// requireRefusedManifest checks that Open reports a manifest with these records
+// as corruption and leaves the files of the store as they are.
+func requireRefusedManifest(t *testing.T, fs vfs.FS, name string, payloads ...[]byte) {
+	t.Helper()
+	var manifest bytes.Buffer
+	w := record.NewWriter(&manifest)
+	for _, payload := range payloads {
+		_, err := w.WriteRecord(payload)
+		require.NoError(t, err)
+	}
+	require.NoError(t, w.Close())
+	writeFile(t, fs, name, manifest.Bytes())
+	before, err := fs.List("")
+	require.NoError(t, err)
+	for _, readOnly := range []bool{true, false} {
+		opts := new(pebble.Options)
+		opts.FS, opts.ReadOnly = fs, readOnly
+		_, err := pebble.Open("", opts)
+		// require.ErrorIs uses the standard library, which does not see the mark.
+		require.True(t, errors.Is(err, pebble.ErrCorruption), "ReadOnly %t: %v", readOnly, err)
+		require.ErrorContains(t, err, "lost its last changes")
+		after, err := fs.List("")
+		require.NoError(t, err)
+		require.ElementsMatch(t, before, after)
+	}
+}
+
+// openTwice makes a store with some tables. The snapshot of its manifest has
+// them, because it was opened again.
+func openTwice(t *testing.T, fs vfs.FS, fmv pebble.FormatMajorVersion, fill func(d *pebble.DB)) {
+	t.Helper()
+	d := openAtFormat(t, fs, fmv)
+	fill(d)
+	require.NoError(t, d.Close())
+	require.NoError(t, openAtFormat(t, fs, fmv).Close())
+}
+
+// TestManifestWithoutLastSeqNum proves that Open refuses a manifest whose tables
+// have higher sequence numbers than its version edits.
+func TestManifestWithoutLastSeqNum(t *testing.T) {
+	t.Parallel()
+	for _, fmv := range []pebble.FormatMajorVersion{pebble.FormatMinSupported, pebble.FormatNewest} {
+		fs := vfs.NewMem()
+		openTwice(t, fs, fmv, func(d *pebble.DB) {
+			require.NoError(t, d.Set([]byte("k"), []byte("v"), pebble.Sync))
+			require.NoError(t, d.Flush())
+		})
+		name, payloads := manifestPayloads(t, fs)
+		// A guard record has only the next file number.
+		requireRefusedManifest(t, fs, name, payloads[0], payloads[len(payloads)-1])
+	}
+}
+
 // TestManifestDamage checks that Open reports damage at each byte of a
 // MANIFEST in front of its last record in place of dropping tables, and that
 // the last record holds nothing that damage can lose.
