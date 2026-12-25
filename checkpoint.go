@@ -220,6 +220,12 @@ func (d *DB) Checkpoint(
 		maxWALNum = logs[len(logs)-1].Num
 	}
 	logWriter := d.mu.log.writer
+	if logWriter != nil {
+		// A log rotation releases DB.mu after it created the next log and before it
+		// swaps the writer. That log holds no visible batch yet, and the size of
+		// logWriter is no limit for it.
+		maxWALNum = d.mu.log.writerNum
+	}
 
 	// Collect SSTable files referenced by flushable ingest entries. These files
 	// are not yet part of the LSM (not in current) but are referenced by WAL

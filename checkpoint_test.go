@@ -1153,3 +1153,65 @@ func TestInterruptedCheckpointBeforeWAL(t *testing.T) {
 	require.Equal(t, "new", readValue(t, retry))
 	require.NoError(t, retry.Close())
 }
+
+// TestCheckpointDuringLogRotation proves that a checkpoint succeeds and holds all
+// commits if it starts while a rotation has created the next log and still has
+// the writer of the log before it.
+func TestCheckpointDuringLogRotation(t *testing.T) {
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatWALSyncChunks} {
+		t.Run(fmv.String(), func(t *testing.T) {
+			defer leaktest.AfterTest(t)()
+			fs := vfs.NewMem()
+			var d *DB
+			var rotating bool
+			var recycled base.DiskFileNum
+			done := make(chan error, 1)
+			opts := &Options{
+				FS: fs, FormatMajorVersion: fmv, Logger: testutils.Logger{T: t},
+				DisableAutomaticCompactions: true, DisableTableStats: true,
+			}
+			// The rotation calls WALCreated without DB.mu, in front of the swap.
+			opts.EventListener = &EventListener{WALCreated: func(info WALCreateInfo) {
+				if !rotating {
+					return
+				}
+				rotating, recycled = false, info.RecycledFileNum
+				refs := func() int32 {
+					d.mu.Lock()
+					defer d.mu.Unlock()
+					return d.mu.versions.currentVersion().Refs()
+				}
+				before := refs()
+				go func() { done <- d.Checkpoint("checkpoint") }()
+				// The checkpoint takes its reference after it has read the logs and the
+				// writer. It then waits for the end of the rotation. No event shows that.
+				require.Eventually(t, func() bool { return refs() > before }, 30*time.Second, time.Millisecond)
+			}}
+			var err error
+			d, err = Open("db", opts)
+			require.NoError(t, err)
+			for i := range 4 {
+				require.NoError(t, d.Set(fmt.Appendf(nil, "key-%d", i), []byte("value"), Sync))
+				// No write follows the last rotation, so the next log holds only the
+				// bytes of the log whose file it uses again.
+				rotating = i == 3
+				require.NoError(t, d.Flush())
+				if i < 3 {
+					d.TestOnlyWaitForCleaning()
+				}
+			}
+			require.NoError(t, <-done)
+			require.NotZero(t, recycled)
+			require.NoError(t, d.Close())
+
+			c, err := Open("checkpoint", &Options{FS: fs, Logger: testutils.Logger{T: t}})
+			require.NoError(t, err)
+			for i := range 4 {
+				_, closer, err := c.Get(fmt.Appendf(nil, "key-%d", i))
+				require.NoError(t, err)
+				require.NoError(t, closer.Close())
+			}
+			require.NoError(t, c.Close())
+		})
+	}
+}

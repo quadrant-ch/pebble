@@ -397,8 +397,10 @@ type DB struct {
 			// to be performed without holding DB.mu, but requires both
 			// commitPipeline.mu and DB.mu to be held when rotating the WAL/memtable
 			// (i.e. makeRoomForWrite). Can be nil.
-			writer  wal.Writer
-			metrics WALMetrics
+			writer wal.Writer
+			// writerNum is the log of writer. DB.mu protects it.
+			writerNum wal.NumWAL
+			metrics   WALMetrics
 		}
 
 		mem struct {
@@ -3010,7 +3012,7 @@ func (d *DB) rotateWAL() (newLogNum base.DiskFileNum, prevLogSize uint64) {
 	}
 
 	d.mu.Lock()
-	d.mu.log.writer = writer
+	d.mu.log.writer, d.mu.log.writerNum = writer, wal.NumWAL(newLogNum)
 	return newLogNum, prevLogSize
 }
 

@@ -401,7 +401,7 @@ func (r *virtualWALReader) nextFile() error {
 // sync it if they require the new WAL file to be durably linked.
 //
 // The WAL file identified by ll may be written concurrently. For such a file,
-// written is the result of Writer.Flush. Copy reads no byte behind it, because
+// written is a record boundary of the file, and Copy reads no byte behind it, because
 // records that arrive during the copy can make the bytes in front of them look
 // like corruption. A written of -1 sets no limit.
 func Copy(
