@@ -972,13 +972,13 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 
 // Flush implements Writer.
 func (ww *failoverWriter) Flush() (written int64, err error) {
-	return -1, ww.flush()
+	return UnknownSize, ww.flush()
 }
 
 // Size implements Writer. A failover WAL can span several files, so it has no
 // single-file record boundary to report.
 func (ww *failoverWriter) Size() int64 {
-	return -1
+	return UnknownSize
 }
 
 // flush waits until all records written so far are in a log file.

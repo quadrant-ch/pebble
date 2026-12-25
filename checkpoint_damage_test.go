@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2"
@@ -23,7 +24,9 @@ import (
 // short log and report success.
 func TestCheckpointRefusesADamagedLog(t *testing.T) {
 	t.Parallel()
-	for _, fmv := range []pebble.FormatMajorVersion{pebble.FormatMinSupported, pebble.FormatWALSyncChunks, pebble.FormatNewest} {
+	for _, fmv := range []pebble.FormatMajorVersion{
+		pebble.FormatMinSupported, pebble.FormatWALSyncChunks, pebble.FormatNewest,
+	} {
 		t.Run(fmv.String(), func(t *testing.T) {
 			t.Parallel()
 			fs := vfs.NewMem()
@@ -66,18 +69,10 @@ func TestCheckpointRefusesADamagedLog(t *testing.T) {
 	}
 }
 
-// TestCheckpointUnderLoadNeverFalselyRefuses exercises the repair of the copy
-// limit. Many writers commit records that are larger than a WAL block, so most
-// records cross a block boundary, and a checkpoint runs beside them again and
-// again. A small memtable forces WAL rotations, so each checkpoint also copies
-// older, complete logs with no byte limit.
-//
-// Before the repair the checkpoint read the log's flushed length, which can
-// stop at a block boundary in the middle of a record while a writer is between
-// the two chunks of that record. The stricter copy then read the first chunk,
-// hit an unexpected end before the limit, and refused a healthy store. The
-// repair reads the length at a record boundary under commit.mu, so every
-// checkpoint of a healthy store must succeed.
+// TestCheckpointUnderLoadNeverFalselyRefuses proves that each checkpoint of a
+// healthy store succeeds while writers commit records that cross a block. A
+// flush can stop at the block border inside of such a record, so the flushed
+// size is no limit for the copy of the log.
 func TestCheckpointUnderLoadNeverFalselyRefuses(t *testing.T) {
 	t.Parallel()
 	for _, fmv := range []pebble.FormatMajorVersion{pebble.FormatMinSupported, pebble.FormatValueSeparation} {
@@ -94,7 +89,7 @@ func TestCheckpointUnderLoadNeverFalselyRefuses(t *testing.T) {
 			require.NoError(t, err)
 
 			// A value larger than a 32 KiB block, so almost every record crosses a
-			// block boundary, which is the window the repair closes.
+			// block boundary.
 			value := bytes.Repeat([]byte("v"), 40<<10)
 			const writers = 4
 			const perWriter = 120
@@ -106,7 +101,7 @@ func TestCheckpointUnderLoadNeverFalselyRefuses(t *testing.T) {
 			for w := range writers {
 				go func(w int) {
 					defer wg.Done()
-					for i := 0; i < perWriter; i++ {
+					for i := range perWriter {
 						key := fmt.Appendf(nil, "%02d-%08d", w, seq.Add(1))
 						mode := pebble.Sync
 						if i%2 == 0 {
@@ -124,24 +119,25 @@ func TestCheckpointUnderLoadNeverFalselyRefuses(t *testing.T) {
 			// healthy store must succeed, and must open cleanly.
 			var checks int
 			ckErr := func() error {
-				for !stop.Load() {
+				// The first copy also runs if the writers are done already.
+				for checks == 0 || !stop.Load() {
 					dir := fmt.Sprintf("backup-%s-%d", fmv, checks)
 					if err := d.Checkpoint(dir); err != nil {
-						return fmt.Errorf("checkpoint %d: %w", checks, err)
+						return errors.Wrapf(err, "checkpoint %d", checks)
 					}
 					ro := new(pebble.Options)
 					ro.FS = fs
 					ro.ReadOnly = true
 					c, err := pebble.Open(dir, ro)
 					if err != nil {
-						return fmt.Errorf("open checkpoint %d: %w", checks, err)
+						return errors.Wrapf(err, "open checkpoint %d", checks)
 					}
 					if err := c.Close(); err != nil {
-						return fmt.Errorf("close checkpoint %d: %w", checks, err)
+						return errors.Wrapf(err, "close checkpoint %d", checks)
 					}
 					// Bound memory: the copies live in the in-memory file system.
 					if err := fs.RemoveAll(dir); err != nil {
-						return fmt.Errorf("remove checkpoint %d: %w", checks, err)
+						return errors.Wrapf(err, "remove checkpoint %d", checks)
 					}
 					checks++
 				}
@@ -153,7 +149,6 @@ func TestCheckpointUnderLoadNeverFalselyRefuses(t *testing.T) {
 			wg.Wait()
 			stop.Store(true)
 			require.NoError(t, <-done)
-			require.Greater(t, checks, 0, "no checkpoint ran")
 			t.Logf("%s: %d checkpoints beside %d writers, none refused", fmv, checks, writers)
 			require.NoError(t, d.Close())
 		})

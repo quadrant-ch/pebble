@@ -362,17 +362,9 @@ func TestCopyClosesWriterOnError(t *testing.T) {
 	}
 }
 
-// TestCopyLimitInsideARecordIsRefused shows, without any timing, why a
-// checkpoint must take its copy limit at a record boundary. A healthy log holds
-// one record that crosses a block: its first chunk fills block 0 and its tail
-// continues in block 1. The block boundary at blockSize lies inside the record.
-//
-// Copied with the limit at that inside boundary -- the flushed length a writer
-// can be at while a record is only half on disk, which is what a checkpoint
-// read without the record boundary could pass -- the copy must be refused,
-// because the record has no end before the limit. Copied with the limit at the
-// record's own boundary, the copy must succeed and read back whole. The repair
-// makes the checkpoint pass the second limit, never the first.
+// TestCopyLimitInsideARecordIsRefused proves that a copy whose limit is inside of
+// a record returns an error, and that a copy up to the end of the record is whole.
+// The record crosses a block, so a flush can stop at the block border inside of it.
 func TestCopyLimitInsideARecordIsRefused(t *testing.T) {
 	const blockSize = 32 << 10
 	fs := vfs.NewMem()
@@ -424,7 +416,7 @@ func TestCopyLimitInsideARecordIsRefused(t *testing.T) {
 	require.NoError(t, err)
 	got, err := io.ReadAll(rr)
 	require.NoError(t, err)
-	require.Equal(t, len(repr), len(got), "the copied record must be whole")
+	require.Len(t, got, len(repr), "the copied record must be whole")
 	_, _, err = r.NextRecord()
 	require.ErrorIs(t, err, io.EOF, "the copy holds exactly one record")
 }

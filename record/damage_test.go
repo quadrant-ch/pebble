@@ -322,6 +322,7 @@ func TestSyncedReaderChecksums(t *testing.T) {
 		block[i+6] = fullChunkEncoding
 	}
 	result := testing.Benchmark(func(b *testing.B) {
+		b.Helper()
 		for b.Loop() {
 			_, err := NewSyncedReader(bytes.NewReader(block)).Next()
 			require.True(b, IsInvalidRecord(err), "%v", err)

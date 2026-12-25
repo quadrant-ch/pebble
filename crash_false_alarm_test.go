@@ -37,7 +37,9 @@ func randomValue(rng *rand.Rand, size int) []byte {
 
 // crashes returns a file system on fs that keeps the state after a kill or a
 // power loss at some of its writes.
-func crashes(fs *vfs.MemFS, rng *rand.Rand, chance int, synced *atomic.Int64) (vfs.FS, func() []crashState) {
+func crashes(
+	fs *vfs.MemFS, rng *rand.Rand, chance int, synced *atomic.Int64,
+) (wrapped vfs.FS, taken func() []crashState) {
 	var mu sync.Mutex
 	var states []crashState
 	return errorfs.Wrap(fs, errorfs.InjectorFunc(func(op errorfs.Op) error {

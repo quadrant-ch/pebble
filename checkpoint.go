@@ -281,7 +281,7 @@ func (d *DB) Checkpoint(
 	//
 	// A writer in a write stall holds commit.mu, so this read waits for the end of
 	// the stall. A caller that syncs the WAL before the copy waits there already.
-	written := int64(-1)
+	written := int64(wal.UnknownSize)
 	if !d.opts.DisableWAL && logWriter != nil {
 		d.commit.mu.Lock()
 		written = logWriter.Size()
@@ -291,8 +291,7 @@ func (d *DB) Checkpoint(
 			return err
 		}
 		// For a single-file log, Size is a record boundary and Flush must reach
-		// it. A log that can span several files (WAL failover) reports -1 for
-		// both; there the active log is copied to its clean end instead.
+		// it. A log that can span several files (WAL failover) has no known size.
 		if written >= 0 && flushed < written {
 			return errors.AssertionFailedf(
 				"pebble: checkpoint flushed %d bytes, short of the record boundary at %d",
@@ -519,7 +518,7 @@ func (d *DB) Checkpoint(
 	for _, log := range allLogicalLogs {
 		limit := written
 		if log.Num != maxWALNum {
-			limit = -1
+			limit = wal.ClosedLog
 		}
 		ckErr = wal.Copy(fs, destDir, log, limit, visibleSeqNum, record.LogWriterConfig{
 			WriteWALSyncOffsets: func() bool { return formatVers >= FormatWALSyncChunks },

@@ -127,11 +127,14 @@ also stops at a record that a crash lost in the last bytes of a block. Upstream
 goes on with the next block there, so it can keep a later write without an earlier
 one if neither was synced.
 
-`Checkpoint` copies only the bytes of the live log that were written when it
-started. Upstream reads behind them, where commits of the same moment can look like
-damage in a log with synced offsets. It also returns an error if a log ends in front
-of a record that the store has written. Upstream makes a shorter copy without an
-error.
+`Checkpoint` copies only the bytes of the live log that were written when it copies
+the log. Upstream reads behind them, where commits of the same moment can look like
+damage in a log with synced offsets. It also returns an error if a log ends inside a
+damaged record that the store has written. Upstream makes a shorter copy without an
+error. A log that a disk cut exactly between two records still gives a shorter copy.
+With WAL failover, the size of the live log is not known. A checkpoint then reads it
+without a limit, as upstream does: damage at its end is found only if a synced offset
+proves it, and commits of the same moment can still look like damage.
 
 ### Memory without cgo
 

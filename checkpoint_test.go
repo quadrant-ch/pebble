@@ -31,6 +31,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {
@@ -1211,6 +1212,58 @@ func TestCheckpointDuringLogRotation(t *testing.T) {
 				require.NoError(t, err)
 				require.NoError(t, closer.Close())
 			}
+			require.NoError(t, c.Close())
+		})
+	}
+}
+
+// TestCheckpointWithWALFailover proves that a checkpoint accepts the old bytes
+// behind the last commit of a live log, whose file was used before. The size of a
+// log that can have several files is not known.
+func TestCheckpointWithWALFailover(t *testing.T) {
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatWALSyncChunks} {
+		t.Run(fmv.String(), func(t *testing.T) {
+			defer leaktest.AfterTest(t)()
+			fs := vfs.NewMem()
+			var recycled atomic.Bool
+			d, err := Open("db", &Options{
+				FS: fs, FormatMajorVersion: fmv, Logger: testutils.Logger{T: t},
+				WALFailover: &WALFailoverOptions{
+					Secondary: wal.Dir{FS: fs, Dirname: "secondary"},
+					FailoverOptions: wal.FailoverOptions{
+						// A slow test runner must not cause a switch to the secondary, whose
+						// log is in a new file.
+						UnhealthyOperationLatencyThreshold: func() (time.Duration, bool) { return 0, false },
+					},
+				},
+				EventListener: &EventListener{WALCreated: func(info WALCreateInfo) {
+					recycled.Store(info.RecycledFileNum != 0)
+				}},
+			})
+			require.NoError(t, err)
+			// Each log has two commits of one size. The last one has only one, so the
+			// second commit of an older log is behind it.
+			commits := 0
+			commit := func() {
+				require.NoError(t, d.Set(fmt.Appendf(nil, "key-%02d", commits), []byte("value"), Sync))
+				commits++
+			}
+			for range 5 {
+				commit()
+				commit()
+				require.NoError(t, d.Flush())
+				d.TestOnlyWaitForCleaning()
+			}
+			commit()
+			require.True(t, recycled.Load())
+			require.NoError(t, d.Checkpoint("checkpoint"))
+			require.NoError(t, d.Close())
+
+			c, err := Open("checkpoint", &Options{FS: fs, Logger: testutils.Logger{T: t}})
+			require.NoError(t, err)
+			_, closer, err := c.Get(fmt.Appendf(nil, "key-%02d", commits-1))
+			require.NoError(t, err)
+			require.NoError(t, closer.Close())
 			require.NoError(t, c.Close())
 		})
 	}

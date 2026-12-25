@@ -62,10 +62,14 @@ func manifestRecordStarts(t *testing.T, manifest []byte) []int {
 // array has one element for each of the offsets 506 to 511 of a sector, where a
 // chunk header crosses the border.
 type manifestSweep struct {
-	edits, others   [6]int // headers of version edits, and of the other records
-	missed          int    // damaged records that the reader takes for the end
-	missedElsewhere int    // the ones of missed whose header is in one sector
-	dropped         int    // damaged last edits that Open does not report
+	// edits and others count the headers of version edits and of other records.
+	edits, others [6]int
+	// missed counts the damaged records that the reader takes for the end.
+	missed int
+	// missedElsewhere counts the ones of missed whose header is in one sector.
+	missedElsewhere int
+	// dropped counts the damaged last edits that Open does not report.
+	dropped int
 }
 
 // checkManifest damages each record of the newest manifest of fs that has a

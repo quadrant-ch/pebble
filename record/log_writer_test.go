@@ -1201,7 +1201,7 @@ func (c *chunkTypes) Write(p []byte) (int, error) {
 // TestLogWriterLargeRecord proves that the first chunk of a record of 2 GiB does
 // not claim to be the whole record. A reader would end the record there.
 func TestLogWriterLargeRecord(t *testing.T) {
-	if strconv.IntSize < 64 || buildtags.Race {
+	if strconv.IntSize < 64 || buildtags.Race || testing.Short() {
 		t.Skip("a record of 2 GiB does not fit, or the race detector needs several GiB for it")
 	}
 	// A constant length would not compile for 32 bits.
