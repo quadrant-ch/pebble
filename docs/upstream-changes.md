@@ -103,7 +103,14 @@ padded until the header of the next record does not cross a sector border. A man
 of an older version has no padding and no small records, until Open writes the first
 new one. Most of the code is in `record/damage.go` and `version_set.go`.
 
-Some damage in the last block of a manifest is still not found:
+Open also refuses a manifest that lost every edit behind its snapshot. The snapshot
+has no last sequence number, so upstream opens such a store without an error, hides
+the records with higher numbers, and gives new writes lower numbers than old ones.
+The fork checks that no table has a higher number than the last one of the manifest,
+and that a snapshot with tables has an edit behind it. A store that an older engine
+opened after such damage can be refused too, because its numbers stay wrong.
+
+Some other damage in the last block of a manifest is still not found:
 
 - Zeros or noise over the header of a record.
 - A changed bit in the two length bytes of a header. The reader follows the wrong
@@ -122,7 +129,9 @@ one if neither was synced.
 
 `Checkpoint` copies only the bytes of the live log that were written when it
 started. Upstream reads behind them, where commits of the same moment can look like
-damage in a log with synced offsets.
+damage in a log with synced offsets. It also returns an error if a log ends in front
+of a record that the store has written. Upstream makes a shorter copy without an
+error.
 
 ### Memory without cgo
 
