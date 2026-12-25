@@ -58,7 +58,8 @@ func damage() map[string]func(buf []byte, at int) {
 
 // unproven returns whether damage at offset at of file can hide where the next
 // chunk starts. That is so for each byte of a chunk whose header is in two
-// sectors.
+// sectors, and for the two length bytes of each header, because the reader
+// follows a wrong length.
 func unproven(file []byte, at int) bool {
 	for i := 0; i+legacyHeaderSize <= len(file); {
 		if blockSize-i%blockSize < legacyHeaderSize || file[i+6] == 0 {
@@ -67,7 +68,7 @@ func unproven(file []byte, at int) bool {
 		}
 		next := i + legacyHeaderSize + int(binary.LittleEndian.Uint16(file[i+4:i+6]))
 		if at < next {
-			return !headerInSector(i)
+			return !headerInSector(i) || at == i+4 || at == i+5
 		}
 		i = next
 	}

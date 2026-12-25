@@ -96,8 +96,20 @@ Open returns a corruption error for a damaged manifest record that has a later
 record behind it. Upstream takes each damaged record of a manifest for its end and
 drops the edits behind it. The fork uses that each record of a manifest is synced
 before the next one. A small record behind each version edit protects the last
-edit too. Most of the code is in `record/damage.go`. Zeros or noise over the header
-of a record are still not found if no later block of the manifest has a record.
+edit too, and each record is padded so the next record's header stays inside one
+512-byte sector, where a crash writes the header whole or leaves it as zeros and so
+cannot tear it. A reader can then always follow a header to the record behind a
+damaged one. Most of the code is in `record/damage.go` and `version_set.go`.
+
+Some damage in the last block of a manifest is still not found:
+
+- Zeros or noise over the header of a record.
+- A changed bit in the two length bytes of a header. The reader follows the wrong
+  length and can take the record for the end of the manifest. Open then drops every
+  edit behind it without an error. The small record behind the last edit does not
+  help, and its own header has the same gap. A store opened for writing can then
+  delete the tables of the dropped edits. This is a normal disk fault that any store
+  can have. A damaged type byte is found.
 
 ### Logs
 

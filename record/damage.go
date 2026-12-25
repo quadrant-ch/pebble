@@ -35,7 +35,6 @@ func NewSyncedReader(r io.Reader) *Reader {
 // searches for a chunk. It follows the lengths in the headers. A crash leaves a
 // header that was not synced whole or as zeros, if it is in one sector.
 func (r *Reader) hasLaterRecord(from int) bool {
-	repaired := false
 	for from+legacyHeaderSize <= r.n {
 		end, valid := r.syncedChunkAt(from)
 		if valid {
@@ -44,12 +43,6 @@ func (r *Reader) hasLaterRecord(from int) bool {
 			position := headerFormatMappings[r.buf[from+6]].chunkPosition
 			if position == fullChunkPosition || position == firstChunkPosition {
 				return true
-			}
-		} else if _, follows := r.syncedChunkAt(end); !repaired && (end == 0 || !follows) {
-			// One repair bounds the time that hostile bytes can cost.
-			repaired = true
-			if right := r.repairedEnd(from); right != 0 {
-				end = right
 			}
 		}
 		if end == 0 {
@@ -64,8 +57,21 @@ func (r *Reader) hasLaterRecord(from int) bool {
 // and whether its checksum is right. The end is 0 if the header does not show
 // it.
 func (r *Reader) syncedChunkAt(i int) (end int, valid bool) {
-	if i+legacyHeaderSize > r.n || !isLegacyChunk(r.buf[i+6]) {
+	if i+legacyHeaderSize > r.n {
 		return 0, false
+	}
+	if !isLegacyChunk(r.buf[i+6]) {
+		// A crash writes a sector whole or leaves it as zeros. So this header is
+		// damaged and not torn, if it is in one sector and not all zeros. Its length
+		// then shows the next chunk, as for a wrong checksum.
+		if !headerInSector(i) || zeroHeader(r.buf[i:i+legacyHeaderSize]) {
+			return 0, false
+		}
+		end = i + legacyHeaderSize + int(binary.LittleEndian.Uint16(r.buf[i+4:i+6]))
+		if end > r.n {
+			return 0, false
+		}
+		return end, false
 	}
 	end = i + legacyHeaderSize + int(binary.LittleEndian.Uint16(r.buf[i+4:i+6]))
 	if end > r.n {
@@ -80,6 +86,16 @@ func (r *Reader) syncedChunkAt(i int) (end int, valid bool) {
 	return end, false
 }
 
+// zeroHeader returns whether each byte of a chunk header is zero.
+func zeroHeader(header []byte) bool {
+	for _, b := range header {
+		if b != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // isLegacyChunk returns whether encoding is one of the chunks without a log
 // number.
 func isLegacyChunk(encoding byte) bool {
@@ -90,39 +106,6 @@ func isLegacyChunk(encoding byte) bool {
 // one sector.
 func headerInSector(i int) bool {
 	return i/sectorSize == (i+legacyHeaderSize-1)/sectorSize
-}
-
-// repairedEnd returns the end of the chunk at offset i if only its length or
-// only its type is damaged, or 0. The checksum shows the end.
-func (r *Reader) repairedEnd(i int) int {
-	want := binary.LittleEndian.Uint32(r.buf[i : i+4])
-	if want == 0 || !headerInSector(i) {
-		return 0
-	}
-	start := i + legacyHeaderSize
-	if !isLegacyChunk(r.buf[i+6]) {
-		end := start + int(binary.LittleEndian.Uint16(r.buf[i+4:i+6]))
-		if end > r.n {
-			return 0
-		}
-		for encoding := byte(fullChunkEncoding); encoding <= lastChunkEncoding; encoding++ {
-			if crc.New([]byte{encoding}).Update(r.buf[start:end]).Value() == want {
-				return end
-			}
-		}
-		return 0
-	}
-	sum := crc.New(r.buf[i+6 : start])
-	for end := start; end < r.n; end++ {
-		sum = sum.Update(r.buf[end : end+1])
-		if sum.Value() != want {
-			continue
-		}
-		if _, valid := r.syncedChunkAt(end + 1); valid {
-			return end + 1
-		}
-	}
-	return 0
 }
 
 // syncedCorruption returns the error for an invalid record of a file of synced

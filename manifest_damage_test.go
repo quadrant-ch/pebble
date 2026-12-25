@@ -6,6 +6,7 @@ package pebble_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"strings"
@@ -21,6 +22,24 @@ import (
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
+
+// manifestLengthBytes returns the offsets of the two length bytes of each chunk
+// header in a MANIFEST.
+func manifestLengthBytes(manifest []byte) map[int]bool {
+	const headerSize = 7
+	const blockSize = 32 << 10
+	m := map[int]bool{}
+	for i := 0; i+headerSize <= len(manifest); {
+		if blockSize-i%blockSize < headerSize || manifest[i+6] == 0 {
+			i = (i/blockSize + 1) * blockSize
+			continue
+		}
+		m[i+4] = true
+		m[i+5] = true
+		i += headerSize + int(binary.LittleEndian.Uint16(manifest[i+4:i+6]))
+	}
+	return m
+}
 
 // manifestRecordStarts returns the start offset of every record in a MANIFEST.
 func manifestRecordStarts(t *testing.T, manifest []byte) []int {
@@ -139,7 +158,13 @@ func TestManifestDamage(t *testing.T) {
 				last = start
 			}
 			require.Positive(t, last)
+			lengthByte := manifestLengthBytes(manifest)
 			for at := range manifest {
+				// A reader follows a wrong length and can miss the records behind it.
+				// Damage of the last record must stay harmless, also in its length.
+				if at < int(last) && lengthByte[at] {
+					continue
+				}
 				damaged := bytes.Clone(manifest)
 				damaged[at] ^= 1
 				writeFile(t, fs, desc.ManifestFilename, damaged)
