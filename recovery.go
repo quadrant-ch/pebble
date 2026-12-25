@@ -346,6 +346,7 @@ func recoverVersion(
 	defer func() { _ = manifestFile.Close() }()
 	rr := record.NewSyncedReader(manifestFile)
 	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
+	edits := 0
 	for {
 		r, err := rr.Next()
 		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
@@ -378,6 +379,7 @@ func recoverVersion(
 		if err := bve.Accumulate(&ve); err != nil {
 			return nil, err
 		}
+		edits++
 		rv.syncedMinUnflushedLogNum = rv.minUnflushedLogNum
 		if ve.MinUnflushedLogNum != 0 {
 			rv.minUnflushedLogNum = ve.MinUnflushedLogNum
@@ -399,6 +401,15 @@ func recoverVersion(
 			rv.logSeqNum = max(ve.LastSeqNum+1, base.SeqNumStart)
 		}
 		rv.manifestSize = rr.Offset()
+	}
+
+	// The marker names a manifest with tables only after the first edit behind its
+	// snapshot is synced. A new store has no tables, and its snapshot is alone.
+	if edits == 1 && len(bve.AllAddedTables) > 0 {
+		return nil, base.CorruptionErrorf(
+			"pebble: manifest file %q for DB %q lost its last changes: nothing is behind its snapshot. "+
+				"Copy the directory before any change, its tables can still hold the records",
+			errors.Safe(manifestFilename), dirname)
 	}
 
 	// We have already set vs.nextFileNum=1 at the beginning of the function and

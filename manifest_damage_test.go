@@ -235,6 +235,45 @@ func TestManifestWithoutLastSeqNum(t *testing.T) {
 	}
 }
 
+// TestManifestWithOnlyASnapshot proves that Open refuses a manifest with tables
+// and without a version edit, also if all sequence numbers of the tables are 0.
+// A new store without tables opens.
+func TestManifestWithOnlyASnapshot(t *testing.T) {
+	t.Parallel()
+	for _, fmv := range []pebble.FormatMajorVersion{pebble.FormatMinSupported, pebble.FormatNewest} {
+		fs := vfs.NewMem()
+		openTwice(t, fs, fmv, func(d *pebble.DB) {
+			// A compaction of two tables into the last level sets the numbers to 0.
+			for range 2 {
+				require.NoError(t, d.Set([]byte("k"), []byte("v"), pebble.Sync))
+				require.NoError(t, d.Flush())
+			}
+			require.NoError(t, d.Compact(t.Context(), []byte("a"), []byte("z"), false))
+			tables, err := d.SSTables()
+			require.NoError(t, err)
+			for _, level := range tables {
+				for _, table := range level {
+					require.Zero(t, table.LargestSeqNum)
+				}
+			}
+		})
+		name, payloads := manifestPayloads(t, fs)
+		requireRefusedManifest(t, fs, name, payloads[0])
+
+		// A process can end right after it made the manifest of a new store.
+		fs = vfs.NewMem()
+		require.NoError(t, openAtFormat(t, fs, fmv).Close())
+		name, payloads = manifestPayloads(t, fs)
+		var manifest bytes.Buffer
+		w := record.NewWriter(&manifest)
+		_, err := w.WriteRecord(payloads[0])
+		require.NoError(t, err)
+		require.NoError(t, w.Close())
+		writeFile(t, fs, name, manifest.Bytes())
+		require.NoError(t, openAtFormat(t, fs, fmv).Close())
+	}
+}
+
 // TestManifestDamage checks that Open reports damage at each byte of a
 // MANIFEST in front of its last record in place of dropping tables, and that
 // the last record holds nothing that damage can lose.
