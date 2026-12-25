@@ -639,18 +639,23 @@ func TestGetReportsReadErrors(t *testing.T) {
 			defer func() { require.NoError(t, d.Close()) }()
 
 			require.Equal(t, tc.want, readValue(t, d))
-			for n := int64(1); ; n++ {
-				failAt.Store(n)
-				v, closer, err := d.Get([]byte("k"))
-				if err != nil {
-					require.ErrorIs(t, err, errRead)
-					continue
+			view, err := d.NewReadView()
+			require.NoError(t, err)
+			defer func() { require.NoError(t, view.Close()) }()
+			for _, r := range []Reader{d, view} {
+				for n := int64(1); ; n++ {
+					failAt.Store(n)
+					v, closer, err := r.Get([]byte("k"))
+					if err != nil {
+						require.ErrorIs(t, err, errRead)
+						continue
+					}
+					require.Equal(t, tc.want, string(v))
+					require.NoError(t, closer.Close())
+					require.Positive(t, failAt.Load(), "a read failed, but Get returned a value")
+					require.Greater(t, n, int64(1), "no read failed")
+					break
 				}
-				require.Equal(t, tc.want, string(v))
-				require.NoError(t, closer.Close())
-				require.Positive(t, failAt.Load(), "a read failed, but Get returned a value")
-				require.Greater(t, n, int64(1), "no read failed")
-				return
 			}
 		})
 	}
