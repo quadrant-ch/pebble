@@ -150,21 +150,38 @@ Upstream `6e11586b0c15fd29b9e410b16666ca4b6eca3bba` made builds without cgo take
 memtables from pools. It rounds each size up to a power of two, and a released
 buffer goes to the next user at once. The fork allocates the exact size, and the
 garbage collector takes the memory back. A cache then needs less memory for the
-same blocks, and a wrong use after a release cannot read or change another block.
+same blocks, and a wrong use of a cached block after its release cannot read or change
+another one. This does not hold for a memtable, because the next one can take its
+memory, as in upstream.
+
+### Reads of compressed blocks
+
+A read of a compressed block needs a buffer for the bytes of the file, until the
+block is decompressed. The fork takes this buffer from a small pool if the block has
+at most 4096 bytes in the file, with its trailer. A larger block gets new memory, as
+in upstream. The pooled buffer is cleared before each use, so a short read never shows
+bytes of an older block. After a failed read, it does not go back to the pool.
+
+The next read can use the buffer as soon as this one ends. So a file or a remote
+storage that a caller supplies must not write to it after its `ReadAt` returned
+without an error. The code is in `sstable/block`.
 
 ### Iterators over many levels
 
 With the default iterator stack, an iterator, and so each `Get`, has built-in room
 for 24 levels. Upstream has room for 10 and allocates memory for all levels again
 above that, which is common while L0 grows. An iterator over 10 levels or fewer needs
-about 16 KB more memory than upstream.
+about 16 KB more memory than upstream. The close of an iterator clears only the room
+that it used.
 
 ### A view for short reads
 
 `DB.NewReadView` returns a `ReadView`, which upstream does not have. It reads one
-state with several calls, like a `Snapshot`, but its open and its reads take no main
-lock, and its close starts no compaction. Only the release of the last reference on
-an old state takes the main lock, as it does for an iterator. An excise does not change what it reads. After its close, it
+state with several calls, like a `Snapshot`. To open a view and to use its state needs
+no main lock, and its close starts no compaction. Two things can take the main lock,
+as they do without a view: the close of an iterator, also of the one behind a `Get`,
+if its sampled reads ask for a compaction, and the release of the last reference on
+an old state. An excise does not change what a view reads. After its close, a view
 returns `ErrClosed` and does not panic.
 
 A view shows commits whose sync still runs. If a power loss must not take back what

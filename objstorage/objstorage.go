@@ -28,6 +28,9 @@ type Readable interface {
 	// Does not return partial results; if off + len(p) is past the end of the
 	// object, an error is returned.
 	//
+	// ReadAt must not write to p after it returned without an error, because the
+	// caller then uses p for something else.
+	//
 	// Clients of ReadAt can execute parallel ReadAt calls on the
 	// same Readable.
 	ReadAt(ctx context.Context, p []byte, off int64) error
@@ -82,6 +85,9 @@ type ReadHandle interface {
 	//
 	// Does not return partial results; if off + len(p) is past the end of the
 	// object, an error is returned.
+	//
+	// ReadAt must not write to p after it returned without an error, because the
+	// caller then uses p for something else.
 	//
 	// Parallel ReadAt calls on the same ReadHandle are not allowed.
 	ReadAt(ctx context.Context, p []byte, off int64) error
