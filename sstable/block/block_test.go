@@ -7,9 +7,11 @@ package block
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"math"
 	"math/rand/v2"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/cockroachdb/errors"
@@ -450,6 +452,69 @@ func TestParallelReads(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// longDecompression appends a compressed block whose decompression takes some
+// milliseconds, although its bytes in the file fit into a pooled buffer.
+func (f *testFile) longDecompression() testBlock {
+	const blocks, blockSize = 512, 128 << 10
+	const size = blocks * blockSize
+	// A frame of zstd with one segment and its size in 4 bytes. Each of its blocks is
+	// one byte that is repeated.
+	payload := binary.AppendUvarint(nil, size)
+	payload = append(payload, 0x28, 0xb5, 0x2f, 0xfd, 0xa0)
+	payload = binary.LittleEndian.AppendUint32(payload, size)
+	want := make([]byte, 0, size)
+	for i := range blocks {
+		const repeated, last = 1 << 1, 1
+		header := blockSize<<3 | repeated
+		if i == blocks-1 {
+			header |= last
+		}
+		payload = append(payload, byte(header), byte(header>>8), byte(header>>16), byte(i))
+		want = append(want, bytes.Repeat([]byte{byte(i)}, blockSize)...)
+	}
+	return f.add(ZstdCompressionIndicator, payload, want)
+}
+
+// TestNoReuseDuringDecompression proves that nobody gets the pooled buffer of a read
+// before its block is decompressed.
+func TestNoReuseDuringDecompression(t *testing.T) {
+	f := &testFile{onRead: func(_ context.Context, p []byte) error {
+		// A pool keeps one buffer for the processor that released it. This one takes that
+		// place, so the other goroutines can get the buffer of the read at once.
+		(&fileBuffer{b: make([]byte, len(p), cap(p))}).release()
+		return nil
+	}}
+	block := f.longDecompression()
+	size := int(block.bh.Length) + TrailerLen
+	require.LessOrEqual(t, size, maxFileBufferSize)
+	pool := &fileBufferPools[(size-1)/fileBufferStep]
+
+	var done atomic.Bool
+	var wg sync.WaitGroup
+	defer func() {
+		done.Store(true)
+		wg.Wait()
+	}()
+	for range 3 {
+		wg.Go(func() {
+			for !done.Load() {
+				if fb, ok := pool.Get().(*fileBuffer); ok {
+					b := fb.b[:cap(fb.b)]
+					for i := range b {
+						b[i] = 0xdb
+					}
+				}
+			}
+		})
+	}
+	for range 5 {
+		handle, err := readTestBlock(t.Context(), f.reader(), block.bh, blockkind.SSTableData)
+		require.NoError(t, err)
+		require.True(t, bytes.Equal(block.want, handle.BlockData()))
+		handle.Release()
+	}
 }
 
 // TestReadAllocations proves that the read of a compressed block allocates only the
