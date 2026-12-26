@@ -10,6 +10,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
+	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/manifest"
 )
 
@@ -32,11 +33,26 @@ type readState struct {
 	refcnt    atomic.Int32
 	current   *manifest.Version
 	memtables flushableList
+	// shared is the readState of the DB behind the private one of a ReadView, or nil.
+	// The private one holds one reference on it, and none of its own on current and
+	// memtables. Without a reference on the private one, only refcnt may be read.
+	shared *readState
 }
 
 // ref adds a reference to the readState.
 func (s *readState) ref() {
 	s.refcnt.Add(1)
+}
+
+// refIfHeld adds a reference to the readState if somebody still holds one, and
+// reports whether it did.
+func (s *readState) refIfHeld() bool {
+	for n := s.refcnt.Load(); n > 0; n = s.refcnt.Load() {
+		if s.refcnt.CompareAndSwap(n, n+1) {
+			return true
+		}
+	}
+	return false
 }
 
 // unref removes a reference to the readState. If this was the last reference,
@@ -45,6 +61,13 @@ func (s *readState) ref() {
 // is held by the caller.
 func (s *readState) unref() {
 	if s.refcnt.Add(-1) != 0 {
+		return
+	}
+	if shared := s.shared; shared != nil {
+		// Somebody can keep a closed ReadView, and it must not keep the memtables. No
+		// reader sees these writes, because refIfHeld returns false from now on.
+		s.db, s.current, s.memtables, s.shared = nil, nil, nil, nil
+		shared.unref()
 		return
 	}
 	s.current.Unref()
@@ -63,6 +86,10 @@ func (s *readState) unref() {
 //
 // DB.mu must be held. See unref() if DB.mu is NOT held by the caller.
 func (s *readState) unrefLocked() {
+	if invariants.Enabled && s.shared != nil {
+		// This panics in invariants builds.
+		_ = base.AssertionFailedf("pebble: unrefLocked on the readState of a ReadView")
+	}
 	if s.refcnt.Add(-1) != 0 {
 		return
 	}

@@ -444,7 +444,8 @@ type firstInputErrorCase struct {
 	// withRangeDels and withRangeKeys add range deletion and range key inputs.
 	withRangeDels bool
 	withRangeKeys bool
-	// failRangeKeys makes First fail on the range key iterator.
+	// failRangeDels and failRangeKeys make First fail on that iterator.
+	failRangeDels bool
 	failRangeKeys bool
 	// wantErr is the error the compaction must fail with, if any.
 	wantErr error
@@ -456,15 +457,17 @@ type firstInputErrorCase struct {
 func TestIterFirstInputError(t *testing.T) {
 	t.Parallel()
 	errPoint := errors.New("point read failed")
-	errRangeKey := keyspan.ErrInjected.Error()
+	errSpan := keyspan.ErrInjected.Error()
 	testCases := []firstInputErrorCase{
-		{"control", false, false, true, true, false, nil},
-		{"points", true, false, false, false, false, errPoint},
-		{"points-meta", true, true, false, false, false, errPoint},
-		{"points-with-rangedels", true, false, true, false, false, errPoint},
-		{"points-with-rangekeys", true, false, false, true, false, errPoint},
-		{"rangekeys", false, false, false, true, true, errRangeKey},
-		{"rangekeys-with-rangedels", false, false, true, true, true, errRangeKey},
+		{"control", false, false, true, true, false, false, nil},
+		{"points", true, false, false, false, false, false, errPoint},
+		{"points-meta", true, true, false, false, false, false, errPoint},
+		{"points-with-rangedels", true, false, true, false, false, false, errPoint},
+		{"points-with-rangekeys", true, false, false, true, false, false, errPoint},
+		{"rangedels", false, false, true, false, true, false, errSpan},
+		{"rangedels-with-rangekeys", false, false, true, true, true, false, errSpan},
+		{"rangekeys", false, false, false, true, false, true, errSpan},
+		{"rangekeys-with-rangedels", false, false, true, true, false, true, errSpan},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -487,18 +490,22 @@ func testIterFirstInputError(t *testing.T, tc firstInputErrorCase, errPoint erro
 			pointIter = &fi
 		}
 	}
+	const failFirst = "(If OpFirst ErrInjected noop)"
 	var rangeDelIter, rangeKeyIter keyspan.FragmentIterator
 	if tc.withRangeDels {
 		rangeDelIter = keyspan.NewIter(base.DefaultComparer.Compare, []keyspan.Span{
 			keyspan.ParseSpan("b-c:{(#1,RANGEDEL)}"),
 		})
+		if tc.failRangeDels {
+			rangeDelIter = keyspan.ParseAndAttachProbes(rangeDelIter, io.Discard, failFirst)
+		}
 	}
 	if tc.withRangeKeys {
 		rangeKeyIter = keyspan.NewIter(base.DefaultComparer.Compare, []keyspan.Span{
 			keyspan.ParseSpan("a-c:{(#4,RANGEKEYSET,@5,v)}"),
 		})
 		if tc.failRangeKeys {
-			rangeKeyIter = keyspan.ParseAndAttachProbes(rangeKeyIter, io.Discard, "(If OpFirst ErrInjected noop)")
+			rangeKeyIter = keyspan.ParseAndAttachProbes(rangeKeyIter, io.Discard, failFirst)
 		}
 	}
 	iter := NewIter(inputErrorTestConfig(), pointIter, rangeDelIter, rangeKeyIter)

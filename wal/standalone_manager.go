@@ -311,8 +311,13 @@ func (w *standaloneWriter) WriteRecord(
 }
 
 // Flush implements Writer.
-func (w *standaloneWriter) Flush() error {
+func (w *standaloneWriter) Flush() (written int64, err error) {
 	return w.w.Flush()
+}
+
+// Size implements Writer.
+func (w *standaloneWriter) Size() int64 {
+	return w.w.Size()
 }
 
 // Close implements Writer.

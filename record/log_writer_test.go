@@ -20,6 +20,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
 
 	"github.com/cockroachdb/errors"
@@ -396,7 +397,10 @@ func TestLogWriterFlush(t *testing.T) {
 		offset, err := writer.WriteRecord([]byte("buffered"))
 		require.NoError(t, err)
 		result := make(chan error, 1)
-		go func() { result <- writer.Flush() }()
+		go func() {
+			_, err := writer.Flush()
+			result <- err
+		}()
 		synctest.Wait()
 		if len(result) != 0 {
 			t.Error("Flush returned before the underlying write")
@@ -1144,7 +1148,9 @@ func TestWALSyncedOffsetAfterUnsyncedBlocks(t *testing.T) {
 	// Two full blocks and a partial block, flushed without a sync.
 	unsyncedEnd, err := w.WriteRecord(bytes.Repeat([]byte{'x'}, 2*blockSize+100))
 	require.NoError(t, err)
-	require.NoError(t, w.Flush())
+	written, err := w.Flush()
+	require.NoError(t, err)
+	require.Equal(t, unsyncedEnd, written)
 	require.Equal(t, unsyncedEnd, f.writePos.Load())
 	require.Zero(t, w.syncedOffset.Load())
 
@@ -1176,4 +1182,47 @@ func TestWALSyncedOffsetSyncFailure(t *testing.T) {
 	require.ErrorIs(t, syncErr, errorfs.ErrInjected)
 	require.EqualValues(t, end, w.syncedOffset.Load())
 	require.ErrorIs(t, w.Close(), errorfs.ErrInjected)
+}
+
+// chunkTypes is a file that keeps the type of the first chunk of each log.
+type chunkTypes struct {
+	first byte
+	size  int64
+}
+
+func (c *chunkTypes) Write(p []byte) (int, error) {
+	if c.size == 0 {
+		c.first = p[6]
+	}
+	c.size += int64(len(p))
+	return len(p), nil
+}
+
+// TestLogWriterLargeRecord proves that the first chunk of a record of 2 GiB does
+// not claim to be the whole record. A reader would end the record there.
+func TestLogWriterLargeRecord(t *testing.T) {
+	if strconv.IntSize < 64 || buildtags.Race || testing.Short() {
+		t.Skip("a record of 2 GiB does not fit, or the race detector needs several GiB for it")
+	}
+	// A constant length would not compile for 32 bits.
+	size := int64(1) << 31
+	record := make([]byte, size)
+	for _, tc := range []struct {
+		name        string
+		syncOffsets bool
+		first       byte
+	}{
+		{"recyclable", false, recyclableFirstChunkEncoding},
+		{"wal-sync", true, walSyncFirstChunkEncoding},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var f chunkTypes
+			w := NewLogWriter(&f, 1, LogWriterConfig{WriteWALSyncOffsets: func() bool { return tc.syncOffsets }})
+			_, err := w.WriteRecord(record)
+			require.NoError(t, err)
+			require.NoError(t, w.Close())
+			require.Equal(t, tc.first, f.first)
+			require.Greater(t, f.size, int64(len(record)))
+		})
+	}
 }

@@ -11,6 +11,7 @@ import (
 	"go/token"
 	"io"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -566,7 +567,9 @@ func (i *invalidatingIter) saveBytes(b []byte) []byte {
 	if b == nil {
 		return nil
 	}
-	saved := append([]byte(nil), b...)
+	// The copy of an empty key must not be nil, because a span without a start is
+	// not valid.
+	saved := slices.Clone(b)
 	i.bufs = append(i.bufs, saved)
 	return saved
 }

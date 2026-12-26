@@ -1827,6 +1827,73 @@ func TestValidateBlockChecksums(t *testing.T) {
 	}
 }
 
+// TestValidateBlockChecksumsEveryBlock tests that validating the checksums of a
+// table detects one changed byte in each of its blocks, whatever the kind.
+func TestValidateBlockChecksumsEveryBlock(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+
+	for tf := TableFormatPebblev3; tf <= TableFormatMax; tf++ {
+		t.Run(tf.String(), func(t *testing.T) {
+			opts := WriterOptions{
+				BlockSize:    64,
+				Comparer:     testkeys.Comparer,
+				KeySchema:    &testkeysSchema,
+				FilterPolicy: bloom.FilterPolicy(10),
+				TableFormat:  tf,
+			}
+			names := []string{
+				"data", "index", "properties", "meta-index", "range-del", "range-key", "value-block", "value-index",
+			}
+			if tf >= TableFormatPebblev8 {
+				opts.TieringSpanIDGetter = func([]byte) base.TieringSpanID { return 1 }
+				opts.TieringAttributeExtractor = func([]byte, int, []byte) (base.TieringAttribute, error) { return 1, nil }
+				opts.WriteTieringHistograms = true
+				names = append(names, "tiering-histogram")
+			}
+			obj := &objstorage.MemObj{}
+			w := NewWriter(obj, opts)
+			// The writer moves the value of every older version of a key to a value
+			// block.
+			for _, key := range []string{"a@4", "a@3", "a@2", "a@1"} {
+				require.NoError(t, w.Set([]byte(key), bytes.Repeat([]byte(key), 20)))
+			}
+			require.NoError(t, w.DeleteRange([]byte("b"), []byte("c")))
+			require.NoError(t, w.RangeKeySet([]byte("d"), []byte("e"), []byte("@1"), []byte("v")))
+			require.NoError(t, w.Close())
+
+			data := obj.Data()
+			r, err := NewMemReader(data, ReaderOptions{
+				Comparer:   testkeys.Comparer,
+				KeySchemas: MakeKeySchemas(&testkeysSchema),
+			})
+			require.NoError(t, err)
+			defer func() { require.NoError(t, r.Close()) }()
+			layout, err := r.Layout()
+			require.NoError(t, err)
+			require.Greater(t, len(layout.ValueBlock), 1)
+			require.NotEmpty(t, layout.Filter)
+			require.NoError(t, r.ValidateBlockChecksums())
+
+			seen := map[string]bool{}
+			for _, b := range layout.orderedBlocks() {
+				if b.Name == footerName {
+					// The footer is not a block with a trailer.
+					continue
+				}
+				seen[b.Name] = true
+				data[b.Offset] ^= 0xff
+				err := r.ValidateBlockChecksums()
+				require.True(t, base.IsCorruptionError(err), "%s at offset %d: %v", b.Name, b.Offset, err)
+				data[b.Offset] ^= 0xff
+			}
+			for _, name := range names {
+				require.True(t, seen[name], "the table has no block %q, only %v", name, seen)
+			}
+			require.NoError(t, r.ValidateBlockChecksums())
+		})
+	}
+}
+
 // TestReader_TableFormat tests that the reader returns the format that the
 // table was written with.
 func TestReader_TableFormat(t *testing.T) {

@@ -210,8 +210,8 @@ type Iterator struct {
 	// version's BlobFileSet or flushable ingests.
 	combinedBlobMapping combinedBlobFileMapping
 
-	// closeChecker detects double Close. It is intentionally above
-	// clearForReuseBoundary so the "closed" bit survives clearForReuse and
+	// closeChecker detects double Close. It is intentionally not
+	// in iterClearedState so the "closed" bit survives clearForReuse and
 	// catches a second Close on the same Iterator pointer. It is reset to the
 	// zero value when an Iterator is re-initialized for a new caller (the
 	// pool-allocation sites all use a `*dbi = Iterator{...}` literal or
@@ -219,13 +219,18 @@ type Iterator struct {
 	// iterAlloc.assertZeroed.
 	closeChecker invariants.CloseChecker `invariants:"reused"`
 
-	// All fields below this field are cleared during Iterator.Close before
-	// returning the Iterator to the pool. Any fields above this field must also
-	// be cleared, but may be cleared as a part of the body of Iterator.Close
-	// (eg, if these types have their own Close method that zeroes their
-	// fields).
-	clearForReuseBoundary struct{}
+	// iterClearedState holds all remaining Iterator fields; it is cleared
+	// during Iterator.Close before returning the Iterator to the pool. Any
+	// fields declared directly on Iterator (above) must also be cleared, but
+	// may be cleared as a part of the body of Iterator.Close (eg, if these
+	// types have their own Close method that zeroes their fields).
+	iterClearedState
+}
 
+// iterClearedState holds the Iterator fields that are cleared when the
+// Iterator is closed and returned to its pool, by assigning the zero value of
+// this struct.
+type iterClearedState struct {
 	// The context is stored here since (a) Iterators are expected to be
 	// short-lived (since they pin memtables and sstables), (b) plumbing a
 	// context into every method is very painful, (c) they do not (yet) respect
@@ -330,6 +335,10 @@ type Iterator struct {
 	// iterValidityState=IterValid, i.e., there is something to return to the
 	// client for the current position.
 	pos iterPos
+	// curForwardViaMerge is true if resolving a MERGE produced the current
+	// forward position. The internal iterator is then past the first internal
+	// key of the current user key, even if pos is iterPosCurForward.
+	curForwardViaMerge bool
 	// Relates to the prefixOrFullSeekKey field above.
 	hasPrefix bool
 	// Used for deriving the value of SeekPrefixGE(..., trySeekUsingNext),
@@ -364,11 +373,8 @@ type Iterator struct {
 	nextPrefixNotPermittedByUpperBound bool
 }
 
-const clearOff = unsafe.Offsetof(Iterator{}.clearForReuseBoundary)
-const clearLen = unsafe.Sizeof(Iterator{}) - clearOff
-
 func (i *Iterator) clearForReuse() {
-	*(*[clearLen]byte)(unsafe.Add(unsafe.Pointer(i), clearOff)) = [clearLen]byte{}
+	i.iterClearedState = iterClearedState{}
 }
 
 // cmp is a convenience shorthand for the i.comparer.Compare function.
@@ -597,6 +603,7 @@ type readSampling struct {
 func (i *Iterator) findNextEntry(limit []byte) {
 	i.iterValidityState = IterExhausted
 	i.pos = iterPosCurForward
+	i.curForwardViaMerge = false
 	if i.opts.rangeKeys() && i.rangeKey != nil {
 		i.rangeKey.rangeKeyOnly = false
 	}
@@ -791,6 +798,7 @@ func (i *Iterator) nextPointCurrentUserKey() bool {
 //
 // mergeForward does not update iterValidityState.
 func (i *Iterator) mergeForward(key base.InternalKey) (valid bool) {
+	i.curForwardViaMerge = true
 	var iterValue []byte
 	iterValue, _, i.err = i.iterKV.Value(nil)
 	if i.err != nil {
@@ -1437,6 +1445,26 @@ func (i *Iterator) SeekGEWithLimit(key, limit []byte) IterValidityState {
 				flags = flags.EnableTrySeekUsingNext()
 			}
 			if testingDisableSeekOpt(key, uintptr(unsafe.Pointer(i))) && !i.forceEnableSeekOpt {
+				flags = flags.DisableTrySeekUsingNext()
+			}
+			// After a batch refresh, the no-op optimization above does not apply,
+			// so the internal iterator is seeked again. TrySeekUsingNext only
+			// steps it forward, so the flag is safe only if nothing at or after
+			// the seek key lies behind its position. That does not hold if:
+			//
+			//  1. Resolving a MERGE stepped to the next user key. With c#9,MERGE
+			//     and e#7,SET, SeekGE("a") returns "c" and stops on "e". SeekGE("b")
+			//     must return "c" again. Here pos is not iterPosCurForward.
+			//  2. Resolving a MERGE stopped on an older record of the same user
+			//     key. With m#20,MERGE and m#10,SET, SeekGE("a") stops on m#10.
+			//     SeekGE("b") must read m#20 again. Here curForwardViaMerge is set.
+			//  3. The refreshed batch holds a key before the position. The batch
+			//     level ignores TrySeekUsingNext and can return that key, while the
+			//     other levels of mergingIter stay past it and lose their keys in
+			//     between. mergingIterV2 handles this case itself (see
+			//     seekGEAfterBatchRefresh).
+			if flags.BatchJustRefreshed() && (i.pos != iterPosCurForward || i.curForwardViaMerge ||
+				(i.merging != nil && (i.iterKV == nil || i.cmp(key, i.iterKV.K.UserKey) < 0))) {
 				flags = flags.DisableTrySeekUsingNext()
 			}
 			if !flags.BatchJustRefreshed() && i.pos == iterPosCurForwardPaused && i.cmp(key, i.iterKV.K.UserKey) <= 0 {
@@ -2621,11 +2649,13 @@ func (i *Iterator) Close() error {
 	if allocV1 != nil {
 		mergingIterHeapItems := allocV1.merging.heap.items
 		allocV1.merging = mergingIter{}
+		allocV1.get = getIter{}
 		clear(mergingIterHeapItems[:cap(mergingIterHeapItems)])
 		allocV1.merging.heap.items = mergingIterHeapItems
-		clear(allocV1.mlevels[:])
-		clear(allocV1.levels[:])
-		clear(allocV1.levelsPositioned[:])
+		allocV1.clearLevels()
+		if invariants.Enabled {
+			allocV1.assertZeroed()
+		}
 		iterAllocPool.Put(allocV1)
 	} else {
 		allocV2.merging.PrepareForReuse()
@@ -3051,23 +3081,25 @@ func (i *Iterator) CloneWithContext(ctx context.Context, opts CloneOptions) (*It
 	}
 	dbi := &buf.dbi
 	*dbi = Iterator{
-		ctx:                   ctx,
-		opts:                  *opts.IterOptions,
-		alloc:                 allocV1,
-		allocV2:               allocV2,
-		merge:                 i.merge,
-		comparer:              i.comparer,
-		readState:             readState,
-		version:               vers,
-		keyBuf:                buf.keyBuf,
-		prefixOrFullSeekKey:   buf.prefixOrFullSeekKey,
-		boundsBuf:             buf.boundsBuf,
-		fc:                    i.fc,
-		newIters:              i.newIters,
-		newIterRangeKey:       i.newIterRangeKey,
-		valueRetrievalProfile: i.valueRetrievalProfile,
-		seqNum:                i.seqNum,
-		tracker:               i.tracker,
+		iterClearedState: iterClearedState{
+			ctx:                   ctx,
+			opts:                  *opts.IterOptions,
+			alloc:                 allocV1,
+			allocV2:               allocV2,
+			merge:                 i.merge,
+			comparer:              i.comparer,
+			readState:             readState,
+			version:               vers,
+			keyBuf:                buf.keyBuf,
+			prefixOrFullSeekKey:   buf.prefixOrFullSeekKey,
+			boundsBuf:             buf.boundsBuf,
+			fc:                    i.fc,
+			newIters:              i.newIters,
+			newIterRangeKey:       i.newIterRangeKey,
+			valueRetrievalProfile: i.valueRetrievalProfile,
+			seqNum:                i.seqNum,
+			tracker:               i.tracker,
+		},
 	}
 	if i.tracker != nil && !dbi.opts.ExemptFromTracking {
 		dbi.trackerHandle = i.tracker.Start()

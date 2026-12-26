@@ -7,11 +7,7 @@
 package manual
 
 import (
-	"math/bits"
-	"sync"
 	"unsafe"
-
-	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 )
@@ -25,14 +21,8 @@ func New(purpose Purpose, n uintptr) Buf {
 		return Buf{}
 	}
 	recordAlloc(purpose, n)
-	class := sizeClass(n)
-	data, ok := pools[class].Get().(unsafe.Pointer)
-	if !ok {
-		// The pool is empty.
-		data = unsafe.Pointer(unsafe.SliceData(make([]byte, 1<<class)))
-	}
 	return Buf{
-		data: data,
+		data: unsafe.Pointer(unsafe.SliceData(make([]byte, n))),
 		n:    n,
 	}
 }
@@ -41,25 +31,8 @@ func New(purpose Purpose, n uintptr) Buf {
 // returned by New.
 func Free(purpose Purpose, b Buf) {
 	invariants.MaybeMangle(b.Slice())
-	if b.data == nil {
-		return
-	}
-
-	// Clear the block for consistency with the cgo implementation (which uses calloc)
-	clear(unsafe.Slice((*byte)(b.data), b.n))
-
+	// The garbage collector takes the memory when nothing refers to it. No other
+	// allocation gets it before, so a reader with a stale reference never sees the
+	// data of another block.
 	recordFree(purpose, b.n)
-	pools[sizeClass(b.n)].Put(b.data)
-}
-
-// pools[n] holds unsafe.Pointers to allocations of size 1 << n. Boxing an
-// unsafe.Pointer into an interface does not require an allocation.
-var pools [bits.UintSize]sync.Pool
-
-// sizeClass determines the smallest n such that 1 << n >= size
-func sizeClass(size uintptr) int {
-	if invariants.Enabled && size == 0 {
-		panic(errors.AssertionFailedf("zero size should never get through New"))
-	}
-	return bits.Len(uint(size - 1))
 }

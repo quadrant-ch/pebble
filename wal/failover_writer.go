@@ -174,19 +174,25 @@ func (q *recordQueue) push(
 		q.mu.Unlock()
 	}
 	q.mu.RLock()
+	// Reclaim memory for consumed entries. We couldn't do that in pop since
+	// multiple consumers are popping using CAS and that immediately transfers
+	// ownership to the producer.
+	//
+	// This must happen before writing the new entry. The reclaimed range
+	// [lastTailObservedByProducer, t) and the live range [t, h) together span
+	// at most m slots, but can span exactly m (e.g. the previous push filled
+	// the buffer without growing it, and a pop then advanced the tail). In
+	// that case the reclaimed range includes slot h%m.
+	for i := q.lastTailObservedByProducer; i < t; i++ {
+		q.buffer[int(i)%m] = recordQueueEntry{}
+	}
+	q.lastTailObservedByProducer = t
 	q.buffer[int(h)%m] = recordQueueEntry{
 		p:          p,
 		opts:       opts,
 		refCount:   refCount,
 		writeStart: writeStart,
 	}
-	// Reclaim memory for consumed entries. We couldn't do that in pop since
-	// multiple consumers are popping using CAS and that immediately transfers
-	// ownership to the producer.
-	for i := q.lastTailObservedByProducer; i < t; i++ {
-		q.buffer[int(i)%m] = recordQueueEntry{}
-	}
-	q.lastTailObservedByProducer = t
 	q.headTail.Add(1 << headTailBits)
 	writer = q.writer
 	if writer == latestWriterInWriteRecord {
@@ -965,7 +971,18 @@ func (ww *failoverWriter) closeInternal() (logicalOffset int64, err error) {
 }
 
 // Flush implements Writer.
-func (ww *failoverWriter) Flush() error {
+func (ww *failoverWriter) Flush() (written int64, err error) {
+	return UnknownSize, ww.flush()
+}
+
+// Size implements Writer. A failover WAL can span several files, so it has no
+// single-file record boundary to report.
+func (ww *failoverWriter) Size() int64 {
+	return UnknownSize
+}
+
+// flush waits until all records written so far are in a log file.
+func (ww *failoverWriter) flush() error {
 	targetHead, _ := unpackHeadTail(ww.q.headTail.Load())
 	ww.mu.Lock()
 	defer ww.mu.Unlock()
@@ -987,7 +1004,7 @@ func (ww *failoverWriter) Flush() error {
 			if writer != flushing {
 				flushing, flushErr = writer, nil
 				ww.opts.stopper.runAsync(func() {
-					err := writer.Flush()
+					_, err := writer.Flush()
 					ww.mu.Lock()
 					defer ww.mu.Unlock()
 					if err == nil {

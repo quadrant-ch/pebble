@@ -234,9 +234,20 @@ func (rs *recoveredState) RemoveObsolete(opts *Options) error {
 	for _, filename := range rs.obsoleteTempFilenames {
 		err = errors.CombineErrors(err, rs.fs.Remove(rs.fs.PathJoin(rs.dirname, filename)))
 	}
-	// Remove any WAL files that are already obsolete. Pebble keeps some old WAL
-	// files around for recycling.
+	if rs.recoveredVersion != nil {
+		rs.RemoveObsoleteWALs(opts, rs.recoveredVersion.syncedMinUnflushedLogNum)
+	}
+	return err
+}
+
+// RemoveObsoleteWALs removes the obsolete WAL files with a number below limit.
+// Pebble keeps some old WAL files around for recycling.
+func (rs *recoveredState) RemoveObsoleteWALs(opts *Options, limit base.DiskFileNum) {
 	for _, w := range rs.walsObsolete {
+		if base.DiskFileNum(w.Num) >= limit {
+			break
+		}
+		rs.walsObsolete = rs.walsObsolete[1:]
 		for i := range w.NumSegments() {
 			fs, path := w.SegmentLocation(i)
 			rmErr := fs.Remove(path)
@@ -248,7 +259,6 @@ func (rs *recoveredState) RemoveObsolete(opts *Options) error {
 			})
 		}
 	}
-	return err
 }
 
 // checkForLegacyFormatVersion1 returns an error if the directory listing
@@ -297,10 +307,15 @@ type recoveredVersion struct {
 	manifestFileNum    base.DiskFileNum
 	manifestSize       int64
 	minUnflushedLogNum base.DiskFileNum
-	nextFileNum        base.DiskFileNum
-	logSeqNum          base.SeqNum
-	latest             *latestVersionState
-	version            *manifest.Version
+	// syncedMinUnflushedLogNum is minUnflushedLogNum before the last version edit.
+	// A process ends if it can not sync an edit, and the first records of a manifest
+	// are synced before its marker is made. So each edit in front of another one is
+	// on stable storage. The last one may not be.
+	syncedMinUnflushedLogNum base.DiskFileNum
+	nextFileNum              base.DiskFileNum
+	logSeqNum                base.SeqNum
+	latest                   *latestVersionState
+	version                  *manifest.Version
 }
 
 // recoverVersion replays the named manifest file to recover the latest version
@@ -329,8 +344,9 @@ func recoverVersion(
 			errors.Safe(manifestFilename), dirname)
 	}
 	defer func() { _ = manifestFile.Close() }()
-	rr := record.NewReader(manifestFile, 0 /* logNum */)
+	rr := record.NewSyncedReader(manifestFile)
 	br := bufio.NewReader(nil) // wrap io.Reader in a io.ByteReader.
+	edits := 0
 	for {
 		r, err := rr.Next()
 		//nolint:errorlint // A wrapped io.EOF is a read failure, not a clean end of input.
@@ -363,6 +379,8 @@ func recoverVersion(
 		if err := bve.Accumulate(&ve); err != nil {
 			return nil, err
 		}
+		edits++
+		rv.syncedMinUnflushedLogNum = rv.minUnflushedLogNum
 		if ve.MinUnflushedLogNum != 0 {
 			rv.minUnflushedLogNum = ve.MinUnflushedLogNum
 		}
@@ -383,6 +401,15 @@ func recoverVersion(
 			rv.logSeqNum = max(ve.LastSeqNum+1, base.SeqNumStart)
 		}
 		rv.manifestSize = rr.Offset()
+	}
+
+	// The marker names a manifest with tables only after the first edit behind its
+	// snapshot is synced. A new store has no tables, and its snapshot is alone.
+	if edits == 1 && len(bve.AllAddedTables) > 0 {
+		return nil, base.CorruptionErrorf(
+			"pebble: manifest file %q for DB %q lost its last changes: nothing is behind its snapshot. "+
+				"Copy the directory before any change, its tables can still hold the records",
+			errors.Safe(manifestFilename), dirname)
 	}
 
 	// We have already set vs.nextFileNum=1 at the beginning of the function and
@@ -431,6 +458,19 @@ func recoverVersion(
 	newVersion, err := bve.Apply(emptyVersion, opts.ReadCompactionRate)
 	if err != nil {
 		return nil, err
+	}
+	for _, level := range newVersion.Levels {
+		for m := range level.All() {
+			// The snapshot in front of a manifest has no LastSeqNum. If damage hides
+			// the edits behind it, the records of its tables would be invisible, and new
+			// writes would be older than they are.
+			if m.SeqNums.High >= rv.logSeqNum {
+				return nil, base.CorruptionErrorf(
+					"pebble: manifest file %q for DB %q lost its last changes: table %s has sequence number %d, above %d. "+
+						"Copy the directory before any change, its tables can still hold the records",
+					errors.Safe(manifestFilename), dirname, m.TableNum, m.SeqNums.High, rv.logSeqNum-1)
+			}
+		}
 	}
 	rv.latest.l0Organizer.PerformUpdate(rv.latest.l0Organizer.PrepareUpdate(&bve, newVersion), newVersion)
 	rv.latest.l0Organizer.InitCompactingFileInfo(nil /* in-progress compactions */)

@@ -122,14 +122,14 @@ r.NextRecord() = (rr, (000002.log: 272), <nil>)
 r.NextRecord() = (rr, (000002.log: 64294), pebble/record: unexpected EOF)
 # close: 000002.log
 
-copy logNum=000002 copyDir=fullcopy000002 visibleSeqNum=100
+copy logNum=000002 copyDir=fullcopy000002 visibleSeqNum=100 written=64294
 ----
 # mkdir-all: fullcopy000002 0777
 # create: fullcopy000002/000002.log
 # open: 000002.log (options: *vfs.sequentialReadsOption)
+# close: 000002.log
 # sync: fullcopy000002/000002.log
 # close: fullcopy000002/000002.log
-# close: 000002.log
 
 read logNum=000002 dirname=fullcopy000002
 ----

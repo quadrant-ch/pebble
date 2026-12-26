@@ -71,29 +71,31 @@ func NewExternalIterWithContext(
 	buf := iterAllocPool.Get().(*iterAlloc)
 	dbi := &buf.dbi
 	*dbi = Iterator{
-		ctx:                 ctx,
-		alloc:               buf,
-		merge:               o.Merger.Merge,
-		comparer:            o.Comparer,
-		readState:           nil,
-		keyBuf:              buf.keyBuf,
-		prefixOrFullSeekKey: buf.prefixOrFullSeekKey,
-		boundsBuf:           buf.boundsBuf,
-		batch:               nil,
-		// Add the external iter state to the Iterator so that Close closes it,
-		// and SetOptions can re-construct iterators using its state.
-		externalIter: &externalIterState{readers: readers},
-		newIters: func(context.Context, *manifest.TableMetadata, *IterOptions,
-			internalIterOpts, iterKinds) (iterSet, error) {
-			// NB: External iterators are currently constructed without any
-			// `levelIters`. newIters should never be called. When we support
-			// organizing multiple non-overlapping files into a single level
-			// (see TODO below), we'll need to adjust this tableNewIters
-			// implementation to open iterators by looking up f in a map
-			// of readers indexed by *fileMetadata.
-			panic(errors.AssertionFailedf("unreachable"))
+		iterClearedState: iterClearedState{
+			ctx:                 ctx,
+			alloc:               buf,
+			merge:               o.Merger.Merge,
+			comparer:            o.Comparer,
+			readState:           nil,
+			keyBuf:              buf.keyBuf,
+			prefixOrFullSeekKey: buf.prefixOrFullSeekKey,
+			boundsBuf:           buf.boundsBuf,
+			batch:               nil,
+			// Add the external iter state to the Iterator so that Close closes it,
+			// and SetOptions can re-construct iterators using its state.
+			externalIter: &externalIterState{readers: readers},
+			newIters: func(context.Context, *manifest.TableMetadata, *IterOptions,
+				internalIterOpts, iterKinds) (iterSet, error) {
+				// NB: External iterators are currently constructed without any
+				// `levelIters`. newIters should never be called. When we support
+				// organizing multiple non-overlapping files into a single level
+				// (see TODO below), we'll need to adjust this tableNewIters
+				// implementation to open iterators by looking up f in a map
+				// of readers indexed by *fileMetadata.
+				panic(errors.AssertionFailedf("unreachable"))
+			},
+			seqNum: base.SeqNumMax,
 		},
-		seqNum: base.SeqNumMax,
 	}
 	dbi.externalIter.bufferPool.Init(2, block.ForExternalIter)
 
@@ -165,6 +167,8 @@ func createExternalPointIter(
 	for _, readers := range it.externalIter.readers {
 		seqNum += len(readers)
 	}
+	// Each reader is one level.
+	it.alloc.useLevels(seqNum)
 	for _, readers := range it.externalIter.readers {
 		for _, r := range readers {
 			var (
@@ -177,19 +181,19 @@ func createExternalPointIter(
 			// not have obsolete points (so the performance optimization is
 			// unnecessary), and we don't want to bother constructing a
 			// BlockPropertiesFilterer that includes obsoleteKeyBlockPropertyFilter.
-			transforms := sstable.IterTransforms{SyntheticSeqNum: sstable.SyntheticSeqNum(seqNum)}
+			synthSeqNum := sstable.SyntheticSeqNum(seqNum)
 			seqNum--
 			pointIter, err = r.NewPointIter(ctx, sstable.IterOptions{
 				Lower:                it.opts.LowerBound,
 				Upper:                it.opts.UpperBound,
-				Transforms:           transforms,
+				Transforms:           sstable.IterTransforms{SyntheticSeqNum: synthSeqNum},
 				FilterBlockSizeLimit: sstable.NeverUseFilterBlock,
 				Env:                  readEnv,
 				ReaderProvider:       sstable.MakeTrivialReaderProvider(r),
 			})
 			if err == nil {
 				rangeDelIter, err = r.NewRawRangeDelIter(ctx, sstable.FragmentIterTransforms{
-					SyntheticSeqNum: sstable.SyntheticSeqNum(seqNum),
+					SyntheticSeqNum: synthSeqNum,
 				}, readEnv)
 			}
 			if err != nil {

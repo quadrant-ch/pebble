@@ -233,6 +233,13 @@ func TestReader(t *testing.T) {
 			td.ScanArgs(t, "logNum", &logNum)
 			td.ScanArgs(t, "copyDir", &copyDir)
 			td.ScanArgs(t, "visibleSeqNum", &visibleSeqNum)
+			// written is the record-boundary limit the live store had reached
+			// when the snapshot was taken, as the checkpoint passes it. The most
+			// recent log, which can have a crash-torn tail beyond the boundary,
+			// is copied with its boundary; an older log, which must close
+			// cleanly, is copied with -1 (the default).
+			written := int64(-1)
+			td.MaybeScanArgs(t, "written", &written)
 			logs, err := Scan(Dir{FS: fs})
 			require.NoError(t, err)
 			log, ok := logs.Get(NumWAL(logNum))
@@ -243,7 +250,7 @@ func TestReader(t *testing.T) {
 			cfg := record.LogWriterConfig{
 				WriteWALSyncOffsets: func() bool { return false },
 			}
-			err = Copy(fs, copyDir, log, base.SeqNum(visibleSeqNum), cfg)
+			err = Copy(fs, copyDir, log, written, base.SeqNum(visibleSeqNum), cfg)
 			if err != nil {
 				return err.Error()
 			}
@@ -341,7 +348,7 @@ func TestCopyClosesWriterOnError(t *testing.T) {
 	require.True(t, ok)
 	copyDir := "copy"
 	require.NoError(t, fs.MkdirAll(copyDir, os.ModePerm))
-	err = Copy(fs, copyDir, ll, base.SeqNum(100), record.LogWriterConfig{
+	err = Copy(fs, copyDir, ll, -1, base.SeqNum(100), record.LogWriterConfig{
 		WriteWALSyncOffsets: func() bool { return false },
 	})
 	require.Error(t, err)
@@ -353,4 +360,63 @@ func TestCopyClosesWriterOnError(t *testing.T) {
 	if buf.Len() > 0 {
 		t.Fatalf("leaked open files after Copy error:\n%s", buf.String())
 	}
+}
+
+// TestCopyLimitInsideARecordIsRefused proves that a copy whose limit is inside of
+// a record returns an error, and that a copy up to the end of the record is whole.
+// The record crosses a block, so a flush can stop at the block border inside of it.
+func TestCopyLimitInsideARecordIsRefused(t *testing.T) {
+	const blockSize = 32 << 10
+	fs := vfs.NewMem()
+	const logNum = 1
+	filename := makeLogFilename(NumWAL(logNum), 0)
+	f, err := fs.Create(filename, vfs.WriteCategoryUnspecified)
+	require.NoError(t, err)
+	w := record.NewLogWriter(f, base.DiskFileNum(logNum), record.LogWriterConfig{
+		WriteWALSyncOffsets: func() bool { return false },
+	})
+	// A batch larger than a block, so its first chunk fills block 0 and its tail
+	// continues into block 1. The block boundary at blockSize is inside it.
+	repr := make([]byte, blockSize+4096)
+	batchrepr.SetSeqNum(repr, base.SeqNum(10))
+	batchrepr.SetCount(repr, 1)
+	var wg sync.WaitGroup
+	var syncErr error
+	wg.Add(1)
+	boundary, err := w.SyncRecord(repr, &wg, &syncErr)
+	require.NoError(t, err)
+	wg.Wait()
+	require.NoError(t, syncErr)
+	require.NoError(t, w.Close())
+	require.Greater(t, boundary, int64(blockSize), "the record must cross a block")
+
+	logs, err := Scan(Dir{FS: fs})
+	require.NoError(t, err)
+	ll, ok := logs.Get(NumWAL(logNum))
+	require.True(t, ok)
+	cfg := record.LogWriterConfig{WriteWALSyncOffsets: func() bool { return false }}
+
+	// A limit inside the record: the copy is refused, it must not report success
+	// with a short log that drops the record.
+	require.NoError(t, fs.MkdirAll("inside", os.ModePerm))
+	err = Copy(fs, "inside", ll, int64(blockSize), base.SeqNum(100), cfg)
+	require.Error(t, err, "a copy cut inside a record must be refused")
+
+	// A limit at the record boundary: the copy succeeds and reads back whole.
+	require.NoError(t, fs.MkdirAll("boundary", os.ModePerm))
+	err = Copy(fs, "boundary", ll, boundary, base.SeqNum(100), cfg)
+	require.NoError(t, err)
+	copied, err := Scan(Dir{Dirname: "boundary", FS: fs})
+	require.NoError(t, err)
+	cl, ok := copied.Get(NumWAL(logNum))
+	require.True(t, ok)
+	r := cl.OpenForRead()
+	defer func() { require.NoError(t, r.Close()) }()
+	rr, _, err := r.NextRecord()
+	require.NoError(t, err)
+	got, err := io.ReadAll(rr)
+	require.NoError(t, err)
+	require.Len(t, got, len(repr), "the copied record must be whole")
+	_, _, err = r.NextRecord()
+	require.ErrorIs(t, err, io.EOF, "the copy holds exactly one record")
 }

@@ -31,6 +31,7 @@ import (
 	"github.com/quadrant-ch/pebble/v2/sstable"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
+	"github.com/quadrant-ch/pebble/v2/wal"
 )
 
 func testCheckpointImpl(t *testing.T, ddFile string, createOnShared bool) {
@@ -443,10 +444,10 @@ func TestCheckpointFlushWAL(t *testing.T) {
 	}
 }
 
-// TestCheckpointNoVersionEdit tests a checkpoint taken after an Open that
-// replays no WAL and makes no version edit, both with a clean manifest and with
-// a torn trailing record that Open ignores.
-func TestCheckpointNoVersionEdit(t *testing.T) {
+// TestCheckpointAfterOpenWithoutWAL tests a checkpoint taken after an Open that
+// replays no WAL, both with a clean manifest and with a torn trailing record that
+// Open ignores.
+func TestCheckpointAfterOpenWithoutWAL(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	testCases := []struct {
 		name string
@@ -479,7 +480,7 @@ func TestCheckpointNoVersionEdit(t *testing.T) {
 
 			// Remove the WAL, as a crash that lost the creation of an empty WAL
 			// would. The reopen then replays nothing: replaying a WAL is what
-			// flushes and makes the first version edit after Open.
+			// flushes and makes the first version edit with a table after Open.
 			files, err := fs.List("db")
 			require.NoError(t, err)
 			var manifestPath string
@@ -510,8 +511,7 @@ func TestCheckpointNoVersionEdit(t *testing.T) {
 
 			d, err = Open("db", opts)
 			require.NoError(t, err)
-			require.Nil(t, d.mu.versions.manifest, "expected no version edit since open")
-			require.Equal(t, uint64(validManifestSize), d.Metrics().private.manifestFileSize)
+			require.NotNil(t, d.mu.versions.manifest, "Open writes the recovered version into a new manifest")
 
 			require.NoError(t, d.Checkpoint(checkpointPath))
 			require.NoError(t, d.Close())
@@ -1153,4 +1153,134 @@ func TestInterruptedCheckpointBeforeWAL(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "new", readValue(t, retry))
 	require.NoError(t, retry.Close())
+}
+
+// TestCheckpointDuringLogRotation proves that a checkpoint succeeds and holds all
+// commits if it starts while a rotation has created the next log and still has
+// the writer of the log before it.
+func TestCheckpointDuringLogRotation(t *testing.T) {
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatWALSyncChunks} {
+		t.Run(fmv.String(), func(t *testing.T) {
+			defer leaktest.AfterTest(t)()
+			fs := vfs.NewMem()
+			var d *DB
+			var rotating bool
+			var recycled base.DiskFileNum
+			done := make(chan error, 1)
+			opts := &Options{
+				FS: fs, FormatMajorVersion: fmv, Logger: testutils.Logger{T: t},
+				DisableAutomaticCompactions: true, DisableTableStats: true,
+			}
+			// The rotation calls WALCreated without DB.mu, in front of the swap.
+			opts.EventListener = &EventListener{WALCreated: func(info WALCreateInfo) {
+				if !rotating {
+					return
+				}
+				rotating, recycled = false, info.RecycledFileNum
+				refs := func() int32 {
+					d.mu.Lock()
+					defer d.mu.Unlock()
+					return d.mu.versions.currentVersion().Refs()
+				}
+				before := refs()
+				go func() { done <- d.Checkpoint("checkpoint") }()
+				// The checkpoint takes its reference after it has read the logs and the
+				// writer. It then waits for the end of the rotation. No event shows that.
+				require.Eventually(t, func() bool { return refs() > before }, 30*time.Second, time.Millisecond)
+			}}
+			var err error
+			d, err = Open("db", opts)
+			require.NoError(t, err)
+			for i := range 4 {
+				require.NoError(t, d.Set(fmt.Appendf(nil, "key-%d", i), []byte("value"), Sync))
+				// No write follows the last rotation, so the next log holds only the
+				// bytes of the log whose file it uses again.
+				rotating = i == 3
+				require.NoError(t, d.Flush())
+				if i < 3 {
+					d.TestOnlyWaitForCleaning()
+				}
+			}
+			require.NoError(t, <-done)
+			require.NotZero(t, recycled)
+			require.NoError(t, d.Close())
+
+			c, err := Open("checkpoint", &Options{FS: fs, Logger: testutils.Logger{T: t}})
+			require.NoError(t, err)
+			for i := range 4 {
+				_, closer, err := c.Get(fmt.Appendf(nil, "key-%d", i))
+				require.NoError(t, err)
+				require.NoError(t, closer.Close())
+			}
+			require.NoError(t, c.Close())
+		})
+	}
+}
+
+// TestCheckpointWithWALFailover proves that a checkpoint accepts the old bytes
+// behind the last commit of a live log, whose file was used before. The size of a
+// log that can have several files is not known.
+func TestCheckpointWithWALFailover(t *testing.T) {
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatWALSyncChunks} {
+		t.Run(fmv.String(), func(t *testing.T) {
+			defer leaktest.AfterTest(t)()
+			fs := vfs.NewMem()
+			var created atomic.Pointer[WALCreateInfo]
+			d, err := Open("db", &Options{
+				FS: fs, FormatMajorVersion: fmv, Logger: testutils.Logger{T: t},
+				WALFailover: &WALFailoverOptions{
+					Secondary: wal.Dir{FS: fs, Dirname: "secondary"},
+					FailoverOptions: wal.FailoverOptions{
+						// A slow test runner must not cause a switch to the secondary, whose
+						// log is in a new file.
+						UnhealthyOperationLatencyThreshold: func() (time.Duration, bool) { return 0, false },
+					},
+				},
+				EventListener: &EventListener{WALCreated: func(info WALCreateInfo) {
+					created.Store(&info)
+				}},
+			})
+			require.NoError(t, err)
+			// Each log has two commits of one size. The last one has only one, so the
+			// second commit of an older log is behind it.
+			commits := 0
+			commit := func() {
+				require.NoError(t, d.Set(fmt.Appendf(nil, "key-%02d", commits), []byte("value"), Sync))
+				commits++
+			}
+			for round := 0; ; round++ {
+				// The sync waits for the goroutine that creates the log and calls
+				// WALCreated.
+				commit()
+				// If that goroutine runs after the flush of the round before, it takes the
+				// file of the log before it, and the next log can find none. That log then
+				// gets a new file, and the one after it finds an old file again.
+				if round >= 5 && created.Load().RecycledFileNum != 0 {
+					break
+				}
+				require.Less(t, round, 10, "no log uses an old file")
+				commit()
+				require.NoError(t, d.Flush())
+				d.TestOnlyWaitForCleaning()
+			}
+			f, err := fs.Open(created.Load().Path)
+			require.NoError(t, err)
+			log, err := io.ReadAll(f)
+			require.NoError(t, err)
+			require.NoError(t, f.Close())
+			_, tail, found := bytes.Cut(log, fmt.Appendf(nil, "key-%02d", commits-1))
+			require.True(t, found)
+			require.Contains(t, string(tail), "key-", "the second commit of the older log")
+
+			require.NoError(t, d.Checkpoint("checkpoint"))
+			require.NoError(t, d.Close())
+
+			c, err := Open("checkpoint", &Options{FS: fs, Logger: testutils.Logger{T: t}})
+			require.NoError(t, err)
+			_, closer, err := c.Get(fmt.Appendf(nil, "key-%02d", commits-1))
+			require.NoError(t, err)
+			require.NoError(t, closer.Close())
+			require.NoError(t, c.Close())
+		})
+	}
 }

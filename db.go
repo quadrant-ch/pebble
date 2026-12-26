@@ -397,8 +397,10 @@ type DB struct {
 			// to be performed without holding DB.mu, but requires both
 			// commitPipeline.mu and DB.mu to be held when rotating the WAL/memtable
 			// (i.e. makeRoomForWrite). Can be nil.
-			writer  wal.Writer
-			metrics WALMetrics
+			writer wal.Writer
+			// writerNum is the log of writer. DB.mu protects it.
+			writerNum wal.NumWAL
+			metrics   WALMetrics
 		}
 
 		mem struct {
@@ -435,6 +437,12 @@ type DB struct {
 			cond sync.Cond
 			// True when a flush is in progress.
 			flushing bool
+			// flushRetryPending is true while a failed flush waits for its retry.
+			// No flush is in progress then.
+			flushRetryPending bool
+			// flushRetryDelay is the delay before the last retry, or zero if the
+			// last flush succeeded.
+			flushRetryDelay time.Duration
 			// The number of ongoing non-download compactions.
 			compactingCount int
 			// The number of calls to compact that have not yet finished. This is different
@@ -984,12 +992,39 @@ type iterAllocCommon struct {
 	dbi                 Iterator
 }
 
+// iterAllocLevels is the number of levels that an iterAlloc has room for. By
+// default, writes stop at 12 levels in L0. With 6 lower levels, 2 memtables and
+// an indexed batch, that makes 21. L0 can grow above 12 and small memtables can
+// queue up, so there is some room for more.
+const iterAllocLevels = 24
+
 type iterAlloc struct {
 	iterAllocCommon
+	// usedLevels is the highest number of slots that an Iterator used in each of
+	// the arrays below since the iterAlloc left the pool. Iterator.Close clears
+	// only these slots.
+	usedLevels       int
 	merging          mergingIter
-	mlevels          [3 + numLevels]mergingIterLevel
-	levels           [3 + numLevels]levelIter
-	levelsPositioned [3 + numLevels]bool
+	get              getIter
+	mlevels          [iterAllocLevels]mergingIterLevel
+	levels           [iterAllocLevels]levelIter
+	levelsPositioned [iterAllocLevels]bool
+}
+
+// useLevels records that an Iterator is about to use n levels. It must run before
+// the first write to a slot.
+func (i *iterAlloc) useLevels(n int) {
+	// New options can build the levels again with fewer of them. The slots above
+	// still hold the old pointers, so the count never goes down.
+	i.usedLevels = max(i.usedLevels, min(n, iterAllocLevels))
+}
+
+// clearLevels clears the slots that were used.
+func (i *iterAlloc) clearLevels() {
+	clear(i.mlevels[:i.usedLevels])
+	clear(i.levels[:i.usedLevels])
+	clear(i.levelsPositioned[:i.usedLevels])
+	i.usedLevels = 0
 }
 
 // assertZeroed asserts that i is a "zeroed" value. See assertZeroed for the
@@ -1103,6 +1138,9 @@ var iterV2AllocPool = sync.Pool{
 //     EFOS still protected seqNum from compactions (see
 //     EventuallyFileOnlySnapshot.acquireIterState); it is referenced again by
 //     the iterator.
+//   - ReadView: Only `seqNum` and `readState` are set, loaded as an exact pair
+//     (see loadReadStateAndSeqNum). The caller holds a reference on the readState
+//     until the iterator has its own.
 //   - EFOS in file-only state: Only `seqNum` and `vers` are set. All the
 //     relevant SSTs are referenced by the *version.
 type snapshotIterOpts struct {
@@ -1442,6 +1480,8 @@ func (i *Iterator) constructPointIter(
 		numLevelIters += maxReadAmp
 	}
 
+	// There are never more level iterators than merging levels.
+	buf.useLevels(numMergingLevels)
 	if numMergingLevels > cap(mlevels) {
 		mlevels = make([]mergingIterLevel, 0, numMergingLevels)
 	}
@@ -2755,6 +2795,22 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 	// it does call it, it will call EventListener.WriteStallEnd once before
 	// returning.
 	var timer *time.Timer
+	// wait waits for the condition variable, at most for about a second.
+	wait := func() {
+		if timer == nil {
+			//nolint:forbidigo // A stalled writer must wake up in real time; timeNow has no timers.
+			timer = time.AfterFunc(time.Second, func() {
+				// With the lock, the call can not come before the writer waits.
+				d.mu.Lock()
+				defer d.mu.Unlock()
+				d.mu.compact.cond.Broadcast()
+			})
+		} else {
+			timer.Reset(time.Second)
+		}
+		d.mu.compact.cond.Wait()
+		timer.Stop()
+	}
 	for {
 		var size uint64
 		for i := range d.mu.mem.queue {
@@ -2776,14 +2832,7 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 			// ElevateWriteStallThresholdForFailover returning true. So we want to
 			// recheck the predicate periodically, which we do by signaling the
 			// condition variable.
-			if timer == nil {
-				//nolint:forbidigo // A stalled writer must wake up in real time; timeNow has no timers.
-				timer = time.AfterFunc(time.Second, d.mu.compact.cond.Broadcast)
-			} else {
-				timer.Reset(time.Second)
-			}
-			d.mu.compact.cond.Wait()
-			timer.Stop()
+			wait()
 			if b != nil {
 				b.commitStats.MemTableWriteStallDuration += beforeWait.Elapsed()
 			}
@@ -2799,10 +2848,14 @@ func (d *DB) maybeInduceWriteStall(b *Batch) {
 				})
 			}
 			beforeWait := crtime.NowMono()
-			d.mu.compact.cond.Wait()
+			wait()
 			if b != nil {
 				b.commitStats.L0ReadAmpWriteStallDuration += beforeWait.Elapsed()
 			}
+			// A failed compaction blocks its key range for some time, see
+			// problemSpans. When that time is over, no flush and no compaction may be
+			// left that picks the next compaction, so the waiting writer does it.
+			d.maybeScheduleCompaction()
 			continue
 		}
 		// Not stalled.
@@ -2991,7 +3044,7 @@ func (d *DB) rotateWAL() (newLogNum base.DiskFileNum, prevLogSize uint64) {
 	}
 
 	d.mu.Lock()
-	d.mu.log.writer = writer
+	d.mu.log.writer, d.mu.log.writerNum = writer, wal.NumWAL(newLogNum)
 	return newLogNum, prevLogSize
 }
 

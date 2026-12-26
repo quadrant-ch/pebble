@@ -5,6 +5,8 @@
 package block
 
 import (
+	"sync"
+
 	"github.com/cockroachdb/errors"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
@@ -270,4 +272,45 @@ func (b *Buf) Release() {
 	// buffer.
 	b.p.pool[b.i].b = nil
 	b.p = nil
+}
+
+// fileBuffer holds a block as it is in the file until the read decompressed it.
+type fileBuffer struct {
+	closeChecker invariants.CloseChecker
+	b            []byte
+}
+
+const (
+	// fileBufferStep is the difference between two sizes of a fileBuffer. A small
+	// step matters when many reads wait for the disk at once, because each of them
+	// holds a buffer.
+	fileBufferStep = 512
+	// maxFileBufferSize fits compressed blocks of the default size of 4 KiB.
+	maxFileBufferSize = 4096
+)
+
+// fileBufferPools has one pool for each size.
+var fileBufferPools [maxFileBufferSize / fileBufferStep]sync.Pool
+
+// newFileBuffer returns a buffer with n zeros. n is at least 1 and at most
+// maxFileBufferSize.
+func newFileBuffer(n int) *fileBuffer {
+	class := (n - 1) / fileBufferStep
+	if fb, ok := fileBufferPools[class].Get().(*fileBuffer); ok {
+		fb.closeChecker = invariants.CloseChecker{}
+		fb.b = fb.b[:n]
+		// After a short read without an error, no bytes of an older block may be in
+		// the buffer. They could pass the checksum or get into the report of a damage.
+		clear(fb.b)
+		return fb
+	}
+	return &fileBuffer{b: make([]byte, n, (class+1)*fileBufferStep)}
+}
+
+// release gives the buffer to the next read. A second call panics in invariants
+// builds, but only if no other read got the buffer in between.
+func (fb *fileBuffer) release() {
+	fb.closeChecker.Close()
+	invariants.MaybeMangle(fb.b)
+	fileBufferPools[cap(fb.b)/fileBufferStep-1].Put(fb)
 }

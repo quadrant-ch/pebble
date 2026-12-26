@@ -427,8 +427,15 @@ type Writer interface {
 	WriteRecord(p []byte, opts SyncOptions, ref RefCount) (logicalOffset int64, err error)
 	// Flush flushes all records written so far to the underlying log file without
 	// syncing. Unlike WriteRecord and Close, Flush may be called concurrently with
-	// other Writer methods.
-	Flush() error
+	// other Writer methods. It returns the number of bytes in the file, or
+	// [UnknownSize] if the log can have several files.
+	Flush() (written int64, err error)
+	// Size returns the logical size of the WAL: the offset just past the last
+	// record written. Like Flush it may be called concurrently with other Writer
+	// methods, but a caller that needs the value to fall on a record boundary
+	// must hold commitPipeline.mu, so no record is partly written while it reads.
+	// It returns [UnknownSize] if the log can have several files.
+	Size() int64
 	// Close the writer.
 	Close() (logicalOffset int64, err error)
 	// Metrics must be called after Close. The callee will no longer modify the

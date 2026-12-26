@@ -142,6 +142,9 @@ type ObjectReader interface {
 	// Does not return partial results; if offset + len(p) is past the end of the
 	// object, an error is returned.
 	//
+	// ReadAt must not write to p after it returned without an error, because the
+	// caller then uses p for something else.
+	//
 	// Clients of ReadAt can execute parallel ReadAt calls on the same
 	// ObjectReader.
 	ReadAt(ctx context.Context, p []byte, offset int64) error

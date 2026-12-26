@@ -12,6 +12,7 @@ import (
 
 	"github.com/cockroachdb/crlib/crtime"
 	"github.com/cockroachdb/errors"
+	"github.com/cockroachdb/errors/oserror"
 
 	"github.com/quadrant-ch/pebble/v2/internal/base"
 	"github.com/quadrant-ch/pebble/v2/internal/deletepacer"
@@ -358,6 +359,9 @@ type versionUpdate struct {
 	// in-progress (excluding than the one that is being applied).
 	InProgressCompactionsFn func() []compactionInfo
 	ForceManifestRotation   bool
+	// ReturnError makes an error of the manifest an error of the update and not the
+	// end of the process. The caller must then discard the DB, as Open does.
+	ReturnError bool
 }
 
 // UpdateVersionLocked is used to update the current version, returning the
@@ -521,6 +525,7 @@ func (vs *versionSet) UpdateVersionLocked(
 		getZombieTablesAndUpdateVirtualBackings(ve, &vs.latest.virtualBackings, vs.provider)
 
 	var l0Update manifest.L0PreparedUpdate
+	published := false
 	if err := func() error {
 		vs.mu.Unlock()
 		defer vs.mu.Lock()
@@ -592,17 +597,32 @@ func (vs *versionSet) UpdateVersionLocked(
 		if err := ve.Encode(w); err != nil {
 			return errors.Wrap(err, "MANIFEST write failed")
 		}
+		// The reader follows the header of a damaged record to the next record only
+		// if the header is in one sector, because a crash can tear it otherwise. So
+		// each record keeps the header behind it off the sector border. Behind this
+		// edit is the guard record, whose damage would hide later edits. A repeated
+		// NextFileNum has the same value, so the edit is unchanged.
+		pad := manifest.VersionEdit{NextFileNum: ve.NextFileNum}
+		for ve.NextFileNum != 0 && vs.manifest.NextHeaderStraddlesSector() {
+			if err := pad.Encode(w); err != nil {
+				return errors.Wrap(err, "MANIFEST pad failed")
+			}
+		}
 		if err := vs.manifest.Flush(); err != nil {
 			return errors.Wrap(err, "MANIFEST flush failed")
 		}
 		if err := vs.manifestFile.Sync(); err != nil {
 			return errors.Wrap(err, "MANIFEST sync failed")
 		}
+		if err := vs.protectLastRecord(ve.NextFileNum); err != nil {
+			return err
+		}
 		if newManifestFileNum != 0 {
 			// NB: Move() syncs the directory again after creating the marker file,
 			// making the marker itself durable. The two directory syncs ensure that
 			// MANIFEST is durable before marker creation, and marker is durable
 			// after creation, eliminating any race window.
+			published = true
 			if err := vs.manifestMarker.Move(base.MakeFilename(base.FileTypeManifest, newManifestFileNum)); err != nil {
 				return errors.Wrap(err, "MANIFEST set current failed")
 			}
@@ -620,7 +640,11 @@ func (vs *versionSet) UpdateVersionLocked(
 		// re-generating L0 sublevel metadata. This may change in the future, if
 		// certain manifest / WAL operations become retryable. For more context, see
 		// #1159 and #1792.
-		vs.opts.Logger.Fatalf("%s", err)
+		if !vu.ReturnError {
+			vs.opts.Logger.Fatalf("%s", err)
+		} else if newManifestFileNum != 0 && !published {
+			err = errors.CombineErrors(err, vs.discardManifest(newManifestFileNum))
+		}
 		return 0, err
 	}
 
@@ -861,6 +885,32 @@ func (vs *versionSet) incrementCompactionBytes(numBytes int64) {
 	vs.atomicInProgressBytes.Add(numBytes)
 }
 
+// protectLastRecord writes a record that changes nothing behind the version
+// edit that was just synced. Damage of that edit is then in front of a valid
+// record, so the next Open reports it in place of taking it for a torn write.
+// It must be synced before the files that the edit made obsolete are deleted.
+func (vs *versionSet) protectLastRecord(nextFileNum uint64) error {
+	w, err := vs.manifest.Next()
+	if err != nil {
+		return errors.Wrap(err, "MANIFEST next record write failed")
+	}
+	pad := manifest.VersionEdit{NextFileNum: nextFileNum}
+	if err := pad.Encode(w); err != nil {
+		return errors.Wrap(err, "MANIFEST write failed")
+	}
+	// Damage of the next edit is found only if its header is in one sector (see
+	// UpdateVersionLocked).
+	for nextFileNum != 0 && vs.manifest.NextHeaderStraddlesSector() {
+		if err := pad.Encode(w); err != nil {
+			return errors.Wrap(err, "MANIFEST pad failed")
+		}
+	}
+	if err := vs.manifest.Flush(); err != nil {
+		return errors.Wrap(err, "MANIFEST flush failed")
+	}
+	return errors.Wrap(vs.manifestFile.Sync(), "MANIFEST sync failed")
+}
+
 // createManifest creates a manifest file that contains a snapshot of vs.
 func (vs *versionSet) createManifest(
 	dirname string,
@@ -931,6 +981,14 @@ func (vs *versionSet) createManifest(
 	if err := snapshot.Encode(w); err != nil {
 		return err
 	}
+	// Damage of the edit behind the snapshot is found only if its header is in one
+	// sector (see UpdateVersionLocked).
+	snapPad := manifest.VersionEdit{NextFileNum: nextFileNum}
+	for nextFileNum != 0 && manifestWriter.NextHeaderStraddlesSector() {
+		if err := snapPad.Encode(w); err != nil {
+			return err
+		}
+	}
 
 	if vs.manifest != nil {
 		if err := vs.manifest.Close(); err != nil {
@@ -948,6 +1006,21 @@ func (vs *versionSet) createManifest(
 	vs.manifest, manifestWriter = manifestWriter, nil
 	vs.manifestFile, manifestFile = manifestFile, nil
 	return nil
+}
+
+// discardManifest closes and removes a new manifest that no marker names, so that
+// it does not hold the space that the next try needs.
+func (vs *versionSet) discardManifest(fileNum base.DiskFileNum) error {
+	var err error
+	if vs.manifestFile != nil {
+		err = vs.manifestFile.Close()
+		vs.manifestFile = nil
+	}
+	rmErr := vs.fs.Remove(base.MakeFilepath(vs.fs, vs.dirname, base.FileTypeManifest, fileNum))
+	if oserror.IsNotExist(rmErr) {
+		rmErr = nil
+	}
+	return errors.CombineErrors(err, rmErr)
 }
 
 // NB: This method is not safe for concurrent use. It is only safe

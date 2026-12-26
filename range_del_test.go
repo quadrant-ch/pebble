@@ -8,8 +8,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -690,4 +692,205 @@ func benchmarkRangeDelIterate(b *testing.B, entries, deleted int, snapshotCompac
 			b.Fatal(err)
 		}
 	}
+}
+
+// TestRangeDelFromEmptyKey proves that a range deletion from the empty key hides
+// only its own range, also in a build with invariants, whose test iterators copy
+// each span.
+func TestRangeDelFromEmptyKey(t *testing.T) {
+	d, err := Open("", &Options{FS: vfs.NewMem(), Logger: testutils.Logger{T: t}})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, d.Close()) }()
+	for _, key := range []string{"a", "c", "e"} {
+		require.NoError(t, d.Set([]byte(key), nil, nil))
+	}
+	require.NoError(t, d.Flush())
+	require.NoError(t, d.DeleteRange([]byte(""), []byte("b"), nil))
+	require.NoError(t, d.DeleteRange([]byte("d"), []byte("f"), nil))
+	require.NoError(t, d.Flush())
+
+	// The test iterators copy a span at random.
+	for range 100 {
+		for key, want := range map[string]error{"a": ErrNotFound, "c": nil, "e": ErrNotFound} {
+			_, closer, err := d.Get([]byte(key))
+			require.ErrorIs(t, err, want, key)
+			if err == nil {
+				require.NoError(t, closer.Close())
+			}
+		}
+		iter, err := d.NewIter(nil)
+		require.NoError(t, err)
+		require.True(t, iter.SeekGE([]byte("b")))
+		require.Equal(t, "c", string(iter.Key()))
+		require.False(t, iter.Next())
+		require.NoError(t, iter.Close())
+	}
+}
+
+// TestCompactRangeDelFromEmptyKey proves that a compaction applies each range
+// deletion after one from the empty key.
+func TestCompactRangeDelFromEmptyKey(t *testing.T) {
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatValueSeparation} {
+		t.Run(fmv.String(), func(t *testing.T) {
+			// A build with invariants copies the start key of a span at random.
+			for range 100 {
+				d, err := Open("", &Options{
+					FS: vfs.NewMem(), Logger: testutils.Logger{T: t}, FormatMajorVersion: fmv,
+					DisableAutomaticCompactions: true,
+				})
+				require.NoError(t, err)
+				for _, key := range []string{"a", "c", "e"} {
+					require.NoError(t, d.Set([]byte(key), nil, nil))
+				}
+				require.NoError(t, d.Flush())
+				// Each table has one sequence number, which is a transform of its keys.
+				require.NoError(t, d.DeleteRange([]byte(""), []byte("b"), nil))
+				require.NoError(t, d.Flush())
+				require.NoError(t, d.DeleteRange([]byte("d"), []byte("f"), nil))
+				require.NoError(t, d.Flush())
+				require.NoError(t, d.Compact(t.Context(), []byte("a"), []byte("z"), false))
+
+				iter, err := d.NewIter(nil)
+				require.NoError(t, err)
+				require.True(t, iter.First())
+				require.Equal(t, "c", string(iter.Key()))
+				require.False(t, iter.Next())
+				require.NoError(t, iter.Close())
+				require.NoError(t, d.Close())
+			}
+		})
+	}
+}
+
+// TestDeleteRangeFromEmptyKeyModel compares random histories with many range
+// deletions from the empty key with a model. An empty start key must stay a key
+// in each step: several places take a nil start for the end of an iteration.
+func TestDeleteRangeFromEmptyKeyModel(t *testing.T) {
+	seeds := uint64(5)
+	if buildtags.Race {
+		// The race detector makes a history many times slower.
+		seeds = 1
+	}
+	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatValueSeparation} {
+		for seed := range seeds {
+			t.Run(fmt.Sprintf("%s/%d", fmv, seed), func(t *testing.T) {
+				defer leaktest.AfterTest(t)()
+				testDeleteRangeFromEmptyKey(t, fmv, seed)
+			})
+		}
+	}
+}
+
+func testDeleteRangeFromEmptyKey(t *testing.T, fmv FormatMajorVersion, seed uint64) {
+	const memTableSize, keys = 64 << 10, 200
+	rng := rand.New(rand.NewPCG(seed, 0))
+	key := func() []byte { return fmt.Appendf(nil, "k%03d", rng.IntN(keys)) }
+	fs := vfs.NewMem()
+	open := func(dir string) *DB {
+		opts := &Options{
+			FS: fs, FormatMajorVersion: fmv, Logger: testutils.Logger{T: t},
+			MemTableSize: memTableSize, L0CompactionThreshold: 2, LBaseMaxBytes: 1 << 10,
+		}
+		// Small tables on several levels, so that a compaction merges the range
+		// deletions of many tables.
+		for i := range opts.TargetFileSizes {
+			opts.TargetFileSizes[i] = 1 << 10
+		}
+		d, err := Open(dir, opts)
+		require.NoError(t, err)
+		return d
+	}
+	check := func(what string, r Reader, model map[string]string) {
+		want := slices.Sorted(maps.Keys(model))
+		iter, err := r.NewIter(nil)
+		require.NoError(t, err)
+		var got, reversed []string
+		for ok := iter.First(); ok; ok = iter.Next() {
+			got = append(got, string(iter.Key()))
+			require.Equal(t, model[string(iter.Key())], string(iter.Value()), "%s: %s", what, iter.Key())
+		}
+		for ok := iter.Last(); ok; ok = iter.Prev() {
+			reversed = append(reversed, string(iter.Key()))
+		}
+		require.NoError(t, iter.Close())
+		slices.Reverse(reversed)
+		require.Equal(t, want, got, what)
+		require.Equal(t, want, reversed, "%s, backward", what)
+		for i := range keys {
+			k := fmt.Sprintf("k%03d", i)
+			value, closer, err := r.Get([]byte(k))
+			if _, ok := model[k]; !ok {
+				require.ErrorIs(t, err, ErrNotFound, "%s: Get(%s)", what, k)
+				continue
+			}
+			require.NoError(t, err, "%s: Get(%s)", what, k)
+			require.Equal(t, model[k], string(value), "%s: Get(%s)", what, k)
+			require.NoError(t, closer.Close())
+		}
+	}
+
+	d := open("db")
+	model := map[string]string{}
+	for step := range 400 {
+		b, indexed := d.NewBatch(), rng.IntN(5) == 0
+		if indexed {
+			b = d.NewIndexedBatch()
+		}
+		next := maps.Clone(model)
+		remove := func(start, end []byte) {
+			require.NoError(t, b.DeleteRange(start, end, nil))
+			maps.DeleteFunc(next, func(k, _ string) bool { return k >= string(start) && k < string(end) })
+		}
+		for op := range 1 + rng.IntN(8) {
+			switch n := rng.IntN(20); {
+			case n < 4:
+				remove([]byte(""), key())
+			case n < 6:
+				start, end := key(), key()
+				if bytes.Compare(start, end) > 0 {
+					start, end = end, start
+				}
+				remove(start, end)
+			case n == 6 && op == 0:
+				// The batch does not go into the memtable, but beside it.
+				k, value := key(), strings.Repeat("v", memTableSize)
+				require.NoError(t, b.Set(k, []byte(value), nil))
+				next[string(k)] = value
+			default:
+				k, value := key(), fmt.Sprintf("%d.%d", step, op)
+				require.NoError(t, b.Set(k, []byte(value), nil))
+				next[string(k)] = value
+			}
+		}
+		if indexed {
+			check(fmt.Sprintf("step %d, batch", step), b, next)
+		}
+		require.NoError(t, b.Commit(NoSync))
+		require.NoError(t, b.Close())
+		model = next
+
+		switch n := rng.IntN(60); {
+		case n < 8:
+			require.NoError(t, d.Flush())
+		case n < 10:
+			require.NoError(t, d.Compact(t.Context(), []byte("a"), []byte("z"), false))
+		case n == 10:
+			dir := fmt.Sprintf("checkpoint-%d", step)
+			require.NoError(t, d.Checkpoint(dir))
+			c := open(dir)
+			check(fmt.Sprintf("step %d, checkpoint", step), c, model)
+			require.NoError(t, c.Close())
+		case n == 11:
+			// The next Open replays the WAL.
+			require.NoError(t, d.Close())
+			d = open("db")
+		}
+		if step%10 == 0 {
+			check(fmt.Sprintf("step %d", step), d, model)
+		}
+	}
+	require.NoError(t, d.Close())
+	d = open("db")
+	check("the end", d, model)
+	require.NoError(t, d.Close())
 }

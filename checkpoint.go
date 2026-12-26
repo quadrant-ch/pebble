@@ -220,6 +220,12 @@ func (d *DB) Checkpoint(
 		maxWALNum = logs[len(logs)-1].Num
 	}
 	logWriter := d.mu.log.writer
+	if logWriter != nil {
+		// A log rotation releases DB.mu after it created the next log and before it
+		// swaps the writer. That log holds no visible batch yet, and the size of
+		// logWriter is no limit for it.
+		maxWALNum = d.mu.log.writerNum
+	}
 
 	// Collect SSTable files referenced by flushable ingest entries. These files
 	// are not yet part of the LSM (not in current) but are referenced by WAL
@@ -262,9 +268,34 @@ func (d *DB) Checkpoint(
 	// including ones committed before an ingest that is already in current).
 	// Flush logWriter before copying the WALs so every record below
 	// visibleSeqNum has been written to its WAL file.
+	//
+	// The copy limit must fall on a record boundary. logWriter.Size() read under
+	// commit.mu is the offset just past the last fully written record: commit.mu
+	// serializes the record appends, so no record is half emitted while we read
+	// it, and every visible record is below the offset. The flushedBytes that
+	// Flush returns can instead stop at a block boundary in the middle of a
+	// record, when the record crosses a block and only its first chunk has been
+	// queued; a limit there makes a healthy copy look truncated and fails it.
+	// commit.mu is taken only with DB.mu released, so the lock order commit.mu
+	// before DB.mu is kept.
+	//
+	// A writer in a write stall holds commit.mu, so this read waits for the end of
+	// the stall. A caller that syncs the WAL before the copy waits there already.
+	written := int64(wal.UnknownSize)
 	if !d.opts.DisableWAL && logWriter != nil {
-		if err := logWriter.Flush(); err != nil {
+		d.commit.mu.Lock()
+		written = logWriter.Size()
+		d.commit.mu.Unlock()
+		flushed, err := logWriter.Flush()
+		if err != nil {
 			return err
+		}
+		// For a single-file log, Size is a record boundary and Flush must reach
+		// it. A log that can span several files (WAL failover) has no known size.
+		if written >= 0 && flushed < written {
+			return errors.AssertionFailedf(
+				"pebble: checkpoint flushed %d bytes, short of the record boundary at %d",
+				errors.Safe(flushed), errors.Safe(written))
 		}
 	}
 
@@ -485,7 +516,11 @@ func (d *DB) Checkpoint(
 	// TODO(jackson): It would be desirable to copy all recycling and obsolete
 	// WALs to aid corruption postmortem debugging should we need them.
 	for _, log := range allLogicalLogs {
-		ckErr = wal.Copy(fs, destDir, log, visibleSeqNum, record.LogWriterConfig{
+		limit := written
+		if log.Num != maxWALNum {
+			limit = wal.ClosedLog
+		}
+		ckErr = wal.Copy(fs, destDir, log, limit, visibleSeqNum, record.LogWriterConfig{
 			WriteWALSyncOffsets: func() bool { return formatVers >= FormatWALSyncChunks },
 		})
 		if ckErr != nil {

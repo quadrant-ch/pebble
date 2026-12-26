@@ -96,9 +96,9 @@ simple_ingest:
 stat simple_ingest/MANIFEST-000001 simple_ingest/MANIFEST-000008 simple_ingest/MANIFEST-000010 simple_ingest/000007.sst simple_ingest/000009.sst
 ----
 simple_ingest/MANIFEST-000001:
-  size: 172
+  size: 190
 simple_ingest/MANIFEST-000008:
-  size: 209
+  size: 227
 simple_ingest/MANIFEST-000010: stat simple_ingest/MANIFEST-000010: file does not exist
 simple_ingest/000007.sst:
   size: 661

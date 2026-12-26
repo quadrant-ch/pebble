@@ -26,6 +26,9 @@ jobs:
         include:
           - name: go-linux
             command: just test testobjiotracing generate
+          - name: go-linux-arm64
+            os: ubuntu-26.04-arm
+            command: just test testobjiotracing generate
           - name: go-lint-checks
             command: just mod-tidy-check format-check
           - name: go-linux-no-invariants
@@ -34,11 +37,11 @@ jobs:
             command: just testnocgo
           - name: linux-race
             command: just TAGS= testrace
-          - name: go-macos
-            os: macos-latest
-            command: just test
+          - name: linux-race-arm64
+            os: ubuntu-26.04-arm
+            command: just TAGS= testrace
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.5'
@@ -48,17 +51,31 @@ jobs:
         if: matrix.name == 'go-linux'
         run: scripts/check-workspace-clean.sh
 
+  # GitHub has too few macOS runners, so this job runs on Blacksmith. Its minutes
+  # are limited, so a push to dev alone does not start it. A fork of this repository
+  # has no such runner and takes the one of GitHub.
+  go-macos:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ${{ github.repository == 'quadrant-ch/pebble' && 'blacksmith-6vcpu-macos-latest' || 'macos-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+      - run: just test
+
   # Fail when a change adds lint findings, even while existing findings remain.
   lint-new-findings:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.5'
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
           install-only: true
@@ -81,7 +98,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-go@v6

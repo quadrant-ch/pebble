@@ -129,7 +129,7 @@ lsm
 L0.1:
   000004:[a#11,SET-a#11,SET]
 L0.0:
-  000011:[a#10,SET-a#10,SET]
+  000012:[a#10,SET-a#10,SET]
 L6:
   000005:[b#12,SET-b#12,SET]
   000006:[d#13,SET-d#13,SET]
@@ -472,7 +472,7 @@ lsm
 L0.1:
   000004:[a#11,SET-a#11,SET]
 L0.0:
-  000011:[a#10,SET-a#10,SET]
+  000012:[a#10,SET-a#10,SET]
   000013:[f#14,SET-f#14,SET]
 L6:
   000005:[b#12,SET-b#12,SET]
@@ -485,16 +485,16 @@ ls
 000004.sst
 000005.sst
 000006.sst
-000011.sst
+000012.sst
 000013.sst
 000014.log
 LOCK
 MANIFEST-000001
-MANIFEST-000012
+MANIFEST-000011
 OPTIONS-000010
 ext
 marker.format-version.000017.030
-marker.manifest.000002.MANIFEST-000012
+marker.manifest.000002.MANIFEST-000011
 
 # Make sure that the new mutable memtable can accept writes.
 batch

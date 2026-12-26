@@ -22,7 +22,7 @@ jobs:
     if: github.repository == 'quadrant-ch/pebble' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Open issues for upstream branch creations and pushes
         env:
           # The built-in token is enough. UPSTREAM_WATCH_TOKEN can replace it

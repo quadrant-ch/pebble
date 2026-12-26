@@ -275,6 +275,16 @@ type Reader struct {
 	// encountered during WAL replay was the logical EOF or confirmed corruption.
 	invalidOffset uint64
 
+	// chunkStart is the offset in buf at which nextChunk last looked for a chunk.
+	chunkStart int
+
+	// format is the wire format of the last valid chunk.
+	format wireFormat
+
+	// syncedRecords is whether the writer synced each record before it wrote the
+	// next one. See NewSyncedReader.
+	syncedRecords bool
+
 	// loggerForTesting is a logging helper used by the Reader to accumulate log messages.
 	loggerForTesting loggerForTesting
 }
@@ -301,6 +311,7 @@ func NewReader(r io.Reader, logNum base.DiskFileNum) *Reader {
 // reading the next block into the buffer if necessary.
 func (r *Reader) nextChunk(wantFirst bool) error {
 	for {
+		r.chunkStart = r.end
 		if r.end+legacyHeaderSize <= r.n {
 			checksum := binary.LittleEndian.Uint32(r.buf[r.end+0 : r.end+4])
 			length := binary.LittleEndian.Uint16(r.buf[r.end+4 : r.end+6])
@@ -334,7 +345,11 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				// the next block. However, if there was non-zero content in the remaining chunk,
 				// then was possibly an artifact of corruption found and ErrZeroedChunk should be
 				// returned.
-				if r.end+walSyncHeaderSize > r.n {
+				//
+				// A writer of recyclable chunks would have used this space for the next
+				// record. So zeros behind such a chunk are the end of the log, and a
+				// record in the next block follows one that is lost.
+				if r.end+walSyncHeaderSize > r.n && r.format != recyclableWireFormat {
 					// Check that the remainder of the chunk is all zeroes.
 					for i := r.end; i < r.n; i++ {
 						if r.buf[i] != 0 {
@@ -366,8 +381,9 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				logNum := binary.LittleEndian.Uint32(r.buf[r.end+7 : r.end+11])
 				if logNum != r.logNum {
 					// An EOF trailer encodes a log number that is 1 more than the
-					// current log number.
-					if logNum == 1+r.logNum && wantFirst {
+					// current log number. Its checksum and its length are zero, so a
+					// damaged log number is not taken for a trailer.
+					if logNum == 1+r.logNum && wantFirst && checksum == 0 && length == 0 {
 						return io.EOF
 					}
 					// Otherwise, treat this chunk as invalid in order to prevent reading
@@ -402,6 +418,7 @@ func (r *Reader) nextChunk(wantFirst bool) error {
 				r.invalidOffset = uint64(r.blockNum)*blockSize + uint64(r.begin)
 				return err
 			}
+			r.format = wireFormat
 			if wantFirst {
 				if chunkPosition != fullChunkPosition && chunkPosition != firstChunkPosition {
 					continue
@@ -472,6 +489,10 @@ func (r *Reader) Next() (io.Reader, error) {
 func (r *Reader) readAheadForCorruption() error {
 	if r.loggerForTesting != nil {
 		r.loggerForTesting.logf("Starting read ahead for corruption. Block corrupted %d.\n", r.blockNum)
+	}
+	// The rest of the current block can already hold the proof.
+	if r.syncedRecords && r.blockNum >= 0 && r.hasLaterRecord(r.chunkStart) {
+		return r.syncedCorruption()
 	}
 
 	for {
@@ -596,6 +617,9 @@ func (r *Reader) readAheadForCorruption() error {
 					return r.err
 				}
 			}
+		}
+		if r.syncedRecords && r.hasLaterRecord(0) {
+			return r.syncedCorruption()
 		}
 	}
 }
@@ -861,6 +885,18 @@ func (w *Writer) Size() int64 {
 		return 0
 	}
 	return w.blockNumber*blockSize + int64(w.j)
+}
+
+// NextHeaderStraddlesSector reports whether the header of the next record would
+// cross the border of a 512-byte sector. If that record is damaged, a reader of
+// [NewSyncedReader] cannot follow its header to the record behind it.
+func (w *Writer) NextHeaderStraddlesSector() bool {
+	rel := int((w.baseOffset + w.blockNumber*blockSize + int64(w.j)) % blockSize)
+	if rel+legacyHeaderSize > blockSize {
+		// No room for the header; the next record starts a fresh, aligned block.
+		return false
+	}
+	return !headerInSector(rel)
 }
 
 // LastRecordOffset returns the offset in the underlying [io.Writer] of the last

@@ -47,7 +47,7 @@ func (s *Snapshot) Get(key []byte) ([]byte, io.Closer, error) {
 	if s.db == nil {
 		panic(ErrClosed)
 	}
-	return s.db.getInternal(key, nil /* batch */, s)
+	return s.db.getInternal(key, nil /* batch */, s.seqNum, nil /* state */)
 }
 
 // NewIter returns an iterator that is unpositioned (Iterator.Valid() will

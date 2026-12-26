@@ -134,10 +134,20 @@ func (i *fragmentIter) initSpan(ik base.InternalKey, internalValue []byte) error
 	// When synthetic prefix is used in the blockIter, the keys cannot be used
 	// across multiple blockIter operations; we have to make a copy in this case.
 	if i.syntheticPrefixAndSuffix.HasPrefix() || invariants.Sometimes(10) {
-		i.startKeyBuf = append(i.startKeyBuf[:0], i.span.Start...)
-		i.span.Start = i.startKeyBuf
+		i.copyStart()
 	}
 	return nil
+}
+
+// copyStart copies the start key of the span into startKeyBuf.
+func (i *fragmentIter) copyStart() {
+	if i.startKeyBuf == nil {
+		// The copy of an empty start key must not be nil, because a span without a
+		// start is not valid.
+		i.startKeyBuf = make([]byte, 0, len(i.span.Start))
+	}
+	i.startKeyBuf = append(i.startKeyBuf[:0], i.span.Start...)
+	i.span.Start = i.startKeyBuf
 }
 
 // addToSpan adds a fragment to the existing span. The fragment must be for the
@@ -161,8 +171,7 @@ func (i *fragmentIter) applySpanTransforms() error {
 		syntheticPrefix := i.syntheticPrefixAndSuffix.Prefix()
 		// We have to make a copy of the start key because it will not stay valid
 		// across multiple blockIter operations.
-		i.startKeyBuf = append(i.startKeyBuf[:0], i.span.Start...)
-		i.span.Start = i.startKeyBuf
+		i.copyStart()
 		if invariants.Enabled && !bytes.Equal(syntheticPrefix, i.endKeyBuf[:len(syntheticPrefix)]) {
 			panic(errors.AssertionFailedf("pebble: invariant violation: synthetic prefix mismatch"))
 		}

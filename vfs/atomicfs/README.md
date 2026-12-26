@@ -68,8 +68,8 @@ Once you have a `*Marker`, you can do two things:
 1. Increment the internal `iter` counter.
 2. Build a filename `marker.<name>.<iter>.<newValue>`.
 3. Create that file via `fs.Create(...)`.
-4. Close it, then delete the old `marker.*` file.
-5. Call `dirFD.Sync()` to flush the directory metadata.
+4. Sync and close it, then call `dirFD.Sync()` to flush the directory metadata.
+5. Delete the old `marker.*` file.
 
 If deletion of the old file fails, it’s remembered in an `obsoleteFiles` slice
 for later cleanup.
@@ -137,7 +137,7 @@ filename (so avoid `/`).
 
 - **Naming scheme**: `marker.<name>.<6-digit-iter>.<value>`
 - **Read/Locate**: scan the directory, pick the highest iter.
-- **Move**: create new marker file, delete old, sync.
+- **Move**: create new marker file, sync, delete old.
 - **Cleanup**: `RemoveObsolete()` for any leftovers.
 - **Linux vs. Windows**: watch case sensitivity, directory‐sync semantics, and
   open‐file deletion behavior.

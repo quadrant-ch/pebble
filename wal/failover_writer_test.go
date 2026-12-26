@@ -630,7 +630,10 @@ func TestFailoverWriterFlush(t *testing.T) {
 		startFlush := func() <-chan error {
 			t.Helper()
 			result := make(chan error, 1)
-			go func() { result <- writer.Flush() }()
+			go func() {
+				_, err := writer.Flush()
+				result <- err
+			}()
 			synctest.Wait()
 			assert.Empty(t, result, "Flush returned while primary I/O was blocked")
 			return result
@@ -662,7 +665,8 @@ func TestFailoverWriterFlush(t *testing.T) {
 		_, closeErr := writer.Close()
 		stopper.stop()
 		require.EqualError(t, closeErr, errorfs.ErrInjected.Error())
-		require.ErrorIs(t, writer.Flush(), closeErr)
+		_, err = writer.Flush()
+		require.ErrorIs(t, err, closeErr)
 	})
 }
 
@@ -847,6 +851,26 @@ func TestFailoverWriterManyRecords(t *testing.T) {
 	_, err = w.Close()
 	require.NoError(t, err)
 	stopper.stop()
+}
+
+// TestRecordQueuePushAfterFull checks that a record pushed into the slot of the
+// oldest popped record keeps its sync notification.
+func TestRecordQueuePushAfterFull(t *testing.T) {
+	var q recordQueue
+	q.init(prometheus.NewHistogram(prometheus.HistogramOpts{}))
+	// The last of these pushes fills the buffer without growing it.
+	for range len(q.buffer) {
+		q.push([]byte("x"), SyncOptions{}, nil, 0, 0, nil)
+	}
+	q.pop(0, nil)
+
+	var wg sync.WaitGroup
+	var err error
+	wg.Add(1)
+	index, _, _ := q.push([]byte("y"), SyncOptions{Done: &wg, Err: &err}, nil, 0, 0, nil)
+	require.Equal(t, 1, q.pop(index, nil), "popped records with a sync notification")
+	wg.Wait()
+	require.NoError(t, err)
 }
 
 // TODO(sumeer): randomized error injection and delay injection test.

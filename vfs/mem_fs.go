@@ -160,6 +160,21 @@ func (y *MemFS) CrashClone(cfg CrashCloneCfg) *MemFS {
 	return newFS
 }
 
+// KillClone creates a new filesystem that reflects this filesystem after the
+// process that writes it was killed: all data is there, and data that was not
+// synced can still be lost in a later CrashClone of the result. No lock is held.
+func (y *MemFS) KillClone() *MemFS {
+	// Block all modification operations while we clone.
+	y.cloneMu.Lock()
+	defer y.cloneMu.Unlock()
+	// Without a crashable filesystem, the operations take only this lock.
+	y.mu.Lock()
+	defer y.mu.Unlock()
+	newFS := &MemFS{crashable: y.crashable, windowsSemantics: y.windowsSemantics}
+	newFS.root = y.root.killClone(make(map[*memNode]*memNode))
+	return newFS
+}
+
 // walk walks the directory tree for the fullname, calling f at each step. If
 // f returns an error, the walk will be aborted and return that same error.
 //
@@ -754,6 +769,36 @@ func (f *memNode) CrashClone(cfg *CrashCloneCfg) *memNode {
 		newNode.mu.syncedData = slices.Clone(newNode.mu.data)
 	}
 	return newNode
+}
+
+// killClone clones the subtree rooted at f with its synced and unsynced state.
+// The map holds the clones so far, so that a node with several names stays one
+// node.
+func (f *memNode) killClone(clones map[*memNode]*memNode) *memNode {
+	if clone, ok := clones[f]; ok {
+		return clone
+	}
+	clone := &memNode{isDir: f.isDir}
+	clones[f] = clone
+	if !f.isDir {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		clone.mu.data = slices.Clone(f.mu.data)
+		clone.mu.syncedData = slices.Clone(f.mu.syncedData)
+		clone.mu.modTime = f.mu.modTime
+		return clone
+	}
+	clone.children = make(map[string]*memNode, len(f.children))
+	for name, child := range f.children {
+		clone.children[name] = child.killClone(clones)
+	}
+	if f.syncedChildren != nil {
+		clone.syncedChildren = make(map[string]*memNode, len(f.syncedChildren))
+		for name, child := range f.syncedChildren {
+			clone.syncedChildren[name] = child.killClone(clones)
+		}
+	}
+	return clone
 }
 
 // memFile is a reader or writer of a node's data. Implements File.

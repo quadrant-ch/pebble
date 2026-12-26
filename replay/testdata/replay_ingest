@@ -10,21 +10,21 @@ tree
      661      000007.sst
      655      000009.sst
        0      LOCK
-     172      MANIFEST-000001
-     209      MANIFEST-000008
+     190      MANIFEST-000001
+     227      MANIFEST-000008
     2967      OPTIONS-000002
        0      marker.format-version.000012.025
        0      marker.manifest.000002.MANIFEST-000008
             simple_ingest/
      661      000007.sst
      655      000009.sst
-     172      MANIFEST-000001
-     209      MANIFEST-000008
+     190      MANIFEST-000001
+     227      MANIFEST-000008
               checkpoint/
       11        000003.log
      678        000004.sst
      661        000005.sst
-     172        MANIFEST-000001
+     190        MANIFEST-000001
     2967        OPTIONS-000002
        0        marker.format-version.000001.025
        0        marker.manifest.000001.MANIFEST-000001
@@ -57,7 +57,7 @@ cat build/OPTIONS-000002
   concurrent_compactions=1
   max_concurrent_compactions=1
   max_concurrent_downloads=1
-  max_manifest_file_size=156
+  max_manifest_file_size=165
   max_open_files=1000
   mem_table_size=4194304
   mem_table_stop_writes_threshold=2

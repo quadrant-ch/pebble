@@ -423,3 +423,41 @@ func TestPerformValidationForSSTableFailures(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+// TestCheckLevelsKeepsLargeBatch proves that CheckLevels does not change the
+// records of a large batch in memory that deletes a range from the empty key.
+func TestCheckLevelsKeepsLargeBatch(t *testing.T) {
+	fs := vfs.NewCrashableMem()
+	open := func(readOnly bool) *DB {
+		d, err := Open("", &Options{
+			FS: fs, FormatMajorVersion: FormatFlushableIngest, MemTableSize: 64 << 10,
+			ReadOnly: readOnly, Logger: testutils.Logger{T: t},
+		})
+		require.NoError(t, err)
+		return d
+	}
+	d := open(false)
+	b := d.NewBatch()
+	require.NoError(t, b.DeleteRange([]byte(""), []byte("z"), nil))
+	want := []string{"key-1", "key-2", "key-3"}
+	for _, key := range want {
+		require.NoError(t, b.Set([]byte(key), make([]byte, 30<<10), nil))
+	}
+	require.NoError(t, b.Commit(Sync))
+	crashed := fs.CrashClone(vfs.CrashCloneCfg{})
+	require.NoError(t, d.Close())
+
+	// ReadOnly keeps the batch of the log in memory.
+	fs = crashed
+	d = open(true)
+	defer func() { require.NoError(t, d.Close()) }()
+	require.NoError(t, d.CheckLevels(nil))
+	iter, err := d.NewIter(nil)
+	require.NoError(t, err)
+	var keys []string
+	for ok := iter.First(); ok; ok = iter.Next() {
+		keys = append(keys, string(iter.Key()))
+	}
+	require.NoError(t, iter.Close())
+	require.Equal(t, want, keys)
+}

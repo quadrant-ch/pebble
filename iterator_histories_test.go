@@ -52,8 +52,12 @@ func TestIterHistories(t *testing.T) {
 			it, _ := reader.NewIter(o)
 			// These tests assert deterministic optimization behavior across
 			// SetOptions/seek calls; opt out of invariant-only randomization that
-			// suppresses seek-using-next or forces SetOptions reconstruction.
+			// suppresses seek-using-next or forces SetOptions reconstruction. The
+			// merging iterator has its own seek-using-next randomization.
 			it.forceEnableSeekOpt = true
+			if it.merging != nil {
+				it.merging.forceEnableSeekOpt = true
+			}
 			// Only track named iterators; unnamed ones are closed inline by
 			// runIterCmd and would otherwise be double-closed by cleanup.
 			if name != "" {
@@ -352,6 +356,10 @@ func TestIterHistories(t *testing.T) {
 						o.LowerBound = []byte(arg.Vals[0])
 					case "upper":
 						o.UpperBound = []byte(arg.Vals[0])
+					case "key-types":
+						if _, err := parseIterOptions(o, o, []string{arg.String()}); err != nil {
+							return err.Error()
+						}
 					case "name":
 						name = arg.Vals[0]
 					case "reader":

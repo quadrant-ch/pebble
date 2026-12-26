@@ -208,6 +208,7 @@ func newVirtualWALReader(wal LogicalLog) *virtualWALReader {
 	return &virtualWALReader{
 		LogicalLog: wal,
 		currIndex:  -1,
+		limit:      -1,
 	}
 }
 
@@ -227,6 +228,8 @@ type virtualWALReader struct {
 	currReader *record.Reader
 	// off describes the current Offset within the WAL.
 	off Offset
+	// limit is the number of bytes of a segment to read. A negative one is no limit.
+	limit int64
 	// lastSeqNum is the sequence number of the batch contained within the last
 	// record returned to the user. A virtual WAL may be split across a sequence
 	// of several physical WAL files. The tail of one physical WAL may be
@@ -381,9 +384,22 @@ func (r *virtualWALReader) nextFile() error {
 	if r.currFile, err = fs.Open(path, vfs.SequentialReadsOption); err != nil {
 		return errors.Wrapf(err, "opening WAL file segment %q", path)
 	}
-	r.currReader = record.NewReader(r.currFile, base.DiskFileNum(r.Num))
+	var file io.Reader = r.currFile
+	if r.limit >= 0 {
+		file = io.LimitReader(file, r.limit)
+	}
+	r.currReader = record.NewReader(file, base.DiskFileNum(r.Num))
 	return nil
 }
+
+// Values of written for a log without a known record boundary. See [Copy].
+const (
+	// ClosedLog is for a log that gets no more records. It must end cleanly.
+	ClosedLog = -1
+	// UnknownSize is for a live log that can have several files. The bytes of a
+	// reused file can follow its last record.
+	UnknownSize = -2
+)
 
 // Copy copies the contents of the provided LogicalLog to a new WAL file on fs
 // within dstDir. The copy will be a logical copy and will not include the
@@ -393,9 +409,13 @@ func (r *virtualWALReader) nextFile() error {
 // Copy does NOT sync the destination directory, and the caller must explicitly
 // sync it if they require the new WAL file to be durably linked.
 //
-// The WAL file identified by ll may be written concurrently.
+// The WAL file identified by ll may be written concurrently. For such a file,
+// written is a record boundary of the file, and Copy reads no byte behind it, because
+// records that arrive during the copy can make the bytes in front of them look
+// like corruption. Without such a boundary, written is [ClosedLog] or
+// [UnknownSize].
 func Copy(
-	fs vfs.FS, dstDir string, ll LogicalLog, visibleSeqNum base.SeqNum, cfg record.LogWriterConfig,
+	fs vfs.FS, dstDir string, ll LogicalLog, written int64, visibleSeqNum base.SeqNum, cfg record.LogWriterConfig,
 ) (err error) {
 	dstPath := fs.PathJoin(dstDir, makeLogFilename(ll.Num, 0))
 	var dstFile vfs.File
@@ -412,6 +432,7 @@ func Copy(
 	var penultimate, last []byte
 
 	r := newVirtualWALReader(ll)
+	r.limit = written
 	defer func() {
 		err = errors.CombineErrors(err, r.Close())
 		// Ensure w is closed (w == nil is the case where it was already closed).
@@ -420,8 +441,25 @@ func Copy(
 		}
 	}()
 	for {
-		rec, h, _, err := r.nextRecord()
-		if errors.Is(err, io.EOF) || errors.Is(err, record.ErrUnexpectedEOF) {
+		rec, h, off, err := r.nextRecord()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if errors.Is(err, record.ErrUnexpectedEOF) {
+			// A closed log ends with a trailer, also with failover: a writer
+			// that can not close its last file ends the process.
+			//
+			// written is a record boundary: for the active log the offset just
+			// past the last record the live store had written when the snapshot
+			// was taken, with every visible record below it. An unclean end is
+			// the torn last write of a crash only at or beyond that boundary. A
+			// stop before it, or any stop in a closed log, where the record
+			// boundary is the clean end of the log, is damage of the disk that
+			// would drop synced commits from the copy without an error.
+			if written == ClosedLog || off.Physical < written {
+				return errors.Wrapf(err, "copying WAL file %s: it ends at offset %d, short of the record boundary at %d",
+					ll.Num, errors.Safe(off.Physical), errors.Safe(written))
+			}
 			break
 		}
 		if err != nil {

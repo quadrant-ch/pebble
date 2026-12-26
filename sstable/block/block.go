@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -346,6 +347,9 @@ type Reader struct {
 	readable     objstorage.Readable
 	opts         ReaderOptions
 	checksumType ChecksumType
+	// rawKinds has a bit for each Kind whose last block was not compressed. It is
+	// a guess about the next block, so a wrong bit costs only time.
+	rawKinds atomic.Uint32
 }
 
 // ReaderOptions configures a block reader.
@@ -489,6 +493,40 @@ func recordCacheHit(
 	env.BlockServedFromCache(kind, bh.Length)
 }
 
+// needsFileBuffer returns true if a block of length bytes, without its trailer, goes
+// into a fileBuffer first, because the read likely decompresses it.
+func (r *Reader) needsFileBuffer(env ReadEnv, kind Kind, length uint64) bool {
+	// Compare before the trailer is added, because a damaged length can overflow.
+	if env.BufferPool != nil || length > maxFileBufferSize-TrailerLen {
+		return false
+	}
+	switch kind {
+	case blockkind.Filter, blockkind.RangeDel, blockkind.RangeKey,
+		blockkind.BlobReferenceValueLivenessIndex, blockkind.TieringHistogram,
+		blockkind.Metadata:
+		// The writer never compresses these. The one exception is the block of table
+		// properties in newer formats. It is read into a BufferPool, except by the
+		// layout formatter, and a read without a fileBuffer decompresses it as well.
+		return false
+	default:
+		return r.rawKinds.Load()&(1<<kind) == 0
+	}
+}
+
+// setRaw records whether the last block of a kind was raw, so not compressed.
+func (r *Reader) setRaw(kind Kind, raw bool) {
+	bit := uint32(1) << kind
+	// Write only a change, because parallel reads share the cache line.
+	if raw == (r.rawKinds.Load()&bit != 0) {
+		return
+	}
+	if raw {
+		r.rawKinds.Or(bit)
+	} else {
+		r.rawKinds.And(^bit)
+	}
+}
+
 // doRead is a helper for Read that does the read, checksum check,
 // decompression, and returns either a Value or an error.
 func (r *Reader) doRead(
@@ -510,13 +548,30 @@ func (r *Reader) doRead(
 		defer sema.Release(1)
 	}
 
-	compressed := Alloc(int(bh.Length+TrailerLen), env.BufferPool)
+	// The block as it is in the file is in fb, or in compressed if fb is nil.
+	var compressed Value
+	var fb *fileBuffer
+	var physical []byte
+	if r.needsFileBuffer(env, kind, bh.Length) {
+		fb = newFileBuffer(int(bh.Length + TrailerLen))
+		physical = fb.b
+	} else {
+		compressed = Alloc(int(bh.Length+TrailerLen), env.BufferPool)
+		physical = compressed.BlockData()
+	}
+	release := func() {
+		if fb != nil {
+			fb.release()
+		} else {
+			compressed.Release()
+		}
+	}
 	readStopwatch := base.MakeStopwatch()
 	var err error
 	if readHandle != nil {
-		err = readHandle.ReadAt(ctx, compressed.BlockData(), int64(bh.Offset))
+		err = readHandle.ReadAt(ctx, physical, int64(bh.Offset))
 	} else {
-		err = r.readable.ReadAt(ctx, compressed.BlockData(), int64(bh.Offset))
+		err = r.readable.ReadAt(ctx, physical, int64(bh.Offset))
 	}
 	readDuration := readStopwatch.Stop()
 	// Call IsTracingEnabled to avoid the allocations of boxing integers into an
@@ -538,34 +593,49 @@ func (r *Reader) doRead(
 			filepath.Base(filepath.Dir(file1)), filepath.Base(file1), line1)
 	}
 	if err != nil {
-		compressed.Release()
+		// A remote storage can still write to the buffer after it returned the error
+		// of a canceled context. So a fileBuffer goes to the garbage collector and
+		// not to the next user of the pool.
+		if fb == nil {
+			compressed.Release()
+		}
 		return Value{}, err
 	}
 	env.BlockRead(kind, bh.Length, readDuration+waitBeforeReadDuration)
-	if err = ValidateChecksum(r.checksumType, compressed.BlockData(), bh); err != nil {
-		compressed.Release()
+	if err = ValidateChecksum(r.checksumType, physical, bh); err != nil {
+		release()
 		err = errors.Wrapf(err, "pebble: file %s", r.opts.CacheOpts.FileNum)
 		return Value{}, err
 	}
-	typ := CompressionIndicator(compressed.BlockData()[bh.Length])
-	compressed.Truncate(int(bh.Length))
+	typ := CompressionIndicator(physical[bh.Length])
+	physical = physical[:bh.Length]
+	if env.BufferPool == nil {
+		r.setRaw(kind, typ == NoCompressionIndicator)
+	}
 	var decompressed Value
 	if typ == NoCompressionIndicator {
-		decompressed = compressed
+		if fb != nil {
+			// The block stays in memory after the read, but the fileBuffer does not.
+			decompressed = Alloc(len(physical), env.BufferPool)
+			copy(decompressed.BlockData(), physical)
+			release()
+		} else {
+			compressed.Truncate(len(physical))
+			decompressed = compressed
+		}
 	} else {
 		decompressor := GetDecompressor(typ)
 		// Decode the length of the decompressed value.
-		compressedData := compressed.BlockData()[:bh.Length]
-		decodedLen, err := decompressor.DecompressedLen(compressedData)
+		decodedLen, err := decompressor.DecompressedLen(physical)
 		if err != nil {
 			decompressor.Close()
-			compressed.Release()
+			release()
 			return Value{}, base.MarkCorruptionError(err)
 		}
 		decompressed = Alloc(decodedLen, env.BufferPool)
-		err = decompressor.DecompressInto(decompressed.BlockData(), compressedData)
+		err = decompressor.DecompressInto(decompressed.BlockData(), physical)
 		decompressor.Close()
-		compressed.Release()
+		release()
 		if err != nil {
 			decompressed.Release()
 			return Value{}, base.MarkCorruptionError(err)

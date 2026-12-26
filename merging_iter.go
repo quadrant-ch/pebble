@@ -271,9 +271,9 @@ type mergingIter struct {
 	stats         *InternalIteratorStats
 	seekKeyBuf    []byte
 
-	// levelsPositioned, if non-nil, is a slice of the same length as levels.
-	// It's used by NextPrefix to record which levels have already been
-	// repositioned. It's created lazily by the first call to NextPrefix.
+	// levelsPositioned is used by NextPrefix to record which levels have already
+	// been repositioned. It can be nil or have an old length after new options, so
+	// NextPrefix makes a new slice if the length is not that of levels.
 	levelsPositioned []bool
 
 	combinedIterState *combinedIterState
@@ -1279,7 +1279,9 @@ func (m *mergingIter) NextPrefix(succKey []byte) (kv *base.InternalKV) {
 	if m.err != nil || m.heap.len() == 0 {
 		return nil
 	}
-	if m.levelsPositioned == nil {
+	// After a change of the iterator options, the slice can still have its old
+	// length.
+	if len(m.levelsPositioned) != len(m.levels) {
 		m.levelsPositioned = make([]bool, len(m.levels))
 	} else {
 		for i := range m.levelsPositioned {

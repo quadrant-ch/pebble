@@ -623,6 +623,11 @@ func (i *keyspanIter) materializeSpan() *keyspan.Span {
 	}
 	if i.transforms.HasSyntheticPrefix() || invariants.Sometimes(10) {
 		syntheticPrefix := i.transforms.SyntheticPrefix()
+		if i.startKeyBuf == nil {
+			// The copy of an empty start key must not be nil, because a merge of spans
+			// ends at a span without a start.
+			i.startKeyBuf = make([]byte, 0, len(i.span.Start))
+		}
 		i.startKeyBuf = i.startKeyBuf[:len(syntheticPrefix)]
 		i.endKeyBuf = i.endKeyBuf[:len(syntheticPrefix)]
 		if invariants.Enabled {

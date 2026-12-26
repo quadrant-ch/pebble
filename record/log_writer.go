@@ -1040,8 +1040,8 @@ func (w *LogWriter) Size() int64 {
 
 // Flush flushes all records written so far to the underlying writer without
 // syncing. Flush may be called concurrently with WriteRecord, SyncRecord, and
-// Close.
-func (w *LogWriter) Flush() error {
+// Close. It returns the number of bytes in the underlying writer.
+func (w *LogWriter) Flush() (written int64, err error) {
 	f := &w.flusher
 	f.Lock()
 	defer f.Unlock()
@@ -1055,7 +1055,7 @@ func (w *LogWriter) Flush() error {
 		for f.flushedBytes < targetOffset && f.err == nil {
 			select {
 			case <-f.closed:
-				return errors.AssertionFailedf(
+				return 0, errors.AssertionFailedf(
 					"pebble/record: LogWriter closed at %d before flushing %d",
 					errors.Safe(f.flushedBytes), errors.Safe(targetOffset))
 			default:
@@ -1063,7 +1063,7 @@ func (w *LogWriter) Flush() error {
 			f.flushedCond.Wait()
 		}
 	}
-	return f.err
+	return f.flushedBytes, f.err
 }
 
 // emitEOFTrailer writes a special recyclable chunk header to signal EOF.
@@ -1087,7 +1087,7 @@ func (w *LogWriter) emitFragmentRecyclable(n int, p []byte) (remainingP []byte) 
 	b := w.block
 	i := b.written.Load()
 	first := n == 0
-	last := blockSize-i-recyclableHeaderSize >= int32(len(p))
+	last := len(p) <= int(blockSize-i-recyclableHeaderSize)
 
 	if last {
 		if first {
@@ -1124,7 +1124,7 @@ func (w *LogWriter) emitFragmentSyncOffsets(n int, p []byte) (remainingP []byte)
 	b := w.block
 	i := b.written.Load()
 	first := n == 0
-	last := blockSize-i-walSyncHeaderSize >= int32(len(p))
+	last := len(p) <= int(blockSize-i-walSyncHeaderSize)
 
 	if last {
 		if first {
