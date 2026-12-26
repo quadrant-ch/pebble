@@ -784,6 +784,7 @@ func (r *Reader) Layout() (*Layout, error) {
 }
 
 // ValidateBlockChecksums validates the checksums for each block in the SSTable.
+// A block that is in the block cache is not read from the file again.
 func (r *Reader) ValidateBlockChecksums() error {
 	// Pre-compute the BlockHandles for the underlying file.
 	l, err := r.Layout()
@@ -795,8 +796,8 @@ func (r *Reader) ValidateBlockChecksums() error {
 		bh     block.Handle
 		readFn func(context.Context, block.ReadEnv, objstorage.ReadHandle, block.Handle) (block.BufferHandle, error)
 	}
-	// Construct the set of blocks to check. Note that the footer is not checked
-	// as it is not a block with a checksum.
+	// Construct the set of blocks to check. The footer is not a block. From table
+	// format 6 on it has a checksum of its own, which NewReader checks.
 	blocks := make([]blk, 0, len(l.Data)+len(l.Index)+len(l.Filter)+len(l.ValueBlock)+8)
 	for i := range l.Data {
 		blocks = append(blocks, blk{
