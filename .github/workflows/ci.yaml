@@ -52,10 +52,11 @@ jobs:
         run: scripts/check-workspace-clean.sh
 
   # GitHub has too few macOS runners, so this job runs on Blacksmith. Its minutes
-  # are limited, so a push to dev alone does not start it.
+  # are limited, so a push to dev alone does not start it. A fork of this repository
+  # has no such runner and takes the one of GitHub.
   go-macos:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-    runs-on: blacksmith-6vcpu-macos-latest
+    runs-on: ${{ github.repository == 'quadrant-ch/pebble' && 'blacksmith-6vcpu-macos-latest' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
