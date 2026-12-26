@@ -1225,7 +1225,7 @@ func TestCheckpointWithWALFailover(t *testing.T) {
 		t.Run(fmv.String(), func(t *testing.T) {
 			defer leaktest.AfterTest(t)()
 			fs := vfs.NewMem()
-			var recycled atomic.Bool
+			var created atomic.Pointer[WALCreateInfo]
 			d, err := Open("db", &Options{
 				FS: fs, FormatMajorVersion: fmv, Logger: testutils.Logger{T: t},
 				WALFailover: &WALFailoverOptions{
@@ -1237,7 +1237,7 @@ func TestCheckpointWithWALFailover(t *testing.T) {
 					},
 				},
 				EventListener: &EventListener{WALCreated: func(info WALCreateInfo) {
-					recycled.Store(info.RecycledFileNum != 0)
+					created.Store(&info)
 				}},
 			})
 			require.NoError(t, err)
@@ -1248,14 +1248,30 @@ func TestCheckpointWithWALFailover(t *testing.T) {
 				require.NoError(t, d.Set(fmt.Appendf(nil, "key-%02d", commits), []byte("value"), Sync))
 				commits++
 			}
-			for range 5 {
+			for round := 0; ; round++ {
+				// The sync waits for the goroutine that creates the log and calls
+				// WALCreated.
 				commit()
+				// If that goroutine runs after the flush of the round before, it takes the
+				// file of the log before it, and the next log can find none. That log then
+				// gets a new file, and the one after it finds an old file again.
+				if round >= 5 && created.Load().RecycledFileNum != 0 {
+					break
+				}
+				require.Less(t, round, 10, "no log uses an old file")
 				commit()
 				require.NoError(t, d.Flush())
 				d.TestOnlyWaitForCleaning()
 			}
-			commit()
-			require.True(t, recycled.Load())
+			f, err := fs.Open(created.Load().Path)
+			require.NoError(t, err)
+			log, err := io.ReadAll(f)
+			require.NoError(t, err)
+			require.NoError(t, f.Close())
+			_, tail, found := bytes.Cut(log, fmt.Appendf(nil, "key-%02d", commits-1))
+			require.True(t, found)
+			require.Contains(t, string(tail), "key-", "the second commit of the older log")
+
 			require.NoError(t, d.Checkpoint("checkpoint"))
 			require.NoError(t, d.Close())
 
