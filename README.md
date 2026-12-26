@@ -72,10 +72,16 @@ or pursue feature parity with it.
 
 ## Project status
 
-We started from the public upstream `master` branch. The `v2.2.0` baseline
-uses Go 1.27.5 and includes fixes for concurrent reads during flushes and
-ingestion, checkpoint creation and write-ahead log recovery. Upstream
-`v2.1.7` is our reference for compatibility testing.
+We started from the public upstream `master` branch, and `v2.2.0` was the
+first release of this fork. `v2.3.0` uses Go 1.27.5. It finds more damage in
+manifests and logs, and repairs checkpoints beside commits. In our benchmarks
+without cgo, a point read of cached data takes 7 to 89 % less time than in
+`v2.2.0`, depending on the number of levels, and 13 to 74 % more than in
+upstream `v2.1.7`. A point read of data that is not in the block cache takes 7
+to 11 % more than in `v2.2.0`, and up to 17 % more than in `v2.1.7` with 16 or
+more parallel readers. The release notes have the details.
+[Upstream changes](docs/upstream-changes.md) describes each difference from
+upstream. Upstream `v2.1.7` is our reference for compatibility testing.
 
 Upstream Pebble has a substantial history of production use. This fork must
 establish its own track record. Before adopting it for production, test your
@@ -84,14 +90,14 @@ deploy.
 
 ## Getting started
 
-Use Go 1.27.5 or later. To try the development branch before the first
-release, substitute `@dev` for `@v2.2.0` in the command below.
+Use Go 1.27.5 or later. To try the development branch, substitute `@dev` for
+`@v2.3.0` in the command below.
 
 ```sh
 mkdir pebble-demo
 cd pebble-demo
 go mod init example.com/pebble-demo
-go get github.com/quadrant-ch/pebble/v2@v2.2.0
+go get github.com/quadrant-ch/pebble/v2@v2.3.0
 ```
 
 Save the following as `main.go` in the demo directory.
@@ -147,8 +153,9 @@ The value returned by `Get` is valid until you close its associated closer.
   bounds, and interleaved point and range keys.
 - **Storage.** Block-based SSTables, table filters, block property filters,
   SSTable ingestion, level-based compaction and manual compaction.
-- **Consistent views.** Snapshots for point-in-time reads and checkpoints for
-  creating a database copy that can be opened independently.
+- **Consistent views.** Snapshots for point-in-time reads, read views for short
+  ones without the main lock, and checkpoints for creating a database copy that
+  can be opened independently.
 
 Pebble uses L0 sublevels and flush splitting to allow concurrent compactions.
 A copy-on-write B-tree holds file metadata. Block property filters let
@@ -184,6 +191,10 @@ In format 13, recovery cannot always distinguish a damaged write-ahead log
 from an interrupted final write. A successful reopen alone cannot prove
 that every acknowledged write survived disk corruption. Keep verified
 backups and check application data after recovery.
+
+Since `v2.3.0`, `Open` returns a corruption error for some damaged manifests
+that older versions opened without one. If this happens, copy the store before
+you try anything else, and restore a verified backup.
 
 **Database format upgrades are permanent.** Setting
 `Options.FormatMajorVersion` when opening a store or calling
