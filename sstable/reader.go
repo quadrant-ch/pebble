@@ -797,7 +797,7 @@ func (r *Reader) ValidateBlockChecksums() error {
 	}
 	// Construct the set of blocks to check. Note that the footer is not checked
 	// as it is not a block with a checksum.
-	blocks := make([]blk, 0, len(l.Data)+6)
+	blocks := make([]blk, 0, len(l.Data)+len(l.Index)+len(l.Filter)+len(l.ValueBlock)+8)
 	for i := range l.Data {
 		blocks = append(blocks, blk{
 			bh:     l.Data[i].Handle,
@@ -841,7 +841,19 @@ func (r *Reader) ValidateBlockChecksums() error {
 	}, blk{
 		bh:     l.BlobReferenceIndex,
 		readFn: r.readBlobRefIndexBlock,
+	}, blk{
+		bh:     l.TieringHistogram,
+		readFn: r.readTieringHistogramBlock,
+	}, blk{
+		bh:     l.ValueIndex,
+		readFn: r.readValueBlock,
 	})
+	for _, bh := range l.ValueBlock {
+		blocks = append(blocks, blk{
+			bh:     bh,
+			readFn: r.readValueBlock,
+		})
+	}
 
 	// Sorting by offset ensures we are performing a sequential scan of the
 	// file.

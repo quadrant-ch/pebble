@@ -128,6 +128,13 @@ Some other damage in the last block of a manifest is still not found:
   delete the tables of the dropped edits. This is a normal disk fault that any store
   can have. A damaged type byte is found.
 
+### Checksums of a table
+
+`sstable.Reader.ValidateBlockChecksums` also reads the value blocks, their index and
+the tiering histogram. Upstream leaves them out, so a damaged value block of a table
+passes there. A store has value blocks from database format 15 on, and before it only
+if `EnableValueBlocks` returns true.
+
 ### Logs
 
 The reader of a log no longer takes a damaged log number for the end of the log. It
