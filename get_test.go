@@ -22,6 +22,7 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/internal/invariants"
 	"github.com/quadrant-ch/pebble/v2/internal/testkeys"
 	"github.com/quadrant-ch/pebble/v2/internal/testutils"
@@ -220,10 +221,16 @@ func (h *getHistory) check(name string, r Reader) {
 func TestGetMatchesIterator(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 
-	const histories, steps = 16, 1500
+	const steps = 1500
+	histories := uint64(16)
+	if buildtags.Race {
+		// The race detector makes a history many times slower. The compactions beside
+		// the reads need only a few of them.
+		histories = 3
+	}
 	// To replay a failure, set base to the seed in the name of the subtest.
 	base := rand.Uint64()
-	for n := range uint64(histories) {
+	for n := range histories {
 		seed := base + n
 		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
 			rng := rand.New(rand.NewPCG(seed, 0))

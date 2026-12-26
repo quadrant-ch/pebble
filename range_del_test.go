@@ -766,8 +766,13 @@ func TestCompactRangeDelFromEmptyKey(t *testing.T) {
 // deletions from the empty key with a model. An empty start key must stay a key
 // in each step: several places take a nil start for the end of an iteration.
 func TestDeleteRangeFromEmptyKeyModel(t *testing.T) {
+	seeds := uint64(5)
+	if buildtags.Race {
+		// The race detector makes a history many times slower.
+		seeds = 1
+	}
 	for _, fmv := range []FormatMajorVersion{FormatMinSupported, FormatValueSeparation} {
-		for seed := range uint64(5) {
+		for seed := range seeds {
 			t.Run(fmt.Sprintf("%s/%d", fmv, seed), func(t *testing.T) {
 				defer leaktest.AfterTest(t)()
 				testDeleteRangeFromEmptyKey(t, fmv, seed)
