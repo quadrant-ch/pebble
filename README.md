@@ -78,8 +78,9 @@ manifests and logs, and fixes how checkpoints are made beside commits. In our
 benchmarks without cgo, a point read of cached data takes 7 to 89 % less time
 than in `v2.2.0`, depending on the number of levels, and 13 to 74 % more than
 in upstream `v2.1.7`. A point read of data that is not in the block cache takes
-7 to 11 % more than in `v2.2.0`, and up to 17 % more than in `v2.1.7` with 16
-or more parallel readers. The release notes have the details. [Upstream
+7 to 38 % more than in `v2.2.0`. The difference is largest in a program with a
+small heap on one processor. Against `v2.1.7` it is up to 17 % more with 16 or
+more parallel readers. The release notes have the details. [Upstream
 changes](docs/upstream-changes.md) describes each difference from upstream.
 Upstream `v2.1.7` is our reference for compatibility testing.
 

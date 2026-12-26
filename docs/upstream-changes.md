@@ -156,8 +156,9 @@ proves it, and commits of the same moment can still look like damage.
 Upstream `6e11586b0c15fd29b9e410b16666ca4b6eca3bba` made builds without cgo take the memory of blocks and
 memtables from pools. It rounds each size up to a power of two, and a released
 buffer goes to the next user at once. The fork allocates the exact size, and the
-garbage collector takes the memory back. A cache then needs less memory for the
-same blocks, and a wrong use of a cached block after its release cannot read or change
+garbage collector takes the memory back. So each block that is read from a file
+costs an allocation, and a program with a small heap collects garbage more often. A
+cache then needs less memory for the same blocks, and a wrong use of a cached block after its release cannot read or change
 another one. This does not hold for a memtable, because the next one can take its
 memory, as in upstream.
 
