@@ -108,11 +108,16 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	formatVersion := rs.fmv
 	noFormatVersionMarker := rs.fmv == FormatDefault
 	if noFormatVersionMarker {
-		// We will initialize the store at the minimum possible format, then upgrade
-		// the format to the desired one. This helps test the format upgrade code.
-		formatVersion = FormatMinSupported
-		if opts.CreateOnShared != remote.CreateOnSharedNone {
+		switch {
+		case rs.recoveredVersion == nil:
+			// A new store has no data that a migration can change. Its manifest does
+			// not depend on the format, so a creation that stops before the format
+			// version marker leaves a store that the cases below can open.
+			formatVersion = opts.FormatMajorVersion
+		case opts.CreateOnShared != remote.CreateOnSharedNone:
 			formatVersion = FormatMinForSharedObjects
+		default:
+			formatVersion = FormatMinSupported
 		}
 		// There is no format version marker file. There are three cases:
 		//  - we are trying to open an existing store that was created at
@@ -522,9 +527,9 @@ func Open(dirname string, opts *Options) (db *DB, err error) {
 	d.updateReadStateLocked(d.opts.DebugCheck)
 	if !d.opts.ReadOnly {
 		// If the Options specify a format major version higher than the
-		// loaded database's, upgrade it. If this is a new database, this
-		// code path also performs an initial upgrade from the starting
-		// implicit MinSupported version.
+		// loaded database's, upgrade it. A database whose creation stopped
+		// before the format version marker is upgraded from the lowest version that
+		// its options allow.
 		//
 		// We ratchet the version this far into Open so that migrations have a read
 		// state available. Note that this also results in creating/updating the

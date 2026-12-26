@@ -8,7 +8,7 @@ build:
   LOCK
   MANIFEST-000001
   OPTIONS-000002
-  marker.format-version.000012.025
+  marker.format-version.000001.025
   marker.manifest.000001.MANIFEST-000001
 
 build-sst foo.sst
@@ -40,7 +40,7 @@ build:
   LOCK
   MANIFEST-000001
   OPTIONS-000002
-  marker.format-version.000012.025
+  marker.format-version.000001.025
   marker.manifest.000001.MANIFEST-000001
 
 start

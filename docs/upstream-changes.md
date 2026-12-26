@@ -92,6 +92,16 @@ Open returns an error and an operator must free space.
 
 A marker file also stays until the directory entry of the next one is synced.
 
+### Format of a new store
+
+Upstream creates each store at the lowest supported format and then upgrades it one
+format at a time, with two syncs for each step. In the fork, a new store starts at
+`Options.FormatMajorVersion`, and Open writes the format version marker once. The
+event `FormatUpgrade` does not run for a new store.
+
+If the creation of a store stops after the manifest and before the format version
+marker, the next Open upgrades that store one format at a time.
+
 ### Write stalls on L0
 
 A write that waits for L0 also picks compactions. After a failed compaction its

@@ -1041,7 +1041,8 @@ type EventListener struct {
 	DownloadEnd func(DownloadInfo)
 
 	// FormatUpgrade is invoked after the database's FormatMajorVersion
-	// is upgraded.
+	// is upgraded. It is not invoked for a new database, which starts at
+	// Options.FormatMajorVersion.
 	FormatUpgrade func(FormatMajorVersion)
 
 	// ManifestCreated is invoked after a manifest has been created.
