@@ -26,9 +26,11 @@ import (
 func openReadViewDB(t *testing.T) *DB {
 	d, err := Open("", &Options{
 		DisableAutomaticCompactions: true,
-		FormatMajorVersion:          internalFormatNewest,
-		FS:                          vfs.NewMem(),
-		L0StopWritesThreshold:       1000,
+		// The collector holds a read state for a moment, and with it old tables.
+		DisableTableStats:     true,
+		FormatMajorVersion:    internalFormatNewest,
+		FS:                    vfs.NewMem(),
+		L0StopWritesThreshold: 1000,
 		// A memtable reuses the memory of a released one only if both have the same
 		// size. Larger ones start small and grow.
 		MemTableSize: 256 << 10,
