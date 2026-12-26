@@ -130,10 +130,10 @@ Some other damage in the last block of a manifest is still not found:
 
 ### Checksums of a table
 
-`sstable.Reader.ValidateBlockChecksums` also reads the value blocks, their index and
-the tiering histogram. Upstream leaves them out, so a damaged value block of a table
-passes there. A store has value blocks from database format 15 on, and before it only
-if `EnableValueBlocks` returns true.
+`sstable.Reader.ValidateBlockChecksums` also reads the value blocks and the tiering
+histogram. Upstream leaves them out, so a damaged value block of a table passes
+there. The engine writes value blocks from database format 15 on, and before it only
+if `EnableValueBlocks` returns true. An ingested table can have them in any format.
 
 ### Logs
 
@@ -163,11 +163,12 @@ memory, as in upstream.
 
 ### Reads of compressed blocks
 
-A read of a compressed block needs a buffer for the bytes of the file, until the
-block is decompressed. The fork takes this buffer from a small pool if the block has
-at most 4096 bytes in the file, with its trailer. A larger block gets new memory, as
-in upstream. The pooled buffer is cleared before each use, so a short read never shows
-bytes of an older block. After a failed read, it does not go back to the pool.
+A read of a compressed block needs a buffer for the bytes of the file, until the block
+is decompressed. The fork can take this buffer from a small pool if the block has at
+most 4096 bytes in the file, with its trailer. Larger blocks, blocks that are probably
+not compressed, and the reads of compactions work as in upstream. The pooled buffer is
+cleared before each use, so a short read never shows bytes of an older block. If the
+file returns an error, the buffer does not go back to the pool.
 
 The next read can use the buffer as soon as this one ends. So a file or a remote
 storage that a caller supplies must not write to it after its `ReadAt` returned
