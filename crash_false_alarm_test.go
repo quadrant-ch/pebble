@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/quadrant-ch/pebble/v2"
+	"github.com/quadrant-ch/pebble/v2/internal/buildtags"
 	"github.com/quadrant-ch/pebble/v2/vfs"
 	"github.com/quadrant-ch/pebble/v2/vfs/errorfs"
 )
@@ -79,10 +80,16 @@ func TestCrashIsNotDamage(t *testing.T) {
 		require.NoError(t, err)
 		return d
 	}
+	seeds := uint64(8)
+	if buildtags.Race {
+		// The race detector makes each state many times slower. Other builds test
+		// every seed.
+		seeds = 1
+	}
 	for _, fmv := range []pebble.FormatMajorVersion{
 		pebble.FormatMinSupported, pebble.FormatWALSyncChunks, pebble.FormatNewest,
 	} {
-		for seed := range uint64(8) {
+		for seed := range seeds {
 			t.Run(fmt.Sprintf("%s/%d", fmv, seed), func(t *testing.T) {
 				t.Parallel()
 				rng := rand.New(rand.NewPCG(seed, 1))
