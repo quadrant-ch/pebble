@@ -62,10 +62,12 @@ func TestOpenFormatMarkers(t *testing.T) {
 					return nil
 				}
 				version := strings.TrimPrefix(filepath.Ext(op.Path), ".")
-				if op.Kind == errorfs.OpCreate {
+				switch op.Kind {
+				case errorfs.OpCreate:
 					created = append(created, version)
-				} else if op.Kind == errorfs.OpFileSync {
+				case errorfs.OpFileSync:
 					synced = append(synced, version)
+				default:
 				}
 				return nil
 			}))
